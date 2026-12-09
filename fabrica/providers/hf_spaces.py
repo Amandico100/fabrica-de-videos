@@ -95,6 +95,7 @@ class HfFluxKleinKeyframe:
     """
 
     id = "hf-flux2-klein-4b"
+    externo = True  # manda o quadro original para fora desta máquina
     space = "black-forest-labs/FLUX.2-klein-4B"
 
     def run(self, ctx: RunContext) -> RunResult:
@@ -170,6 +171,7 @@ class HfWan22Animate:
     """
 
     id = "hf-wan22-animate"
+    externo = True  # manda o recorte original para fora desta máquina
     space = "alexnasa/Wan2.2-Animate-ZEROGPU"
 
     def run(self, ctx: RunContext) -> RunResult:

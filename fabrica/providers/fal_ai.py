@@ -106,6 +106,7 @@ class FalWan22Animate:
 
     id = "fal-wan22-animate"
     metered = True
+    externo = True
     model = "fal-ai/wan/v2.2-14b/animate/replace"
     prices = {"480p": 0.04, "580p": 0.06, "720p": 0.08}
     resolutions = {"baixa": "480p", "media": "580p", "alta": "720p"}
@@ -179,6 +180,7 @@ class FalH3MaxRecast:
 
     id = "fal-h3-max-recast"
     metered = True
+    externo = True
     model = "minimax/h3-max/recast"
     prices = {"768P": 0.085, "1080P": 0.17}
     resolutions = {"baixa": "768P", "media": "768P", "alta": "1080P"}

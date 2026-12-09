@@ -35,18 +35,18 @@ O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo",
 ## Escolher o modelo campeão medindo
 - **Situação:** esperando você
 - **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
-- **Depende de:** crédito no RunPod e no fal.ai (tarefas 2 e 3), teto total US$ 22
-- **Tamanho:** 1 a 2 dias
-- **Documento:** SPEC-003
+- **Depende de:** três contas gratuitas (WaveSpeed, Modal e Viggle, em "Preciso de você"). Os seus US$ 10 só entram no fim, no RunPod, quando eu avisar
+- **Tamanho:** 3 a 4 dias
+- **Documento:** SPEC-003 (reescrita para o orçamento de US$ 10)
 
-É aqui que o custo por minuto deixa de ser estimativa (R$ 1 a R$ 19) e vira número medido.
+É aqui que o custo por minuto deixa de ser estimativa (R$ 1 a R$ 19) e vira número medido. Já prontos e testados sem internet: os provedores do WaveSpeed e do Viggle e a trava que impede vídeo de terceiros de sair desta máquina.
 
 ## Ficha de personagem
 - **Situação:** a fazer
-- **Entrega:** a mesma pessoa de frente, de lado, de corpo inteiro, com roupas e cenários próprios; nota de semelhança em cada imagem
-- **Depende de:** token do Hugging Face para o caminho gratuito
-- **Tamanho:** 2 a 3 dias
-- **Documento:** SPEC-004 (escrita)
+- **Entrega:** a mesma pessoa de frente, de lado e de corpo inteiro, com nota de semelhança em cada imagem; cada tomada usa a imagem que combina com o enquadramento
+- **Depende de:** token do Hugging Face para gerar as imagens de verdade. Custo: R$ 0
+- **Tamanho:** 4 a 5 dias (a parte que não depende de chave vem primeiro)
+- **Documento:** SPEC-004 (reescrita)
 
 Hoje a fábrica guarda uma imagem só por personagem. Basta para uma tomada de frente; não basta para virada de rosto e corpo inteiro.
 

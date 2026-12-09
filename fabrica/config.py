@@ -12,6 +12,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
+# Todo segredo novo entra aqui: é desta lista que saem a limpeza de texto e o "tem chave?".
+SECRET_FIELDS = (
+    "hf_token",
+    "fal_key",
+    "wavespeed_api_key",
+    "viggle_api_key",
+    "modal_token_id",
+    "modal_token_secret",
+    "runpod_api_key",
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="FABRICA_", env_file=REPO_ROOT / ".env", extra="ignore"
@@ -33,6 +45,23 @@ class Settings(BaseSettings):
     fal_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("FAL_KEY", "FABRICA_FAL_KEY")
     )
+    wavespeed_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("WAVESPEED_API_KEY", "FABRICA_WAVESPEED_API_KEY"),
+    )
+    viggle_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("VIGGLE_API_KEY", "FABRICA_VIGGLE_API_KEY")
+    )
+    modal_token_id: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("MODAL_TOKEN_ID", "FABRICA_MODAL_TOKEN_ID")
+    )
+    modal_token_secret: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("MODAL_TOKEN_SECRET", "FABRICA_MODAL_TOKEN_SECRET"),
+    )
+    runpod_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("RUNPOD_API_KEY", "FABRICA_RUNPOD_API_KEY")
+    )
     # Tomada maior que isto é dividida na importação (limite dos modelos de vídeo).
     max_shot_seconds: float = 10.0
     # Maior arquivo aceito pelo painel, em megabytes.
@@ -48,11 +77,15 @@ class Settings(BaseSettings):
 
     def scrub(self, text: str) -> str:
         """Tira qualquer segredo conhecido de um texto antes de gravar ou mostrar."""
-        for name in ("hf_token", "fal_key"):
+        for name in SECRET_FIELDS:
             value = self.secret(name)
             if value:
                 text = text.replace(value, "***")
         return text
+
+    def secrets_present(self) -> dict[str, bool]:
+        """Quais chaves estão preenchidas. Só presença: o valor nunca sai daqui."""
+        return {name: bool(self.secret(name)) for name in SECRET_FIELDS}
 
     @property
     def db_url(self) -> str:

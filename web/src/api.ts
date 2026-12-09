@@ -187,6 +187,7 @@ export interface Saude {
   cambio_usd_brl: number;
   hf_token: boolean;
   fal_key: boolean;
+  chaves: Record<string, boolean>;
   teto_gasto_usd: number;
   provedores: unknown;
 }

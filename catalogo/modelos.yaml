@@ -130,3 +130,39 @@ entradas:
     observacao: "Régua de qualidade, não caminho de produção: cerca de US$ 2,25 por 10 s em 768p. Tomadas de 5 a 15 s. Mantém o som original."
     limites: {min_s: 5, max_s: 15}
     custo: {tipo: pago, usd_por_segundo_768p: 0.085, usd_por_segundo_1080p: 0.17, usd_por_mil_tokens_de_entrada: 0.022, nota: "conferido em 2026-12-09"}
+
+  # ---- Pagos por uso, com crédito grátis para conta nova. Só rodam com a chave e com teto. ----
+
+  - id: wavespeed-wan22-animate
+    capacidade: video.replace_character
+    provedor: wavespeed-wan22-animate
+    modelo: Wan2.2-Animate-14B (modo replace) no WaveSpeed
+    estado: candidato
+    licenca: Apache-2.0 (modelo) · serviço pago
+    fonte: https://wavespeed.ai/models/wavespeed-ai/wan-2.2/animate
+    observacao: "480p ou 720p, sem instalar nada. Conta nova ganha US$ 1 sem cartão. Cobra pela duração do vídeo de entrada, mínimo 3 s."
+    limites: {max_s: 120}
+    custo: {tipo: pago, usd_por_segundo_480p: 0.04, usd_por_segundo_720p: 0.08, nota: "conferido em 2026-12-09"}
+
+  - id: wavespeed-scail2
+    capacidade: video.replace_character
+    provedor: wavespeed-scail2
+    modelo: SCAIL-2 (modo replace) no WaveSpeed
+    estado: candidato
+    licenca: MIT (modelo) · serviço pago
+    fonte: https://wavespeed.ai/models/wavespeed-ai/scail-2
+    observacao: "Segundo candidato aberto a campeão. 480p ou 720p. Mesmo preço e mesmas regras do Wan no WaveSpeed."
+    limites: {max_s: 120}
+    custo: {tipo: pago, usd_por_segundo_480p: 0.04, usd_por_segundo_720p: 0.08, nota: "conferido em 2026-12-09"}
+
+  - id: viggle-remake
+    capacidade: video.replace_character
+    provedor: viggle-remake
+    modelo: Viggle Remake (modo normal) por API
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://docs.viggle.ai/v1/video/remake.md
+    observacao: "Régua de qualidade. Saída sempre em 768p. Tomadas de 5 a 16 s. Conta nova ganha US$ 1. Recebe a foto do personagem, não o quadro-chave."
+    limites: {min_s: 5, max_s: 16}
+    custo: {tipo: pago, usd_por_segundo: 0.01, nota: "1 crédito = US$ 0,01 por segundo do vídeo guia; conferido em 2026-12-09"}
+

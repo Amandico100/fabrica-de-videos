@@ -410,6 +410,7 @@ def saude() -> dict[str, Any]:
         # Só presença, nunca o valor.
         "hf_token": bool(settings.secret("hf_token")),
         "fal_key": bool(settings.secret("fal_key")),
+        "chaves": settings.secrets_present(),
         "teto_gasto_usd": settings.spend_cap_usd,
         "provedores": registered(),
     }

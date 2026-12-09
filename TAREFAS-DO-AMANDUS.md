@@ -7,6 +7,7 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
+- **Orçamento de agora: US$ 10 no total** (você me disse em 09/12/2026). **Não deposite ainda.** As quatro primeiras contas abaixo são gratuitas e cobrem toda a primeira rodada de testes; os US$ 10 entram só na tarefa do RunPod, quando eu avisar que chegou a hora.
 
 ## [ ] Criar o token gratuito do Hugging Face
 - **Para quê:** destrava o primeiro vídeo realmente transformado (o trabalho já está criado, parado por falta de cota)
@@ -25,39 +26,36 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 
 Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
 
-## [ ] Colocar US$ 10 no fal.ai (vídeo em 720p, sem fila)
-- **Para quê:** comparar a qualidade em 720p em minutos, sem depender da cota gratuita
-- **Custo:** US$ 10 de recarga (cerca de R$ 57). Eu gasto no máximo US$ 5 sem perguntar de novo
+## [ ] Criar a conta gratuita do WaveSpeed (US$ 1 de crédito, sem cartão)
+- **Para quê:** ver os dois modelos abertos candidatos (Wan 2.2 Animate e SCAIL-2) trocando a pessoa em 480p, sem instalar nada
+- **Custo:** R$ 0. A conta nova ganha US$ 1 de crédito e não pede cartão: não tem como passar disso
 - **Tempo seu:** 5 minutos
-- **Quando:** hoje ou amanhã — opcional, mas acelera muito a escolha do modelo
-- **Minha recomendação:** fazer (nota 85)
+- **Quando:** junto com o token do Hugging Face, se der
+- **Minha recomendação:** fazer (nota 92)
 
-A cota gratuita só entrega vídeo pequeno (360×640) e poucos minutos por dia. No fal.ai dá para testar dois modelos, com preço conferido na página deles em 09/12/2026:
+Com US$ 1 dá para gerar 25 segundos de vídeo (US$ 0,04 por segundo, preço conferido em 09/12/2026): o mesmo clipe de 5 segundos em cada modelo, duas vezes, e ainda sobra. É a primeira comparação lado a lado.
 
-- **Wan 2.2 Animate** (o mesmo modelo aberto que queremos rodar por conta própria): um clipe de 10 segundos sai por cerca de US$ 0,75 em 480p e US$ 1,50 em 720p.
-- **H3 Max Recast** (modelo fechado, o melhor do mercado hoje): cerca de US$ 2,25 por 10 segundos. Caro demais para produção, mas serve de **régua**: mostra até onde a qualidade pode chegar.
+1. Abra https://wavespeed.ai e crie a conta (Google ou e-mail).
+2. Procure **API Keys** no menu da conta, crie uma chave e copie.
+3. No VS Code, abra o arquivo `.env` e cole logo depois de `WAVESPEED_API_KEY=`.
+4. No mesmo arquivo, troque `FABRICA_SPEND_CAP_USD=0` por `FABRICA_SPEND_CAP_USD=2`. É o teto de gasto da fábrica; com 0 nenhum serviço por uso roda, nem com crédito grátis. Salve e me avise.
 
-O primeiro teste que eu faria: o mesmo clipe de 5 segundos nos dois, cerca de US$ 2 no total.
-
-1. Abra https://fal.ai e entre com Google ou e-mail.
-2. Em **Billing**, adicione US$ 10 de crédito (pré-pago: não cobra além disso).
-3. Em **Keys**, crie uma chave e copie.
-4. No `.env`, cole depois de `FAL_KEY=`.
-5. No mesmo arquivo, troque `FABRICA_SPEND_CAP_USD=0` por `FABRICA_SPEND_CAP_USD=5`. Esse é o **teto**: a fábrica se recusa a passar dele, e com 0 nenhum modelo pago roda. Salve e me avise.
-
-## [ ] Colocar US$ 25 no RunPod (nossa própria placa de vídeo alugada)
-- **Para quê:** rodar os modelos abertos por conta própria — é o caminho do "preço de custo" e dos 200 vídeos por dia
-- **Custo:** US$ 25 pré-pagos (cerca de R$ 143). Só gasta enquanto a máquina está ligada; eu desligo ao fim de cada teste
+## [ ] Criar a conta do Modal (US$ 30 de placa de vídeo grátis por mês)
+- **Para quê:** rodar a nossa própria instalação dos modelos — o caminho do "preço de custo" — sem gastar os seus US$ 10 com acerto
+- **Custo:** R$ 0, **se** o limite do passo 3 estiver travado. O Modal exige cartão cadastrado e cobraria o que passasse do crédito grátis; o limite impede isso
 - **Tempo seu:** 10 minutos
-- **Quando:** até amanhã — é o que mais adianta a próxima etapa (bancada de modelos)
+- **Quando:** quando tiver 10 minutos com o cartão em mãos
 - **Minha recomendação:** fazer (nota 90)
 
-Sem isto eu consigo provar a ideia, mas não consigo medir o custo real por minuto nem montar a fábrica de verdade.
+O crédito de US$ 30 renova todo mês e paga cerca de 15 horas de uma placa de 48 GB. É mais do que os seus US$ 10 comprariam, e de graça. Eu ainda travo a fábrica em US$ 25 por mês, abaixo do crédito.
 
-1. Abra https://www.runpod.io e crie a conta.
-2. Em **Billing**, adicione US$ 25 (pré-pago: quando acaba, para).
-3. Em **Settings → API Keys**, crie uma chave com permissão de leitura e escrita e copie.
-4. No `.env`, cole depois de `RUNPOD_API_KEY=`. Salve e me avise.
+1. Abra https://modal.com e crie a conta (Google ou GitHub).
+2. Em **Settings → Usage and Billing**, cadastre o cartão.
+3. **O passo que protege o seu bolso:** na mesma tela, procure **Workspace budget** e defina **30** dólares. Com isso o Modal para sozinho antes de cobrar qualquer coisa. Tire uma foto dessa tela e guarde.
+4. Em **Settings → API Tokens**, clique em **New Token**. Aparecem dois textos: o *token id* e o *token secret*.
+5. No `.env`, cole o primeiro depois de `MODAL_TOKEN_ID=` e o segundo depois de `MODAL_TOKEN_SECRET=`. Salve e me avise.
+
+Se algum nome de menu estiver diferente, me mande uma foto da tela que eu te digo onde clicar.
 
 ## [ ] Me contar o primeiro projeto real
 - **Para quê:** a qualidade da modelagem depende de eu saber quem é o personagem e o que ele vende
@@ -86,6 +84,17 @@ Você disse que há saldo nas chaves da Claude e da OpenAI. Entendi assim (me co
 
 Vi que o arquivo de credenciais também tem chaves do **Gemini** (melhor gerador de imagens para a ficha do personagem, cerca de US$ 2 por ficha de 40 imagens) e do **ElevenLabs** (voz). Não usei nenhuma. Posso usar com o mesmo teto? Atenção: o consumo sai do mesmo saldo do AutoBrokers. Eu só leio a chave; não mexo em nada lá.
 
+## [ ] Criar a conta gratuita do Viggle (US$ 1 de crédito: a régua de qualidade)
+- **Para quê:** comparar os nossos modelos com um dos melhores modelos fechados de troca de personagem
+- **Custo:** R$ 0. A conta nova ganha US$ 1 de crédito, que paga 100 segundos de vídeo
+- **Tempo seu:** 5 minutos
+- **Quando:** quando der; só faz falta na hora de dar nota aos modelos
+- **Minha recomendação:** fazer (nota 80)
+
+1. Abra https://docs.viggle.ai/v1/introduction e siga o link para criar a conta de API.
+2. Crie uma chave de API e copie. Se pedir cartão, **não cadastre** e me avise.
+3. No `.env`, cole depois de `VIGGLE_API_KEY=`. Salve e me avise.
+
 ## [ ] Gravar 2 clipes seus de 10 a 15 segundos
 - **Para quê:** material 100% seu para testar casos difíceis sem risco de direito autoral
 - **Custo:** R$ 0
@@ -109,6 +118,39 @@ Vi que o arquivo de credenciais também tem chaves do **Gemini** (melhor gerador
 2. **Selo de IA:** todo vídeo publicado sai marcado como feito com IA. Instagram, TikTok e YouTube exigem, e a Meta anunciou punição para quem esconde.
 3. **Sem título falso:** personagem sintético não se apresenta como "Dr." nem como profissional com registro que não existe.
 4. **Contas:** não crio contas de rede social em massa por robô. As contas são suas, conectadas por você.
+
+## [ ] Só quando eu avisar: colocar os US$ 10 no RunPod (a placa de produção)
+- **Para quê:** rodar os modelos abertos por conta própria — é o caminho do "preço de custo" e dos 200 vídeos por dia
+- **Custo:** US$ 10 pré-pagos (cerca de R$ 57, mais o IOF do cartão). É o orçamento inteiro de agora; eu travo a fábrica em US$ 9 e deixo US$ 1 de folga
+- **Tempo seu:** 10 minutos
+- **Quando:** **não agora.** Só depois que a nossa instalação estiver funcionando de graça no Modal. Eu aviso aqui e no chat
+- **Minha recomendação:** guardar os US$ 10 para este passo, e não gastar antes (nota 90)
+
+**Por que aqui.** Com US$ 10 no RunPod alugamos uma placa RTX 5090 por cerca de 14 horas (US$ 0,69 por hora, preço pesquisado em 09/12/2026). Isso paga a comparação dos modelos abertos e ainda sobra para dezenas de clipes. O que eu construir para isso é o mesmo caminho da produção: nada é jogado fora depois.
+
+**O que esperar, sem promessa.** Pela pesquisa, cada minuto de vídeo pronto deve custar entre R$ 1 e R$ 19 (o mais provável é perto de R$ 4). Parte do crédito vai embora ligando a máquina e baixando os modelos a cada sessão (uns US$ 0,25 por vez). Minha estimativa: de 5 a 12 minutos de vídeo pronto com esses US$ 10. O número de verdade só sai medindo — e medir é justamente o objetivo.
+
+**Proteções.** O crédito é pré-pago: quando acaba, para. A placa é criada com hora marcada para desligar e eu confiro que desligou. Nada fica guardado cobrando aluguel entre uma sessão e outra.
+
+1. Abra https://www.runpod.io e crie a conta.
+2. Em **Billing**, adicione US$ 10 com cartão de crédito comum. **Deixe a recarga automática desligada** ("Auto-Pay" / "Automatic payments").
+3. Em **Settings → API Keys**, crie uma chave com permissão de leitura e escrita e copie.
+4. No VS Code, abra o arquivo `.env` e cole depois de `RUNPOD_API_KEY=`.
+5. Me avise. Eu te digo o novo valor de `FABRICA_SPEND_CAP_USD` (o teto da fábrica) para cobrir os US$ 9 deste passo.
+
+## [ ] Só quando houver mais orçamento: US$ 10 no fal.ai (régua de qualidade)
+- **Para quê:** ver até onde a qualidade chega hoje, usando o melhor modelo fechado do mercado como comparação
+- **Custo:** US$ 10 de recarga (cerca de R$ 57). Eu gasto no máximo US$ 5 sem perguntar de novo
+- **Tempo seu:** 5 minutos
+- **Quando:** não agora. Fica para a próxima verba; nesta rodada a régua é o Viggle, que é grátis
+- **Minha recomendação:** esperar (nota 85 para esperar; 60 para fazer agora)
+
+Por que não agora: US$ 10 no fal.ai compram de 4 a 13 clipes de 10 segundos e acabam. O modelo aberto que existe lá sai do ar em 04/01/2027, e o modelo fechado (H3 Max Recast, cerca de US$ 2,25 por 10 segundos) é caro demais para produção. Serve de **régua**, e régua pode esperar.
+
+1. Abra https://fal.ai e entre com Google ou e-mail.
+2. Em **Billing**, adicione US$ 10 de crédito (pré-pago: não cobra além disso).
+3. Em **Keys**, crie uma chave e copie.
+4. No `.env`, cole depois de `FAL_KEY=`. Se o teto `FABRICA_SPEND_CAP_USD` já estiver em uso, eu combino o novo valor com você antes. Salve e me avise.
 
 ## [ ] Ligar o GitHub (cópia de segurança do código)
 - **Para quê:** hoje o código só existe nesta máquina

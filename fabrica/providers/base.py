@@ -63,6 +63,9 @@ class Provider(Protocol):
 
     O motor usa a estimativa para aplicar o teto de gasto ANTES da chamada e deixa o valor
     reservado na tentativa; o provedor não precisa (nem deve) cuidar do teto sozinho.
+
+    Provedor que manda mídia da fonte para fora desta máquina declara `externo = True`:
+    o motor recusa rodá-lo em fonte marcada como "referência" (vídeo de terceiros).
     """
 
     id: str

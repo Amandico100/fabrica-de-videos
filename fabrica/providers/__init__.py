@@ -8,6 +8,8 @@ from fabrica.providers.fal_ai import FalH3MaxRecast, FalWan22Animate
 from fabrica.providers.ffmpeg_local import FfmpegLocal
 from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
 from fabrica.providers.simulado import Simulado
+from fabrica.providers.viggle import ViggleRemake
+from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
 
 _REGISTRY: dict[str, Provider] = {}
 
@@ -43,3 +45,6 @@ register(HfWan22Animate())
 register(HfZImage())
 register(FalWan22Animate())
 register(FalH3MaxRecast())
+register(WaveSpeedWan22Animate())
+register(WaveSpeedScail2())
+register(ViggleRemake())

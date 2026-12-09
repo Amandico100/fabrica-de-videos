@@ -5,13 +5,15 @@ from pathlib import Path
 import pytest
 
 from fabrica import catalog, db
-from fabrica.config import get_settings
+from fabrica.config import Settings, get_settings
 from fabrica.media import ffmpeg
 
 
 @pytest.fixture(autouse=True)
 def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     """Cada teste roda com banco e depósito próprios, numa pasta temporária."""
+    # Teste nunca lê o .env de verdade: chave real e teto real não entram em teste nenhum.
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("FABRICA_DATA_DIR", str(tmp_path / "dados"))
     monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
     monkeypatch.setenv("FABRICA_FOUNDER_TASKS_FILE", str(tmp_path / "tarefas.md"))

@@ -28,6 +28,7 @@ from fabrica.db import (
     Attempt,
     Evidence,
     Job,
+    Rights,
     Source,
     Status,
     Task,
@@ -225,6 +226,14 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
         tasks = {t.key: t for t in job.tasks}
         entry = catalog.choose(task.capability, task.provider_override)
         provider = get_provider(entry.provider)
+        third_party = job.source is not None and job.source.rights == Rights.REFERENCE
+        if third_party and getattr(provider, "externo", False):
+            # Vídeo de terceiros é régua local: não sai desta máquina para serviço nenhum.
+            raise EngineError(
+                f"{entry.provider} envia o vídeo para um serviço de fora, e esta fonte está "
+                'marcada como "referência" (vídeo de terceiros, só para estudo). Use uma '
+                "fonte própria, licenciada ou sintética, ou um modelo que rode nesta máquina."
+            )
         inputs, input_ids = _resolve_inputs(session, tasks, task.inputs)
         number = len(task.attempts) + 1
         attempt = Attempt(
