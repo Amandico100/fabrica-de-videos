@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 from fabrica.db import Evidence
 from fabrica.media import ffmpeg
 from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
+
+_LABEL = {
+    Evidence.DETERMINISTIC: "MONTAGEM",
+    Evidence.SIMULATED: "SIMULADO sem IA",
+    Evidence.EXTERNAL: "ARQUIVO EXTERNO",
+    Evidence.GENERATIVE: "IA",
+}
 
 
 class FfmpegLocal:
@@ -18,10 +26,22 @@ class FfmpegLocal:
             Cap.FRAME: self._frame,
             Cap.CONCAT: self._concat,
             Cap.COMPARE: self._compare,
+            Cap.CONFORM: self._conform,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
-        return RunResult(outputs=handler(ctx), evidence=Evidence.DETERMINISTIC, model="ffmpeg")
+        basis: dict[str, Any] = {}
+        outputs = handler(ctx, basis) if handler == self._conform else handler(ctx)
+        return RunResult(
+            outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
+        )
+
+    def _conform(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        out, measures = ffmpeg.conform(
+            ctx.one("video"), ctx.one("original"), ctx.workdir / "ajustado.mp4"
+        )
+        basis.update(measures)
+        return {"video": out}
 
     def _cut(self, ctx: RunContext) -> dict[str, Path]:
         out = ffmpeg.cut(
@@ -54,6 +74,8 @@ class FfmpegLocal:
             ctx.one("direita"),
             ctx.workdir / "comparacao.mp4",
             left_label=ctx.params.get("left_label", "ORIGINAL"),
-            right_label=ctx.params.get("right_label", "FABRICA"),
+            # O rótulo do lado novo diz de onde ele veio: simulação nunca passa por IA.
+            right_label=f"{ctx.params.get('right_label', 'FABRICA')} - "
+            f"{_LABEL.get(ctx.upstream_evidence, 'SIMULADO')}",
         )
         return {"video": out}

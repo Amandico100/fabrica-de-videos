@@ -26,7 +26,7 @@ def _client(space: str) -> Any:
         from gradio_client import Client
     except ImportError as exc:  # pragma: no cover - depende de instalação opcional
         raise ProviderError("gradio_client não instalado. Rode: uv sync --extra bancada") from exc
-    token = get_settings().hf_token
+    token = get_settings().secret("hf_token")
     try:
         return Client(space, token=token, verbose=False) if token else Client(space, verbose=False)
     except Exception as exc:  # noqa: BLE001
@@ -39,10 +39,20 @@ def _file(path: Path) -> Any:
     return handle_file(str(path))
 
 
+# Prazo de uma chamada: sem ele, um Space travado pararia a fila inteira para sempre.
+PRAZO_S = 1200
+
+
+def _predict(client: Any, **kwargs: Any) -> Any:
+    return client.submit(**kwargs).result(timeout=PRAZO_S)
+
+
 def _explain(space: str, exc: Exception) -> ProviderError:
-    text = str(exc)
+    text = get_settings().scrub(str(exc))
+    if isinstance(exc, TimeoutError):
+        return ProviderError(f"{space} não respondeu em {PRAZO_S // 60} minutos; tente de novo")
     if "ZeroGPU" in text or "GPU duration" in text or "quota" in text.lower():
-        logged = "com token" if get_settings().hf_token else "sem token (anônimo)"
+        logged = "com token" if get_settings().secret("hf_token") else "sem token (anônimo)"
         return ProviderError(
             f"cota gratuita de GPU do Hugging Face esgotada ou insuficiente ({logged}) em "
             f"{space}: {text[:200]}"
@@ -109,7 +119,8 @@ class HfFluxKleinKeyframe:
         started = time.monotonic()
         client = _client(self.space)
         try:
-            result = client.predict(
+            result = _predict(
+                client,
                 prompt=prompt,
                 input_images=[
                     {"image": _file(base), "caption": None},
@@ -126,7 +137,7 @@ class HfFluxKleinKeyframe:
                 api_name="/infer",
             )
         except Exception as exc:  # noqa: BLE001
-            raise _explain(self.space, exc) from exc
+            raise _explain(self.space, exc) from None
         raw = _path_of(result[0], "path")
         out = ctx.workdir / "quadro_chave.png"
         ffmpeg.to_png(raw, out)
@@ -171,13 +182,19 @@ class HfWan22Animate:
         video = ctx.one("video")
         keyframe = ctx.one("quadro")
         seconds = ffmpeg.probe(video).duration
+        if seconds > 20.5:
+            raise ProviderError(
+                f"{self.id} aceita tomadas de até 20 s; esta tem {seconds:.1f} s. "
+                "Reimporte o vídeo (as tomadas longas são divididas na importação)."
+            )
         duration = max(2, min(20, int(-(-seconds // 1))))
         resolution = "Medium Res" if ctx.params.get("resolucao") == "media" else "Low Res"
         mode = "Pose Retarget" if ctx.params.get("modo") == "recriar" else "Character Swap"
         started = time.monotonic()
         client = _client(self.space)
         try:
-            result = client.predict(
+            result = _predict(
+                client,
                 input_video=_file(video),
                 max_duration_s=duration,
                 edited_frame=_file(keyframe),
@@ -186,7 +203,7 @@ class HfWan22Animate:
                 api_name="/animate_scene",
             )
         except Exception as exc:  # noqa: BLE001
-            raise _explain(self.space, exc) from exc
+            raise _explain(self.space, exc) from None
         elapsed = time.monotonic() - started
         out = ctx.workdir / "transformado.mp4"
         shutil.copy(_path_of(result[0], "video"), out)
@@ -230,7 +247,8 @@ class HfZImage:
         seed = int(ctx.params.get("semente", 7)) + _note_offset(ctx.note)
         client = _client(self.space)
         try:
-            result = client.predict(
+            result = _predict(
+                client,
                 prompt=prompt,
                 resolution=ctx.params.get("resolucao", "720x1280 ( 9:16 )"),
                 seed=seed,
@@ -241,7 +259,7 @@ class HfZImage:
                 api_name="/generate",
             )
         except Exception as exc:  # noqa: BLE001
-            raise _explain(self.space, exc) from exc
+            raise _explain(self.space, exc) from None
         raw = _path_of(result[0][0], "image")
         out = ctx.workdir / "personagem.png"
         ffmpeg.to_png(raw, out)

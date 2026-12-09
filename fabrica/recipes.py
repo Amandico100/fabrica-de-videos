@@ -79,8 +79,8 @@ def select_shots(shots: list[Shot], params: dict[str, Any]) -> list[Shot]:
 def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
     """Troca o personagem tomada a tomada e remonta o vídeo.
 
-    Sem personagem de referência:  recortar → transformar → montar → comparar
-    Com personagem de referência:  recortar → quadro0 → quadro-chave → transformar → ...
+    Sem personagem de referência:  recortar → transformar → ajustar → montar → comparar
+    Com personagem de referência:  recortar → quadro0 → quadro-chave → transformar → ajustar...
 
     O quadro-chave é o primeiro quadro da tomada já com o nosso personagem, roupa e cenário.
     Custa centavos e dá para aprovar ANTES de gastar GPU de vídeo. Cada tomada é
@@ -100,6 +100,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     for shot in selected:
         prefix = f"t{shot.index:03d}"
         cut_key, swap_key = f"{prefix}/recortar", f"{prefix}/transformar"
+        fit_key = f"{prefix}/ajustar"
         specs.append(
             TaskSpec(
                 key=cut_key,
@@ -134,10 +135,12 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                     params=keyframe_params,
                     depends_on=[frame_key],
                     shot_id=shot.id,
-                    gate=bool(params.get("aprovar_quadro")),
+                    # Portão ligado por padrão: ninguém gasta GPU de vídeo sem ver o quadro.
+                    gate=bool(params.get("aprovar_quadro", True)),
                 )
             )
             swap_inputs["quadro"] = ref(key_key, "imagem")
+            swap_inputs["personagem"] = {"artifact": character}
             swap_deps.append(key_key)
         specs.append(
             TaskSpec(
@@ -149,8 +152,18 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                 shot_id=shot.id,
             )
         )
+        # O clipe gerado volta a ter a duração, a taxa de quadros e o som do original.
+        specs.append(
+            TaskSpec(
+                key=fit_key,
+                capability=Cap.CONFORM,
+                inputs={"video": ref(swap_key), "original": ref(cut_key)},
+                depends_on=[swap_key, cut_key],
+                shot_id=shot.id,
+            )
+        )
         originals.append(ref(cut_key))
-        parts.append(ref(swap_key))
+        parts.append(ref(fit_key))
 
     frame = {
         "width": source.probe["width"],
@@ -203,8 +216,8 @@ register(
             "roupa": "roupa do personagem no quadro-chave (em inglês rende melhor)",
             "cenario": "cenário novo; vazio = mantém o cenário original",
             "modo": "substituir (mantém o cenário) ou recriar (cenário novo)",
-            "resolucao": "baixa ou media",
-            "aprovar_quadro": "se verdadeiro, para em cada quadro-chave até alguém aprovar",
+            "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
+            "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
         },
     )
 )

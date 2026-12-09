@@ -53,6 +53,10 @@ def put_file(
     sha = sha256_file(path)
     existing = session.scalar(select(Artifact).where(Artifact.sha256 == sha))
     if existing is not None:
+        target = local_path(existing)
+        if not target.is_file():  # o registro existe mas o arquivo sumiu: recoloca
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
         if move:
             path.unlink(missing_ok=True)
         return existing

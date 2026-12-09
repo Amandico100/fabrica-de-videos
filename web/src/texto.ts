@@ -1,0 +1,190 @@
+// Rótulos em português simples e formatação de números. Nada de regra de negócio aqui:
+// só tradução do que a API devolve para palavras que o fundador entende.
+
+export const ROTULO_ESTADO: Record<string, string> = {
+  pendente: "Na fila",
+  rodando: "Fazendo agora",
+  concluido: "Pronto",
+  falhou: "Deu erro",
+  desatualizado: "Vai refazer",
+  aguardando: "Esperando sua aprovação",
+};
+
+export function rotuloEstado(estado: string): string {
+  return ROTULO_ESTADO[estado] ?? estado;
+}
+
+export const ROTULO_EVIDENCIA: Record<string, string> = {
+  montagem: "Montagem",
+  simulado: "Simulado",
+  externo: "Externo",
+  generativo: "Gerado por IA",
+  nenhuma: "Sem resultado",
+};
+
+export const EXPLICA_EVIDENCIA: Record<string, string> = {
+  montagem: "Só cortes e colagens, sem IA.",
+  simulado: "Resultado de teste, sem IA. Não é um vídeo de verdade.",
+  externo: "Contém arquivo feito fora da fábrica e enviado pronto.",
+  generativo: "Um modelo de IA de verdade transformou o vídeo.",
+  nenhuma: "Esta tentativa não produziu resultado.",
+};
+
+export const ROTULO_CAPACIDADE: Record<string, string> = {
+  "media.cut": "Recorte de tomada",
+  "media.frame": "Captura de quadro",
+  "image.keyframe": "Quadro-chave",
+  "image.generate": "Gerar imagem",
+  "video.replace_character": "Troca do personagem no vídeo",
+  "compose.concat": "Montagem",
+  "compose.compare": "Comparação lado a lado",
+  "media.conform": "Ajuste de som e duração",
+};
+
+export function rotuloCapacidade(cap: string): string {
+  return ROTULO_CAPACIDADE[cap] ?? cap;
+}
+
+export const ROTULO_ESTADO_CATALOGO: Record<string, string> = {
+  campeao: "Campeão",
+  candidato: "Candidato",
+  bancada: "Bancada",
+  aposentado: "Aposentado",
+};
+
+export const EXPLICA_ESTADO_CATALOGO: Record<string, string> = {
+  campeao: "usado por padrão",
+  candidato: "em teste, só roda quando escolhido",
+  bancada: "ferramenta de teste, nunca vai para produção",
+  aposentado: "mantido só para refazer trabalhos antigos",
+};
+
+export const DIREITOS: { valor: string; rotulo: string; explica: string }[] = [
+  { valor: "proprio", rotulo: "Próprio", explica: "Gravado ou criado por mim." },
+  {
+    valor: "licenciado",
+    rotulo: "Licenciado",
+    explica: "De banco de imagens ou com autorização por escrito.",
+  },
+  { valor: "sintetico", rotulo: "Sintético", explica: "Gerado por IA aqui na fábrica." },
+  {
+    valor: "referencia",
+    rotulo: "Referência",
+    explica: "Vídeo de outra pessoa, só para estudo. Não publicar o resultado direto.",
+  },
+];
+
+export function rotuloDireitos(valor: string): string {
+  return DIREITOS.find((d) => d.valor === valor)?.rotulo ?? valor;
+}
+
+/** Nome amigável da etapa a partir da chave da tarefa (ex.: "t003/quadro-chave"). */
+export function rotuloEtapa(chave: string): string {
+  const nome = chave.split("/")[1] ?? chave;
+  if (chave.startsWith("final/")) {
+    return (
+      {
+        original: "Original montado",
+        montar: "Vídeo novo montado",
+        comparar: "Comparação lado a lado",
+      }[nome] ?? nome
+    );
+  }
+  return (
+    {
+      recortar: "Recorte",
+      quadro0: "Quadro original",
+      "quadro-chave": "Quadro-chave",
+      transformar: "Vídeo novo",
+      ajustar: "Som e duração do original",
+    }[nome] ?? nome
+  );
+}
+
+export function nomeEtapa(chave: string): string {
+  return chave.split("/")[1] ?? chave;
+}
+
+export const EXPLICA_QUADRO_CHAVE =
+  "Quadro-chave é a primeira imagem da tomada já com o nosso personagem. É barato de fazer e serve para conferir antes de gastar com o vídeo.";
+
+// ------------------------------------------------------------------ números
+
+const fmtBrl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const fmtUsd = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "USD",
+  currencyDisplay: "code",
+});
+
+export function brl(valor: number | null | undefined): string {
+  if (valor == null) return "—";
+  // Centavos de fração aparecem quando o custo é bem pequeno.
+  if (valor > 0 && valor < 0.01) return "menos de R$ 0,01";
+  return fmtBrl.format(valor);
+}
+
+export function usd(valor: number | null | undefined): string {
+  if (valor == null) return "—";
+  return fmtUsd.format(valor).replace("USD", "US$");
+}
+
+export function duracao(segundos: number | null | undefined): string {
+  if (segundos == null) return "—";
+  if (segundos < 1) return segundos === 0 ? "0 s" : "menos de 1 s";
+  if (segundos < 60) return `${Math.round(segundos)} s`;
+  const min = Math.floor(segundos / 60);
+  const s = Math.round(segundos % 60);
+  if (min < 60) return s ? `${min} min ${s} s` : `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h ${min % 60} min`;
+}
+
+/** Tempo no formato de relógio de vídeo: 0:07.5 */
+export function relogio(segundos: number): string {
+  const min = Math.floor(segundos / 60);
+  const s = segundos - min * 60;
+  const sTxt = s.toFixed(1).replace(".", ",");
+  return `${min}:${s < 10 ? "0" : ""}${sTxt}`;
+}
+
+const fmtData = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+export function data(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : fmtData.format(d);
+}
+
+export function descreverCusto(custo: Record<string, unknown> | undefined): string {
+  if (!custo) return "—";
+  const tipo = String(custo.tipo ?? "");
+  const tipos: Record<string, string> = {
+    "cpu-local": "Grátis (nesta máquina)",
+    ficticio: "Fictício (teste)",
+    "cota-gratuita": "Cota gratuita",
+    externo: "Fora da fábrica",
+    pago: "Pago por uso",
+  };
+  const partes = [tipos[tipo] ?? tipo];
+  const porSeg = custo.usd_por_segundo;
+  const porImg = custo.usd_por_imagem;
+  if (typeof porSeg === "number" && porSeg > 0) partes.push(`${usd(porSeg)} por segundo`);
+  if (typeof porImg === "number" && porImg > 0) partes.push(`${usd(porImg)} por imagem`);
+  // Tabelas de preço mais detalhadas (provedores pagos): mostra o que houver de "usd_por_...".
+  for (const [chave, valor] of Object.entries(custo)) {
+    if (chave === "usd_por_segundo" || chave === "usd_por_imagem") continue;
+    if (chave.startsWith("usd_por_") && typeof valor === "number" && valor > 0) {
+      partes.push(`${usd(valor)} ${chave.slice(4).replace(/_/g, " ")}`);
+    }
+  }
+  return partes.filter(Boolean).join(", ");
+}
+
+export function ehSimulado(id: string, provedor?: string): boolean {
+  return id.startsWith("simulado") || provedor === "simulado";
+}

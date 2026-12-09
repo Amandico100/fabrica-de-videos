@@ -182,8 +182,16 @@ def concat(parts: list[Path], dst: Path, *, width: int, height: int, fps: float)
     return dst
 
 
+_UNSAFE_TEXT = re.compile(r"[^\w \-.,!?()+/:·]")
+
+
 def _escape_text(text: str) -> str:
-    return text.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'").replace("%", "\\%")
+    """Texto queimado na imagem: só letras, números e pontuação simples passam.
+
+    Aspas, barras, % e colchetes mudam o sentido do filtro do ffmpeg; em vez de tentar
+    escapar cada um, eles saem. O único que fica (escapado) é o dois-pontos.
+    """
+    return _UNSAFE_TEXT.sub("", text).replace(":", "\\:")
 
 
 _FONT_CANDIDATES = (
@@ -253,6 +261,40 @@ def side_by_side(
         args += ["-map", f"{audio_from}:a?", *_AUDIO_ARGS]
     _ffmpeg(*args, *_VIDEO_ARGS, "-movflags", "+faststart", str(dst))
     return dst
+
+
+def conform(video: Path, reference: Path, dst: Path) -> tuple[Path, dict[str, object]]:
+    """Deixa o clipe gerado com a duração, a taxa de quadros e o SOM do recorte original.
+
+    Modelo de vídeo devolve clipe mudo, em outra taxa de quadros e com alguns quadros a mais
+    ou a menos. Sem este ajuste a voz some e a montagem perde o sincronismo.
+    Devolve o arquivo e as medidas (para ficar registrado quanto foi ajustado).
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    ref, gen = probe(reference), probe(video)
+    rate = ref.fps or gen.fps or 30
+    pad = max(0.0, ref.duration - gen.duration)
+    chain = f"fps={rate:g}"
+    if pad > 0.001:
+        chain += f",tpad=stop_mode=clone:stop_duration={pad:.3f}"
+    args = ["-i", str(video), "-i", str(reference),
+            "-filter_complex", f"[0:v]{chain}[v]", "-map", "[v]"]  # fmt: skip
+    if ref.has_audio:
+        args += ["-map", "1:a:0", *_AUDIO_ARGS]
+        audio = "original"
+    elif gen.has_audio:
+        args += ["-map", "0:a:0", *_AUDIO_ARGS]
+        audio = "do clipe gerado"
+    else:
+        audio = "nenhum"
+    _ffmpeg(*args, "-t", f"{ref.duration:.3f}", *_VIDEO_ARGS, "-movflags", "+faststart", str(dst))
+    return dst, {
+        "duracao_original_s": round(ref.duration, 3),
+        "duracao_gerada_s": round(gen.duration, 3),
+        "quadros_por_segundo": round(rate, 3),
+        "fps_gerado": round(gen.fps, 3),
+        "som": audio,
+    }
 
 
 def contact_sheet(src: Path, dst: Path, *, columns: int = 6, rows: int = 2) -> Path:

@@ -19,9 +19,7 @@ dependencies = [
 fabrica = "fabrica.cli:app"
 
 [project.optional-dependencies]
-bancada = [
-    "gradio-client>=2.7.2",
-]
+bancada = ["gradio-client>=2.7.2", "fal-client>=0.5"]
 
 [dependency-groups]
 dev = [
@@ -46,3 +44,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# File()/Form() em valor padrão é o jeito normal de declarar envio de arquivo no FastAPI.
+extend-immutable-calls = ["fastapi.File", "fastapi.Form"]

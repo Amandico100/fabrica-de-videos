@@ -63,3 +63,28 @@ def test_comparacao_lado_a_lado_dobra_a_largura(clipe_sintetico: Path, tmp_path:
     out = ffmpeg.side_by_side(clipe_sintetico, clipe_sintetico, tmp_path / "lado.mp4", height=640)
     info = ffmpeg.probe(out)
     assert (info.width, info.height) == (720, 640)
+
+
+def test_conformar_devolve_som_e_duracao_do_original(clipe_sintetico: Path, tmp_path: Path):
+    # um "clipe gerado" típico: mudo, 16 quadros/s e mais curto que o recorte original
+    original = ffmpeg.cut(clipe_sintetico, tmp_path / "original.mp4", start=0.0, end=2.0)
+    gerado = tmp_path / "gerado.mp4"
+    ffmpeg._ffmpeg(
+        "-i", str(original), "-an", "-vf", "fps=16", "-t", "1.5",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(gerado),
+    )  # fmt: skip
+    assert not ffmpeg.probe(gerado).has_audio
+    saida, medidas = ffmpeg.conform(gerado, original, tmp_path / "ajustado.mp4")
+    info = ffmpeg.probe(saida)
+    assert info.has_audio
+    assert info.duration == pytest.approx(2.0, abs=0.1)
+    assert info.fps == pytest.approx(30, abs=0.5)
+    assert medidas["som"] == "original" and medidas["duracao_gerada_s"] == pytest.approx(
+        1.5, abs=0.1
+    )
+
+
+def test_texto_queimado_nao_carrega_caracteres_perigosos():
+    assert ffmpeg._escape_text("SIMULADO - sem IA") == "SIMULADO - sem IA"
+    assert ffmpeg._escape_text("a'b;c[d]e%f\\g") == "abcdefg"
+    assert ffmpeg._escape_text("Tomada 3: ação") == "Tomada 3\\: ação"

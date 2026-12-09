@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from fabrica import artifacts
+from fabrica.config import get_settings
 from fabrica.db import Character, CharacterAsset, Project, Rights, Shot, Source
 from fabrica.media import ffmpeg
 
@@ -65,14 +66,26 @@ def import_source(
     title: str | None = None,
     origin: str | None = None,
     cut_threshold: float = 0.30,
+    max_shot_seconds: float | None = None,
 ) -> Source:
-    """Importa um vídeo: mede, guarda no depósito e divide em tomadas pelos cortes."""
+    """Importa um vídeo: mede, guarda no depósito e divide em tomadas pelos cortes.
+
+    Tomada mais longa que `max_shot_seconds` é dividida em partes iguais: os modelos de
+    vídeo têm limite de duração por chamada, e pedaço menor também custa menos para refazer.
+    """
     if rights not in Rights.ALL:
         raise ServiceError(f"direitos inválidos '{rights}' (use: {', '.join(Rights.ALL)})")
     path = Path(path)
     info = ffmpeg.probe(path)
     if info.duration <= 0:
         raise ServiceError(f"{path.name}: duração zero")
+    # Tudo que é pesado (ler o vídeo inteiro atrás dos cortes) acontece ANTES da primeira
+    # escrita no banco: assim a importação não trava um trabalho que esteja rodando.
+    cuts = ffmpeg.detect_cuts(path, threshold=cut_threshold)
+    shots = ffmpeg.split_long(
+        ffmpeg.shots_from_cuts(cuts, info.duration),
+        max_len=max_shot_seconds or get_settings().max_shot_seconds,
+    )
     artifact = artifacts.put_file(
         session,
         path,
@@ -89,8 +102,7 @@ def import_source(
     )
     session.add(source)
     session.flush()
-    cuts = ffmpeg.detect_cuts(artifacts.local_path(artifact), threshold=cut_threshold)
-    for index, (start, end) in enumerate(ffmpeg.shots_from_cuts(cuts, info.duration)):
+    for index, (start, end) in enumerate(shots):
         session.add(Shot(source_id=source.id, index=index, start=start, end=end))
     session.flush()
     session.refresh(source)

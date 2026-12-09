@@ -23,6 +23,7 @@ class Cap:
     REPLACE_CHARACTER = "video.replace_character"
     CONCAT = "compose.concat"
     COMPARE = "compose.compare"
+    CONFORM = "media.conform"
 
 
 @dataclass
@@ -33,6 +34,8 @@ class RunContext:
     workdir: Path
     note: str = ""  # pedido de correção humano ("corrija a mão"), quando é refação
     entry: dict[str, Any] = field(default_factory=dict)  # linha do catálogo escolhida
+    # Pior classe de evidência entre as etapas que alimentam esta ("montagem" se nenhuma).
+    upstream_evidence: str = "montagem"
 
     def one(self, name: str) -> Path:
         value = self.inputs[name]
@@ -56,6 +59,12 @@ class RunResult:
 
 
 class Provider(Protocol):
+    """Provedor pago declara `metered = True` e `estimate_cost(ctx) -> (usd, base)`.
+
+    O motor usa a estimativa para aplicar o teto de gasto ANTES da chamada e deixa o valor
+    reservado na tentativa; o provedor não precisa (nem deve) cuidar do teto sozinho.
+    """
+
     id: str
 
     def run(self, ctx: RunContext) -> RunResult: ...
@@ -63,3 +72,7 @@ class Provider(Protocol):
 
 class ProviderError(RuntimeError):
     """Falha esperada de um provedor (fila cheia, entrada recusada, saldo, tempo esgotado)."""
+
+
+class NotCharged(ProviderError):
+    """Falha de provedor pago ANTES de qualquer cobrança (chave ausente, entrada recusada)."""

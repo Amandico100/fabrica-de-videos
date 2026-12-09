@@ -1,0 +1,47 @@
+# Fábrica de vídeos — instruções para o Claude
+
+Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo comando.
+
+## Quem manda e como falar
+
+- O dono é o Amandus (fundador, não é desenvolvedor). Responda em português do Brasil simples, sem jargão.
+- Você é o líder técnico e dono do código. Decida o que é técnico; pergunte só o que depende dele, sempre com recomendação, nota de 0 a 100 e o efeito de cada opção.
+- Ele pode estar ausente. **Nunca pare o projeto esperando resposta**: registre a tarefa em [TAREFAS-DO-AMANDUS.md](TAREFAS-DO-AMANDUS.md) (aparece no painel em "Preciso de você") e siga no que não depende dele.
+- Dê notícias curtas no chat enquanto trabalha.
+
+## Limites que não se negociam
+
+- **Dinheiro:** avisar antes de qualquer cobrança (GPU, API paga, assinatura, novo projeto Supabase). Menor teste útil, com teto. Sem reserva permanente de GPU. Sem cobrança extra do Claude.
+- **AutoBrokers é só leitura:** repositório, Supabase, VPS e serviços — nunca editar nem apagar nada.
+- **Segredos:** só no `.env` local (fora do git). Em arquivo versionado entra apenas o nome da variável. A API informa presença, nunca valor.
+- **Testes nunca publicam** em conta real de rede social.
+- **Evidência honesta:** montagem, simulação, arquivo externo e geração por IA são coisas diferentes e aparecem com rótulos diferentes. Um resultado simulado nunca pode parecer real.
+- Vídeos de terceiros (`VIDEOS EXEMPLOS/`) são régua visual local; não entram no git nem em serviço externo.
+
+## Como o projeto funciona
+
+- `fabrica/` — motor em Python 3.12: `engine.py` (trabalhos, etapas, tentativas, portões de aprovação), `recipes.py` (receitas), `catalog.py` + `catalogo/modelos.yaml` (capacidade → modelo, um campeão por capacidade, sem queda silenciosa para simulado), `providers/` (um arquivo por provedor), `api.py` (FastAPI, contrato único do painel e do futuro MCP), `cli.py` (linha de comando `fabrica`).
+- `web/` — painel (Vite + React + TS + Tailwind), compilado em `web/dist` e servido pela API.
+- `dados/` — banco SQLite, artefatos e saídas. Uma instalação = uma pasta. Fora do git.
+- `docs/specs/` — SPECs (a 000 é a carta do projeto). `docs/pesquisa/` — relatórios R1–R5. `docs/PROTOCOLO.md` — como trabalhamos.
+
+## Comandos
+
+```bash
+cd "/c/Users/amand/Projetos/VÍDEOS EM MASSA"
+export PATH="/c/Users/amand/tools/ffmpeg/bin:$PATH"
+python -m uv run --extra bancada pytest          # testes (lentos nesta máquina: ~10 min)
+python -m uv run --extra bancada ruff check fabrica tests
+python -m uv run --extra bancada fabrica --help  # linha de comando
+python -m uv run --extra bancada fabrica servir  # painel + API em http://127.0.0.1:8600
+cd web && npm run build                          # recompila o painel
+```
+
+A máquina local é fraca e o antivírus deixa cada processo lento: rode testes em segundo plano, um conjunto por vez, e não faça laços de espera.
+
+## Regras de código
+
+- Toda capacidade nova entra pelo catálogo; nada de modelo escolhido direto no código da receita.
+- Toda tentativa registra provedor, modelo, tempo, custo, base do custo e classe de evidência.
+- Mudança de comportamento nasce com teste. `ruff check` e `pytest` verdes antes de commit.
+- Mensagens de erro que chegam ao fundador são em português e dizem o que fazer.

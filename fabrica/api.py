@@ -1,0 +1,711 @@
+"""API HTTP da fábrica. O painel web e o conector MCP falam só com ela.
+
+Rodar: `fabrica servir` → http://127.0.0.1:8600  (documentação automática em /docs)
+"""
+
+from __future__ import annotations
+
+import logging
+import queue
+import tempfile
+import threading
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from fabrica import __version__, artifacts, catalog, engine, locks, pendencias, services
+from fabrica.config import REPO_ROOT, get_settings
+from fabrica.db import (
+    Artifact,
+    Attempt,
+    Character,
+    Evidence,
+    Job,
+    Project,
+    Rights,
+    Source,
+    Status,
+    Task,
+    session_scope,
+)
+from fabrica.media import ffmpeg
+from fabrica.providers import metered_ids, registered
+from fabrica.providers.base import Cap, ProviderError
+from fabrica.recipes import all_recipes
+
+log = logging.getLogger("fabrica.api")
+
+
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # Se o programa foi fechado no meio de um trabalho, ele não fica "rodando" para sempre.
+    recovered = engine.recover_stuck_jobs()
+    if recovered:
+        log.warning("trabalhos interrompidos recuperados: %s", ", ".join(recovered))
+    yield
+
+
+app = FastAPI(title="Fábrica de vídeos", version=__version__, lifespan=_lifespan)
+
+# Ainda não existe login: a API só responde quando chamada como máquina local. Isso também
+# fecha a porta para páginas de terceiros que tentem alcançá-la pelo navegador.
+app.add_middleware(
+    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", "testserver"]
+)
+
+WEB_DIST = REPO_ROOT / "web" / "dist"
+
+VIDEO_SUFFIXES = {".mp4", ".mov", ".webm", ".mkv", ".m4v"}
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+# ---------------------------------------------------------------- execução em segundo plano
+
+
+class Runner:
+    """Fila única de execução: um trabalho por vez nesta máquina (a GPU fica fora dela)."""
+
+    def __init__(self) -> None:
+        self._queue: queue.Queue[str] = queue.Queue()
+        self._active: set[str] = set()
+        self._again: set[str] = set()
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+
+    def submit(self, job_id: str) -> bool:
+        """Enfileira o trabalho. Se ele já está na fila ou rodando, fica anotado para rodar
+        mais uma vez ao terminar (assim uma aprovação feita no último instante não se perde).
+        Devolve False nesse caso."""
+        with self._lock:
+            if job_id in self._active:
+                self._again.add(job_id)
+                return False
+            self._active.add(job_id)
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._loop, daemon=True, name="fabrica")
+                self._thread.start()
+        self._queue.put(job_id)
+        return True
+
+    def is_active(self, job_id: str) -> bool:
+        with self._lock:
+            return job_id in self._active
+
+    def _loop(self) -> None:
+        while True:
+            job_id = self._queue.get()
+            try:
+                engine.run_job(job_id)
+            except locks.Busy as exc:
+                self._note(job_id, str(exc), failed=False)
+            except Exception as exc:  # noqa: BLE001 - a fila não pode morrer por causa de um trabalho
+                log.exception("trabalho %s caiu", job_id)
+                self._note(job_id, f"o trabalho caiu por um erro interno: {exc!r}", failed=True)
+            finally:
+                with self._lock:
+                    again = job_id in self._again
+                    self._again.discard(job_id)
+                    if not again:
+                        self._active.discard(job_id)
+                if again:
+                    self._queue.put(job_id)
+
+    @staticmethod
+    def _note(job_id: str, reason: str, *, failed: bool) -> None:
+        """Deixa o motivo escrito no trabalho, para o painel mostrar."""
+        try:
+            with session_scope() as session:
+                job = session.get(Job, job_id)
+                if job is not None:
+                    job.error = get_settings().scrub(reason)
+                    if failed:
+                        job.status = Status.FAILED
+        except Exception:  # noqa: BLE001
+            log.exception("não consegui anotar o erro do trabalho %s", job_id)
+
+
+runner = Runner()
+
+
+# ---------------------------------------------------------------- serialização
+
+
+def _brl(usd: float) -> float:
+    return round(usd * get_settings().usd_brl, 4)
+
+
+def _artifact_url(artifact_id: str | None) -> str | None:
+    return f"/api/artefatos/{artifact_id}" if artifact_id else None
+
+
+def _attempt(attempt: Attempt) -> dict[str, Any]:
+    return {
+        "numero": attempt.number,
+        "versao_trabalho": attempt.job_version,
+        "provedor": attempt.provider,
+        "modelo": attempt.model,
+        "modelo_versao": attempt.model_version,
+        "evidencia": attempt.evidence,
+        "estado": attempt.status,
+        "segundos": attempt.duration_s,
+        "custo_usd": attempt.cost_usd,
+        "custo_brl": _brl(attempt.cost_usd),
+        "base_custo": attempt.cost_basis,
+        "erro": attempt.error.splitlines()[0] if attempt.error else "",
+        "pago": attempt.provider in metered_ids(),
+        # Custo de mentira de uma etapa simulada: serve para testar a conta, não é gasto.
+        "ficticio": attempt.evidence == Evidence.SIMULATED and attempt.cost_usd > 0,
+        "saidas": {name: _artifact_url(aid) for name, aid in attempt.outputs.items()},
+        "iniciou_em": attempt.started_at.isoformat(),
+    }
+
+
+def _task(task: Task) -> dict[str, Any]:
+    good = task.last_good_attempt
+    return {
+        "chave": task.key,
+        "tomada": task.shot.index if task.shot else None,
+        "capacidade": task.capability,
+        "estado": task.status,
+        "portao": task.gate,
+        "aprovada": task.approved,
+        "aguardando_aprovacao": task.gate and task.status == Status.DONE and not task.approved,
+        "nota": task.note,
+        "provedor_escolhido": task.provider_override,
+        "depende_de": task.depends_on,
+        "resultado": {
+            name: _artifact_url(aid) for name, aid in (good.outputs if good else {}).items()
+        },
+        "tentativas": [_attempt(a) for a in task.attempts],
+    }
+
+
+def _job_brief(session: Session, job: Job) -> dict[str, Any]:
+    summary = engine.summarize(session, job.id)
+    return {
+        "id": job.id,
+        "projeto_id": job.project_id,
+        "fonte_id": job.source_id,
+        "projeto_slug": job.project.slug,
+        "fonte_titulo": job.source.title if job.source else "",
+        # "referencia" = vídeo de terceiros, só para estudo: o painel avisa para não publicar.
+        "fonte_direitos": job.source.rights if job.source else "",
+        "erro": job.error,
+        "receita": job.recipe,
+        "modo": job.mode,
+        "estado": job.status,
+        "na_fila": runner.is_active(job.id),
+        "versao": job.version,
+        "criado_em": job.created_at.isoformat(),
+        "resumo": summary.as_dict() | {"evidencia": engine.worst_evidence(summary)},
+        "videos": {name.split("/")[1]: _artifact_url(aid) for name, aid in summary.outputs.items()},
+    }
+
+
+def _job_detail(session: Session, job: Job) -> dict[str, Any]:
+    return _job_brief(session, job) | {
+        "params": job.params,
+        "tarefas": [_task(t) for t in job.tasks],
+        "aguardando": [t.key for t in engine.waiting_approval(job)],
+    }
+
+
+def _source(source: Source, *, shots: bool = False) -> dict[str, Any]:
+    data: dict[str, Any] = {
+        "id": source.id,
+        "projeto_id": source.project_id,
+        "titulo": source.title,
+        "origem": source.origin,
+        "direitos": source.rights,
+        "video": _artifact_url(source.artifact_id),
+        "medidas": source.probe,
+        "tomadas_total": len(source.shots),
+        "criado_em": source.created_at.isoformat(),
+    }
+    if shots:
+        data["tomadas"] = [
+            {"indice": s.index, "inicio": s.start, "fim": s.end, "duracao": round(s.duration, 3),
+             "tipo": s.kind}
+            for s in source.shots
+        ]  # fmt: skip
+    return data
+
+
+def _character(character: Character) -> dict[str, Any]:
+    return {
+        "id": character.id,
+        "projeto_id": character.project_id,
+        "nome": character.name,
+        "ficha": character.bible,
+        "imagens": [
+            {
+                "id": a.id,
+                "papel": a.role,
+                "artefato_id": a.artifact_id,
+                "url": _artifact_url(a.artifact_id),
+            }
+            for a in character.assets
+        ],  # fmt: skip
+    }
+
+
+def _project(session: Session, project: Project, *, full: bool = False) -> dict[str, Any]:
+    jobs = session.scalars(
+        select(Job).where(Job.project_id == project.id).order_by(Job.created_at.desc())
+    ).all()
+    data: dict[str, Any] = {
+        "id": project.id,
+        "slug": project.slug,
+        "nome": project.name,
+        "nicho": project.niche,
+        "idioma": project.language,
+        "config": project.settings,
+        "fontes_total": len(project.sources),
+        "personagens_total": len(project.characters),
+        "trabalhos_total": len(jobs),
+        "criado_em": project.created_at.isoformat(),
+    }
+    if full:
+        data["fontes"] = [_source(s) for s in project.sources]
+        data["personagens"] = [_character(c) for c in project.characters]
+        data["trabalhos"] = [_job_brief(session, j) for j in jobs]
+    return data
+
+
+def _or_404(value: Any, what: str) -> Any:
+    if value is None:
+        raise HTTPException(404, f"{what} não encontrado")
+    return value
+
+
+def _save_upload(upload: UploadFile, allowed: set[str]) -> Path:
+    """Guarda o envio numa pasta temporária, recusando tipo ou tamanho fora do combinado.
+
+    A extensão vem do nome que o navegador mandou, então só entra o que está na lista:
+    um ".html" ou ".svg" guardado aqui seria servido de volta como página.
+    """
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in allowed:
+        raise HTTPException(
+            400, f"tipo de arquivo não aceito ({suffix or 'sem extensão'}); use: "
+            + ", ".join(sorted(allowed))
+        )  # fmt: skip
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    written = 0
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as handle:
+        path = Path(handle.name)
+        try:
+            while chunk := upload.file.read(1024 * 1024):
+                written += len(chunk)
+                if written > limit:
+                    raise HTTPException(413, f"arquivo maior que {get_settings().max_upload_mb} MB")
+                handle.write(chunk)
+        except BaseException:
+            handle.close()
+            path.unlink(missing_ok=True)
+            raise
+    return path
+
+
+def _save_image(upload: UploadFile) -> Path:
+    """Aceita só imagem de verdade: o arquivo é lido e regravado como PNG."""
+    raw = _save_upload(upload, IMAGE_SUFFIXES)
+    clean = raw.with_name(raw.stem + "_limpa.png")
+    try:
+        ffmpeg.to_png(raw, clean)
+    except Exception as exc:  # noqa: BLE001
+        clean.unlink(missing_ok=True)
+        raise HTTPException(400, "o arquivo enviado não é uma imagem válida") from exc
+    finally:
+        raw.unlink(missing_ok=True)
+    return clean
+
+
+# ---------------------------------------------------------------- corpo dos pedidos
+
+
+class NovoProjeto(BaseModel):
+    nome: str = Field(min_length=2)
+    nicho: str = ""
+    idioma: str = "pt-BR"
+
+
+class NovoTrabalho(BaseModel):
+    fonte_id: str
+    receita: str = "modelar"
+    modo: str = "normal"
+    personagem_id: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+    provedores: dict[str, str] = Field(default_factory=dict)  # capacidade -> id do catálogo
+    iniciar: bool = True
+
+
+class Refazer(BaseModel):
+    tarefa: str
+    nota: str = ""
+    provedor: str | None = None
+
+
+class Aprovar(BaseModel):
+    tarefa: str | None = None
+    todas: bool = False  # aprovar tudo de uma vez só com pedido explícito
+
+
+class MarcarPendencia(BaseModel):
+    feito: bool = True
+
+
+# ---------------------------------------------------------------- rotas
+
+
+@app.get("/api/saude")
+def saude() -> dict[str, Any]:
+    settings = get_settings()
+    return {
+        "versao": __version__,
+        "dados": str(settings.data_dir),
+        "cambio_usd_brl": settings.usd_brl,
+        # Só presença, nunca o valor.
+        "hf_token": bool(settings.secret("hf_token")),
+        "fal_key": bool(settings.secret("fal_key")),
+        "teto_gasto_usd": settings.spend_cap_usd,
+        "provedores": registered(),
+    }
+
+
+@app.get("/api/receitas")
+def receitas() -> list[dict[str, Any]]:
+    return [
+        {"id": r.id, "titulo": r.title, "descricao": r.description, "params": r.params_help}
+        for r in all_recipes()
+    ]
+
+
+@app.get("/api/catalogo")
+def catalogo() -> list[dict[str, Any]]:
+    extras = ("modelo", "licenca", "fonte", "observacao", "custo", "limites", "manual")
+    paid = metered_ids()
+    return [
+        {"id": e.id, "capacidade": e.capability, "provedor": e.provider, "estado": e.state}
+        | {k: v for k, v in e.raw.items() if k in extras}
+        | {"pago": e.provider in paid}
+        for e in catalog.load()
+    ]
+
+
+@app.get("/api/projetos")
+def listar_projetos() -> list[dict[str, Any]]:
+    with session_scope() as session:
+        projects = session.scalars(select(Project).order_by(Project.created_at)).all()
+        return [_project(session, p) for p in projects]
+
+
+@app.post("/api/projetos", status_code=201)
+def criar_projeto(body: NovoProjeto) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            project = services.create_project(
+                session, body.nome, niche=body.nicho, language=body.idioma
+            )
+        except services.ServiceError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        return _project(session, project)
+
+
+@app.get("/api/projetos/{slug}")
+def ver_projeto(slug: str) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return _project(session, project, full=True)
+
+
+@app.post("/api/projetos/{slug}/fontes", status_code=201)
+def importar_fonte(
+    slug: str,
+    arquivo: UploadFile = File(...),
+    direitos: str = Form(...),  # obrigatório: ninguém importa vídeo sem dizer de quem é
+    titulo: str | None = Form(None),
+) -> dict[str, Any]:
+    if direitos not in Rights.ALL:
+        raise HTTPException(400, f"direitos inválidos '{direitos}' (use: {', '.join(Rights.ALL)})")
+    temp = _save_upload(arquivo, VIDEO_SUFFIXES)
+    try:
+        with session_scope() as session:
+            project = services.get_project(session, slug)
+            source = services.import_source(
+                session,
+                project,
+                temp,
+                rights=direitos,
+                title=titulo or Path(arquivo.filename or "video").stem,
+                origin=f"envio:{arquivo.filename}",
+            )
+            return _source(source, shots=True)
+    except services.ServiceError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - arquivo ilegível vira erro legível
+        raise HTTPException(400, f"não consegui ler o vídeo: {exc}") from exc
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+@app.get("/api/fontes/{source_id}")
+def ver_fonte(source_id: str) -> dict[str, Any]:
+    with session_scope() as session:
+        return _source(_or_404(session.get(Source, source_id), "fonte"), shots=True)
+
+
+@app.post("/api/projetos/{slug}/personagens", status_code=201)
+def criar_personagem(
+    slug: str,
+    nome: str = Form(...),
+    imagem: UploadFile = File(...),
+    papel: str = Form("frente"),
+) -> dict[str, Any]:
+    temp = _save_image(imagem)
+    try:
+        with session_scope() as session:
+            project = services.get_project(session, slug)
+            character = services.create_character(session, project, nome, images={papel: temp})
+            session.refresh(character)
+            return _character(character)
+    except services.ServiceError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+@app.post("/api/personagens/{character_id}/imagens", status_code=201)
+def adicionar_imagem(
+    character_id: str, imagem: UploadFile = File(...), papel: str = Form(...)
+) -> dict[str, Any]:
+    temp = _save_image(imagem)
+    try:
+        with session_scope() as session:
+            character = _or_404(session.get(Character, character_id), "personagem")
+            services.add_character_asset(session, character, papel, temp)
+            session.refresh(character)
+            return _character(character)
+    except services.ServiceError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+@app.get("/api/trabalhos")
+def listar_trabalhos(projeto: str | None = None, limite: int = 50) -> list[dict[str, Any]]:
+    with session_scope() as session:
+        query = select(Job).order_by(Job.created_at.desc()).limit(limite)
+        if projeto:
+            try:
+                query = query.where(Job.project_id == services.get_project(session, projeto).id)
+            except services.ServiceError as exc:
+                raise HTTPException(404, str(exc)) from exc
+        return [_job_brief(session, j) for j in session.scalars(query).all()]
+
+
+@app.post("/api/trabalhos", status_code=201)
+def criar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
+    with session_scope() as session:
+        source = _or_404(session.get(Source, body.fonte_id), "fonte")
+        params = dict(body.params)
+        if body.personagem_id:
+            character = _or_404(session.get(Character, body.personagem_id), "personagem")
+            if character.project_id != source.project_id:
+                raise HTTPException(400, "o personagem é de outro projeto")
+            if not character.assets:
+                raise HTTPException(400, "o personagem ainda não tem imagem de referência")
+            front = next((a for a in character.assets if a.role == "frente"), character.assets[0])
+            params["referencia_artifact"] = front.artifact_id
+            params["personagem_id"] = character.id
+        unknown = set(body.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
+        if unknown:
+            raise HTTPException(400, f"capacidades desconhecidas: {sorted(unknown)}")
+        try:
+            for capability, chosen in body.provedores.items():
+                catalog.choose(capability, chosen)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id=body.receita,
+                params=params,
+                mode=body.modo,
+                provider_overrides=body.provedores,
+            )
+        except (engine.EngineError, catalog.CatalogError, KeyError, ValueError) as exc:
+            raise HTTPException(400, str(exc).strip("'\"")) from exc
+        session.flush()
+        job_id = job.id
+    if body.iniciar:
+        runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.get("/api/trabalhos/{job_id}")
+def ver_trabalho(job_id: str) -> dict[str, Any]:
+    with session_scope() as session:
+        return _job_detail(session, _or_404(session.get(Job, job_id), "trabalho"))
+
+
+@app.post("/api/trabalhos/{job_id}/continuar")
+def continuar_trabalho(job_id: str) -> dict[str, Any]:
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        if not runner.is_active(job_id):
+            engine.retry_failed(session, job_id)
+    runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/aprovar")
+def aprovar(job_id: str, body: Aprovar) -> dict[str, Any]:
+    with session_scope() as session:
+        job = _or_404(session.get(Job, job_id), "trabalho")
+        if body.tarefa is None and not body.todas:
+            raise HTTPException(400, "diga qual quadro aprovar (tarefa) ou mande todas=true")
+        if not engine.waiting_approval(job):
+            raise HTTPException(409, "não há nada aguardando aprovação neste trabalho")
+        try:
+            engine.approve_task(session, job_id, body.tarefa)
+        except engine.EngineError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/refazer")
+def refazer(job_id: str, body: Refazer) -> dict[str, Any]:
+    if runner.is_active(job_id):
+        raise HTTPException(409, "o trabalho está rodando; espere terminar para pedir a correção")
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        try:
+            engine.redo_task(session, job_id, body.tarefa, note=body.nota, provider=body.provedor)
+        except (engine.EngineError, catalog.CatalogError, ProviderError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+    runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/entregar")
+def entregar_quadro(
+    job_id: str, tarefa: str = Form(...), imagem: UploadFile = File(...)
+) -> dict[str, Any]:
+    """Entrega um quadro-chave feito fora da fábrica. Fica marcado como EXTERNO para sempre."""
+    if runner.is_active(job_id):
+        raise HTTPException(409, "o trabalho está rodando; espere terminar para entregar o quadro")
+    clean = _save_image(imagem)
+    folder = get_settings().data_dir / "entregas" / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = folder / f"{tarefa.replace('/', '_')}_{clean.name}"
+    clean.replace(kept)
+    with session_scope() as session:
+        job = _or_404(session.get(Job, job_id), "trabalho")
+        target = next((t for t in job.tasks if t.key == tarefa), None)
+        if target is None or target.capability != Cap.KEYFRAME:
+            raise HTTPException(400, "só dá para entregar arquivo numa etapa de quadro-chave")
+        try:
+            engine.redo_task(
+                session,
+                job_id,
+                tarefa,
+                note="quadro entregue pelo painel",
+                provider="arquivo",
+                params={"arquivo": str(kept), "origem_declarada": "envio pelo painel"},
+            )
+        except (engine.EngineError, catalog.CatalogError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+    runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.get("/api/artefatos/{artifact_id}")
+def baixar_artefato(artifact_id: str) -> FileResponse:
+    with session_scope() as session:
+        artifact = _or_404(session.get(Artifact, artifact_id), "artefato")
+        path = artifacts.local_path(artifact)
+        kind = artifact.kind
+    if not path.is_file():
+        raise HTTPException(404, "arquivo do artefato sumiu do depósito")
+    # nosniff: o navegador não "adivinha" que um arquivo é página. O que não é mídia só baixa.
+    headers = {"X-Content-Type-Options": "nosniff"}
+    if kind not in ("video", "imagem", "audio"):
+        headers["Content-Disposition"] = f'attachment; filename="{path.name}"'
+    # FileResponse aceita pedidos parciais (Range), necessário para o player de vídeo.
+    return FileResponse(path, headers=headers)
+
+
+@app.get("/api/resumo")
+def resumo() -> dict[str, Any]:
+    with session_scope() as session:
+        attempts = session.scalars(select(Attempt)).all()
+        jobs = session.scalars(select(Job)).all()
+        cost = sum(a.cost_usd for a in attempts if a.evidence != Evidence.SIMULATED)
+        paid = sum(a.cost_usd for a in attempts if a.provider in metered_ids())
+        by_status: dict[str, int] = {}
+        for job in jobs:
+            by_status[job.status] = by_status.get(job.status, 0) + 1
+        return {
+            "projetos": len(session.scalars(select(Project)).all()),
+            "fontes": len(session.scalars(select(Source)).all()),
+            "trabalhos": len(jobs),
+            "trabalhos_por_estado": by_status,
+            "tentativas": len(attempts),
+            "custo_usd": round(cost, 4),
+            "custo_brl": _brl(cost),
+            # Dinheiro de verdade (provedores pagos) contra o teto definido no .env.
+            "gasto_pago_usd": round(paid, 4),
+            "teto_gasto_usd": get_settings().spend_cap_usd,
+            "segundos_de_maquina": round(sum(a.duration_s for a in attempts), 1),
+        }
+
+
+def _pendencia(item: pendencias.Pendencia) -> dict[str, Any]:
+    return {
+        "numero": item.numero,
+        "titulo": item.titulo,
+        "feito": item.feito,
+        "campos": item.campos,
+        "corpo": item.corpo,
+    }
+
+
+@app.get("/api/pendencias")
+def listar_pendencias() -> dict[str, Any]:
+    """Tarefas que dependem do fundador (arquivo TAREFAS-DO-AMANDUS.md)."""
+    intro, itens = pendencias.ler()
+    return {
+        "introducao": intro,
+        "abertas": sum(1 for i in itens if not i.feito),
+        "tarefas": [_pendencia(i) for i in itens],
+    }
+
+
+@app.post("/api/pendencias/{numero}")
+def marcar_pendencia(numero: int, body: MarcarPendencia) -> dict[str, Any]:
+    try:
+        return _pendencia(pendencias.marcar(numero, body.feito))
+    except pendencias.PendenciaError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+# O painel compilado (web/dist) é servido na raiz. Precisa vir depois das rotas /api.
+if WEB_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=WEB_DIST, html=True), name="painel")

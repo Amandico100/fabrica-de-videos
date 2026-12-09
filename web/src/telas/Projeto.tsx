@@ -1,0 +1,366 @@
+import { useState, type FormEvent } from "react";
+import { Link, NavLink, useParams } from "react-router-dom";
+import { api, type Personagem, type ProjetoCompleto } from "../api";
+import { brl, data, duracao, rotuloDireitos, usd } from "../texto";
+import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarregar } from "../ui";
+import NovoTrabalhoForm from "./NovoTrabalho";
+
+const ABAS = [
+  { id: "trabalhos", rotulo: "Trabalhos" },
+  { id: "fontes", rotulo: "Vídeos de origem" },
+  { id: "personagens", rotulo: "Personagens" },
+  { id: "novo", rotulo: "Novo trabalho" },
+] as const;
+
+export default function ProjetoTela() {
+  const { slug = "", aba = "trabalhos" } = useParams();
+  const projeto = useCarregar(() => api.projeto(slug), [slug]);
+
+  if (projeto.erro && !projeto.dados) {
+    return (
+      <div className="space-y-3">
+        <Erro>{projeto.erro}</Erro>
+        <Link to="/" className="text-accent underline">
+          Voltar aos projetos
+        </Link>
+      </div>
+    );
+  }
+  if (!projeto.dados) return <Carregando />;
+  const p = projeto.dados;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <Link to="/" className="text-sm text-muted hover:text-accent">
+          ‹ Projetos
+        </Link>
+        <h1 className="text-2xl font-semibold">{p.nome}</h1>
+        {p.nicho && <p className="text-sm text-muted">{p.nicho}</p>}
+      </div>
+
+      <nav aria-label="Seções do projeto" className="flex gap-1 border-b border-line">
+        {ABAS.map((a) => (
+          <NavLink
+            key={a.id}
+            to={`/projeto/${slug}/${a.id}`}
+            className={() =>
+              `-mb-px border-b-2 px-3 py-2 text-[0.95rem] font-semibold ${
+                aba === a.id
+                  ? "border-accent text-accent"
+                  : "border-transparent text-muted hover:text-ink"
+              }`
+            }
+            aria-current={aba === a.id ? "page" : undefined}
+          >
+            {a.rotulo}
+            {a.id === "fontes" && <Conta n={p.fontes_total} />}
+            {a.id === "personagens" && <Conta n={p.personagens_total} />}
+            {a.id === "trabalhos" && <Conta n={p.trabalhos_total} />}
+          </NavLink>
+        ))}
+      </nav>
+
+      {aba === "trabalhos" && <AbaTrabalhos p={p} />}
+      {aba === "fontes" && <AbaFontes p={p} />}
+      {aba === "personagens" && <AbaPersonagens p={p} onMudou={projeto.recarregar} />}
+      {aba === "novo" && <NovoTrabalhoForm projeto={p} />}
+    </div>
+  );
+}
+
+function Conta({ n }: { n: number }) {
+  return <span className="ml-1.5 font-normal text-muted tabular">{n}</span>;
+}
+
+// ------------------------------------------------------------------ trabalhos
+
+function AbaTrabalhos({ p }: { p: ProjetoCompleto }) {
+  if (p.trabalhos.length === 0) {
+    return (
+      <Vazio titulo="Nenhum trabalho neste projeto">
+        {p.fontes.length === 0 ? (
+          <>
+            Primeiro{" "}
+            <Link className="text-accent underline" to={`/projeto/${p.slug}/fontes/enviar`}>
+              envie um vídeo de origem
+            </Link>
+            .
+          </>
+        ) : (
+          <Link className="text-accent underline" to={`/projeto/${p.slug}/novo`}>
+            Começar um novo trabalho
+          </Link>
+        )}
+      </Vazio>
+    );
+  }
+  return (
+    <ul className="panel divide-y divide-line">
+      {p.trabalhos.map((t) => (
+        <li key={t.id}>
+          <Link
+            to={`/trabalho/${t.id}`}
+            className={`flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 hover:bg-accent-soft/50 ${
+              t.resumo.evidencia === "simulado" ? "border-l-4 border-ev-simulado" : "border-l-4 border-transparent"
+            }`}
+          >
+            <div className="min-w-[14rem] flex-1">
+              <div className="font-semibold">{t.fonte_titulo || "Vídeo sem título"}</div>
+              <div className="text-[0.82rem] text-muted">
+                Modelar vídeo, criado {data(t.criado_em)}
+                {t.versao > 0 && `, versão ${t.versao + 1}`}
+              </div>
+            </div>
+            <EvidenciaSelo evidencia={t.resumo.evidencia} />
+            <EstadoSelo estado={t.estado} naFila={t.na_fila} />
+            <div className="w-28 text-right text-sm tabular">
+              <div>{brl(t.resumo.cost_brl)}</div>
+              <div className="text-[0.78rem] text-muted">{usd(t.resumo.cost_usd)}</div>
+            </div>
+            <div className="w-20 text-right text-[0.82rem] text-muted tabular">
+              {t.resumo.tasks_done}/{t.resumo.tasks_total} etapas
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ------------------------------------------------------------------ fontes
+
+function AbaFontes({ p }: { p: ProjetoCompleto }) {
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          Vídeos que servem de base. A fábrica divide cada um em tomadas (trechos entre cortes).
+        </p>
+        <Link to={`/projeto/${p.slug}/fontes/enviar`} className="btn btn-primary">
+          Enviar vídeo
+        </Link>
+      </div>
+      {p.fontes.length === 0 ? (
+        <Vazio titulo="Nenhum vídeo de origem">Envie um vídeo para começar.</Vazio>
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {p.fontes.map((f) => {
+            const dur = typeof f.medidas.duration === "number" ? f.medidas.duration : null;
+            return (
+              <li key={f.id} className="panel overflow-hidden">
+                <div className="aspect-video bg-stage">
+                  {f.video && (
+                    <video
+                      src={f.video}
+                      preload="metadata"
+                      controls
+                      className="h-full w-full object-contain"
+                      aria-label={`Vídeo ${f.titulo}`}
+                    />
+                  )}
+                </div>
+                <div className="space-y-1.5 p-3">
+                  <div className="font-semibold">{f.titulo}</div>
+                  <div className="flex flex-wrap items-center gap-2 text-[0.82rem] text-muted">
+                    <SeloDireitos direitos={f.direitos} />
+                    <span>{f.tomadas_total} tomadas</span>
+                    {dur != null && <span>{duracao(dur)}</span>}
+                  </div>
+                  <div className="text-[0.78rem] text-muted">Enviado {data(f.criado_em)}</div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SeloDireitos({ direitos }: { direitos: string }) {
+  const cor =
+    direitos === "referencia"
+      ? "bg-amber-50 text-amber-900 ring-amber-300"
+      : "bg-slate-50 text-slate-700 ring-slate-300";
+  return (
+    <span
+      className={`rounded px-1.5 py-0.5 text-[0.75rem] font-semibold ring-1 ring-inset ${cor}`}
+      title="Direitos de uso"
+    >
+      Direitos: {rotuloDireitos(direitos)}
+    </span>
+  );
+}
+
+// ------------------------------------------------------------------ personagens
+
+function AbaPersonagens({ p, onMudou }: { p: ProjetoCompleto; onMudou: () => Promise<void> }) {
+  return (
+    <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+      <div>
+        {p.personagens.length === 0 ? (
+          <Vazio titulo="Nenhum personagem">
+            Um personagem é uma pessoa (real ou criada) que vai aparecer nos vídeos novos. Envie uma
+            foto de frente.
+          </Vazio>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {p.personagens.map((c) => (
+              <CartaoPersonagem key={c.id} c={c} onMudou={onMudou} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <NovoPersonagem slug={p.slug} onCriado={onMudou} />
+    </div>
+  );
+}
+
+function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promise<void> }) {
+  const [abrir, setAbrir] = useState(false);
+  const [papel, setPapel] = useState("perfil");
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!arquivo) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      await api.adicionarImagem(c.id, arquivo, papel.trim() || "extra");
+      setAbrir(false);
+      setArquivo(null);
+      await onMudou();
+    } catch (err) {
+      setErro(mensagem(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const principal = c.imagens.find((i) => i.papel === "frente") ?? c.imagens[0];
+  return (
+    <li className="panel overflow-hidden">
+      <div className="aspect-[4/5] bg-paper">
+        {principal?.url && (
+          <img src={principal.url} alt={`${c.nome}, imagem ${principal.papel}`} className="h-full w-full object-cover" />
+        )}
+      </div>
+      <div className="space-y-2 p-3">
+        <div className="font-semibold">{c.nome}</div>
+        {c.imagens.length > 1 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {c.imagens.map((i) => (
+              <li key={i.id} title={i.papel}>
+                {i.url && (
+                  <img src={i.url} alt={`${c.nome}, ${i.papel}`} className="h-10 w-10 rounded object-cover ring-1 ring-line" />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="text-[0.8rem] text-muted">
+          {c.imagens.length} {c.imagens.length === 1 ? "imagem" : "imagens"} de referência
+        </div>
+        {!abrir ? (
+          <button type="button" className="btn btn-secondary btn-small" onClick={() => setAbrir(true)}>
+            Adicionar imagem
+          </button>
+        ) : (
+          <form onSubmit={enviar} className="space-y-2 border-t border-line pt-2">
+            <div>
+              <label className="field-label" htmlFor={`papel-${c.id}`}>
+                Que imagem é esta?
+              </label>
+              <input id={`papel-${c.id}`} className="input" value={papel} onChange={(e) => setPapel(e.target.value)} placeholder="perfil, corpo inteiro…" />
+            </div>
+            <input
+              type="file"
+              accept="image/*"
+              aria-label="Arquivo de imagem"
+              onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm"
+            />
+            <Erro>{erro}</Erro>
+            <div className="flex gap-2">
+              <button type="submit" className="btn btn-primary btn-small" disabled={!arquivo || enviando}>
+                {enviando ? "Enviando…" : "Enviar"}
+              </button>
+              <button type="button" className="btn btn-secondary btn-small" onClick={() => setAbrir(false)}>
+                Cancelar
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function NovoPersonagem({ slug, onCriado }: { slug: string; onCriado: () => Promise<void> }) {
+  const [nome, setNome] = useState("");
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [previa, setPrevia] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [chave, setChave] = useState(0);
+
+  function escolher(f: File | null) {
+    setArquivo(f);
+    if (previa) URL.revokeObjectURL(previa);
+    setPrevia(f ? URL.createObjectURL(f) : null);
+  }
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!arquivo) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      await api.criarPersonagem(slug, nome.trim(), arquivo);
+      setNome("");
+      escolher(null);
+      setChave((k) => k + 1);
+      await onCriado();
+    } catch (err) {
+      setErro(mensagem(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <form onSubmit={enviar} className="panel h-fit space-y-3 p-4" aria-label="Novo personagem">
+      <h2 className="text-lg font-semibold">Novo personagem</h2>
+      <div>
+        <label htmlFor="pers-nome" className="field-label">
+          Nome
+        </label>
+        <input id="pers-nome" className="input" value={nome} onChange={(e) => setNome(e.target.value)} required placeholder="Ex.: Pablo" />
+      </div>
+      <div>
+        <label htmlFor="pers-img" className="field-label">
+          Foto de frente
+        </label>
+        <input
+          key={chave}
+          id="pers-img"
+          type="file"
+          accept="image/*"
+          onChange={(e) => escolher(e.target.files?.[0] ?? null)}
+          className="block w-full text-sm"
+          required
+        />
+        <p className="field-help">Rosto bem visível, boa luz. Mais imagens podem ser adicionadas depois.</p>
+      </div>
+      {previa && <img src={previa} alt="Prévia da foto escolhida" className="max-h-48 rounded object-contain ring-1 ring-line" />}
+      <Erro>{erro}</Erro>
+      <button type="submit" className="btn btn-primary" disabled={!arquivo || !nome.trim() || enviando}>
+        {enviando ? "Criando…" : "Criar personagem"}
+      </button>
+    </form>
+  );
+}

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fabrica.providers.arquivo import Arquivo
 from fabrica.providers.base import Provider, ProviderError
+from fabrica.providers.fal_ai import FalH3MaxRecast, FalWan22Animate
 from fabrica.providers.ffmpeg_local import FfmpegLocal
 from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
 from fabrica.providers.simulado import Simulado
@@ -29,9 +30,16 @@ def registered() -> list[str]:
     return sorted(_REGISTRY)
 
 
+def metered_ids() -> list[str]:
+    """Provedores que cobram por uso (entram na soma do teto de gasto)."""
+    return sorted(pid for pid, p in _REGISTRY.items() if getattr(p, "metered", False))
+
+
 register(FfmpegLocal())
 register(Simulado())
 register(Arquivo())
 register(HfFluxKleinKeyframe())
 register(HfWan22Animate())
 register(HfZImage())
+register(FalWan22Animate())
+register(FalH3MaxRecast())

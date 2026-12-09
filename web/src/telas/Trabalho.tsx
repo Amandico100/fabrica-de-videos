@@ -1,0 +1,734 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useParams } from "react-router-dom";
+import { api, type ItemCatalogo, type Tarefa, type TomadaFonte, type Trabalho } from "../api";
+import { opcoesDe } from "../EscolhaModelo";
+import {
+  EXPLICA_EVIDENCIA,
+  EXPLICA_QUADRO_CHAVE,
+  brl,
+  data,
+  duracao,
+  ehSimulado,
+  nomeEtapa,
+  relogio,
+  rotuloEstado,
+  rotuloEtapa,
+  usd,
+} from "../texto";
+import {
+  Carregando,
+  Erro,
+  EstadoSelo,
+  EvidenciaSelo,
+  PontoEstado,
+  mensagem,
+  useCarregar,
+} from "../ui";
+
+type Modo = "comparar" | "novo" | "original";
+
+const ORDEM_ETAPAS = ["recortar", "quadro0", "quadro-chave", "transformar", "ajustar"];
+
+function estaAtivo(t: Trabalho | null): boolean {
+  return !!t && (t.na_fila || t.estado === "pendente" || t.estado === "rodando");
+}
+
+export default function TrabalhoTela() {
+  const { id = "" } = useParams();
+  const trabalho = useCarregar(() => api.trabalho(id), [id]);
+  const t = trabalho.dados;
+  const ativo = estaAtivo(t);
+
+  const [erroAcao, setErroAcao] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  // Atualiza sozinho a cada ~2 s enquanto o trabalho está na fila ou rodando.
+  const definir = trabalho.definir;
+  const emVoo = useRef(false);
+  useEffect(() => {
+    if (!ativo) return;
+    const h = window.setInterval(() => {
+      if (emVoo.current) return;
+      emVoo.current = true;
+      api
+        .trabalho(id)
+        .then(definir)
+        .catch(() => {})
+        .finally(() => {
+          emVoo.current = false;
+        });
+    }, 2000);
+    return () => window.clearInterval(h);
+  }, [ativo, id, definir]);
+
+  // Dados de apoio: tomadas da fonte e catálogo.
+  const fonteId = t?.fonte_id ?? "";
+  const fonte = useCarregar(() => (fonteId ? api.fonte(fonteId) : Promise.resolve(null)), [fonteId]);
+  const catalogo = useCarregar(() => api.catalogo(), []);
+
+  async function agir(fn: () => Promise<Trabalho>) {
+    setOcupado(true);
+    setErroAcao(null);
+    try {
+      definir(await fn());
+    } catch (e) {
+      setErroAcao(mensagem(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (trabalho.erro && !t) {
+    return (
+      <div className="space-y-3">
+        <Erro>{trabalho.erro}</Erro>
+        <Link to="/" className="text-accent underline">
+          Voltar aos projetos
+        </Link>
+      </div>
+    );
+  }
+  if (!t) return <Carregando />;
+
+  const tomadasFonte = new Map<number, TomadaFonte>((fonte.dados?.tomadas ?? []).map((s) => [s.indice, s]));
+  const porTomada = agruparPorTomada(t.tarefas);
+  const finais = t.tarefas.filter((x) => x.chave.startsWith("final/"));
+  const falhas = t.tarefas.filter((x) => x.estado === "falhou");
+  const simulado = t.resumo.evidencia === "simulado";
+  const r = t.resumo;
+
+  return (
+    <div className="space-y-4">
+      {/* -------- cabeçalho */}
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <Link to={`/projeto/${t.projeto_slug}/trabalhos`} className="text-sm text-muted hover:text-accent">
+              ‹ Voltar ao projeto
+            </Link>
+            <h1 className="truncate text-2xl font-semibold">{t.fonte_titulo || "Vídeo sem título"}</h1>
+            <p className="text-[0.85rem] text-muted">Modelar vídeo, criado {data(t.criado_em)}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <EvidenciaSelo evidencia={r.evidencia} grande />
+            <EstadoSelo estado={t.estado} naFila={t.na_fila} />
+          </div>
+        </div>
+
+        {simulado && (
+          <div role="note" className="flex items-center gap-3 rounded-md bg-ev-simulado px-4 py-2 text-white">
+            <span aria-hidden="true" className="text-lg">⚠</span>
+            <span>
+              <strong className="font-display uppercase tracking-wider">Resultado simulado.</strong>{" "}
+              {EXPLICA_EVIDENCIA.simulado} Serve só para testar o caminho.
+            </span>
+          </div>
+        )}
+
+        {t.fonte_direitos === "referencia" && (
+          <div role="note" className="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-2 text-amber-950">
+            <span aria-hidden="true" className="text-lg">⚠</span>
+            <span>
+              <strong>Só para estudo — não publicar.</strong> O vídeo de origem é de outra pessoa (direitos:
+              referência). Para publicar, refaça a partir de material próprio, licenciado ou sintético.
+            </span>
+          </div>
+        )}
+
+        <dl className="panel flex flex-wrap divide-x divide-line">
+          <Metrica rotulo="Custo" valor={brl(r.cost_brl)} extra={usd(r.cost_usd)} />
+          <Metrica rotulo="Tempo de máquina" valor={duracao(r.compute_seconds)} extra={`${r.attempts} tentativas`} />
+          <Metrica rotulo="Versão" valor={String(t.versao + 1)} extra={t.versao > 0 ? `${t.versao} correção(ões)` : "primeira"} />
+          <Metrica
+            rotulo="Custo por minuto de vídeo"
+            valor={r.cost_brl_per_output_minute != null ? brl(r.cost_brl_per_output_minute) : "—"}
+            extra={r.output_seconds ? `vídeo de ${duracao(r.output_seconds)}` : "quando o vídeo ficar pronto"}
+          />
+          <Metrica rotulo="Etapas prontas" valor={`${r.tasks_done} de ${r.tasks_total}`} extra={ativo ? "atualizando sozinho" : undefined} />
+          <div className="px-4 py-2 text-[0.82rem] text-muted sm:max-w-[18rem]">{EXPLICA_EVIDENCIA[r.evidencia]}</div>
+        </dl>
+      </header>
+
+      <Erro onFechar={erroAcao ? () => setErroAcao(null) : undefined}>{erroAcao}</Erro>
+
+      {/* -------- avisos de ação */}
+      {t.aguardando.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-300 bg-violet-50 px-4 py-3">
+          <div className="flex-1 text-sm text-violet-950">
+            <strong>
+              {t.aguardando.length === 1
+                ? "1 quadro-chave espera sua aprovação."
+                : `${t.aguardando.length} quadros-chave esperam sua aprovação.`}
+            </strong>{" "}
+            {EXPLICA_QUADRO_CHAVE} Aprove nas tomadas abaixo ou de uma vez.
+          </div>
+          <button type="button" className="btn btn-approve" disabled={ocupado} onClick={() => agir(() => api.aprovar(t.id))}>
+            Aprovar todos ({t.aguardando.length})
+          </button>
+        </div>
+      )}
+      {(falhas.length > 0 || t.estado === "falhou") && !ativo && (
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3">
+          <div className="flex-1 text-sm text-red-950">
+            <strong>
+              {falhas.length > 0
+                ? `${falhas.length} ${falhas.length === 1 ? "etapa deu erro" : "etapas deram erro"}.`
+                : "O trabalho parou com erro."}
+            </strong>{" "}
+            {falhas[0] && ultimoErro(falhas[0]) ? <>Motivo: {ultimoErro(falhas[0])}</> : t.erro && <>Motivo: {t.erro}</>}
+          </div>
+          <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => agir(() => api.continuar(t.id))}>
+            Tentar de novo
+          </button>
+        </div>
+      )}
+
+      {/* -------- palco */}
+      <Palco videos={t.videos} ativo={ativo} estado={t.estado} />
+
+      {/* -------- tomadas */}
+      <section aria-labelledby="tit-tomadas" className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 id="tit-tomadas" className="text-xl font-semibold">
+            Tomadas
+          </h2>
+          <p className="text-[0.82rem] text-muted">Cada tomada é um trecho entre dois cortes. Corrigir uma não refaz as outras.</p>
+        </div>
+        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(19rem,1fr))]">
+          {porTomada.map(([indice, tarefas]) => (
+            <CartaoTomada
+              key={indice}
+              indice={indice}
+              tarefas={tarefas}
+              tomada={tomadasFonte.get(indice)}
+              catalogo={catalogo.dados ?? []}
+              ativo={ativo}
+              ocupado={ocupado}
+              onAprovar={(chave) => agir(() => api.aprovar(t.id, chave))}
+              onEntregar={(chave, imagem) => agir(() => api.entregarQuadro(t.id, chave, imagem))}
+              onRefazer={(chave, nota, provedor) => agir(() => api.refazer(t.id, chave, nota, provedor))}
+              onTentar={() => agir(() => api.continuar(t.id))}
+            />
+          ))}
+        </ul>
+      </section>
+
+      {/* -------- etapas finais */}
+      {finais.length > 0 && (
+        <section aria-labelledby="tit-final" className="panel flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+          <h2 id="tit-final" className="text-base font-semibold">
+            Montagem final
+          </h2>
+          {finais.map((f) => (
+            <span key={f.chave} className="flex items-center gap-2 text-sm">
+              <PontoEstado estado={f.estado} />
+              {rotuloEtapa(f.chave)}
+              <span className="text-muted">({rotuloEstado(f.estado).toLowerCase()})</span>
+            </span>
+          ))}
+        </section>
+      )}
+
+      {/* -------- histórico */}
+      <Historico tarefas={t.tarefas} />
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ peças
+
+function Metrica({ rotulo, valor, extra }: { rotulo: string; valor: string; extra?: string }) {
+  return (
+    <div className="px-4 py-2">
+      <dt className="text-[0.78rem] text-muted">{rotulo}</dt>
+      <dd className="font-display text-lg leading-tight tabular">{valor}</dd>
+      {extra && <dd className="text-[0.75rem] text-muted tabular">{extra}</dd>}
+    </div>
+  );
+}
+
+function Palco({ videos, ativo, estado }: { videos: Trabalho["videos"]; ativo: boolean; estado: string }) {
+  const fontes: Record<Modo, string | null | undefined> = {
+    comparar: videos.comparar,
+    novo: videos.montar,
+    original: videos.original,
+  };
+  const [modo, setModo] = useState<Modo>("comparar");
+  // Se o modo escolhido ainda não tem vídeo, mostra o melhor disponível.
+  const efetivo: Modo = fontes[modo] ? modo : (["comparar", "novo", "original"] as Modo[]).find((m) => fontes[m]) ?? modo;
+  const src = fontes[efetivo];
+  const botoes: { id: Modo; rotulo: string }[] = [
+    { id: "comparar", rotulo: "Comparar" },
+    { id: "novo", rotulo: "Só o novo" },
+    { id: "original", rotulo: "Só o original" },
+  ];
+
+  return (
+    <section aria-label="Vídeo" className="overflow-hidden rounded-lg bg-stage">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stage-line px-3 py-2">
+        <div role="radiogroup" aria-label="O que mostrar" className="flex rounded-md bg-black/30 p-0.5">
+          {botoes.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              role="radio"
+              aria-checked={efetivo === b.id}
+              disabled={!fontes[b.id]}
+              onClick={() => setModo(b.id)}
+              className={`rounded px-3 py-1 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${
+                efetivo === b.id ? "bg-white text-stage" : "text-slate-200 hover:text-white"
+              }`}
+            >
+              {b.rotulo}
+            </button>
+          ))}
+        </div>
+        {efetivo === "comparar" && src && (
+          <span className="text-[0.8rem] text-slate-300">À esquerda o original, à direita o novo.</span>
+        )}
+      </div>
+      <div className="grid min-h-[16rem] place-items-center p-2">
+        {src ? (
+          <video
+            key={src}
+            src={src}
+            controls
+            preload="metadata"
+            className="max-h-[62vh] w-auto max-w-full"
+            aria-label={botoes.find((b) => b.id === efetivo)?.rotulo}
+          />
+        ) : (
+          <p className="max-w-md px-4 py-10 text-center text-slate-300">
+            {ativo
+              ? "O vídeo aparece aqui quando todas as tomadas estiverem prontas."
+              : estado === "aguardando"
+                ? "O vídeo será feito depois que você aprovar os quadros-chave."
+                : estado === "falhou"
+                  ? "O vídeo não ficou pronto porque uma etapa deu erro."
+                  : "Ainda não há vídeo para mostrar."}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function agruparPorTomada(tarefas: Tarefa[]): [number, Map<string, Tarefa>][] {
+  const mapa = new Map<number, Map<string, Tarefa>>();
+  for (const t of tarefas) {
+    if (t.tomada == null) continue;
+    if (!mapa.has(t.tomada)) mapa.set(t.tomada, new Map());
+    mapa.get(t.tomada)?.set(nomeEtapa(t.chave), t);
+  }
+  return [...mapa.entries()].sort((a, b) => a[0] - b[0]);
+}
+
+function ultimoErro(t: Tarefa): string {
+  for (let i = t.tentativas.length - 1; i >= 0; i--) {
+    const e = t.tentativas[i]?.erro;
+    if (e) return e;
+  }
+  return "";
+}
+
+function estadoDaTomada(tarefas: Tarefa[]): string {
+  const est = tarefas.map((t) => t.estado);
+  if (est.includes("falhou")) return "falhou";
+  if (tarefas.some((t) => t.aguardando_aprovacao)) return "aguardando";
+  if (est.includes("rodando")) return "rodando";
+  if (est.includes("desatualizado")) return "desatualizado";
+  if (est.includes("pendente")) return "pendente";
+  return "concluido";
+}
+
+function CartaoTomada({
+  indice,
+  tarefas,
+  tomada,
+  catalogo,
+  ativo,
+  ocupado,
+  onAprovar,
+  onEntregar,
+  onRefazer,
+  onTentar,
+}: {
+  indice: number;
+  tarefas: Map<string, Tarefa>;
+  tomada: TomadaFonte | undefined;
+  catalogo: ItemCatalogo[];
+  ativo: boolean;
+  ocupado: boolean;
+  onAprovar: (chave: string) => void;
+  onEntregar: (chave: string, imagem: File) => void;
+  onRefazer: (chave: string, nota: string, provedor?: string) => void;
+  onTentar: () => void;
+}) {
+  const quadro0 = tarefas.get("quadro0");
+  const chave = tarefas.get("quadro-chave");
+  const transformar = tarefas.get("transformar");
+  const recorte = tarefas.get("recortar");
+  const lista = ORDEM_ETAPAS.map((n) => tarefas.get(n)).filter((x): x is Tarefa => !!x);
+  const estado = estadoDaTomada(lista);
+  const aguardando = !!chave?.aguardando_aprovacao;
+  const falhas = lista.filter((x) => x.estado === "falhou");
+  const [corrigindo, setCorrigindo] = useState(false);
+
+  const imgOriginal = quadro0?.resultado.imagem;
+  const imgChave = chave?.resultado.imagem;
+  // O clipe "ajustado" é o gerado já com o som e a duração do original; é o melhor para assistir.
+  const videoNovo = tarefas.get("ajustar")?.resultado.video ?? transformar?.resultado.video;
+
+  return (
+    <li
+      className={`panel flex flex-col overflow-hidden ${
+        aguardando ? "border-violet-400 ring-2 ring-violet-200" : estado === "falhou" ? "border-red-300" : ""
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+        <h3 className="font-semibold">
+          Tomada {indice + 1}
+          {tomada && (
+            <span className="ml-2 text-[0.8rem] font-normal text-muted tabular">
+              {relogio(tomada.inicio)} a {relogio(tomada.fim)}
+            </span>
+          )}
+        </h3>
+        <EstadoSelo estado={estado} />
+      </div>
+
+      {/* Quadro original × quadro-chave (ou recorte × vídeo novo, sem personagem) */}
+      <div className="grid grid-cols-2 gap-px bg-line">
+        {chave ? (
+          <>
+            <Miniatura titulo="Original" img={imgOriginal} />
+            <Miniatura titulo="Quadro-chave" img={imgChave} destaque={aguardando} />
+          </>
+        ) : (
+          <>
+            <Miniatura titulo="Original" video={recorte?.resultado.video} />
+            <Miniatura titulo="Novo" video={videoNovo} />
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-2 p-3">
+        <ul className="space-y-1 text-[0.85rem]">
+          {lista.map((x) => (
+            <li key={x.chave} className="flex items-center gap-2">
+              <PontoEstado estado={x.aguardando_aprovacao ? "aguardando" : x.estado} />
+              <span className="flex-1">{rotuloEtapa(x.chave)}</span>
+              <span className="text-muted">
+                {x.aguardando_aprovacao ? "Esperando sua aprovação" : rotuloEstado(x.estado)}
+                {x.portao && x.aprovada && x.estado === "concluido" ? ", aprovado" : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+
+        {lista
+          .filter((x) => x.nota)
+          .map((x) => (
+            <p key={x.chave} className="rounded bg-paper px-2 py-1 text-[0.8rem]">
+              <span className="text-muted">Correção pedida ({rotuloEtapa(x.chave).toLowerCase()}):</span> {x.nota}
+            </p>
+          ))}
+
+        {falhas.map((x) => (
+          <div key={x.chave} className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-[0.82rem] text-red-900">
+            <strong>{rotuloEtapa(x.chave)} deu erro.</strong> {ultimoErro(x) || "Sem detalhe do motivo."}
+          </div>
+        ))}
+
+        {chave && videoNovo && (
+          <details className="text-[0.85rem]">
+            <summary className="cursor-pointer text-muted">Ver o vídeo novo desta tomada</summary>
+            <video src={videoNovo} controls preload="none" className="mt-1 w-full rounded bg-stage" />
+          </details>
+        )}
+
+        <div className="mt-auto flex flex-wrap gap-2 pt-1">
+          {aguardando && chave && (
+            <button type="button" className="btn btn-approve btn-small" disabled={ocupado} onClick={() => onAprovar(chave.chave)}>
+              Aprovar quadro
+            </button>
+          )}
+          {falhas.length > 0 && !ativo && (
+            <button type="button" className="btn btn-primary btn-small" disabled={ocupado} onClick={onTentar}>
+              Tentar de novo
+            </button>
+          )}
+          {!corrigindo && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-small"
+              onClick={() => setCorrigindo(true)}
+              disabled={!transformar && !chave}
+            >
+              Pedir correção
+            </button>
+          )}
+          {chave && !ativo && (
+            <label
+              className="btn btn-secondary btn-small cursor-pointer"
+              title="Envie um quadro-chave feito em outra ferramenta. O resultado fica marcado como Externo."
+            >
+              Entregar quadro pronto
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                disabled={ocupado}
+                onChange={(e) => {
+                  const arquivo = e.target.files?.[0];
+                  if (arquivo) onEntregar(chave.chave, arquivo);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+        </div>
+
+        {corrigindo && (
+          <FormCorrecao
+            indice={indice}
+            chave={chave}
+            transformar={transformar}
+            catalogo={catalogo}
+            ativo={ativo}
+            ocupado={ocupado}
+            onCancelar={() => setCorrigindo(false)}
+            onEnviar={(tarefa, nota, provedor) => {
+              onRefazer(tarefa, nota, provedor);
+              setCorrigindo(false);
+            }}
+          />
+        )}
+      </div>
+    </li>
+  );
+}
+
+function Miniatura({
+  titulo,
+  img,
+  video,
+  destaque,
+}: {
+  titulo: string;
+  img?: string | null;
+  video?: string | null;
+  destaque?: boolean;
+}) {
+  return (
+    <figure className="relative bg-stage">
+      <div className="aspect-[4/5] w-full">
+        {img ? (
+          <a href={img} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
+            <img src={img} alt={titulo} className="h-full w-full object-contain" loading="lazy" />
+          </a>
+        ) : video ? (
+          <video src={video} controls preload="metadata" className="h-full w-full object-contain" aria-label={titulo} />
+        ) : (
+          <div className="grid h-full place-items-center text-[0.8rem] text-slate-400">Ainda não</div>
+        )}
+      </div>
+      <figcaption
+        className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[0.72rem] font-semibold ${
+          destaque ? "bg-violet-600 text-white" : "bg-black/60 text-white"
+        }`}
+      >
+        {titulo}
+      </figcaption>
+    </figure>
+  );
+}
+
+function FormCorrecao({
+  indice,
+  chave,
+  transformar,
+  catalogo,
+  ativo,
+  ocupado,
+  onCancelar,
+  onEnviar,
+}: {
+  indice: number;
+  chave: Tarefa | undefined;
+  transformar: Tarefa | undefined;
+  catalogo: ItemCatalogo[];
+  ativo: boolean;
+  ocupado: boolean;
+  onCancelar: () => void;
+  onEnviar: (tarefa: string, nota: string, provedor?: string) => void;
+}) {
+  const alvos = [chave, transformar].filter((x): x is Tarefa => !!x);
+  const [alvo, setAlvo] = useState(alvos[0]?.chave ?? "");
+  const [nota, setNota] = useState("");
+  const [modelo, setModelo] = useState("");
+  const tarefa = alvos.find((a) => a.chave === alvo);
+  const opcoes = useMemo(() => (tarefa ? opcoesDe(catalogo, tarefa.capacidade) : []), [catalogo, tarefa]);
+  const atual = tarefa?.provedor_escolhido;
+
+  function enviar(e: FormEvent) {
+    e.preventDefault();
+    if (!alvo) return;
+    onEnviar(alvo, nota.trim(), modelo || undefined);
+  }
+
+  const idBase = `corr-${indice}`;
+  return (
+    <form onSubmit={enviar} className="space-y-2.5 rounded-md border border-line bg-paper p-2.5">
+      {alvos.length > 1 && (
+        <fieldset>
+          <legend className="mb-1 text-[0.85rem] font-semibold">O que refazer</legend>
+          <div className="space-y-1 text-[0.85rem]">
+            {alvos.map((a) => (
+              <label key={a.chave} className="flex items-start gap-2">
+                <input
+                  type="radio"
+                  name={`${idBase}-alvo`}
+                  checked={alvo === a.chave}
+                  onChange={() => {
+                    setAlvo(a.chave);
+                    setModelo("");
+                  }}
+                  className="mt-0.5 accent-[var(--color-accent)]"
+                />
+                <span>
+                  {nomeEtapa(a.chave) === "quadro-chave"
+                    ? "O quadro-chave (e depois o vídeo desta tomada)"
+                    : "Só o vídeo desta tomada"}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div>
+        <label htmlFor={`${idBase}-nota`} className="mb-1 block text-[0.85rem] font-semibold">
+          O que corrigir
+        </label>
+        <textarea
+          id={`${idBase}-nota`}
+          className="input min-h-[4.5rem] text-[0.9rem]"
+          value={nota}
+          onChange={(e) => setNota(e.target.value)}
+          placeholder="Ex.: corrija a mão, deixe o sorriso mais natural"
+        />
+      </div>
+      <div>
+        <label htmlFor={`${idBase}-modelo`} className="mb-1 block text-[0.85rem] font-semibold">
+          Modelo <span className="font-normal text-muted">(opcional)</span>
+        </label>
+        <select id={`${idBase}-modelo`} className="input text-[0.9rem]" value={modelo} onChange={(e) => setModelo(e.target.value)}>
+          <option value="">Manter o mesmo{atual ? ` (${atual})` : ""}</option>
+          {opcoes.map((o) => (
+            <option key={o.id} value={o.id}>
+              {o.modelo ?? o.id}
+              {ehSimulado(o.id, o.provedor) ? " — simulação, sem IA" : ""}
+              {` (${o.estado})`}
+            </option>
+          ))}
+        </select>
+      </div>
+      {ativo && <p className="text-[0.8rem] text-amber-900">Espere o trabalho terminar para pedir a correção.</p>}
+      <div className="flex gap-2">
+        <button type="submit" className="btn btn-primary btn-small" disabled={ativo || ocupado || !alvo}>
+          Enviar correção
+        </button>
+        <button type="button" className="btn btn-secondary btn-small" onClick={onCancelar}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Historico({ tarefas }: { tarefas: Tarefa[] }) {
+  const comTentativas = tarefas.filter((t) => t.tentativas.length > 0);
+  return (
+    <details className="panel">
+      <summary className="cursor-pointer px-4 py-3 font-display text-lg font-semibold">
+        Histórico de tentativas{" "}
+        <span className="text-sm font-normal text-muted">
+          ({comTentativas.reduce((s, t) => s + t.tentativas.length, 0)} no total)
+        </span>
+      </summary>
+      <div className="space-y-1 border-t border-line p-3">
+        {comTentativas.length === 0 && <p className="text-sm text-muted">Nenhuma tentativa ainda.</p>}
+        {comTentativas.map((t) => (
+          <details key={t.chave} className="rounded border border-line">
+            <summary className="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-1.5 text-sm">
+              <PontoEstado estado={t.estado} />
+              <span className="font-semibold">
+                {t.tomada != null ? `Tomada ${t.tomada + 1}, ` : ""}
+                {rotuloEtapa(t.chave).toLowerCase()}
+              </span>
+              <span className="text-muted">
+                {t.tentativas.length} {t.tentativas.length === 1 ? "tentativa" : "tentativas"}
+              </span>
+            </summary>
+            <div className="overflow-x-auto border-t border-line">
+              <table className="w-full text-left text-[0.82rem]">
+                <thead className="bg-paper text-muted">
+                  <tr>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Nº</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Versão</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Modelo</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Evidência</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Resultado</th>
+                    <th scope="col" className="px-3 py-1.5 text-right font-semibold">Tempo</th>
+                    <th scope="col" className="px-3 py-1.5 text-right font-semibold">Custo</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Quando</th>
+                    <th scope="col" className="px-3 py-1.5 font-semibold">Erro</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {t.tentativas.map((a) => (
+                    <tr key={a.numero} className="align-top">
+                      <td className="px-3 py-1.5 tabular">{a.numero}</td>
+                      <td className="px-3 py-1.5 tabular">{a.versao_trabalho + 1}</td>
+                      <td className="px-3 py-1.5">
+                        {a.modelo || a.provedor}
+                        {a.modelo_versao && <span className="text-muted"> ({a.modelo_versao})</span>}
+                      </td>
+                      <td className="px-3 py-1.5">{a.evidencia && <EvidenciaSelo evidencia={a.evidencia} />}</td>
+                      <td className="px-3 py-1.5">{rotuloEstado(a.estado)}</td>
+                      <td className="px-3 py-1.5 text-right tabular">{duracao(a.segundos)}</td>
+                      <td
+                        className="px-3 py-1.5 text-right tabular"
+                        title={
+                          typeof a.base_custo?.aviso === "string"
+                            ? a.base_custo.aviso
+                            : a.pago
+                              ? "Provedor pago por uso (valor estimado pela tabela de preço)"
+                              : undefined
+                        }
+                      >
+                        {a.pago && <span className="mr-1 rounded bg-amber-600 px-1 text-[0.7rem] font-bold text-white">pago</span>}
+                        {a.ficticio ? (
+                          <span className="text-muted" title="Custo de mentira da simulação: não é gasto.">
+                            fictício
+                          </span>
+                        ) : (
+                          <>
+                            {brl(a.custo_brl)}
+                            <div className="text-muted">{usd(a.custo_usd)}</div>
+                          </>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-1.5 text-muted">{data(a.iniciou_em)}</td>
+                      <td className="max-w-[24rem] px-3 py-1.5 text-red-900">{a.erro}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        ))}
+      </div>
+    </details>
+  );
+}

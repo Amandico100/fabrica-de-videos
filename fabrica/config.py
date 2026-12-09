@@ -6,7 +6,7 @@ import shutil
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -21,10 +21,36 @@ class Settings(BaseSettings):
     database_url: str | None = None
     ffmpeg_dir: Path | None = None
     usd_brl: float = 5.70
+    # Lista "Preciso de você": tarefas que dependem do fundador (ver fabrica/pendencias.py).
+    founder_tasks_file: Path = REPO_ROOT / "TAREFAS-DO-AMANDUS.md"
     # Segredos de provedores: lidos do .env pelo nome padrão de cada serviço.
-    hf_token: str | None = Field(
+    # SecretStr: o valor não aparece em repr, log ou mensagem de erro por acidente.
+    hf_token: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("HF_TOKEN", "FABRICA_HF_TOKEN")
     )
+    fal_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("FAL_KEY", "FABRICA_FAL_KEY")
+    )
+    # Tomada maior que isto é dividida na importação (limite dos modelos de vídeo).
+    max_shot_seconds: float = 10.0
+    # Maior arquivo aceito pelo painel, em megabytes.
+    max_upload_mb: int = 2048
+    # Teto de gasto com provedores pagos, em dólares, para a instalação inteira.
+    # 0 = gasto pago desligado (padrão). Ver fabrica/gastos.py.
+    spend_cap_usd: float = 0.0
+
+    def secret(self, name: str) -> str | None:
+        """Valor de um segredo (hf_token, fal_key) ou None se estiver vazio."""
+        value: SecretStr | None = getattr(self, name)
+        return (value.get_secret_value().strip() or None) if value else None
+
+    def scrub(self, text: str) -> str:
+        """Tira qualquer segredo conhecido de um texto antes de gravar ou mostrar."""
+        for name in ("hf_token", "fal_key"):
+            value = self.secret(name)
+            if value:
+                text = text.replace(value, "***")
+        return text
 
     @property
     def db_url(self) -> str:

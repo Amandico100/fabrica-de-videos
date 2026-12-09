@@ -40,5 +40,5 @@ class Arquivo:
             outputs={output: out},
             evidence=Evidence.EXTERNAL,
             model="arquivo externo",
-            cost_basis={"origem": str(src), "declarado": ctx.params.get("origem_declarada", "")},
+            cost_basis={"origem": src.name, "declarado": ctx.params.get("origem_declarada", "")},
         )

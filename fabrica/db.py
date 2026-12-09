@@ -73,6 +73,7 @@ class Evidence:
     SIMULATED = "simulado"  # provedor de mentira, só valida o encanamento
     GENERATIVE = "generativo"  # modelo de IA de verdade transformou o vídeo
     EXTERNAL = "externo"  # arquivo entregue pronto, feito fora da fábrica
+    NONE = "nenhuma"  # tentativa que ainda não produziu nada (rodando ou falhou)
 
 
 # ---------------------------------------------------------------- tabelas
@@ -185,6 +186,7 @@ class Job(Base):
     version: Mapped[int] = mapped_column(Integer, default=0)  # sobe a cada refação
     created_at: Mapped[datetime] = mapped_column(default=now)
     finished_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    error: Mapped[str] = mapped_column(Text, default="")  # motivo legível quando o trabalho cai
 
     project: Mapped[Project] = relationship()
     source: Mapped[Source | None] = relationship()
@@ -237,7 +239,7 @@ class Attempt(Base):
     provider: Mapped[str] = mapped_column(String)
     model: Mapped[str] = mapped_column(String, default="")
     model_version: Mapped[str] = mapped_column(String, default="")
-    evidence: Mapped[str] = mapped_column(String, default=Evidence.DETERMINISTIC)
+    evidence: Mapped[str] = mapped_column(String, default=Evidence.NONE)
     status: Mapped[str] = mapped_column(String, default=Status.RUNNING)
     started_at: Mapped[datetime] = mapped_column(default=now)
     finished_at: Mapped[datetime | None] = mapped_column(nullable=True)
@@ -260,14 +262,32 @@ def get_engine() -> Engine:
     global _engine, _factory
     if _engine is None:
         url = get_settings().db_url
-        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+        # timeout: quanto uma escrita espera a outra terminar antes de "database is locked".
+        sqlite = url.startswith("sqlite")
+        connect_args = {"check_same_thread": False, "timeout": 30} if sqlite else {}
         _engine = create_engine(url, connect_args=connect_args)
-        if url.startswith("sqlite"):
+        if sqlite:
             with _engine.connect() as conn:
                 conn.exec_driver_sql("PRAGMA journal_mode=WAL")
         Base.metadata.create_all(_engine)
+        _add_missing_columns(_engine)
         _factory = sessionmaker(_engine, expire_on_commit=False)
     return _engine
+
+
+# Colunas criadas depois da primeira versão do banco: (tabela, coluna, definição SQL).
+# `create_all` não altera tabela que já existe, então elas são acrescentadas aqui.
+_NEW_COLUMNS = [("jobs", "error", "TEXT NOT NULL DEFAULT ''")]
+
+
+def _add_missing_columns(engine: Engine) -> None:
+    if engine.dialect.name != "sqlite":
+        return
+    with engine.begin() as conn:
+        for table, column, ddl in _NEW_COLUMNS:
+            existing = {row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})")}
+            if existing and column not in existing:
+                conn.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
 
 
 def reset_engine() -> None:

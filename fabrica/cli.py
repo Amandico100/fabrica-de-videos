@@ -10,7 +10,7 @@ from typing import Annotated
 
 import typer
 
-from fabrica import artifacts, catalog, engine, services
+from fabrica import artifacts, catalog, engine, locks, services
 from fabrica.config import get_settings
 from fabrica.db import Artifact, Job, Project, Rights, Source, session_scope
 from fabrica.providers.base import Cap
@@ -41,6 +41,15 @@ def _on_event(name: str, data: dict) -> None:
         typer.secho(f"    FALHOU: {data['erro']}", fg=typer.colors.RED)
 
 
+def _run(job_id: str, on_event) -> str:
+    """Roda o trabalho; se ele já está rodando em outro lugar (painel), avisa e sai."""
+    try:
+        return engine.run_job(job_id, on_event)
+    except locks.Busy as exc:
+        typer.secho(f"{exc}. Acompanhe pelo painel ou espere terminar.", fg=typer.colors.RED)
+        raise typer.Exit(1) from exc
+
+
 def _export(session, job: Job) -> Path:
     """Copia os vídeos finais para uma pasta legível: dados/saidas/<trabalho>/vN/."""
     summary = engine.summarize(session, job.id)
@@ -55,11 +64,21 @@ def _export(session, job: Job) -> Path:
         artifact = session.get(Artifact, artifact_id)
         if artifact is not None and key in names:
             shutil.copy2(artifacts.local_path(artifact), out_dir / names[key])
+    rights = job.source.rights if job.source else ""
+    resumo = summary.as_dict() | {
+        "evidencia": engine.worst_evidence(summary),
+        "direitos_da_fonte": rights,
+    }
     (out_dir / "resumo.json").write_text(
-        json.dumps(summary.as_dict() | {"evidencia": engine.worst_evidence(summary)}, indent=2,
-                   ensure_ascii=False),
-        encoding="utf-8",
-    )  # fmt: skip
+        json.dumps(resumo, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    if rights == "referencia":
+        (out_dir / "NAO-PUBLICAR.txt").write_text(
+            "Este vídeo saiu de uma fonte marcada como REFERÊNCIA (vídeo de terceiros, só para "
+            "estudo).\nNão publique. Para publicar, refaça a partir de material próprio, "
+            "licenciado ou sintético.\n",
+            encoding="utf-8",
+        )
     return out_dir
 
 
@@ -185,10 +204,14 @@ def modelar(
     ] = None,
     roupa: Annotated[str | None, typer.Option(help="Roupa do personagem")] = None,
     cenario: Annotated[str | None, typer.Option(help="Cenário novo (vazio = mantém)")] = None,
-    resolucao: Annotated[str | None, typer.Option(help="baixa ou media")] = None,
+    resolucao: Annotated[str | None, typer.Option(help="baixa, media ou alta")] = None,
     aprovar_quadro: Annotated[
-        bool, typer.Option(help="Parar em cada quadro-chave até eu aprovar")
-    ] = False,
+        bool,
+        typer.Option(
+            "--aprovar-quadro/--sem-aprovar",
+            help="Parar em cada quadro-chave até eu aprovar (padrão: parar)",
+        ),
+    ] = True,
     modo: Annotated[str, typer.Option(help="normal ou aaa")] = "normal",
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte."""
@@ -200,8 +223,7 @@ def modelar(
     for name, value in (("roupa", roupa), ("cenario", cenario), ("resolucao", resolucao)):
         if value:
             params[name] = value
-    if aprovar_quadro:
-        params["aprovar_quadro"] = True
+    params["aprovar_quadro"] = aprovar_quadro
     overrides = {
         cap: chosen
         for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro))
@@ -225,7 +247,7 @@ def modelar(
             _fail(str(exc))
         job_id = job.id
         _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
-    engine.run_job(job_id, _on_event)
+    _run(job_id, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, job_id))
 
@@ -254,7 +276,7 @@ def refazer(
             _fail(str(exc))
         total = len(session.get(Job, trabalho).tasks)
     _say(f"Refazendo {len(affected)} de {total} tarefas: {', '.join(affected)}")
-    engine.run_job(trabalho, _on_event)
+    _run(trabalho, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, trabalho))
 
@@ -273,7 +295,7 @@ def aprovar(
         except engine.EngineError as exc:
             _fail(str(exc))
     _say(f"Aprovado: {', '.join(approved) or 'nada aguardando'}")
-    engine.run_job(trabalho, _on_event)
+    _run(trabalho, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, trabalho))
 
@@ -285,7 +307,7 @@ def continuar(trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_
         retried = engine.retry_failed(session, trabalho)
     if retried:
         _say(f"Tentando de novo: {', '.join(retried)}")
-    engine.run_job(trabalho, _on_event)
+    _run(trabalho, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, trabalho))
 
@@ -344,6 +366,13 @@ def servir(
     """Abre o painel da fábrica no navegador (http://127.0.0.1:8600)."""
     import uvicorn
 
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        typer.secho(
+            "O painel ainda não tem login, então só abre nesta máquina (127.0.0.1). "
+            "Expor na rede fica para a etapa de empacotamento, com senha.",
+            fg=typer.colors.RED,
+        )
+        raise typer.Exit(2)
     uvicorn.run("fabrica.api:app", host=host, port=porta, log_level="info")
 
 
