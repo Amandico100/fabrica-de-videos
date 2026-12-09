@@ -1,0 +1,29 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from fabrica import catalog, db
+from fabrica.config import get_settings
+from fabrica.media import ffmpeg
+
+
+@pytest.fixture(autouse=True)
+def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Cada teste roda com banco e depósito próprios, numa pasta temporária."""
+    monkeypatch.setenv("FABRICA_DATA_DIR", str(tmp_path / "dados"))
+    monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
+    get_settings.cache_clear()
+    catalog.load.cache_clear()
+    db.reset_engine()
+    yield
+    db.reset_engine()
+    get_settings.cache_clear()
+
+
+@pytest.fixture(scope="session")
+def clipe_sintetico(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """6 s, 360x640, 3 planos diferentes (2 cortes bruscos) e áudio."""
+    path = tmp_path_factory.mktemp("midia") / "sintetico.mp4"
+    return ffmpeg.synth_test_clip(path, seconds=6.0, cuts=2)

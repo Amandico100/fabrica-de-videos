@@ -1,0 +1,3036 @@
+
+PRECISO SABER MELHOR DOS CUSTOS DO PROJETO. DEPOIS DISSO PARTIMOS PRA CONSTRUÇÃO DAS COISAS COM A MAXIMA QUALIDADE. MAS AGORA PRECISO ENTENDER DE CUSTOS PRA DESENVOLVER O PROJETO.
+
+EU TENHO O SUPABASE DISPONIVEL. TENHO UMA VPS DA HOSTINGER,MAS PRECISO DE UMA NOVA SO PRA ISSO.
+
+PRA TER MEU PROPRIO HIGGSFIELD GENJUTSU... COM ESTRUTURA DE PERSONAGENS,ONDE EU ENVIO UM VIDEO DE UM MEDICO QUE VIRALIZOU E TRANSFORMO ELE NOVO SENDO FALADO PELO MEU INFLUENCER, TALVEZ EM OUTROS IDIOMAS. OUTRO CENARIO,OUTRA VOZ, OUTRO PERSONAGEM, TALVEZ OUTROS PRODUTOS, OUTRAS ROUPAS VARIADAS PRO PERSONAGEM.
+
+QUERO SABER QUANTOS VIDEOS EU PODERIA FAZER POR DIA?
+
+QUANTOS VIDEOS POSSO CRIAR SIMULTANEOS?
+QNTO CUSTA EM REAIS CADA VIDEO? (SERIA UMA VARIAVEL).
+
+SE EU CRIAR 10 VIDEOS SIMULTANEOS EM UMA HORA, ISSO TEM CUSTO DE UMA HORA NORMAL OU 1 HORA X10?
+
+QNTO CUSTA A ESTRUTURA DE CUSTO FIXO MENSAL?
+
+ME DIGA MAIS COISAS SOBRE CUSTOS QUE EU NÃO PERGUNTEI.
+
+Eu quero saber também sobre o Higgsfield e o Flow e talvez outras opções que sejam mais baratas, que você compare o custo deles. Eu quero saber se eu fizesse 100 vídeos com Higgsfield de 15 segundos ou, 15 segundos não, mas eu quero vídeos completos, né? Tipo o influencer lá falou dois minutos. Tinha um vídeo de dois minutos e eu modelei esse vídeo de dois minutos para que ele se transformasse num vídeo com o meu o meu influencer de médico transformando esse vídeo, né? Aí é ele falando. Então são dois minutos desse meu influencer modelando o vídeo. Ele vai ter o áudio da voz dele, vai ter a imagem dele de personagem perfeita, vai ter o cenário mudado. E quanto tempo demora para fazer esse vídeo de dois minutos? E quanto custaria no Higgsfield? Quanto custaria no Google Flow? Eu quero saber quanto custaria nesses outros e quanto custaria no meu caso. Qual seria o meu, a diferença assim por vídeo? E no final do mês se eu fizesse 500 vídeos. Digamos que você falou 30 vídeos por dia, né? Então 30 vídeos por dia são 900 vídeos. Então quanto ficaria 900 vídeos? Só que você falou 900 vídeos de 15 segundos. Vídeos de 15 segundos eles são assim pra TikTok, pra essas coisinhas assim, vídeos rapidinhos assim de dancinha e essas coisas. Mas eu queria vídeos também, pode ser esses videozinhos de 15 segundos também é uma boa opção. Mas eu gostaria de vídeos de um minuto, que passe uma mensagem assim, sabe? O influencer foi lá e falou sobre alguma coisa do intestino, que melhorou o intestino, aquele chá que ele colocou duas ervas. Aí mostra ele colocando duas ervas no fogo. E aí, enfim. E aí ele, esse vídeo, digamos assim, ele tem dois minutos, né? Pra fazer toda essa mudança. Quantos vídeos, quanto tempo demora pra fazer um vídeo desse de dois minutos? Quanto tempo que vai demorar? Quanto custaria um vídeo desse de dois minutos? E a comparação daí com o Higgsfield, com o Google Flow e talvez uma opção mais barata. E se eu tivesse um computador com, rodasse tudo na minha máquina? Será que isso seria uma boa ideia também? Ter um computador muito potente de 96 GB, por exemplo? Eu não sei quanto custaria uma máquina dessa ou alugar uma máquina dessa, né, pra ter em casa. Só que eu não sei se daí poderia fazer vários vídeos. Você falou também em dividir a GPU, né? Enfim, quero que você pense na melhor estrutura assim pra ser o mais, conseguir fazer vários vídeos, uma quantidade de vídeos boa, né? Assim, ah, qual que você acharia ideal assim? Uma quantidade de vídeos de, digamos, 30 vídeos por dia de um minuto? Por exemplo, 30 vídeos de um minuto ou 30 vídeos de dois minutos ou 30 vídeos de 15 segundos? Eu não sei se tem alguma diferença, como é que funciona. Eu tô meio confuso nessa questão assim de quanto que vai custar, quanto tempo vai demorar, quanto tempo demora um vídeo de 15 segundos, quanto tempo demora um vídeo de dois minutos, um minuto? Quanto custaria isso, né? Se dá pra fazer os vídeos simultâneos, digamos assim. Ah, eu quero fazer cinco vídeos de dois minutos. Mandei lá cinco vezes e ele fica fazendo cinco diferentes, né? Se ele tem capacidade pra isso, se vai demorar daí cinco vezes mais. Se é melhor fazer isso em lote. Enfim, quero que você me traga a melhor solução aí, tire todas as minhas dúvidas
+Amandus, agora vamos analisar esse projeto como uma empresa, olhando principalmente para custo de implantação, capacidade de produção, custo por minuto de vídeo aprovado e retorno do investimento.
+
+O cenário que vou considerar é exatamente o que você descreveu:
+
+Personagens próprios, permanentes e visualmente consistentes.
+
+Vozes exclusivas de cada personagem.
+
+Transformação de vídeos de 15 segundos, 1 minuto e 2 minutos.
+
+Mudança de personagem, cenário, roupas, voz e, eventualmente, produtos.
+
+Produção em diversos idiomas.
+
+Dashboard próprio, utilizando seu Supabase e uma nova VPS da Hostinger.
+
+Modelos de inteligência artificial executados em infraestrutura própria ou alugada, sem pagamento obrigatório de APIs de geração.
+
+Para todos os cálculos, utilizarei US$ 1 = R$ 5,70, arredondando a cotação pesquisada em 8 de dezembro de 2026. Não estão incluídos eventuais impostos e spreads cambiais.
+
+1. Resumo financeiro do projeto
+Antes de explicar os detalhes, estes são os valores que eu utilizaria como orçamento preliminar.
+
+Infraestrutura fixa mensal
+R$ 150–300
+Sem GPU permanentemente ligada
+GPU alugada econômica
+R$ 3–5/h
+RTX 5090 na nuvem
+Orçamento inicial de testes
+R$ 500–1.500
+Instalação e comparação de modelos
+Meta de produção inicial
+30 vídeos/dia
+Vídeos completos de 1 a 2 minutos
+A minha recomendação inicial é não comprar um computador potente e não contratar uma GPU mensal dedicada. Contrataria uma VPS barata para controlar o sistema e alugaria as GPUs somente durante a produção.
+
+Isso permite começar pequeno e aumentar a capacidade praticamente sob demanda.
+
+Os valores de produção apresentados a seguir são projeções de engenharia, não resultados de benchmarks que já realizamos.
+
+2. Entenda a diferença entre a VPS e a GPU
+Você precisará de duas estruturas diferentes.
+
+Seu dashboard
+
+Disponível 24 horas por dia
+Hostinger VPS
+
+Controle, filas e automações
+Supabase
+
+Projetos, personagens e histórico
+Central de gerenciamento de GPUs
+
+Contrata capacidade apenas quando necessário
+
+GPU 1
+
+Produção de vídeos
+GPU 2
+
+Produção de vídeos
+GPU 3
+
+Produção de vídeos
+Finalizado o trabalho, as instâncias de GPU são encerradas.
+A VPS da Hostinger será o cérebro administrativo da operação. As GPUs serão os trabalhadores que efetivamente transformam e geram os vídeos.
+
+Você poderá enviar 100 vídeos para o dashboard, fechar seu computador e deixar a infraestrutura em nuvem processar todos eles.
+
+Seu computador pessoal não precisará ser potente para utilizar o sistema.
+
+2.1. Quanto custará a estrutura fixa mensal?
+Serviço
+
+Custo mensal estimado
+
+Hostinger KVM 2 — 8 GB RAM
+
+R$ 43–78
+
+Supabase que você já possui
+
+R$ 0 adicional*
+
+Armazenamento de vídeos e modelos
+
+R$ 50–150
+
+Backups e serviços auxiliares
+
+R$ 20–50
+
+Domínio, rateado mensalmente
+
+R$ 5–10
+
+ComfyUI e modelos abertos
+
+R$ 0 em licenças, quando permitido
+
+Orçamento fixo recomendado
+
+R$ 150–300
+
+A Hostinger apresenta valores promocionais que exigem contratação antecipada por períodos maiores. A renovação é mais cara. 
+
+Zigg
++2
+
+*Considerando que seu plano atual do Supabase comporte o novo projeto sem cobranças adicionais.
+
+Eu começaria com a Hostinger KVM 2. Não há necessidade inicial de contratar uma VPS de 64 ou 96 GB de RAM para controlar a operação.
+
+3. Quanto custa alugar as GPUs?
+Pesquisei novamente os valores de aluguel, porque encontrei diferenças bastante significativas entre os fornecedores.
+
+Placa de vídeo
+
+Memória VRAM
+
+Vast.ai* por hora
+
+RunPod por hora
+
+RTX 5090
+
+32 GB
+
+R$ 3,88
+
+R$ 7,92
+
+RTX PRO 6000
+
+96 GB
+
+R$ 7,58
+
+R$ 15,33
+
+*Valores de referência do marketplace, sujeitos à disponibilidade. Preços consultados em dezembro de 2026.
+
+LMHQ
++2
+O Vast.ai funciona como um marketplace de aluguel de máquinas. Existem empresas e pessoas disponibilizando suas GPUs, o que gera concorrência e preços menores.
+
+Minha preferência seria:
+
+Vast.ai: produção em massa com menor custo.
+
+RunPod: alternativa para maior previsibilidade operacional.
+
+RTX 5090: primeira candidata a GPU principal.
+
+RTX PRO 6000 de 96 GB: para trabalhos mais exigentes que justifiquem o custo.
+
+Para facilitar nossos cálculos, vou considerar uma RTX 5090 custando R$ 4 por hora.
+
+Se alugarmos essa GPU por duas horas, pagaremos aproximadamente R$ 8 de computação. Se não produzirmos nada durante o restante do dia e encerrarmos a instância, não pagaremos aluguel de GPU por aquele período, embora possa existir cobrança de armazenamento.
+
+4. Quanto tempo demora para produzir um vídeo?
+Existe uma diferença gigantesca entre gerar um vídeo inteiro do zero e transformar um vídeo que já existe.
+
+É justamente por isso que o JoyAI-Video-Edit me interessa tanto.
+
+Os próprios desenvolvedores divulgaram estes resultados:
+
+GPU
+
+Resolução
+
+Velocidade divulgada
+
+RTX 5090
+
+840 × 480
+
+24 quadros/s
+
+RTX PRO 6000
+
+720p
+
+16 quadros/s
+
+
+GitHub
+Isso significa que a etapa de transformação visual pode, nas condições divulgadas, aproximar-se do tempo real.
+
+Entretanto, esse benchmark não representa a produção completa que queremos. Ainda precisamos gerar a voz, sincronizar os lábios, verificar o personagem, melhorar a resolução, editar o vídeo e corrigir eventuais defeitos. O desempenho divulgado também não comprova que a versão mais recente terá a mesma velocidade em todos os tipos de transformação.
+
+Por isso, prefiro trabalhar com três cenários.
+
+4.1. Tempo estimado de GPU por vídeo aprovado
+Otimista
+Planejamento
+Conservador
+Vídeo de 15 segundos
+
+3 min
+
+5 min
+
+10 min
+
+Vídeo de 1 minuto
+
+8 min
+
+15 min
+
+35 min
+
+Vídeo de 2 minutos
+
+15 min
+
+30 min
+
+70 min
+
+Hipóteses para dimensionamento da infraestrutura, incluindo reprocessamentos. Não são velocidades já comprovadas.
+Para elaborar nosso orçamento, utilizarei o cenário intermediário:
+
+Duração final do vídeo
+
+Tempo de GPU previsto
+
+Custo variável
+
+15 segundos
+
+5 minutos
+
+R$ 0,33
+
+30 segundos
+
+10 minutos
+
+R$ 0,67
+
+1 minuto
+
+15 minutos
+
+R$ 1,00
+
+2 minutos
+
+30 minutos
+
+R$ 2,00
+
+5 minutos
+
+75 minutos
+
+R$ 5,00
+
+10 minutos
+
+150 minutos
+
+R$ 10,00
+
+Os vídeos maiores foram extrapolados proporcionalmente e podem exigir processamento adicional para manter a continuidade.
+
+Esses valores representam exclusivamente a computação estimada. Não representam o custo total da empresa nem garantem qualidade equivalente ao Higgsfield.
+
+Se conseguirmos comprovar esses números mantendo excelente qualidade visual, teremos uma operação extremamente competitiva.
+
+5. Quantos vídeos consigo produzir por dia?
+Considerando o cenário intermediário, veja o que seria possível fazer com diferentes quantidades de GPUs.
+
+Produção durante 8 horas por dia
+Duração do vídeo
+
+1 GPU
+
+2 GPUs
+
+5 GPUs
+
+10 GPUs
+
+15 segundos
+
+96
+
+192
+
+480
+
+960
+
+30 segundos
+
+48
+
+96
+
+240
+
+480
+
+1 minuto
+
+32
+
+64
+
+160
+
+320
+
+2 minutos
+
+16
+
+32
+
+80
+
+160
+
+5 minutos
+
+6
+
+12
+
+30
+
+60
+
+Produção durante 24 horas por dia
+Duração do vídeo
+
+1 GPU
+
+2 GPUs
+
+5 GPUs
+
+10 GPUs
+
+15 segundos
+
+288
+
+576
+
+1.440
+
+2.880
+
+30 segundos
+
+144
+
+288
+
+720
+
+1.440
+
+1 minuto
+
+96
+
+192
+
+480
+
+960
+
+2 minutos
+
+48
+
+96
+
+240
+
+480
+
+5 minutos
+
+19
+
+38
+
+95
+
+190
+
+Esses são limites matemáticos sob utilização contínua, sem períodos adicionais de ociosidade ou indisponibilidade das máquinas.
+
+Portanto, para sua meta inicial de 30 vídeos completos de dois minutos por dia, teoricamente seria suficiente:
+
+Uma RTX 5090 trabalhando 15 horas por dia.
+
+Duas RTX 5090 trabalhando 7 horas e 30 minutos por dia.
+
+Cinco RTX 5090 trabalhando 3 horas por dia.
+
+Dez RTX 5090 trabalhando 1 hora e 30 minutos por dia.
+
+Em todos esses casos, seriam consumidas 15 horas de GPU por dia, considerando que a velocidade individual seja a mesma.
+
+O custo computacional seria aproximadamente R$ 60 por dia, independentemente de qual dessas quatro opções utilizarmos.
+
+6. Se eu fizer dez vídeos simultâneos, pago dez vezes mais?
+Essa é uma das suas perguntas mais importantes.
+
+Você paga pelas horas de cada GPU contratada, e não simplesmente pelo tempo que passou no relógio.
+
+Imagine dez vídeos de dois minutos, cada um necessitando de 30 minutos de GPU.
+
+Uma GPU — processamento sequencial
+
+
+Tempo para finalizar: 5 h
+R$ 20
+
+Duas GPUs — processamento paralelo
+
+
+Tempo para finalizar: 2,5 h
+R$ 20
+
+Cinco GPUs — processamento paralelo
+
+
+Tempo para finalizar: 1 h
+R$ 20
+
+Dez GPUs — processamento paralelo
+
+
+Tempo para finalizar: 30 minutos
+R$ 20
+
+Cada bloco colorido representa um vídeo. O cálculo pressupõe máquinas idênticas e ausência de sobrecarga adicional.
+A beleza desse modelo é que podemos aumentar a velocidade sem necessariamente aumentar o custo total de computação.
+
+Mas uma única GPU consegue fazer dez vídeos simultaneamente?
+Depende do modelo e da quantidade de memória gráfica utilizada.
+
+Uma RTX 5090 possui 32 GB de VRAM. Se um modelo de vídeo consumir 28 GB, praticamente toda a memória estará ocupada.
+
+Não conseguiremos executar dez instâncias pesadas nessa mesma placa.
+
+Alguns modelos permitem processamento em lote ou compartilhamento de memória, mas isso não significa que produzirão dez vezes mais sem consumir mais capacidade computacional.
+
+A estratégia que considero ideal é executar uma tarefa pesada por GPU, manter outras tarefas em fila e utilizar processamento paralelo quando o volume justificar.
+
+Para voz, legendas, transcrição e edição leve, poderemos utilizar outros workers e, em alguns casos, o próprio processador da VPS.
+
+7. Quanto custaria produzir 100, 500 ou 900 vídeos por mês?
+Agora vou considerar um custo fixo de R$ 220 mensais, além da computação utilizada.
+
+Vídeos de 15 segundos
+Produção mensal
+
+Horas de GPU
+
+Computação
+
+Custo total
+
+100 vídeos
+
+8,3 h
+
+R$ 33
+
+R$ 253
+
+500 vídeos
+
+41,7 h
+
+R$ 167
+
+R$ 387
+
+900 vídeos
+
+75 h
+
+R$ 300
+
+R$ 520
+
+3.000 vídeos
+
+250 h
+
+R$ 1.000
+
+R$ 1.220
+
+Vídeos de 1 minuto
+Produção mensal
+
+Horas de GPU
+
+Computação
+
+Custo total
+
+100 vídeos
+
+25 h
+
+R$ 100
+
+R$ 320
+
+500 vídeos
+
+125 h
+
+R$ 500
+
+R$ 720
+
+900 vídeos
+
+225 h
+
+R$ 900
+
+R$ 1.120
+
+3.000 vídeos
+
+750 h
+
+R$ 3.000
+
+R$ 3.220
+
+Vídeos de 2 minutos
+Produção mensal
+
+Horas de GPU
+
+Computação
+
+Custo total
+
+100 vídeos
+
+50 h
+
+R$ 200
+
+R$ 420
+
+500 vídeos
+
+250 h
+
+R$ 1.000
+
+R$ 1.220
+
+900 vídeos
+
+450 h
+
+R$ 1.800
+
+R$ 2.020
+
+3.000 vídeos
+
+1.500 h
+
+R$ 6.000
+
+R$ 6.220
+
+Produção de 900 vídeos mensais
+15 segundos
+
+R$ 520
+
+Custo por vídeo, incluindo estrutura fixa: R$ 0,58
+1 minuto
+
+R$ 1.120
+
+Custo por vídeo, incluindo estrutura fixa: R$ 1,24
+2 minutos
+
+R$ 2.020
+
+Custo por vídeo, incluindo estrutura fixa: R$ 2,24
+7.1. E se o processamento for muito mais demorado?
+Não quero que você tome a decisão de desenvolver o projeto baseado exclusivamente em um cenário otimista.
+
+Considere 900 vídeos mensais de dois minutos.
+
+Cenário
+
+GPU por vídeo
+
+Custo mensal total
+
+Otimista
+
+15 min
+
+R$ 1.120
+
+Intermediário
+
+30 min
+
+R$ 2.020
+
+Conservador
+
+70 min
+
+R$ 4.420
+
+Muito conservador
+
+120 min
+
+R$ 7.420
+
+Todos utilizando GPUs de R$ 4/h. Caso a qualidade desejada exija uma GPU mais cara, o orçamento também aumentará.
+
+Mesmo que cada vídeo de dois minutos consuma duas horas de GPU, ainda existe uma possibilidade interessante de economia em relação às plataformas comerciais de transformação de vídeos.
+
+8. Quanto custaria produzir esses vídeos no Higgsfield?
+Aqui encontrei uma informação nova: o Higgsfield atualizou sua tabela oficial de assinaturas em 8 de dezembro de 2026.
+
+Planos atuais do Higgsfield
+Plano
+
+Créditos/mês
+
+Valor mensal normal
+
+Equivalente mensal no anual
+
+Plus
+
+1.200
+
+R$ 336
+
+R$ 171
+
+Ultra
+
+3.000
+
+R$ 735
+
+R$ 257
+
+Ultra
+
+6.000
+
+R$ 1.425
+
+R$ 456
+
+Ultra
+
+9.000
+
+R$ 2.138
+
+R$ 656
+
+
+Higgsfield
++1
+Os planos anuais são significativamente mais baratos por crédito. Contudo, são cobrados antecipadamente e os créditos são disponibilizados mensalmente.
+
+O plano de 9.000 créditos anuais, por exemplo, custa aproximadamente R$ 7.866 por ano.
+
+Quanto custa o Genjutsu?
+A documentação oficial do Higgsfield apresenta os seguintes valores para transformação visual de 15 segundos:
+
+Modelo
+
+Créditos
+
+Genjutsu 480p
+
+45
+
+Genjutsu 720p
+
+105
+
+Genjutsu 1080p
+
+300
+
+Genjutsu Lite 720p
+
+96
+
+Genjutsu Lite 1080p
+
+192
+
+
+Higgsfield
+Utilizando esses valores publicados e o crédito mais barato entre os planos acima, teríamos aproximadamente:
+
+Modelo
+
+15 segundos
+
+1 minuto
+
+2 minutos
+
+Genjutsu 480p
+
+R$ 3,28
+
+R$ 13,11
+
+R$ 26,22
+
+Genjutsu 720p
+
+R$ 7,65
+
+R$ 30,59
+
+R$ 61,18
+
+Genjutsu 1080p
+
+R$ 21,85
+
+R$ 87,40
+
+R$ 174,80
+
+Genjutsu Lite 720p
+
+R$ 6,99
+
+R$ 27,97
+
+R$ 55,94
+
+Genjutsu Lite 1080p
+
+R$ 13,98
+
+R$ 55,94
+
+R$ 111,87
+
+Esses valores são equivalentes teóricos utilizando os créditos incluídos no plano anual mais econômico, não necessariamente o preço dos créditos adicionais. O Higgsfield informa que a cobrança efetiva pode variar conforme a conta e as configurações.
+
+A grande limitação
+O Genjutsu aceita vídeos de até 30 segundos por geração.
+
+Para transformar um vídeo de dois minutos, você precisará dividi-lo em pelo menos quatro partes. Se utilizar segmentos de 15 segundos, serão oito gerações.
+
+Isso significa que teremos problemas adicionais de continuidade:
+
+Manter o rosto exatamente igual em todos os segmentos.
+
+Manter a roupa e o cenário.
+
+Preservar os produtos apresentados.
+
+Garantir que os movimentos tenham continuidade.
+
+Juntar o áudio e sincronizar os lábios.
+
+Nosso sistema precisa automatizar tudo isso.
+
+Quantos vídeos de dois minutos o maior plano comporta?
+No Genjutsu padrão 720p, um vídeo de dois minutos consumiria aproximadamente 840 créditos, usando a referência publicada de 105 créditos por 15 segundos.
+
+Com 9.000 créditos mensais, seriam aproximadamente 10 vídeos completos de dois minutos, antes de considerar novas tentativas, áudio ou edição adicional.
+
+Para produzir 900 vídeos mensais, precisaríamos de aproximadamente 756.000 créditos.
+
+Por isso, a assinatura por si só não resolve a necessidade de produção em massa.
+
+9. E o Google Flow?
+O Google Flow está mais barato do que muita gente imagina, principalmente nos planos superiores. Inclusive, houve uma mudança importante nos modelos disponibilizados em dezembro.
+
+Os modelos Veo 3.1 Fast, Veo 3.1 Quality e Omni Flash 1.1 foram programados para desativação em 5 de dezembro de 2026. Os modelos de referência agora são o Omni Flash 1.2 e o Veo 3.1 Lite. 
+
+Ajuda do Google Flow
+
+Preços oficiais no Brasil
+Plano
+
+Créditos/mês
+
+Mensalidade
+
+Google AI Plus
+
+200
+
+R$ 24,99
+
+Google AI Pro
+
+1.000
+
+R$ 96,99
+
+Google AI Ultra 5x
+
+10.000
+
+R$ 779,90
+
+Google AI Ultra 20x
+
+25.000
+
+R$ 999,90
+
+
+Gemini
+O plano Ultra 20x possui um custo equivalente de aproximadamente R$ 0,04 por crédito incluído.
+
+Omni Flash 1.2 — transformação de vídeos
+É o modelo do Flow mais interessante para comparar com a nossa ideia de edição.
+
+A geração ou edição em 720p custa três créditos por segundo para clipes de até dez segundos. Acima disso, até 15 segundos, os segundos adicionais custam seis créditos cada.
+
+Podemos estimar o custo utilizando segmentos de até dez segundos.
+
+Duração total
+
+Créditos
+
+Custo equivalente Ultra 20x
+
+15 segundos
+
+45
+
+R$ 1,80
+
+1 minuto
+
+180
+
+R$ 7,20
+
+2 minutos
+
+360
+
+R$ 14,40
+
+5 minutos
+
+900
+
+R$ 36,00
+
+Com 25.000 créditos, seria possível produzir o equivalente a aproximadamente 69 vídeos de dois minutos, sem desperdícios ou novas tentativas.
+
+Veo 3.1 Lite — geração de novas cenas
+O Veo 3.1 Lite é ainda mais barato para assinantes Ultra, cobrando cinco créditos por geração de até oito segundos.
+
+Duração total
+
+Créditos estimados
+
+Custo equivalente
+
+15 segundos
+
+10
+
+R$ 0,40
+
+1 minuto
+
+40
+
+R$ 1,60
+
+2 minutos
+
+75
+
+R$ 3,00
+
+Existe inclusive um modo de prioridade mais baixa sem consumo de créditos para usuários elegíveis do Ultra 20x. 
+
+Ajuda do Google Flow
+
+Mas existe uma diferença fundamental: gerar cenas novas com o Veo Lite não é a mesma coisa que substituir com precisão personagens, produtos, movimentos e cenários de um vídeo existente.
+
+Por isso, não podemos considerar automaticamente esses R$ 3 como o custo de um Genjutsu equivalente.
+
+Além disso, não consegui confirmar publicamente o preço brasileiro dos pacotes adicionais de créditos. A compra está disponível pelo Google One, mas o valor efetivo precisa ser consultado na conta. 
+
+Google One Ajuda
+
+O Google Flow é um concorrente econômico que precisamos incluir obrigatoriamente no nosso benchmark. Dependendo da qualidade do Omni Flash 1.2, pode inclusive servir como ferramenta premium complementar à estrutura própria.
+
+10. Outras opções comerciais mais baratas
+Pesquisei também alternativas que poderiam servir como referência ou como motores auxiliares.
+
+Tecnologia
+
+1 minuto
+
+2 minutos
+
+Especialidade
+
+Google Veo 3.1 Lite
+
+R$ 1,60
+
+R$ 3,00
+
+Criar cenas
+
+HeyGen Avatar 6 Turbo
+
+R$ 5,51
+
+R$ 11,02
+
+Influenciadores falando
+
+Google Omni Flash 1.2
+
+R$ 7,20
+
+R$ 14,40
+
+Edição generativa
+
+Kling 2.6 Motion Control
+
+R$ 23,94
+
+R$ 47,88
+
+Transferência de movimentos
+
+Higgsfield Genjutsu Lite API
+
+R$ 50,31
+
+R$ 100,62
+
+Transformação de vídeo em 720p
+
+Higgsfield Genjutsu API
+
+R$ 232,90
+
+R$ 465,80
+
+Transformação de vídeo em 720p
+
+
+HeyGen
++4
+Preços equivalentes de créditos incluídos para Google e HeyGen; preços de referência por segundo para as APIs. Não são ferramentas funcionalmente idênticas nem incluem necessariamente voz, edição final e novas tentativas.
+
+Observe como o custo da API de uma plataforma pode ser muito diferente do custo utilizando os créditos de sua assinatura.
+
+11. Comparativo geral: 900 vídeos de dois minutos
+Agora temos uma visão muito mais interessante da oportunidade.
+
+Custo mensal projetado
+900 vídeos × 2 minutos = 1.800 minutos de conteúdo
+Nossa estrutura — otimista
+
+R$ 1.120
+
+Nossa estrutura — intermediário
+
+R$ 2.020
+
+Nossa estrutura — conservador
+
+R$ 4.420
+
+HeyGen Avatar 6 Turbo
+
+R$ 9.918
+
+Google Omni Flash 1.2
+
+R$ 12.960
+
+Kling Motion Control
+
+R$ 43.092
+
+Higgsfield Genjutsu Lite
+
+R$ 50.346
+
+Higgsfield Genjutsu 720p
+
+R$ 55.062
+
+Extrapolação econômica para comparação. As cotas dos planos comerciais não comportam necessariamente esse volume, e créditos adicionais podem ter preços diferentes. A qualidade e as funcionalidades também não são equivalentes.
+Comparação por quantidade de vídeos de dois minutos
+Ferramenta
+
+100 vídeos
+
+500 vídeos
+
+900 vídeos
+
+Nossa estrutura
+
+R$ 420
+
+R$ 1.220
+
+R$ 2.020
+
+HeyGen Turbo
+
+R$ 1.102
+
+R$ 5.510
+
+R$ 9.918
+
+Google Omni Flash
+
+R$ 1.440
+
+R$ 7.200
+
+R$ 12.960
+
+Kling 2.6
+
+R$ 4.788
+
+R$ 23.940
+
+R$ 43.092
+
+Genjutsu Lite
+
+R$ 5.594
+
+R$ 27.970
+
+R$ 50.346
+
+Genjutsu 720p
+
+R$ 6.118
+
+R$ 30.590
+
+R$ 55.062
+
+Se conseguirmos alcançar o cenário intermediário de desempenho e uma qualidade comparável nas tarefas desejadas, nossa estrutura poderá ter um custo computacional e de infraestrutura aproximadamente 96% menor que a referência do Genjutsu 720p.
+
+Ainda precisamos descontar o investimento em desenvolvimento, manutenção e controle humano de qualidade para conhecer a economia real.
+
+12. Comprar um computador potente seria melhor?
+Precisamos diferenciar duas coisas muito importantes:
+
+RAM: memória utilizada pelo computador.
+
+VRAM: memória da placa de vídeo, utilizada pelos modelos de inteligência artificial.
+
+Um computador com 96 GB de RAM e uma placa de vídeo fraca não resolverá nosso problema.
+
+O equipamento realmente interessante seria um computador com uma GPU que possua 32, 48 ou 96 GB de VRAM.
+
+12.1. Quanto custaria comprar uma máquina no Brasil?
+NVIDIA GeForce RTX 5090 Founders Edition - ราคาการ์ดจอ
+NVIDIA RTX 5090
+
+32 GB de VRAM
+R$ 55–70 mil
+Estimativa de um computador completo, considerando os preços elevados de algumas ofertas brasileiras pesquisadas.
+
+Shop NVIDIA RTX PRO 6000 Blackwell Workstation Edition 96GB - Dick Smith
+NVIDIA RTX PRO 6000 Blackwell
+
+96 GB de VRAM
+R$ 130–165 mil
+Estimativa de workstation profissional completa.
+
+Encontrei ofertas da RTX 5090 acima de R$ 40 mil e da RTX PRO 6000 próximas de R$ 120 mil somente pela placa de vídeo. Pode haver ofertas mais econômicas em outros fornecedores. 
+
+Economizae
++3
+
+12.2. Quanto custa manter um computador desses ligado?
+Vamos considerar um computador com RTX 5090 consumindo, em média, 750 watts durante a produção e energia custando R$ 1 por kWh, como hipótese de cálculo.
+
+Utilização diária
+
+Energia mensal
+
+4 horas
+
+R$ 90
+
+8 horas
+
+R$ 180
+
+12 horas
+
+R$ 270
+
+15 horas
+
+R$ 338
+
+24 horas
+
+R$ 540
+
+Além da energia, devemos considerar refrigeração, manutenção, depreciação, garantia, eventuais quedas de energia e obsolescência tecnológica.
+
+12.3. Comprar ou alugar?
+Considerando uma máquina de R$ 60 mil e nossa necessidade de 450 horas mensais de GPU:
+
+Despesa
+
+Computador próprio
+
+GPU alugada
+
+Investimento inicial em hardware
+
+R$ 60.000
+
+R$ 0
+
+Energia mensal
+
+R$ 338
+
+Incluída
+
+Aluguel mensal de GPU
+
+R$ 0
+
+R$ 1.800
+
+Depreciação em 36 meses
+
+R$ 1.667
+
+R$ 0
+
+Custo econômico mensal
+
+R$ 2.005
+
+R$ 1.800
+
+Não considerei manutenção, valor de revenda ou custo financeiro do capital.
+
+O prazo de recuperação do investimento, considerando apenas a economia de aluguel menos energia, seria de aproximadamente 41 meses.
+
+Durante esse período, provavelmente surgirão diversas gerações novas de GPUs e modelos muito mais eficientes.
+
+Não compraria uma máquina agora. A nuvem permite trocar de RTX 5090 para RTX PRO 6000, utilizar dez placas em determinado dia ou não utilizar nenhuma no dia seguinte.
+
+Também não encontrei uma cotação suficientemente confiável para aluguel residencial de uma workstation desse porte no Brasil. Não vejo vantagem inicial em contratar uma máquina local mensalmente em vez de utilizar GPU por hora.
+
+13. Como transformar um vídeo de dois minutos gastando ainda menos?
+Vamos utilizar exatamente o exemplo que você apresentou.
+
+Um vídeo de um influenciador falando sobre um chá, mostrando ingredientes, preparando a bebida e conversando com a câmera.
+
+Não precisamos necessariamente utilizar a inteligência artificial mais pesada durante os dois minutos completos.
+
+Exemplo: vídeo de 120 segundos
+
+Professional male doctor with glasses wear white uniform with stethoscope having conference video call, chat online with patient, looking camera into webcam. Remote medical counselling
+00:00 – 00:30
+Personagem falando para a câmera.
+
+Transformação do personagem, cenário, voz e lip sync.
+Pyrex 12'Li Ramekin 10 Cm
+00:30 – 00:50
+Apresentação dos ingredientes.
+
+Edição localizada de objetos e composição visual.
+How to Use Bulk Herbs · 1stChineseHerbs
+00:50 – 01:15
+Preparação do chá.
+
+Nova cena complementar ou material autorizado reaproveitado.
+Smiling black man pouring herbal tea near smartphone and vegetable salad in kitchen
+01:15 – 02:00
+Personagem explicando e finalizando.
+
+Transformação visual, sincronização labial e edição final.
+Nosso sistema analisaria automaticamente o vídeo e escolheria qual ferramenta utilizar em cada trecho.
+
+Isso permitiria reduzir o custo, pois determinadas partes não precisam da mesma quantidade de processamento.
+
+Outro detalhe: se apenas 10 segundos ficarem ruins, regeramos esses 10 segundos, não o vídeo inteiro.
+
+É assim que podemos construir uma vantagem econômica adicional sobre as plataformas tradicionais.
+
+Para conteúdo de saúde, utilizaríamos roteiros revisados, sem atribuir credenciais médicas inexistentes ao personagem virtual ou inventar resultados terapêuticos.
+
+14. Quanto custaria traduzir os vídeos para outros idiomas?
+Esse é um dos pontos que mais me interessam comercialmente.
+
+Imagine produzir um vídeo de dois minutos e depois criar versões em português, inglês, espanhol, francês e italiano.
+
+Não precisamos transformar novamente todo o cenário e o personagem. Reutilizamos a parte visual, adaptamos o roteiro, geramos a nova voz e sincronizamos os lábios nos trechos necessários.
+
+Minha meta preliminar seria esta:
+
+Operação
+
+Custo computacional estimado
+
+Transformação completa do vídeo original
+
+R$ 2,00
+
+Nova versão em inglês
+
+R$ 0,40–0,80
+
+Nova versão em espanhol
+
+R$ 0,40–0,80
+
+Nova versão em francês
+
+R$ 0,40–0,80
+
+Nova versão em italiano
+
+R$ 0,40–0,80
+
+Total de cinco vídeos
+
+R$ 3,60–5,20
+
+Esses custos adicionais são metas a validar, supondo que não seja necessário regenerar o vídeo inteiro.
+
+Isso significa que poderíamos ter uma produção internacional com um custo médio computacional próximo de R$ 1 por publicação de dois minutos.
+
+15. Simulador de custos da sua fábrica
+Criei este simulador para você experimentar diferentes quantidades, durações, velocidades de processamento e custos de GPU.
+
+Você pode simular tanto uma operação de 30 vídeos por dia quanto uma operação de 100 ou 300 vídeos por dia.
+
+Vídeos aprovados por dia
+
+30
+
+Duração de cada vídeo
+
+15 s
+
+30 s
+
+1 min
+
+2 min
+
+5 min
+Tempo de GPU por minuto de vídeo aprovado
+15
+Preço da GPU por hora
+
+R$ 4,00
+
+GPUs simultâneas
+
+2
+
+Dias de produção por mês
+
+30
+
+Infraestrutura fixa mensal
+
+R$ 220,00
+
+Custo mensal total de infraestrutura
+R$ 2.020,00
+Custo total por vídeo
+R$ 2,24
+Vídeos por mês
+900
+GPU por vídeo
+30 min
+Horas de GPU/mês
+450 h
+Tempo mínimo diário de produção
+7,5 h
+Capacidade máxima teórica/dia
+96
+Comparação mensal de referência
+Nossa fábrica
+
+R$ 2.020,00
+
+Google Omni Flash
+
+R$ 12.960,00
+
+Genjutsu 720p
+
+R$ 55.062,00
+
+Simulação de custos, não benchmark. O modelo assume processamento proporcional à duração, sem diferenças de qualidade. Não inclui desenvolvimento, revisão humana, impostos ou compra de créditos acima das cotas comerciais.
+16. Custos que você ainda não perguntou, mas precisamos considerar
+Existem algumas despesas que podem fazer uma diferença importante no projeto.
+
+Despesa
+
+Impacto
+
+Tentativas descartadas
+
+Podemos pagar por gerações que não ficaram boas
+
+Tempo de inicialização
+
+Carregar modelos grandes também consome horas alugadas
+
+Armazenamento dos modelos
+
+Centenas de GB de pesos de IA
+
+Armazenamento dos vídeos
+
+Originais, resultados e arquivos intermediários
+
+Transferência de arquivos
+
+Alguns provedores cobram por tráfego
+
+Treinamento de personagens
+
+Eventual criação de LoRAs individuais
+
+APIs de programação
+
+Claude Code e outras ferramentas durante o desenvolvimento
+
+Revisão humana
+
+Controle de qualidade visual e editorial
+
+Direitos de utilização
+
+Licenciamento de vídeos, músicas e outros materiais
+
+Manutenção
+
+Atualizações de modelos, drivers e dependências
+
+Câmbio e impostos
+
+Pagamentos internacionais
+
+Distribuição comercial
+
+Suporte e instalação, caso vendamos o sistema
+
+Um exemplo: 900 vídeos mensais de dois minutos, em qualidade razoável de compressão, podem ocupar de 54 a 108 GB apenas nos arquivos finais.
+
+Somando originais, versões intermediárias, modelos e tentativas descartadas, podemos facilmente precisar de centenas de gigabytes de armazenamento.
+
+Precisamos criar um sistema que apague automaticamente os arquivos temporários que não forem mais necessários.
+
+Também é fundamental ter um gerenciador financeiro de GPU, capaz de:
+
+Desligar máquinas ociosas.
+
+Estimar o custo antes de iniciar uma produção.
+
+Definir orçamento máximo por vídeo.
+
+Registrar o custo real de cada tentativa.
+
+Regenerar somente cenas defeituosas.
+
+Comparar automaticamente os preços dos provedores.
+
+Impedir que uma máquina fique ligada desnecessariamente durante dias.
+
+O Vast.ai confirma que interromper uma instância encerra a cobrança de computação, embora o armazenamento possa continuar sendo cobrado. 
+
+Vast AI
++1
+
+17. Quanto vai custar desenvolver o projeto?
+Como você já possui o Supabase e pretende utilizar o Claude Code para desenvolver a estrutura, não precisamos contratar inicialmente uma equipe completa de programadores.
+
+Eu dividiria o investimento em três fases.
+
+Fase 1 — Laboratório e validação
+R$ 500–1.500
+Instalação dos modelos, testes de GPU, personagens experimentais, comparação de qualidade e medição de custos.
+
+Fase 2 — Nossa primeira fábrica funcional
+R$ 1.000–3.000
+Infraestrutura de testes, dashboard, fichas de personagens, workflows, transformação completa, voz e edição.
+
+Fase 3 — Produção em massa
+R$ 1.000–3.500
+Testes de carga, processamento paralelo, automação de GPU, controle de qualidade e otimizações.
+
+Orçamento técnico inicial acumulado
+R$ 2.500–8.000
+Reserva estimada para infraestrutura, computação experimental e testes. Não inclui contratação de programadores ou eventuais assinaturas adicionais de agentes de programação.
+Esse não é um orçamento comercial fechado de desenvolvimento.
+
+Se contratássemos profissionais externos, o custo seria significativamente maior. Por exemplo, 200 horas de desenvolvimento a R$ 100/h representariam outros R$ 20 mil.
+
+A possibilidade de reaproveitar código aberto e desenvolver com agentes de programação torna o projeto muito mais acessível, mas não elimina o trabalho de integração.
+
+18. Qual estrutura eu montaria para você?
+Começaria com esta configuração:
+
+Componente
+
+Minha escolha
+
+VPS
+
+Hostinger KVM 2
+
+Banco de dados
+
+Seu Supabase
+
+Dashboard
+
+Próprio
+
+Motor de workflows
+
+ComfyUI + execução direta de modelos
+
+Provedor principal de GPU
+
+Vast.ai
+
+Provedor secundário
+
+RunPod
+
+GPU padrão
+
+RTX 5090 — 32 GB
+
+GPU premium
+
+RTX PRO 6000 — 96 GB
+
+Transformação de vídeos
+
+JoyAI + Wan Animate
+
+Voz
+
+VoxCPM2 / Chatterbox
+
+Sincronização labial
+
+MuseTalk / LatentSync
+
+Vídeos falados longos
+
+LongCat / InfiniteTalk
+
+Edição final
+
+FFmpeg
+
+Orquestração
+
+FastAPI + Redis + workers
+
+Integração com Claude
+
+MCP próprio
+
+Alternativa comercial
+
+Google Flow / Higgsfield, quando necessário
+
+Minha meta inicial de produção
+Eu não começaria produzindo 900 vídeos de dois minutos. Primeiro validaria a qualidade e encontraria os formatos que dão dinheiro.
+
+Começaria com uma operação capaz de entregar diariamente:
+
+10
+Vídeos de 15 segundos
+10
+Vídeos de 1 minuto
+10
+Vídeos de 2 minutos
+Isso daria 900 vídeos mensais, com diferentes durações e formatos.
+
+Custo estimado dessa operação mensal
+R$ 1.220
+Minutos de conteúdo produzido
+
+975
+
+Horas de GPU
+
+250 h
+
+Custo fixo
+
+R$ 220
+
+Custo variável
+
+R$ 1.000
+
+Custo médio por vídeo
+
+R$ 1,36
+
+Produção diária com 2 GPUs
+
+4h10min
+
+19. A decisão mais importante antes de começar
+Eu estabeleceria um protocolo de aprovação semelhante ao nosso protocolo AAA do AutoBrokers, mas focado especificamente na qualidade audiovisual e no custo de produção.
+
+Antes de desenvolver todo o dashboard, executaríamos os mesmos vídeos autorizados de referência em:
+
+JoyAI-Video-Edit.
+
+Wan Animate.
+
+LongCat Avatar.
+
+Higgsfield Genjutsu.
+
+Google Omni Flash 1.2.
+
+Compararíamos também as vozes, a continuidade visual, a sincronização labial e o tempo de processamento.
+
+Estabeleceria os seguintes critérios de aprovação:
+
+Critério
+
+Meta
+
+Realismo visual
+
+95/100
+
+Consistência do personagem
+
+98/100
+
+Naturalidade da voz
+
+95/100
+
+Sincronização labial
+
+95/100
+
+Continuidade das cenas
+
+95/100
+
+Fidelidade dos produtos
+
+95/100
+
+Custo de um vídeo de 1 minuto
+
+Até R$ 2
+
+Custo de um vídeo de 2 minutos
+
+Até R$ 4
+
+Capacidade inicial
+
+30 vídeos/dia
+
+Essas são metas propostas por mim, não resultados alcançados.
+
+Também não consegui confirmar tempos reais de processamento ponta a ponta do Higgsfield e do Flow. Eles dependem das filas, do modelo, do plano e da quantidade de segmentos processados simultaneamente. Precisaremos cronometrá-los nos mesmos testes para fazer uma comparação justa.
+
+20. Minha conclusão
+Amandus, o que mais me entusiasma nesse projeto é que você não precisará contratar uma infraestrutura gigantesca antes de começar.
+
+Você terá uma estrutura fixa relativamente barata e uma infraestrutura de produção que cresce ou diminui conforme sua necessidade.
+
+Minha proposta de orçamento
+Investimento inicial em validação
+
+R$ 1.500
+
+Reserva técnica para desenvolvimento completo inicial
+
+R$ 8.000
+
+Infraestrutura fixa mensal
+
+R$ 220
+
+900 vídeos/mês de 1 minuto
+
+R$ 1.120
+
+900 vídeos/mês de 2 minutos
+
+R$ 2.020
+
+Orçamento mensal conservador para produção
+
+R$ 5.000
+
+Compra de computadores
+
+R$ 0
+
+A reserva de R$ 8 mil já engloba o orçamento inicial de validação. Custos mensais de produção já incluem os R$ 220 fixos.
+Minha recomendação é reservar R$ 1.500 para a primeira etapa de testes, antes de investir no restante do desenvolvimento.
+
+Não quero que a gente construa uma ferramenta maravilhosa, com um dashboard incrível, e descubra depois que cada vídeo demora quatro horas para ser produzido ou que o personagem muda de rosto constantemente.
+
+Primeiro comprovamos qualidade, velocidade e custo. Depois construímos toda a engenharia em cima dos modelos vencedores.
+
+E existe uma vantagem enorme nessa estrutura: se daqui a três meses surgir uma inteligência artificial aberta duas vezes mais rápida e com qualidade superior ao Higgsfield, poderemos incorporá-la imediatamente à nossa fábrica.
+
+O nosso produto não será um modelo de inteligência artificial. Será a máquina que reúne, seleciona e opera os melhores modelos de inteligência artificial audiovisual do mundo.
+
+https://www.alibabacloud.com/en/campaign/ai-scene-video?_p_lc=1&utm_content=se_1024465263&gclid=CjwKCAiA8t7YBhB2EiwAzCSaBBNwp4u3wEU4gS76fdCknYGhzToMpxfCRt322LSfPw7Yz5-IEibmMhoC_08QAvD_BwE
+
+
+https://www.datacamp.com/pt/blog/happy-wan
+
+
+https://happy-wan.ai/
+
+
+Harry wan... talvez seja o wan 3.0.
+
+Bom, apareceu agora, hoje, uma nova atualização dos modelos da Alibaba, o Qwen 3.0 ou Happy One, alguma coisa assim. Eu não sei agora se a gente estava falando sobre o novo modelo, né? O melhor era o Qwen 2.2, mas agora parece que esse da Alibaba, o Qwen 3.0, ele é o melhor de todos, inclusive melhor que o Seedance 2.5. E eu gostaria de que fizesse uma pesquisa bem aprofundada para ver qual que é essa nova opção, né? Do Qwen 3.0, se ele realmente é bom, o que as pessoas estão falando. Eu sei que é muito cedo ainda para saber, mas é um hype. Provavelmente tá no hype, mas eu quero que veja o que as pessoas estão falando sobre esse modelo. E principalmente se ele tá disponível de código aberto, né, para utilizar da mesma maneira que a gente estava querendo fazer com o 2.2, o Qwen 2.2. Então eu quero que você me explique direitinho, faça uma pesquisa bem grande sobre esse modelo, ver se realmente é o melhor modelo de todos. E quando finalizar, aí traz aqui o relatório pra mim. E se agora nós já temos condições de ter uma estrutura ainda melhor do que a gente queria fazer. Ou se ainda não é código aberto ou se a gente vai ter que usar ainda o 2.2
+Amandus, você encontrou uma novidade realmente importante para o nosso projeto. E ela é ainda mais interessante do que uma simples atualização do Wan 2.2 para o Wan 3.0.
+
+O nome oficial do novo modelo é HappyWan. Ele já está disponível comercialmente, e a documentação oficial da Alibaba foi atualizada hoje, 8 de dezembro de 2026.
+
+O modelo reúne tecnologias das equipes Wan e HappyHorse da Alibaba. Alguns parceiros comerciais, como a fal.ai, também o apresentam como a quarta geração da família Wan, ou Wan 4.0. 
+
+live on fal API, MCP, Agent
++2
+
+E sim, existem resultados indicando que ele supera o Seedance 2.5 em avaliações humanas às cegas.
+
+Entretanto, há uma notícia que não é tão boa para nossa fábrica de vídeos: até o momento, não encontrei a disponibilização pública dos pesos do HappyWan para instalação em infraestrutura própria.
+
+1. HappyWan: o que foi lançado?
+Duração por geração
+45 segundos
+Em uma única geração
+Referências simultâneas
+70
+Imagens, vídeos e áudios
+Resolução máxima
+1080p
+Com áudio integrado
+Execução em GPU própria
+Não disponível
+Pesos públicos não localizados
+A própria Alibaba confirma que o modelo permite geração de vídeos, edição de vídeos existentes, extensão de cenas, utilização de múltiplas referências e geração audiovisual integrada. 
+
+AlibabaCloud
++2
+
+1.1. Esclarecendo os nomes
+Modelo
+
+O que é
+
+Qwen
+
+Família de modelos de linguagem e multimodais da Alibaba
+
+Wan 2.2
+
+Modelo de vídeo com pesos públicos
+
+Wan 3.0
+
+Geração posterior de modelos de vídeo comerciais
+
+HappyHorse
+
+Outra família de modelos audiovisuais da Alibaba
+
+HappyWan
+
+Novo modelo audiovisual unificado
+
+Wan 4.0
+
+Nome alternativo utilizado por alguns parceiros para o HappyWan
+
+Black Falcon
+
+Nome anônimo associado ao HappyWan na Higgsfield Arena
+
+Portanto, quando falamos sobre nossa estrutura própria de geração de vídeos, estávamos nos referindo ao Wan 2.2, e não ao Qwen 2.2.
+
+1.2. As duas versões lançadas
+Característica
+
+HappyWan
+
+HappyWan Prime
+
+Geração de vídeos
+
+Sim
+
+Sim
+
+Edição de vídeos existentes
+
+Sim
+
+Sim
+
+Extensão de vídeos
+
+Sim
+
+Sim
+
+Duração máxima
+
+45 s
+
+45 s
+
+Resolução
+
+Até 1080p
+
+Até 1080p
+
+Velocidade
+
+Padrão
+
+Mais rápida
+
+Preço
+
+Menor
+
+Maior
+
+A Alibaba afirma que as duas versões possuem as mesmas funcionalidades, mas o Prime foi otimizado para entregar os resultados mais rapidamente. Ainda não há comprovação suficiente de que a qualidade seja rigorosamente idêntica em todas as situações.
+
+2. O HappyWan é realmente a melhor IA de vídeo do mundo?
+Até agora, os resultados são impressionantes. Mas precisamos separar a qualidade comprovada do entusiasmo do lançamento.
+
+2.1. Ranking da Higgsfield Arena
+O levantamento publicado pela DataCamp hoje apresenta os seguintes resultados:
+
+Higgsfield Arena — 8 de dezembro de 2026
+HappyWan
+
+1193
+Seedance 2.5
+
+1133
+Wan 3.0
+
+952
+Taxa geral de vitória do HappyWan
+66,9%
+Votos na avaliação do HappyWan
+38.718
+Critérios em que lidera
+10 de 11
+Vantagem sobre Seedance 2.5
+60 pontos
+Pontuação de preferência humana, não uma nota absoluta de qualidade. Dados levantados pela DataCamp.
+
+DataCamp
++1
+Em outro levantamento, realizado em 7 de dezembro, o modelo anônimo Black Falcon venceu aproximadamente 59,5% dos confrontos diretos contra o Seedance 2.5.
+
+A associação entre Black Falcon e HappyWan é amplamente sustentada pelos parceiros comerciais e pelas evidências da própria plataforma, embora não tenha localizado uma declaração direta da Alibaba confirmando esse codinome. 
+
+ScreenWeaver
++1
+
+2.2. Comparação por qualidade específica
+Estes resultados são especialmente importantes para nossa fábrica de influenciadores.
+
+HappyWan
+Seedance 2.5
+Wan 3.0
+Realismo, pele e texturas
+
+72,5%
+
+54,7%
+
+51,4%
+
+Integração de efeitos visuais
+
+72,5%
+
+46,8%
+
+52,8%
+
+Áudio e sincronização labial
+
+68,7%
+
+54,0%
+
+49,6%
+
+Movimentação de câmera
+
+68,2%
+
+51,4%
+
+47,8%
+
+Iluminação
+
+67,0%
+
+57,0%
+
+53,2%
+
+Movimento e interação
+
+66,1%
+
+53,3%
+
+50,6%
+
+Taxas de vitória contra o conjunto de modelos da Higgsfield Arena, conforme levantamento da DataCamp. Não são porcentagens de acerto nem confrontos exclusivamente entre estes três modelos.
+
+DataCamp
+O que mais me chama a atenção é que o HappyWan se destaca justamente em características que consideramos fundamentais:
+
+Realismo da pele, expressões, movimentação, iluminação e sincronização labial.
+
+Mas ainda não podemos declará-lo o melhor modelo do mundo
+A Artificial Analysis ainda não havia incluído o HappyWan em seu ranking independente quando consultada pela DataCamp hoje.
+
+Além disso, os testes da Higgsfield não comprovam automaticamente que o HappyWan seja o melhor em substituição de personagens em vídeos de dois minutos.
+
+Essa é uma tarefa diferente da geração de cenas a partir de prompts.
+
+Minha avaliação é que o HappyWan possui fortes evidências para ser considerado um dos melhores modelos audiovisuais disponíveis atualmente, mas ainda não existe consenso independente suficiente para declará-lo vencedor absoluto.
+
+3. O que as pessoas estão falando sobre o HappyWan?
+Pesquisei avaliações publicadas hoje e ontem, incluindo testes comparativos, Reddit e relatos de usuários.
+
+Teste da Segmind: HappyWan versus Seedance 2.5
+A Segmind executou seis testes utilizando instruções equivalentes nos dois modelos.
+
+HappyWan
+US$ 6,82
+Custo total dos testes
+Seedance 2.5
+US$ 20,34
+Custo total dos testes
+O HappyWan igualou ou superou o concorrente em quatro dos seis testes, segundo o autor.
+
+Os resultados favoráveis envolveram anúncios de produtos e precisão no momento dos cortes durante diálogos.
+
+Já o Seedance apresentou vantagens em enquadramentos de close-up, transições entre quadros de referência e velocidade de renderização. 
+
+Automagically by Segmind
+
+Teste da Renoise: 54 prompts
+A Renoise comparou HappyWan, Seedance 2.5 e MAGI-2 entre 5 e 7 de dezembro.
+
+Encontrou resultados interessantes para manipulação de objetos, expressões faciais intensas e transformação de estilos.
+
+Porém, também encontrou problemas na continuidade de cenas longas sem referências e na geração de músicas indesejadas. 
+
+Renoise AI
++1
+
+Tanto a Renoise quanto a Segmind comercializam acesso aos modelos. Portanto, são testes úteis, mas não avaliações totalmente independentes de interesses comerciais.
+
+Opiniões no Reddit
+r/SoraAi — 8 de dezembro
+
+Um usuário afirmou preferir o HappyWan ao Seedance 2.5 pelo custo-benefício, especialmente para seu estilo de produção.
+
+12 votos positivos na consulta
+Ver discussão
+r/runwayml — 7 de dezembro
+
+Usuários elogiaram o preço e a qualidade, mas relataram limitações em cenas complexas com muitos elementos em movimento.
+
+Ver discussão
+r/aifilmmaking — 8 de dezembro
+
+Um usuário relatou problemas na fluidez dos quadros do vídeo gerado.
+
+Ver discussão
+r/aifilmmaking — 8 de dezembro
+
+A possibilidade de produzir cenas longas e coerentes foi um dos aspectos mais elogiados.
+
+Ver discussão
+O sentimento inicial é predominantemente promissor, principalmente em relação ao custo-benefício e à duração de 45 segundos. Mas ainda existem poucos relatos e uma amostra muito pequena para estabelecer consenso.
+
+Vídeos comparativos que vale a pena assistir
+HappyHorse：来自阿里巴巴ATH的最新AI视频模型
+New HappyWan AI Video Takes Down Seedance 2.5?
+
+Teste comparativo utilizando o Runway.
+
+7 de dezembro de 2026
+Assistir no YouTube
+
+MiniMax vs Kling vs Wan vs Veo vs Seedance 2.0: Полное сравнение AI-моделей видеогенерации 2026 - Официальные цены, сравнение аудио и фреймворк выбора для 5 ведущих AI-моделей видео | AI Free API
+HappyWan vs Seedance 2.5: Better AI Video for Half the Price?
+
+Comparação de diálogos, cenas cinematográficas e preços.
+
+5 de dezembro de 2026
+Assistir no YouTube
+
+4. A descoberta mais interessante para o nosso projeto
+Encontrei um teste que reproduz praticamente o cenário que você me descreveu anteriormente.
+
+A equipe da Renoise pegou um vídeo de um médico falando e solicitou que os modelos substituíssem a pessoa por um novo apresentador, falando novas frases em inglês.
+
+O HappyWan conseguiu substituir o rosto e preservar o ambiente, mas a nova voz apresentou características mecânicas.
+
+Outro modelo, chamado MAGI-2, apresentou voz mais natural e sincronização labial mais convincente nesse teste específico. 
+
+Renoise AI
+
+Isso reforça uma conclusão importante: a melhor inteligência artificial de vídeo no ranking geral não necessariamente será a melhor inteligência artificial para todas as tarefas da nossa fábrica.
+
+E existe uma vantagem em nossa arquitetura: podemos utilizar o HappyWan para transformação visual, uma ferramenta especializada em voz para produzir a fala e outra para corrigir a sincronização labial.
+
+Não precisamos aceitar o resultado completo de um único modelo.
+
+5. O HappyWan é código aberto? Podemos instalar na nossa GPU?
+Esta é a parte mais importante da pesquisa para o nosso modelo de negócio.
+
+Fui diretamente ao GitHub oficial da Alibaba, ao Hugging Face e aos repositórios da família Wan.
+
+Encontrei o repositório oficial do HappyWan:
+
+GitHub — AlibabaCloud-Official/HappyWan
+
+Entretanto, na consulta realizada hoje, o repositório possuía apenas dois commits e documentação introdutória. Não encontrei pesos do modelo, código de inferência ou licença que permita sua execução independente. 
+
+GitHub
++1
+
+Também consultei os modelos oficiais da Alibaba no Hugging Face. Os pesos de vídeo mais recentes encontrados continuam pertencendo à família Wan 2.2, incluindo o Wan Animate 2. 
+
+Hugging Face
+
+Modelo
+
+Pesos públicos
+
+GPU própria
+
+API comercial
+
+Wan 2.1
+
+Sim
+
+Sim
+
+Sim
+
+Wan 2.2
+
+Sim
+
+Sim
+
+Sim
+
+Wan Animate 2
+
+Sim
+
+Sim
+
+—
+
+Wan 3.0
+
+Não localizados
+
+Não
+
+Sim
+
+HappyHorse 1.1
+
+Não localizados
+
+Não
+
+Sim
+
+HappyWan
+
+Não localizados
+
+Não
+
+Sim
+
+HappyWan Prime
+
+Não localizados
+
+Não
+
+Sim
+
+Ter um repositório público no GitHub não significa que o modelo seja open source.
+
+Também não encontrei uma promessa oficial da Alibaba, com data definida, de disponibilizar os pesos do HappyWan.
+
+Existe esperança de que ele se torne código aberto?
+Sim, existe essa possibilidade, considerando o histórico de disponibilização de modelos da Alibaba.
+
+Porém, o fato de a empresa não ter disponibilizado os pesos do Wan 3.0 é um sinal de que ela pode estar adotando uma estratégia comercial diferente para seus modelos audiovisuais mais avançados.
+
+Eu não condicionaria nosso desenvolvimento a uma futura abertura do HappyWan.
+
+6. Quanto custa utilizar o HappyWan?
+Aqui existe uma particularidade muito importante para nós.
+
+A Alibaba cobra tanto pelos segundos do vídeo produzido quanto pelos segundos dos vídeos utilizados como referência.
+
+Ou seja, transformar um vídeo de 30 segundos em outro vídeo de 30 segundos pode significar pagar por 60 segundos.
+
+Preços oficiais da Alibaba
+Resolução
+
+Preço por segundo em Singapura
+
+Preço por segundo nos EUA e Alemanha
+
+480p
+
+US$ 0,050
+
+US$ 0,041
+
+720p
+
+US$ 0,100
+
+US$ 0,083
+
+1080p
+
+US$ 0,200
+
+US$ 0,165
+
+
+Alibaba Cloud Documentation Center
+Vou manter o dólar de referência de R$ 5,70 utilizado no nosso planejamento anterior, para facilitar a comparação.
+
+Custo para gerar um vídeo novo
+Sem vídeo de referência, utilizando apenas imagens, áudio e instruções.
+
+Duração
+
+480p
+
+720p
+
+1080p
+
+15 segundos
+
+R$ 4,28
+
+R$ 8,55
+
+R$ 17,10
+
+30 segundos
+
+R$ 8,55
+
+R$ 17,10
+
+R$ 34,20
+
+45 segundos
+
+R$ 12,83
+
+R$ 25,65
+
+R$ 51,30
+
+1 minuto
+
+R$ 17,10
+
+R$ 34,20
+
+R$ 68,40
+
+2 minutos
+
+R$ 34,20
+
+R$ 68,40
+
+R$ 136,80
+
+Custo para transformar um vídeo existente
+Este é o cenário principal do nosso projeto, considerando um vídeo de entrada com a mesma duração do vídeo final.
+
+Duração
+
+480p
+
+720p
+
+1080p
+
+15 segundos
+
+R$ 8,55
+
+R$ 17,10
+
+R$ 34,20
+
+30 segundos
+
+R$ 17,10
+
+R$ 34,20
+
+R$ 68,40
+
+45 segundos
+
+R$ 25,65
+
+R$ 51,30
+
+R$ 102,60
+
+1 minuto
+
+R$ 34,20
+
+R$ 68,40
+
+R$ 136,80
+
+2 minutos
+
+R$ 68,40
+
+R$ 136,80
+
+R$ 273,60
+
+Valores de tabela para a região de Singapura, sem promoções, novas tentativas ou impostos. Na região americana, o mesmo vídeo de dois minutos em 720p custaria aproximadamente R$ 112,88.
+
+Vídeos superiores a 45 segundos precisam ser segmentados e montados posteriormente.
+
+Quanto custariam 900 vídeos mensais de dois minutos?
+HappyWan — transformação de vídeos pela API
+480p
+
+R$ 61.560
+720p
+
+R$ 123.120
+1080p
+
+R$ 246.240
+Nossa estrutura própria — projeção intermediária anterior
+R$ 2.020/mês
+Estimativa ainda não validada em testes reais e sem garantia de equivalência visual.
+O HappyWan é econômico em comparação com alguns modelos comerciais de última geração. Mas para nossa intenção de produzir centenas ou milhares de vídeos mensalmente, continua sendo caro.
+
+Promoções de lançamento
+A fal.ai está oferecendo um desconto temporário de 50% em endpoints do HappyWan até 14 de dezembro de 2026, às 00h UTC, conforme suas páginas comerciais.
+
+Isso representa uma boa oportunidade para realizarmos os primeiros testes comparativos, mas não utilizaria preços promocionais para planejar nossa operação permanente. 
+
+Fal
++1
+
+7. Simulador de custos do HappyWan
+Duração final do vídeo
+120 segundos
+
+Quantidade de vídeos por mês
+900
+
+Resolução
+
+480p
+
+720p
+
+1080p
+Tipo de produção
+
+Gerar vídeo novo
+
+Transformar vídeo existente
+Região de processamento
+
+EUA / Alemanha — preço mais baixo
+
+Singapura — preço padrão
+
+Simular desconto de 50%
+Custo por vídeo
+R$ 112,88
+Custo mensal
+R$ 101.590,01
+Minutos produzidos/mês
+1.800
+Segmentos mínimos por vídeo
+3
+Simulação com preços de tabela do HappyWan padrão. O desconto é hipotético sobre a região selecionada e não representa necessariamente uma oferta disponível. Não inclui reprocessamentos.
+8. Existe uma alternativa nova ainda mais interessante para nós?
+Sim. O MAGI-2 merece entrar imediatamente na nossa lista de investigação.
+
+MAGI-2 — Sand AI
+O modelo foi anunciado em 24 de novembro de 2026.
+
+Possui uma arquitetura de 480 bilhões de parâmetros e, nos testes iniciais, tem demonstrado capacidades interessantes de geração de cenas longas, transformação audiovisual e substituição de apresentadores.
+
+O mais interessante é que existem indicações públicas de que a Sand AI pretende disponibilizar os pesos e um relatório técnico.
+
+Porém, até o momento, não localizei os pesos completos do modelo. Existe um projeto de prévia, mas ele não equivale à versão comercial completa. 
+
+Magi2 AI
++1
+
+Mesmo quando for disponibilizado, um modelo de 480 bilhões de parâmetros provavelmente exigirá uma infraestrutura muito mais pesada do que uma única RTX 5090.
+
+Por isso, precisaremos acompanhar também versões destiladas e quantizadas.
+
+Modelo
+
+Interesse para nossa fábrica
+
+Situação
+
+JoyAI-Video-Edit 1.1
+
+Muito alto
+
+Pesos disponíveis
+
+Wan Animate 2
+
+Muito alto
+
+Pesos disponíveis
+
+Wan 2.2 Animate
+
+Muito alto
+
+Pesos disponíveis
+
+HappyWan
+
+Muito alto
+
+API
+
+MAGI-2
+
+Muito alto
+
+Aguardar pesos completos
+
+Seedance 2.5
+
+Alto
+
+Comercial
+
+9. O que muda na estrutura que estávamos planejando?
+Eu manteria nossa estratégia original, mas acrescentaria algumas funcionalidades inspiradas no HappyWan.
+
+Principalmente a utilização simultânea de diversas referências para preservar a identidade do personagem.
+
+Character DNA 2.0
+Proposta de arquitetura para nossa fábrica
+Referências faciais
+
+Referências corporais
+
+Biblioteca de roupas
+
+Biblioteca de cenários
+
+Referências de voz
+
+Referências de movimentos
+
+Biblioteca de produtos
+
+Histórico de cenas
+
+Identidade permanente do personagem
+
+Referências selecionadas automaticamente conforme cada cena
+Roteador inteligente de modelos
+
+Seleciona a melhor ferramenta para cada tarefa
+JoyAI
+
+Wan Animate
+
+HappyWan API
+
+Não é necessário que nossos modelos abertos aceitem 70 referências simultaneamente para construirmos uma biblioteca com essa capacidade.
+
+Podemos armazenar centenas de referências e selecionar automaticamente aquelas mais adequadas para cada cena e cada modelo.
+
+Essa seria uma inteligência adicional do nosso sistema.
+
+10. Ainda vale a pena utilizar o Wan 2.2?
+Sim. E eu não começaria somente pelo Wan 2.2 tradicional.
+
+Hoje, temos três candidatos principais para execução em nossa infraestrutura.
+
+JoyAI-Video-Edit 1.1
+Minha primeira prioridade para transformação de vídeos
+Especializado em edição de vídeos existentes. A atualização de 9 de novembro melhorou a substituição de personagens guiada por imagens, preservando movimentos.
+GitHub oficial
+
+Wan Animate 2
+Minha primeira alternativa para animação de personagens
+Versão mais recente da tecnologia aberta de animação da Alibaba, incluindo pesos destilados. Precisamos verificar os requisitos de GPU para produção econômica.
+GitHub oficial
+
+Wan 2.2 Animate
+Motor de referência consolidado
+Ecossistema de otimizações, workflows ComfyUI e ferramentas comunitárias que podem facilitar nossa implantação.
+GitHub oficial
+
+
+GitHub
++2
+O JoyAI continua me interessando particularmente pelo benchmark divulgado de edição em tempo real em uma RTX 5090, embora esse desempenho tenha sido demonstrado em um checkpoint anterior, em 480p. Precisamos testar a versão 1.1 antes de utilizarmos esses números no orçamento definitivo.
+
+11. Minha nova estratégia: três níveis de produção
+Em vez de tentar vencer o HappyWan em todas as funcionalidades, desenvolveria uma estrutura com três níveis.
+
+Modo
+
+Tecnologia
+
+Finalidade
+
+Factory Turbo
+
+Modelos abertos otimizados
+
+Produção em massa
+
+Factory Premium
+
+Melhores modelos abertos disponíveis
+
+Máxima qualidade em GPU própria
+
+Factory Ultra
+
+HappyWan, Seedance e outras APIs
+
+Cenas excepcionais ou difíceis
+
+A meta seria produzir a maior parte dos vídeos sem pagar APIs comerciais.
+
+Mas, se houver uma cena particularmente difícil, poderemos encaminhar apenas aquele trecho para um modelo comercial superior.
+
+Por exemplo, em um vídeo de dois minutos, podemos utilizar nossa infraestrutura própria para 110 segundos e contratar o HappyWan para resolver os dez segundos mais complexos.
+
+Isso proporciona acesso às melhores tecnologias do mundo sem precisar pagar o preço comercial pela produção inteira.
+
+12. Onde testar o HappyWan agora?
+Plataforma
+
+Acesso
+
+Alibaba Cloud
+
+Página oficial
+
+fal.ai
+
+HappyWan API
+
+fal.ai
+
+Transformação de vídeos
+
+Higgsfield
+
+Site oficial
+
+Segmind
+
+Testes e comparação
+
+GitHub
+
+Repositório oficial
+
+Dos três links que você enviou, considero a página da Alibaba a fonte primária mais confiável. A DataCamp apresentou um bom levantamento comparativo. Já o happy-wan.ai é um site de terceiros que direciona os usuários para serviços comerciais e ainda possui informações contraditórias sobre datas e especificações.
+
+13. Minha avaliação do HappyWan
+Avaliação preliminar baseada na pesquisa de lançamento
+96/100
+Potencial de realismo visual
+
+98/100
+
+Geração de cenas longas
+
+99/100
+
+Controle por referências
+
+99/100
+
+Transformação de vídeos
+
+95/100
+
+Áudio e sincronização labial
+
+93/100
+
+Custo-benefício entre modelos comerciais
+
+94/100
+
+Maturidade e validação independente
+
+75/100
+
+Adequação à nossa produção sem APIs
+
+0/100
+
+Notas subjetivas de potencial técnico. A avaliação geral considera o modelo como produto audiovisual comercial, e não como solução open source.
+14. Minha conclusão sobre nosso projeto
+Amandus, o lançamento do HappyWan me deixa ainda mais favorável ao desenvolvimento da nossa fábrica própria.
+
+Não porque podemos instalar o HappyWan gratuitamente — ainda não podemos. Mas porque demonstra a velocidade com que essas tecnologias estão evoluindo.
+
+Nossa estrutura precisa nascer preparada para incorporar novos modelos sem reconstruir toda a engenharia.
+
+Hoje, minha decisão seria:
+
+Continuar o desenvolvimento utilizando JoyAI, Wan Animate 2 e Wan 2.2.
+
+Adicionar o HappyWan como referência máxima de qualidade comercial.
+
+Acompanhar a disponibilização dos pesos do MAGI-2 e do HappyWan.
+
+Construir uma arquitetura que permita substituir qualquer modelo interno facilmente.
+
+Manter nossa meta de produção de 900 vídeos mensais com baixo custo computacional.
+
+A limitação desta pesquisa é que o HappyWan acaba de ser lançado. Ainda não executei testes próprios, não temos benchmarks independentes suficientemente abrangentes e não sabemos qual seria sua necessidade de hardware caso os pesos fossem disponibilizados.
+
+Eu não esperaria o HappyWan se tornar open source para começar.
+
+Construiria agora toda a estrutura de personagens, vozes, cenários, produtos, filas, edição, controle de qualidade e produção em massa.
+
+Quando surgir um modelo aberto com qualidade equivalente ao HappyWan ou superior, nós já teremos a máquina pronta para recebê-lo.
+
+
+
+
+
+
+-- 
+
+Eu fiz perguntas no outro chat sobre o wan 2.2, wan 3.0... aí tem o happy wan que não entendi se é o 3.0 ou o 4.0...
+
+Quero saber que é o melhor código aberto de todos hoje que existe no mundo?
+
+De todas opções pro meu projeto para modelar vídeos, que é o melhor?
+
+Happy wan vai ficar open source completo? Ou o wan 3.0? Qual é a promessa? Existe alguma?
+Amandus, depois de pesquisar os lançamentos mais recentes, os rankings internacionais, os repositórios oficiais e as licenças de uso comercial, encontrei uma opção que merece muita atenção no seu projeto: MiniMax H3, da mesma empresa responsável pelo Hailuo AI.
+
+Entretanto, existe uma diferença importante entre o modelo mais poderoso com pesos disponíveis para download e o melhor modelo verdadeiramente open source para construir uma produtora internacional de minidramas.
+
+Minha conclusão, em 9 de dezembro de 2026, é a seguinte:
+
+Melhor modelo com pesos abertos em qualidade geral nos rankings consultados
+MiniMax H3
+Vídeo, diálogos, áudio e referências multimodais.
+
+Líder
+Melhor escolha consolidada com licença permissiva
+Wan 2.2 A14B
+Liberdade comercial, personalização e ecossistema maduro.
+
+Alternativa para produção cinematográfica independente
+LTX-2.5
+Geração de áudio e vídeo, múltiplas tomadas e execução em infraestrutura própria.
+
+Grande novidade proprietária da Alibaba
+HappyWan
+Até 45 segundos por geração. Ainda sem pesos públicos.
+
+
+Artificial Analysis
++4
+1. HappyWan é o Wan 3.0 ou o Wan 4.0?
+O HappyWan é o sucessor do Wan 3.0. Ele reúne o desenvolvimento das famílias Wan e HappyHorse da Alibaba. Pode ser entendido como uma nova geração equivalente ao Wan 4.0, mas HappyWan é seu nome comercial oficial.
+
+A documentação oficial da Alibaba foi atualizada em 8 de dezembro de 2026, confirmando o novo modelo. 
+
+PR Newswire
++1
+
+Modelo
+
+Código e pesos disponíveis?
+
+Duração por geração
+
+Wan 2.1
+
+Sim – Apache 2.0
+
+Cerca de 5 s
+
+Wan 2.2
+
+Sim – Apache 2.0
+
+Cerca de 5 s
+
+Wan 2.5
+
+Não
+
+Até 10 s
+
+Wan 2.6
+
+Não
+
+Até 15 s
+
+Wan 2.7
+
+Não
+
+—
+
+HappyHorse 1.1
+
+Não
+
+Até 15 s
+
+Wan 3.0
+
+Não
+
+Até 30 s
+
+HappyWan (nova geração)
+
+Não
+
+Até 45 s
+
+
+ModelTrends.ai
++4
+O HappyWan é particularmente interessante para o seu projeto porque oferece:
+
+Resolução de até 1080p.
+
+Geração de vídeos de até 45 segundos.
+
+Referências de imagens, vídeos e áudios.
+
+Diálogos e áudio integrados.
+
+Geração de múltiplas cenas.
+
+Edição e extensão de vídeos.
+
+Controle do primeiro e último quadro.
+
+Essas capacidades podem reduzir significativamente o trabalho de montagem de um minidrama. 
+
+Alibaba Cloud Documentation Center
++2
+
+Existe promessa de tornar o HappyWan ou o Wan 3.0 open source?
+Não encontrei nenhuma promessa oficial nesse sentido.
+
+Verifiquei os canais oficiais da Alibaba, incluindo GitHub, Hugging Face e a documentação do Model Studio.
+
+Possível lançamento
+
+Compromisso oficial de abertura
+
+Wan 2.5
+
+Não localizado
+
+Wan 2.6
+
+Não localizado
+
+Wan 2.7
+
+Não localizado
+
+Wan 3.0
+
+Não localizado
+
+HappyWan
+
+Não localizado
+
+A Alibaba continua publicando alguns modelos especializados abertos, mas seus lançamentos generalistas mais avançados passaram a ser comercializados principalmente por API.
+
+Isso não significa que nunca serão abertos. Significa que eu não montaria um planejamento empresarial contando com essa possibilidade.
+
+Você pode acompanhar os lançamentos diretamente nestes canais:
+
+GitHub oficial do Wan · Hugging Face oficial · Documentação oficial do HappyWan
+
+2. Qual é o modelo aberto mais poderoso do mundo atualmente?
+MiniMax H3 — o vencedor em qualidade nos rankings consultados
+O MiniMax H3 lidera os rankings de modelos com pesos abertos da Artificial Analysis, tanto na geração por texto quanto na geração a partir de imagens.
+
+Text-to-Video — modelos com pesos abertos
+Pontuação Elo · Artificial Analysis
+MiniMax H3
+
+1163
+
+LTX-2.5 Fast
+
+936
+
+Image-to-Video — modelos com pesos abertos
+MiniMax H3
+
+1136
+
+LTX-2.5 Fast
+
+917
+
+Comparação entre duas famílias de modelos avaliadas. O Wan 2.2 não está diretamente representado nessas tabelas.
+
+Artificial Analysis
++1
+O MiniMax H3 oferece geração de até 15 segundos, resolução nativa de 768p, áudio estéreo, diálogos em 11 idiomas com suporte estável — incluindo português, inglês e espanhol — e referências multimodais. Sua versão comercial completa chega a 2K. 
+
+Hugging Face
+
+Baixar MiniMax H3 no Hugging Face
+
+Mas descobri um problema gravíssimo para o seu projeto
+Li a licença original do MiniMax H3. Ela exclui expressamente:
+
+Estados Unidos;
+
+Reino Unido;
+
+União Europeia;
+
+Coreia do Sul.
+
+E a restrição territorial alcança inclusive a utilização e distribuição dos conteúdos gerados, não somente os pesos do modelo.
+
+Portanto, produzir no Brasil e distribuir os vídeos para o público americano não resolve automaticamente o problema. Seria necessário obter uma autorização apropriada da MiniMax. 
+
+MiniMaxAI/MiniMax-H3 at main
++1
+
+Além disso, partes do sistema oficial, como o processamento avançado de referências e o módulo de regeneração em 2K, ainda não foram disponibilizadas integralmente para execução independente.
+
+Para uma produtora internacional como a que você pretende construir, eu não adotaria o MiniMax H3 como motor principal sob sua licença comunitária atual.
+
+3. Meu ranking para sua produtora de minidramas
+Aqui estou considerando qualidade cinematográfica, consistência dos personagens, capacidade de personalização, liberdade comercial, independência de APIs e potencial de produção em massa.
+
+As notas são minha avaliação estratégica para o seu projeto, não resultados de um benchmark único.
+
+1º
+Wan 2.2 A14B
+
+94/100
+Melhor base tecnológica independente.
+2º
+LTX-2.5
+
+93/100
+Excelente para produção com diálogos.
+3º
+Kandinsky 6.0 Pro
+
+91/100
+Áudio e vídeo com licença MIT.
+4º
+Cosmos3-Super
+
+88/100
+Física, movimentos e realismo.
+5º
+LongCat-Video
+
+86/100
+Continuidade e vídeos longos.
+6º
+Ovi
+
+84/100
+Diálogos e sincronização audiovisual.
+7º
+HunyuanVideo 1.5
+
+81/100
+Eficiência, mas com restrições comerciais.
+8º
+MiniMax H3
+
+78/100
+Excelente qualidade, penalizado pela licença.
+1º — Wan 2.2 A14B
+É a base que eu escolheria hoje para começar a construir sua infraestrutura própria.
+
+Licença Apache 2.0.
+
+Possibilidade de treinar LoRAs para personagens específicos.
+
+Grande ecossistema de ferramentas e otimizações.
+
+Integração com ComfyUI.
+
+Controle sobre enquadramentos, movimentos e estilos.
+
+Independência de fornecedores de APIs.
+
+Sem limite de faturamento imposto pela licença.
+
+A principal desvantagem é que não gera áudio nativamente e produz cenas relativamente curtas. 
+
+GitHub
++2
+
+GitHub oficial
+
+2º — LTX-2.5
+Desenvolvido pela Lightricks e lançado em agosto de 2026, é uma opção especialmente interessante para a produção cinematográfica.
+
+Áudio e vídeo sincronizados.
+
+Diálogos.
+
+Geração de múltiplas tomadas.
+
+Suporte a LoRAs.
+
+Possibilidade de executar em infraestrutura própria.
+
+Licença comercial mundial, sujeita às condições do fabricante.
+
+A licença exige contratação comercial para empresas com faturamento anual a partir de US$ 10 milhões. Para começar sua produtora, isso provavelmente não seria um impedimento. 
+
+GitHub
++1
+
+GitHub oficial | Pesos do modelo
+
+3º — Kandinsky 6.0 Video Pro
+Essa é outra descoberta que considero bastante relevante. Foi disponibilizado em código aberto em 6 de outubro de 2026.
+
+Possui 29 bilhões de parâmetros, gera vídeo com áudio sincronizado, diálogos, sincronização labial e resolução Full HD por meio de super-resolução. A duração é de cinco segundos por geração.
+
+O mais interessante é que tanto o código quanto os pesos foram liberados sob licença MIT.
+
+Nos testes divulgados pelos próprios desenvolvedores, supera o LTX-2.5 em algumas métricas de qualidade de fala, sincronização e realismo visual. Isso ainda merece validação independente. 
+
+Kandinsky Models
++1
+
+Já existe o Kandinsky 6.5, apresentado em novembro, mas não encontrei seus pesos disponibilizados publicamente.
+
+GitHub oficial
+
+Outras opções interessantes
+Modelo
+
+Especialidade
+
+Repositório
+
+Cosmos3-Super
+
+Realismo físico e movimentos naturais
+
+Hugging Face
+
+LongCat-Video
+
+Continuidade de cenas e vídeos longos
+
+GitHub
+
+Ovi
+
+Diálogos entre personagens e áudio sincronizado
+
+GitHub
+
+Wan-Animate-2
+
+Animação de personagens e preservação de identidade
+
+GitHub
+
+4. Uma novidade da Alibaba que talvez você não conheça
+Wan-Animate-2, lançado em 7 de agosto de 2026.
+
+Diferentemente do Wan 3.0, ele teve seus pesos disponibilizados publicamente, sob licença Apache 2.0.
+
+Ele foi desenvolvido especificamente para animação de personagens, transferência de movimentos, preservação de identidade visual e controle de perspectivas de câmera.
+
+Imagine criar seus próprios atores digitais, com aparência definida, e utilizar vídeos de referência para controlar suas interpretações, expressões e movimentos.
+
+É uma tecnologia que eu estudaria com bastante atenção para sua produtora. A ressalva é que a implementação oficial ainda exige uma infraestrutura de GPU bastante robusta. 
+
+Wan-Video/Wan-Animate-2 · GitHub
++1
+
+5. Como eu montaria sua produtora internacional de IA
+Eu não desenvolveria a estrutura inteira em cima de um único modelo. Criaria um motor de produção multimodelos, semelhante à estratégia de especialização que você utiliza no AutoBrokers.
+
+Cada inteligência artificial seria responsável pelo trabalho em que apresenta o melhor resultado.
+
+PRODUTORA DE MINIDRAMAS IA
+
+Motor central de produção
+Diretor cinematográfico IA
+
+Roteiro, storyboard e seleção de modelos
+Wan 2.2
+
+Cenas cinematográficas gerais
+LTX-2.5
+
+Cenas com diálogos
+Wan-Animate-2
+
+Interpretação dos atores digitais
+Kandinsky 6.0
+
+Geração audiovisual alternativa
+HappyWan / Seedance 2.5
+
+Cenas premium e cenas complexas por API
+Juiz de qualidade IA
+
+Realismo, identidade, atuação, continuidade e áudio
+Edição, tradução e distribuição internacional
+
+YouTube · Instagram · TikTok · Facebook
+Minha meta inicial seria conseguir produzir de 80% a 90% das cenas utilizando modelos próprios e reservar os modelos proprietários mais avançados para as cenas em que eles realmente fazem diferença. Essa proporção seria uma meta a validar, não uma eficiência já comprovada.
+
+6. Quanto isso pode representar financeiramente?
+Para entender por que considero tão importante ter infraestrutura própria, veja o preço oficial do HappyWan na região de Pequim, sem descontos promocionais e considerando apenas os segundos de saída. 
+
+Alibaba Cloud Documentation Center
+
+Simulador de custo — HappyWan
+Minidramas por mês
+100
+Minutos por minidrama
+3
+Resolução
+480p
+720p
+1080p
+Gerações por cena aprovada
+3x
+
+Custo mensal estimado de geração
+$4,455.70
+Custo por minidrama
+$44.56
+
+Não inclui cobrança por vídeos de entrada, edição, armazenamento, impostos ou outros serviços.
+Quando você começa a pensar em centenas ou milhares de minidramas mensais, torna-se fundamental medir o custo por segundo de vídeo aprovado, e não simplesmente o custo por geração.
+
+7. Minha decisão final
+Se eu estivesse criando essa empresa hoje, começaria testando quatro modelos prioritários:
+
+Modelo
+
+Prioridade
+
+Wan 2.2 A14B
+
+Máxima
+
+LTX-2.5
+
+Máxima
+
+Kandinsky 6.0 Pro
+
+Alta
+
+Wan-Animate-2
+
+Alta
+
+Manteria o HappyWan como referência de qualidade e alternativa premium por API.
+
+Não esperaria pelo Wan 3.0 ou pelo HappyWan open source, pois não existe um compromisso público confirmado de abertura.
+
+Também não compraria uma infraestrutura gigantesca antes de executar um benchmark próprio, com os mesmos personagens, roteiros, diálogos e cenas nos quatro modelos. Nesta pesquisa comparei documentação, licenças e rankings públicos, mas não executei pessoalmente os modelos.
+
+Seu maior patrimônio não deve ser o modelo de geração de vídeo. Deve ser a fábrica de produção cinematográfica que consegue aproveitar qualquer modelo novo que surgir no mercado.
+
+Se amanhã a Alibaba liberar o HappyWan, você incorpora. Se outra empresa lançar um modelo superior, você substitui. A estrutura de produção, os personagens, os processos, os agentes e o controle de qualidade continuam sendo seus.
+
+Se quiser, posso:
+
+Peça um plano detalhado para iniciar
+Solicite avaliação comparativa executável
+Peça análise de custos para produção em massa
+
+
+
+
+

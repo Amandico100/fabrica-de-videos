@@ -1,0 +1,99 @@
+# Catálogo de modelos e provedores da fábrica.
+#
+# Cada linha diz: "para a capacidade X, existe a opção Y, neste estado".
+# estado:
+#   campeao   -> usado por padrão em produção para aquela capacidade (no máximo um)
+#   candidato -> instalado e em teste na bancada; só roda quando pedido explicitamente
+#   bancada   -> ferramenta de teste do encanamento; nunca vira produção
+#   aposentado-> mantido para refazer trabalhos antigos
+#
+# Trocar de modelo = mudar o estado aqui (e registrar o provedor em fabrica/providers).
+# Nenhuma receita, app ou tela precisa mudar.
+
+entradas:
+  - id: ffmpeg-recorte
+    capacidade: media.cut
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: ffmpeg-montagem
+    capacidade: compose.concat
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: ffmpeg-comparacao
+    capacidade: compose.compare
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: simulado-troca
+    capacidade: video.replace_character
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não usa IA. Marca o vídeo com a faixa SIMULADO. Só valida fila, custo e refação.
+    custo: {tipo: ficticio, usd_por_segundo: 0.01}
+
+  - id: ffmpeg-quadro
+    capacidade: media.frame
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: simulado-quadro
+    capacidade: image.keyframe
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não usa IA. Só pinta o quadro e carimba SIMULADO.
+    custo: {tipo: ficticio}
+
+  # ---- Bancada gratuita no Hugging Face (ZeroGPU): modelos reais, cota diária pequena ----
+
+  - id: hf-flux2-klein-4b
+    capacidade: image.keyframe
+    provedor: hf-flux2-klein-4b
+    modelo: FLUX.2 klein 4B (destilado)
+    estado: candidato
+    licenca: Apache-2.0
+    fonte: https://huggingface.co/spaces/black-forest-labs/FLUX.2-klein-4B
+    observacao: Quadro-chave com 2 imagens de entrada. ~13 s por imagem, medido em 2026-12-09.
+    custo: {tipo: cota-gratuita, usd_por_imagem: 0}
+
+  - id: hf-wan22-animate
+    capacidade: video.replace_character
+    provedor: hf-wan22-animate
+    modelo: Wan2.2-Animate-14B (modo replace)
+    estado: candidato
+    licenca: Apache-2.0
+    fonte: https://huggingface.co/spaces/alexnasa/Wan2.2-Animate-ZEROGPU
+    observacao: 2–20 s por chamada; 360x640 (baixa) ou 480x832 (média). Exige HF_TOKEN.
+    limites: {min_s: 2, max_s: 20}
+    custo: {tipo: cota-gratuita, usd_por_segundo: 0}
+
+  - id: hf-z-image-turbo
+    capacidade: image.generate
+    provedor: hf-z-image-turbo
+    modelo: Z-Image-Turbo
+    estado: candidato
+    licenca: Apache-2.0
+    fonte: https://huggingface.co/spaces/Tongyi-MAI/Z-Image-Turbo
+    observacao: Imagem-base de personagem original. ~13 s, medido em 2026-12-09.
+    custo: {tipo: cota-gratuita, usd_por_imagem: 0}
+
+  # ---- Entrega manual: resultado feito fora da fábrica ----
+
+  - id: arquivo-quadro
+    capacidade: image.keyframe
+    provedor: arquivo
+    estado: candidato
+    licenca: depende da ferramenta de origem
+    observacao: "Quadro-chave pronto enviado por você (por exemplo, feito em outra ferramenta)."
+    custo: {tipo: externo}

@@ -1,0 +1,37 @@
+"""Registro de provedores. Para plugar um novo: criar a classe e registrá-la aqui."""
+
+from __future__ import annotations
+
+from fabrica.providers.arquivo import Arquivo
+from fabrica.providers.base import Provider, ProviderError
+from fabrica.providers.ffmpeg_local import FfmpegLocal
+from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
+from fabrica.providers.simulado import Simulado
+
+_REGISTRY: dict[str, Provider] = {}
+
+
+def register(provider: Provider) -> None:
+    _REGISTRY[provider.id] = provider
+
+
+def get_provider(provider_id: str) -> Provider:
+    try:
+        return _REGISTRY[provider_id]
+    except KeyError:
+        known = ", ".join(sorted(_REGISTRY)) or "nenhum"
+        raise ProviderError(
+            f"provedor '{provider_id}' não está registrado (registrados: {known})"
+        ) from None
+
+
+def registered() -> list[str]:
+    return sorted(_REGISTRY)
+
+
+register(FfmpegLocal())
+register(Simulado())
+register(Arquivo())
+register(HfFluxKleinKeyframe())
+register(HfWan22Animate())
+register(HfZImage())
