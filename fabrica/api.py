@@ -9,19 +9,30 @@ import logging
 import queue
 import tempfile
 import threading
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from fabrica import __version__, artifacts, catalog, engine, locks, pendencias, services
+from fabrica import (
+    __version__,
+    artifacts,
+    catalog,
+    engine,
+    locks,
+    pendencias,
+    roteiro,
+    services,
+)
 from fabrica.config import REPO_ROOT, get_settings
 from fabrica.db import (
     Artifact,
@@ -55,11 +66,34 @@ async def _lifespan(_app: FastAPI):
 
 app = FastAPI(title="Fábrica de vídeos", version=__version__, lifespan=_lifespan)
 
-# Ainda não existe login: a API só responde quando chamada como máquina local. Isso também
-# fecha a porta para páginas de terceiros que tentem alcançá-la pelo navegador.
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", "testserver"]
-)
+LOCAL_HOSTS = ("127.0.0.1", "localhost", "testserver")
+
+
+@app.middleware("http")
+async def _so_o_proprio_painel(request: Request, call_next):
+    """Pedido que altera algo só vale se partiu do próprio painel.
+
+    Sem login, uma página qualquer aberta no mesmo navegador conseguiria mandar um
+    formulário para 127.0.0.1. O navegador conta de onde o pedido saiu (`Sec-Fetch-Site`
+    e `Origin`); o que vem de outro site é recusado. Linha de comando e testes não mandam
+    esses cabeçalhos e passam.
+    """
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        site = request.headers.get("sec-fetch-site", "")
+        origin = request.headers.get("origin", "")
+        foreign_origin = bool(origin) and urlsplit(origin).hostname not in LOCAL_HOSTS
+        if site in ("cross-site", "same-site") or foreign_origin:
+            return JSONResponse(
+                {"detail": "pedido recusado: só o próprio painel pode alterar a fábrica"},
+                status_code=403,
+            )
+    return await call_next(request)
+
+
+# Ainda não existe login: a API só responde quando chamada pelo endereço da máquina local
+# (fecha o ataque de troca de endereço, "DNS rebinding"). Quem barra página de terceiros é
+# a conferência de origem acima.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(LOCAL_HOSTS))
 
 WEB_DIST = REPO_ROOT / "web" / "dist"
 
@@ -562,6 +596,8 @@ def ver_trabalho(job_id: str) -> dict[str, Any]:
 
 @app.post("/api/trabalhos/{job_id}/continuar")
 def continuar_trabalho(job_id: str) -> dict[str, Any]:
+    # Relê o .env: quem acabou de colar uma chave não precisa desligar e ligar a fábrica.
+    get_settings.cache_clear()
     with session_scope() as session:
         _or_404(session.get(Job, job_id), "trabalho")
         if not runner.is_active(job_id):
@@ -610,16 +646,21 @@ def entregar_quadro(
     """Entrega um quadro-chave feito fora da fábrica. Fica marcado como EXTERNO para sempre."""
     if runner.is_active(job_id):
         raise HTTPException(409, "o trabalho está rodando; espere terminar para entregar o quadro")
-    clean = _save_image(imagem)
-    folder = get_settings().data_dir / "entregas" / job_id
-    folder.mkdir(parents=True, exist_ok=True)
-    kept = folder / f"{tarefa.replace('/', '_')}_{clean.name}"
-    clean.replace(kept)
+    # Confere trabalho e etapa ANTES de gravar qualquer coisa: pedido errado não deixa
+    # arquivo nem pasta para trás.
     with session_scope() as session:
         job = _or_404(session.get(Job, job_id), "trabalho")
         target = next((t for t in job.tasks if t.key == tarefa), None)
         if target is None or target.capability != Cap.KEYFRAME:
             raise HTTPException(400, "só dá para entregar arquivo numa etapa de quadro-chave")
+        folder_name, task_id = job.id, target.id
+    clean = _save_image(imagem)
+    # Nomes de pasta e arquivo vêm do banco, nunca do que o navegador mandou.
+    folder = get_settings().data_dir / "entregas" / folder_name
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = folder / f"{task_id}_{uuid.uuid4().hex[:8]}.png"
+    clean.replace(kept)
+    with session_scope() as session:
         try:
             engine.redo_task(
                 session,
@@ -704,6 +745,26 @@ def marcar_pendencia(numero: int, body: MarcarPendencia) -> dict[str, Any]:
         return _pendencia(pendencias.marcar(numero, body.feito))
     except pendencias.PendenciaError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/roteiro")
+def ver_roteiro() -> dict[str, Any]:
+    """O que falta até a escala (arquivo ROTEIRO.md), com contagem por situação."""
+    intro, etapas = roteiro.ler()
+    return {
+        "introducao": intro,
+        "contagem": {s: sum(1 for e in etapas if e.situacao == s) for s in roteiro.SITUACOES},
+        "etapas": [
+            {
+                "numero": e.numero,
+                "titulo": e.titulo,
+                "situacao": e.situacao,
+                "campos": e.campos,
+                "corpo": e.corpo,
+            }
+            for e in etapas
+        ],
+    }
 
 
 # O painel compilado (web/dist) é servido na raiz. Precisa vir depois das rotas /api.

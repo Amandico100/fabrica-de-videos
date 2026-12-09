@@ -9,6 +9,7 @@ Regras que este arquivo garante:
 
 from __future__ import annotations
 
+import logging
 import shutil
 import time
 import traceback
@@ -159,6 +160,8 @@ def waiting_approval(job: Job) -> list[Task]:
     return [t for t in job.tasks if t.gate and t.status == Status.DONE and not t.approved]
 
 
+log = logging.getLogger("fabrica.engine")
+
 INTERRUPTED = "interrompido: o programa parou no meio desta etapa"
 
 # Do menos para o mais confiável. Um resultado vale o pior rótulo de tudo que o alimentou:
@@ -209,9 +212,13 @@ class _Prepared:
 
 
 def _prepare(job_id: str, task_id: str) -> _Prepared:
-    """Escolhe o provedor, resolve as entradas e abre a tentativa. Qualquer erro sobe."""
+    """Escolhe o provedor, resolve as entradas e abre a tentativa. Qualquer erro sobe.
+
+    A trava de gasto cobre da conferência do teto até a reserva estar gravada no banco:
+    dois processos nunca leem a mesma soma e passam os dois.
+    """
     settings = get_settings()
-    with session_scope() as session:
+    with locks.spend_lock(), session_scope() as session:
         task = session.get(Task, task_id)
         job = session.get(Job, job_id)
         assert task is not None and job is not None
@@ -240,7 +247,14 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             upstream_evidence=_upstream_evidence(tasks, task),
         )
         paid_in_catalog = (entry.raw.get("custo") or {}).get("tipo") == "pago"
-        metered = bool(getattr(provider, "metered", False)) or paid_in_catalog
+        metered = bool(getattr(provider, "metered", False))
+        if paid_in_catalog and not metered:
+            # A soma do teto só enxerga provedores que se declaram pagos: catálogo e código
+            # não podem discordar, senão a reserva ficaria fora da conta.
+            raise EngineError(
+                f"{entry.provider} está como pago no catálogo, mas o provedor não se declara "
+                "pago (metered); não vou chamar"
+            )
         if metered:
             # Teto de gasto: vale para QUALQUER provedor pago, e a estimativa fica reservada
             # na tentativa antes de a chamada sair.
@@ -338,12 +352,14 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
         attempt.evidence = result.evidence
         attempt.model = result.model or attempt.model
         attempt.model_version = result.model_version
-        if prepared.metered and not result.cost_usd:
-            # Provedor pago que "esqueceu" de informar o custo: fica a reserva, não zero.
+        if prepared.metered and (result.cost_usd or 0.0) < attempt.cost_usd:
+            # Provedor pago que informou menos que a reserva (ou nada): fica a reserva.
+            # A conta do teto erra para cima, nunca para baixo; o valor exato é o da fatura.
             attempt.cost_basis = {
                 **attempt.cost_basis,
                 **result.cost_basis,
-                "aviso": ("o provedor não informou o custo; mantida a estimativa"),
+                "custo_informado_usd": result.cost_usd,
+                "aviso": "o provedor informou menos que a estimativa; mantida a estimativa",
             }
         else:
             attempt.cost_usd = result.cost_usd
@@ -411,35 +427,57 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
 def recover_interrupted(session: Session, job_id: str) -> list[str]:
     """Etapas que ficaram "rodando" quando o programa caiu viram "falhou" (dá para tentar de novo).
 
-    Só chame com a trava do trabalho na mão: sem ela, pode ser outro processo rodando.
+    Também fecha tentativas "rodando" de etapas que já mudaram de estado (por exemplo, uma
+    correção pedida no meio da execução). Só chame com a trava do trabalho na mão: sem ela,
+    pode ser outro processo rodando.
     """
-    stuck = session.scalars(
-        select(Task).where(Task.job_id == job_id, Task.status == Status.RUNNING)
-    ).all()
-    for task in stuck:
-        task.status = Status.FAILED
-        for attempt in task.attempts:
-            if attempt.status == Status.RUNNING:
-                attempt.status = Status.FAILED
-                attempt.error = INTERRUPTED
-                attempt.finished_at = now()
-    return [t.key for t in stuck]
+    touched: list[str] = []
+    for task in session.scalars(select(Task).where(Task.job_id == job_id)).all():
+        orphans = [a for a in task.attempts if a.status == Status.RUNNING]
+        if task.status != Status.RUNNING and not orphans:
+            continue
+        if task.status == Status.RUNNING:
+            task.status = Status.FAILED
+        for attempt in orphans:
+            attempt.status = Status.FAILED
+            attempt.error = INTERRUPTED
+            attempt.finished_at = now()
+            if attempt.cost_usd:  # reserva de provedor pago: pode ter sido cobrado
+                attempt.cost_basis = {**attempt.cost_basis, "aviso": MAYBE_CHARGED}
+        touched.append(task.key)
+    return touched
 
 
 def recover_stuck_jobs() -> list[str]:
-    """Ao ligar o servidor: trabalhos que ficaram "rodando" sem ninguém rodando viram "falhou"."""
+    """Ao ligar o servidor: nada fica "rodando" sem ninguém rodando.
+
+    Olha os trabalhos marcados como "rodando" e também os que têm etapa ou tentativa presa
+    mesmo com o trabalho em outro estado.
+    """
     with session_scope() as session:
-        candidates = session.scalars(select(Job.id).where(Job.status == Status.RUNNING)).all()
+        candidates = set(session.scalars(select(Job.id).where(Job.status == Status.RUNNING)))
+        candidates |= set(
+            session.scalars(select(Task.job_id).where(Task.status == Status.RUNNING))
+        )
+        candidates |= set(
+            session.scalars(
+                select(Task.job_id).join(Attempt).where(Attempt.status == Status.RUNNING)
+            )
+        )
     recovered: list[str] = []
-    for job_id in candidates:
+    for job_id in sorted(candidates):
         try:
             with locks.job_lock(job_id), session_scope() as session:
                 job = session.get(Job, job_id)
-                if job is None or job.status != Status.RUNNING:
+                if job is None:
                     continue
-                recover_interrupted(session, job_id)
-                job.status = Status.FAILED
-                job.error = "o programa foi fechado no meio do trabalho; use Tentar de novo"
+                was_running = job.status == Status.RUNNING
+                touched = recover_interrupted(session, job_id)
+                if not was_running and not touched:
+                    continue
+                job.status = Status.FAILED if was_running else _final_status(job)
+                if job.status == Status.FAILED:
+                    job.error = "o programa foi fechado no meio do trabalho; use Tentar de novo"
                 recovered.append(job_id)
         except locks.Busy:
             continue  # outro processo está mesmo rodando este trabalho
@@ -462,7 +500,17 @@ def run_job(job_id: str, on_event: EventFn | None = None) -> str:
 
     Levanta `locks.Busy` se o trabalho já está rodando em outro processo.
     """
-    emit = on_event or (lambda _name, _data: None)
+
+    def emit(name: str, data: dict[str, Any]) -> None:
+        # Aviso é cortesia: se quem escuta falhar (console sem acento, tela fechada),
+        # a etapa segue e nada fica preso em "rodando".
+        if on_event is None:
+            return
+        try:
+            on_event(name, data)
+        except Exception:  # noqa: BLE001
+            log.warning("aviso %s não pôde ser entregue", name, exc_info=True)
+
     with locks.job_lock(job_id):
         with session_scope() as session:
             job = session.get(Job, job_id)

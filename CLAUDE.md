@@ -7,6 +7,7 @@ Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo 
 - O dono é o Amandus (fundador, não é desenvolvedor). Responda em português do Brasil simples, sem jargão.
 - Você é o líder técnico e dono do código. Decida o que é técnico; pergunte só o que depende dele, sempre com recomendação, nota de 0 a 100 e o efeito de cada opção.
 - Ele pode estar ausente. **Nunca pare o projeto esperando resposta**: registre a tarefa em [TAREFAS-DO-AMANDUS.md](TAREFAS-DO-AMANDUS.md) (aparece no painel em "Preciso de você") e siga no que não depende dele.
+- Ao fim de cada bloco de trabalho, atualize [ROTEIRO.md](ROTEIRO.md) (aparece no painel em "O que falta"): é por ali que ele vê quanto caminho resta.
 - Dê notícias curtas no chat enquanto trabalha.
 
 ## Limites que não se negociam
@@ -35,6 +36,7 @@ python -m uv run --extra bancada ruff check fabrica tests
 python -m uv run --extra bancada fabrica --help  # linha de comando
 python -m uv run --extra bancada fabrica servir  # painel + API em http://127.0.0.1:8600
 cd web && npm run build                          # recompila o painel
+cd web && npm run e2e -- <endereço> <vídeo> <imagem> <pasta>   # passeio pelo navegador (ver ESTADO.md)
 ```
 
 A máquina local é fraca e o antivírus deixa cada processo lento: rode testes em segundo plano, um conjunto por vez, e não faça laços de espera.

@@ -8,6 +8,7 @@ import EnviarFonte from "./telas/EnviarFonte";
 import TrabalhoTela from "./telas/Trabalho";
 import Catalogo from "./telas/Catalogo";
 import PrecisoDeVoce from "./telas/PrecisoDeVoce";
+import OQueFalta from "./telas/OQueFalta";
 
 function linkNav({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-md px-3 py-1.5 text-[0.92rem] font-semibold ${
@@ -64,6 +65,9 @@ export default function App() {
                 </span>
               )}
             </NavLink>
+            <NavLink to="/o-que-falta" className={linkNav}>
+              O que falta
+            </NavLink>
           </nav>
         </header>
 
@@ -75,6 +79,7 @@ export default function App() {
             <Route path="/trabalho/:id" element={<TrabalhoTela />} />
             <Route path="/catalogo" element={<Catalogo />} />
             <Route path="/preciso-de-voce" element={<PrecisoDeVoce />} />
+            <Route path="/o-que-falta" element={<OQueFalta />} />
             <Route
               path="*"
               element={

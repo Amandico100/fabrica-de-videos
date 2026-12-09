@@ -9,7 +9,7 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 
 ## [ ] Criar o token gratuito do Hugging Face
-- **Para quê:** destrava o primeiro vídeo realmente transformado (o trabalho que está parado no portão)
+- **Para quê:** destrava o primeiro vídeo realmente transformado (o trabalho já está criado, parado por falta de cota)
 - **Custo:** R$ 0
 - **Tempo seu:** 5 minutos
 - **Quando:** assim que puder — é a única coisa que trava a prova hoje
@@ -21,7 +21,9 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 2. Abra https://huggingface.co/settings/tokens e clique em **Create new token**.
 3. Escolha o tipo **Read**, dê o nome `fabrica`, clique em **Create token** e depois em **Copy**.
 4. No VS Code, abra o arquivo `.env` (raiz do projeto) e cole logo depois de `HF_TOKEN=`, sem espaço e sem aspas. Salve.
-5. Me diga no chat: "token pronto". Eu aprovo o quadro e gero o vídeo.
+5. Me diga no chat: "token pronto". Eu rodo, confiro o quadro e gero o vídeo.
+
+Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
 
 ## [ ] Colocar US$ 10 no fal.ai (vídeo em 720p, sem fila)
 - **Para quê:** comparar a qualidade em 720p em minutos, sem depender da cota gratuita

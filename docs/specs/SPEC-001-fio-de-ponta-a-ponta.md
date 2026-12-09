@@ -80,3 +80,21 @@ Dois agentes novos, só leitura, sem ver a conversa de quem construiu, em parale
 - Tentativa paga que falha fica com o custo **estimado**, não o real: a soma erra para cima. O valor certo vem da fatura do provedor.
 - Sem login no painel: só máquina local até a SPEC de empacotamento.
 - Rejulgar depois de A7/A8 rodarem dentro do motor. Meta: 90 ou mais.
+
+## Segundo parecer independente (2026-12-09, depois das correções)
+
+Juiz novo, sem contexto, só leitura, sobre o commit `d182ffc`: **74/100** (antes 55). Sem bloqueador grave para uso na máquina local. A12, A14 e A15 confirmados como corrigidos; A11 e A13 ficaram parciais e foram fechados nesta rodada:
+
+| Achado do segundo parecer | Gravidade | O que foi feito |
+|---|---|---|
+| Entrega de quadro gravava o arquivo antes de conferir trabalho e etapa, e usava texto do navegador no nome da pasta | médio | Corrigido: confere antes de gravar; pasta e nome vêm do banco. Teste cobre pedido errado e caminho com `..\` |
+| Página de terceiros aberta no mesmo navegador conseguia mandar formulário para a fábrica | médio | Corrigido: pedido que altera algo é recusado quando o navegador informa outra origem (`Sec-Fetch-Site`, `Origin`) |
+| Dois processos podiam ler a mesma soma de gasto e passar os dois do teto | médio | Corrigido: conferir o teto e gravar a reserva acontecem sob uma trava única da instalação |
+| Custo gravado podia ficar abaixo da reserva depois do sucesso | médio | Corrigido no motor: em provedor pago fica o **maior** entre o informado e o reservado |
+| Erro com texto parecido com "sem saldo" apagava cobrança mesmo depois de o pedido ser aceito | baixo-médio | Corrigido: só zera a reserva se o fal ainda não tinha aceitado o pedido |
+| Catálogo dizia "pago" mas a soma do teto só via quem se declara pago no código | baixo | Corrigido: o motor recusa a divergência; teste de guarda percorre o catálogo |
+| Aviso de progresso que falhava deixava etapa "rodando" | baixo | Corrigido: aviso é cortesia, nunca derruba a etapa |
+| Recuperação não via etapa presa em trabalho "pendente" nem tentativa órfã de etapa desatualizada | baixo | Corrigido: a recuperação olha etapas e tentativas, não só o estado do trabalho |
+| `[::1]` nunca casava com o filtro de endereço | baixo | Removido: o painel atende em `127.0.0.1` e `localhost` |
+
+**Continua aberto (anotado, sem risco de dinheiro):** sobras no depósito quando a guarda do resultado falha no meio; criação do cliente do Hugging Face sem prazo; `refazer` pela linha de comando não confere a trava antes de mexer; testes de Ctrl+C e de dois processos reais disputando o teto. Próximo julgamento: depois de A7/A8 rodarem dentro do motor.

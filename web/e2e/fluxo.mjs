@@ -1,0 +1,148 @@
+// Passeio pelo painel num navegador de verdade, clicando como o fundador clicaria.
+//
+// Usa o Edge já instalado no Windows (nada é baixado) e uma instalação da fábrica separada,
+// só com modelos simulados: não gasta nada e não mexe nos dados reais.
+//
+//   node e2e/fluxo.mjs <endereço> <vídeo.mp4> <imagem.png> <pasta-das-fotos>
+//
+// Sai com código 0 se o fluxo inteiro passou. Cada passo deixa uma foto na pasta.
+
+import { chromium } from "playwright-core";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+
+const [base, video, imagem, fotos] = process.argv.slice(2);
+if (!base || !video || !imagem || !fotos) {
+  console.error("uso: node e2e/fluxo.mjs <endereço> <vídeo.mp4> <imagem.png> <pasta-das-fotos>");
+  process.exit(2);
+}
+mkdirSync(fotos, { recursive: true });
+
+const PROJETO = `Passeio ${String(Date.now()).slice(-6)}`; // nome novo a cada rodada
+const LENTO = 180_000; // a máquina é lenta: cada etapa do motor abre um processo
+const navegador = await chromium.launch({ channel: "msedge", headless: true });
+const pagina = await navegador.newPage({ viewport: { width: 1366, height: 900 } });
+pagina.setDefaultTimeout(30_000);
+
+const errosDeTela = [];
+pagina.on("pageerror", (e) => errosDeTela.push(`erro na página: ${e.message}`));
+pagina.on("console", (m) => {
+  if (m.type() === "error") errosDeTela.push(`console: ${m.text()}`);
+});
+pagina.on("response", (r) => {
+  if (r.url().includes("/api/") && r.status() >= 500) errosDeTela.push(`${r.status()} em ${r.url()}`);
+});
+
+// O selo de estado do trabalho fica no cabeçalho da tela ("Pronto", "Deu erro"...).
+const seloPronto = () => pagina.locator("main header").first().getByText("Pronto", { exact: true });
+
+/** Aprova os quadros-chave conforme aparecem, até o trabalho ficar pronto. */
+async function aprovarAteFicarPronto() {
+  const fim = Date.now() + LENTO * 3;
+  while (Date.now() < fim) {
+    if (await seloPronto().isVisible()) return;
+    if (await pagina.getByText("Deu erro").first().isVisible()) throw new Error("o trabalho deu erro");
+    const todos = pagina.getByRole("button", { name: /Aprovar todos/ });
+    if ((await todos.isVisible()) && (await todos.isEnabled())) await todos.click().catch(() => {});
+    await pagina.waitForTimeout(1500);
+  }
+  throw new Error("o trabalho não ficou pronto a tempo");
+}
+
+let passo = 0;
+async function foto(nome) {
+  passo += 1;
+  const arquivo = join(fotos, `${String(passo).padStart(2, "0")}-${nome}.png`);
+  await pagina.screenshot({ path: arquivo, fullPage: true });
+  console.log(`ok  ${passo}. ${nome}`);
+}
+
+try {
+  // 1. Início → novo projeto
+  await pagina.goto(base);
+  await pagina.getByRole("heading", { name: "Projetos" }).waitFor();
+  await pagina.getByRole("button", { name: "Novo projeto" }).click();
+  await pagina.getByLabel("Nome").fill(PROJETO);
+  await pagina.getByLabel(/Nicho/).fill("teste automático");
+  await pagina.getByRole("button", { name: "Criar projeto" }).click();
+  await pagina.getByRole("heading", { name: PROJETO }).waitFor();
+  await foto("projeto-criado");
+
+  // 2. Enviar vídeo de origem (direitos obrigatórios)
+  await pagina.getByRole("link", { name: "Vídeos de origem" }).click();
+  await pagina.getByRole("link", { name: "Enviar vídeo" }).click();
+  await pagina.getByRole("heading", { name: "Enviar vídeo de origem" }).waitFor();
+  await pagina.getByLabel("Arquivo de vídeo").setInputFiles(video);
+  const enviar = pagina.getByRole("button", { name: "Enviar vídeo" });
+  if (!(await enviar.isDisabled())) throw new Error("deixou enviar sem escolher os direitos de uso");
+  await pagina.locator('input[name="direitos"][value="sintetico"]').check();
+  await enviar.click();
+  await pagina.getByRole("heading", { name: "Vídeo recebido" }).waitFor({ timeout: LENTO });
+  await foto("video-recebido");
+  await pagina.getByRole("button", { name: "Ver vídeos do projeto" }).click();
+
+  // 3. Personagem
+  await pagina.getByRole("link", { name: "Personagens" }).click();
+  await pagina.getByRole("heading", { name: "Novo personagem" }).waitFor();
+  await pagina.getByLabel("Nome").fill("Pablo");
+  await pagina.getByLabel("Foto de frente").setInputFiles(imagem);
+  await pagina.getByRole("button", { name: "Criar personagem" }).click();
+  await pagina.getByText("1 imagem de referência").waitFor({ timeout: LENTO });
+  await foto("personagem-criado");
+
+  // 4. Novo trabalho, com os modelos de simulação
+  await pagina.getByRole("link", { name: "Novo trabalho" }).click();
+  await pagina.locator("#nt-personagem").selectOption({ label: "Pablo" });
+  await pagina.locator('input[name="modelo-quadro"][value="simulado-quadro"]').check();
+  await pagina.locator('input[name="modelo-video"][value="simulado-troca"]').check();
+  await foto("novo-trabalho");
+  await pagina.getByRole("button", { name: "Modelar" }).click();
+  await pagina.waitForURL(/#\/trabalho\/job_/);
+
+  // 5. Portão: o vídeo só sai depois de aprovar o quadro-chave
+  const aprovarTodos = pagina.getByRole("button", { name: /Aprovar todos/ });
+  await aprovarTodos.waitFor({ timeout: LENTO });
+  await foto("esperando-aprovacao");
+  // um quadro pelo botão da tomada, o resto pelo "Aprovar todos" (os quadros chegam aos poucos)
+  await pagina.getByRole("button", { name: "Aprovar quadro" }).first().click();
+  await aprovarAteFicarPronto();
+
+  // 6. Resultado: selo vermelho de simulado bem visível e player com o vídeo
+  await pagina.getByText(/Simula/i).first().waitFor();
+  await pagina.locator("video").first().waitFor();
+  await foto("resultado");
+  const cabecalho = await pagina.locator("main header").first().innerText();
+  if (!/simula/i.test(cabecalho)) throw new Error("resultado simulado sem selo de simulação no cabeçalho");
+  if (!/primeira/.test(await pagina.locator("body").innerText())) throw new Error("não mostra que é a primeira versão");
+
+  // 7. Pedir uma correção numa tomada: a versão sobe
+  await pagina.getByRole("button", { name: "Pedir correção" }).first().click();
+  await pagina.getByLabel("O que corrigir").fill("corrija a mão direita");
+  await foto("pedindo-correcao");
+  await pagina.getByRole("button", { name: "Enviar correção" }).click();
+  await pagina.getByText("1 correção(ões)").waitFor({ timeout: LENTO });
+  await aprovarAteFicarPronto();
+  await foto("versao-2");
+
+  // 8. Telas de acompanhamento
+  await pagina.getByRole("link", { name: /Preciso de você/ }).click();
+  await pagina.getByRole("heading", { name: "Preciso de você" }).waitFor();
+  await foto("preciso-de-voce");
+  await pagina.getByRole("link", { name: "O que falta" }).click();
+  await pagina.getByRole("heading", { name: "O que falta" }).waitFor();
+  await pagina.getByText("Esperando você").first().waitFor();
+  await foto("o-que-falta");
+  await pagina.getByRole("link", { name: "Catálogo de modelos" }).click();
+  await pagina.getByText("Wan2.2").first().waitFor();
+  await foto("catalogo");
+
+  if (errosDeTela.length) throw new Error(`a tela registrou erros:\n  ${errosDeTela.join("\n  ")}`);
+  console.log("PASSOU: fluxo completo pelo navegador");
+} catch (erro) {
+  await foto("FALHOU").catch(() => {});
+  console.error(`FALHOU no passo ${passo + 1}: ${erro.message}`);
+  if (errosDeTela.length) console.error(`erros de tela:\n  ${errosDeTela.join("\n  ")}`);
+  process.exitCode = 1;
+} finally {
+  await navegador.close();
+}

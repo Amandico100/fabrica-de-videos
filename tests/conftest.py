@@ -15,6 +15,7 @@ def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("FABRICA_DATA_DIR", str(tmp_path / "dados"))
     monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
     monkeypatch.setenv("FABRICA_FOUNDER_TASKS_FILE", str(tmp_path / "tarefas.md"))
+    monkeypatch.setenv("FABRICA_ROADMAP_FILE", str(tmp_path / "roteiro.md"))
     get_settings.cache_clear()
     catalog.load.cache_clear()
     db.reset_engine()

@@ -166,6 +166,20 @@ def test_envios_e_enderecos_perigosos_sao_recusados(api: TestClient, clipe_sinte
         data={"direitos": "proprio"},
     )
     assert roteiro.status_code == 400
+    # página de outro site aberta no mesmo navegador não consegue alterar nada
+    for cabecalhos in (
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Origin": "https://site-de-terceiros.exemplo"},
+        {"Sec-Fetch-Site": "same-site", "Origin": "http://localhost:3000"},
+    ):
+        de_fora = api.post("/api/projetos", json={"nome": "Invasor"}, headers=cabecalhos)
+        assert de_fora.status_code == 403 and "só o próprio painel" in de_fora.json()["detail"]
+    do_painel = api.post(
+        "/api/projetos",
+        json={"nome": "Do Painel"},
+        headers={"Sec-Fetch-Site": "same-origin", "Origin": "http://127.0.0.1:8600"},
+    )
+    assert do_painel.status_code == 201
     # a API só responde quando chamada como máquina local
     assert api.get("/api/saude", headers={"Host": "fabrica.exemplo.com"}).status_code == 400
     assert api.get("/api/saude", headers={"Host": "127.0.0.1:8600"}).status_code == 200
@@ -223,3 +237,72 @@ def test_pendencias_do_fundador(api: TestClient):
     assert api.get("/api/pendencias").json()["abertas"] == 0
     assert "## [x] Criar o token" in get_settings().founder_tasks_file.read_text(encoding="utf-8")
     assert api.post("/api/pendencias/9", json={"feito": True}).status_code == 404
+
+
+def test_roteiro_o_que_falta(api: TestClient):
+    from fabrica.config import get_settings
+
+    vazio = api.get("/api/roteiro").json()
+    assert vazio["etapas"] == [] and vazio["contagem"]["pronto"] == 0
+    get_settings().roadmap_file.write_text(
+        "# O que falta\n\nExplicação.\n\n"
+        "## Motor\n- **Situação:** pronto\n- **Entrega:** trabalhos e tomadas\n\nFunciona.\n\n"
+        "## Primeiro vídeo\n- **Situação:** Esperando você\n- **Depende de:** token\n\n"
+        "## Voz\n- **Situação:** quase lá\n\n"
+        "## Lote\n",
+        encoding="utf-8",
+    )
+    corpo = api.get("/api/roteiro").json()
+    assert corpo["introducao"] == "# O que falta\n\nExplicação."
+    motor, video, voz, lote = corpo["etapas"]
+    assert motor["situacao"] == "pronto" and motor["corpo"] == "Funciona."
+    assert motor["campos"] == [{"rotulo": "Entrega", "valor": "trabalhos e tomadas"}]
+    assert video["situacao"] == "esperando você"
+    # Situação desconhecida ou ausente nunca aparece como pronta.
+    assert voz["situacao"] == "a fazer" and lote["situacao"] == "a fazer"
+    assert corpo["contagem"] == {
+        "pronto": 1,
+        "em andamento": 0,
+        "esperando você": 1,
+        "a fazer": 2,
+    }
+
+
+def test_entregar_quadro_errado_nao_deixa_arquivo(api: TestClient, clipe_sintetico, tmp_path):
+    from fabrica.config import get_settings
+
+    fonte_id, personagem_id = _preparar(api, clipe_sintetico, tmp_path)
+    criado = api.post(
+        "/api/trabalhos",
+        json={
+            "fonte_id": fonte_id,
+            "personagem_id": personagem_id,
+            "params": {"tomadas": [0], "aprovar_quadro": True},
+            "provedores": SIMULADOS,
+        },
+    )
+    assert criado.status_code == 201, criado.text
+    job_id = criado.json()["id"]
+    _esperar(api, job_id, ("aguardando",))
+    imagem = (tmp_path / "pablo.png").read_bytes()
+    entregas = get_settings().data_dir / "entregas"
+
+    def entregar(trabalho: str, tarefa: str):
+        return api.post(
+            f"/api/trabalhos/{trabalho}/entregar",
+            data={"tarefa": tarefa},
+            files={"imagem": ("x.png", imagem, "image/png")},
+        )
+
+    assert entregar("job_que_nao_existe", "t000/quadro-chave").status_code == 404
+    assert entregar("..%5C..%5Cfora", "t000/quadro-chave").status_code == 404
+    assert entregar(job_id, "t000/transformar").status_code == 400
+    assert entregar(job_id, "..\\..\\fora").status_code == 400
+    assert not entregas.exists()  # nenhum arquivo nem pasta para pedido recusado
+
+    assert entregar(job_id, "t000/quadro-chave").status_code == 200
+    guardados = [p.relative_to(entregas).as_posix() for p in entregas.rglob("*") if p.is_file()]
+    assert len(guardados) == 1
+    # pasta e nome vêm do banco, não do que o navegador mandou
+    assert guardados[0].startswith(f"{job_id}/tsk_") and guardados[0].endswith(".png")
+    _esperar(api, job_id, ("aguardando",))

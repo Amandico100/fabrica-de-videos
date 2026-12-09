@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from fabrica import artifacts, engine, gastos, services
+from fabrica import artifacts, catalog, engine, gastos, locks, services
 from fabrica.config import get_settings
 from fabrica.db import Attempt, Evidence, Job, Rights, Status, session_scope
 from fabrica.media import ffmpeg
-from fabrica.providers import fal_ai, metered_ids
+from fabrica.providers import fal_ai, get_provider, metered_ids
 from fabrica.providers.base import Cap, NotCharged, ProviderError
 
 PAGO = "fal-wan22-animate"
@@ -117,12 +117,16 @@ def test_provedor_pago_respeita_o_teto_e_o_custo_nunca_some(
     assert "idêntico à entrada" in _ultima(job_id).error
     assert _ultima(job_id).cost_usd == pytest.approx(0.15, abs=0.01)
 
-    # 6. Enfim dá certo: custo calculado, evidência generativa, teto registrado.
+    # 6. Enfim dá certo: evidência generativa, teto registrado. A saída saiu mais curta que
+    #    a entrada (1,5 s), então o custo calculado (0,11) é menor que a reserva (0,15):
+    #    fica a reserva — a conta do teto erra para cima, nunca para baixo.
     cena["copia_identica"] = False
     assert _de_novo(job_id) == Status.DONE
     boa = _ultima(job_id)
     assert boa.evidence == Evidence.GENERATIVE
-    assert boa.cost_usd == pytest.approx(1.5 * 30 / 16 * 0.04, abs=0.01)
+    assert boa.cost_usd == pytest.approx(0.15, abs=0.01)
+    assert boa.cost_basis["custo_informado_usd"] == pytest.approx(1.5 * 30 / 16 * 0.04, abs=0.01)
+    assert "mantida a estimativa" in boa.cost_basis["aviso"]
     assert "estimado" in boa.cost_basis["tipo"]
     with session_scope() as session:
         # o que se pagou (ou pode ter pago) em tentativas perdidas continua na soma
@@ -177,3 +181,62 @@ def test_segredos_nao_vazam_em_erro_nem_em_repr(monkeypatch):
     settings = get_settings()
     assert "chave-secreta-de-teste" not in repr(settings)
     assert settings.scrub("token chave-secreta-de-teste aqui") == "token *** aqui"
+
+
+def test_todo_provedor_pago_do_catalogo_se_declara_pago_e_sabe_estimar():
+    """Guarda: catálogo e código não podem discordar sobre quem cobra."""
+    pagos = [e for e in catalog.load() if (e.raw.get("custo") or {}).get("tipo") == "pago"]
+    assert pagos, "o catálogo deveria ter pelo menos um provedor pago"
+    for entrada in pagos:
+        provedor = get_provider(entrada.provider)
+        assert getattr(provedor, "metered", False) is True, entrada.id
+        assert callable(getattr(provedor, "estimate_cost", None)), entrada.id
+        assert entrada.provider in metered_ids()
+
+
+def test_pago_no_catalogo_sem_se_declarar_pago_nao_roda(
+    monkeypatch, clipe_sintetico: Path, tmp_path: Path
+):
+    chamadas: list[str] = []
+    monkeypatch.setattr(fal_ai, "_call", lambda *a, **k: chamadas.append("chamou"))
+    monkeypatch.setattr(fal_ai.FalWan22Animate, "metered", False)
+    _teto(monkeypatch, 5)
+    job_id = _trabalho_pago(clipe_sintetico, tmp_path)
+    assert engine.run_job(job_id) == Status.FAILED
+    assert "não se declara pago" in _ultima(job_id).error
+    assert chamadas == []
+
+
+def test_conferencia_do_teto_e_uma_de_cada_vez():
+    """Conferir o gasto e gravar a reserva ficam sob uma trava só, da instalação inteira."""
+    primeira = locks.spend_lock()
+    with primeira, pytest.raises(locks.Busy, match="teto de gasto"), locks.spend_lock(wait_s=0.2):
+        pass
+    with locks.spend_lock(wait_s=0.2):  # liberada ao sair
+        pass
+
+
+def test_fal_so_zera_a_cobranca_antes_de_o_pedido_ser_aceito(monkeypatch, tmp_path: Path):
+    class Cliente:
+        aceita = False
+
+        def upload_file(self, path):
+            return f"https://exemplo.invalid/{Path(path).name}"
+
+        def subscribe(self, model, arguments, client_timeout, on_enqueue):
+            if self.aceita:
+                on_enqueue("req_123")
+            raise RuntimeError("401 forbidden")
+
+    cliente = Cliente()
+    monkeypatch.setattr(fal_ai, "_client", lambda: cliente)
+    arquivo = tmp_path / "v.mp4"
+    arquivo.write_bytes(b"x")
+    # recusado na porta: com certeza não cobrou
+    with pytest.raises(NotCharged, match="não aceitou a chave"):
+        fal_ai._call("modelo/x", {}, {"video_url": arquivo})
+    # aceito e depois falhou: o mesmo texto de erro não apaga a cobrança
+    cliente.aceita = True
+    with pytest.raises(ProviderError, match="aceitou o pedido req_123") as erro:
+        fal_ai._call("modelo/x", {}, {"video_url": arquivo})
+    assert not isinstance(erro.value, NotCharged)

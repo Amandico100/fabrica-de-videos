@@ -205,6 +205,20 @@ export interface Pendencias {
   tarefas: Pendencia[];
 }
 
+export interface EtapaRoteiro {
+  numero: number;
+  titulo: string;
+  situacao: "pronto" | "em andamento" | "esperando você" | "a fazer";
+  campos: { rotulo: string; valor: string }[];
+  corpo: string;
+}
+
+export interface Roteiro {
+  introducao: string;
+  contagem: Record<string, number>;
+  etapas: EtapaRoteiro[];
+}
+
 export interface NovoTrabalho {
   fonte_id: string;
   receita?: string;
@@ -345,6 +359,7 @@ export const api = {
     }),
 
   pendencias: () => pedir<Pendencias>("/api/pendencias"),
+  roteiro: () => pedir<Roteiro>("/api/roteiro"),
   marcarPendencia: (numero: number, feito: boolean) =>
     json<Pendencia>(`/api/pendencias/${numero}`, "POST", { feito }),
 };

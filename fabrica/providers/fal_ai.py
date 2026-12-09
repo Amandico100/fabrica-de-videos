@@ -63,10 +63,20 @@ def _call(model: str, arguments: dict[str, Any], files: dict[str, Path]) -> dict
                 arguments[name] = url
     except Exception as exc:  # noqa: BLE001 - envio de arquivo não é cobrado
         raise NotCharged(str(_explain(model, exc))) from None
+    accepted: list[str] = []
     try:
-        return client.subscribe(model, arguments=arguments, client_timeout=PRAZO_S)
+        return client.subscribe(
+            model, arguments=arguments, client_timeout=PRAZO_S, on_enqueue=accepted.append
+        )
     except Exception as exc:  # noqa: BLE001
         # `from None`: o texto original pode conter a chave e iria para o registro de erro.
+        if accepted:
+            # O fal já tinha aceitado o pedido: daqui em diante qualquer erro pode ter sido
+            # cobrado, mesmo que o texto pareça "sem saldo" ou "chave recusada".
+            text = get_settings().scrub(str(exc))
+            raise ProviderError(
+                f"o fal.ai aceitou o pedido {accepted[0]} e falhou depois ({model}): {text[:300]}"
+            ) from None
         raise _explain(model, exc) from None
 
 

@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-09 (quarta), noite**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-09 (quarta), fim da noite**.
 
 ## Onde estamos
 
@@ -9,19 +9,24 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 | Pesquisa (R1–R5) | pronta em `docs/pesquisa/` |
 | SPEC-000 carta do projeto | pronta |
 | SPEC-001 fio de ponta a ponta | motor, linha de comando e testes prontos; revisão independente feita e corrigida; faltam **A7 e A8 dentro do motor** (precisam de `HF_TOKEN`) |
-| SPEC-002 painel | API e painel construídos (`web/`, compilado em `web/dist`); falta conferir o fluxo num navegador |
-| Revisão independente | juiz 55/100 + time vermelho 15 achados → correções aplicadas (tabela no fim da SPEC-001). Falta rejulgar depois de A7/A8 |
-| Lista "Preciso de você" | `TAREFAS-DO-AMANDUS.md` + tela no painel |
+| SPEC-002 painel | API e painel prontos (8 telas, `web/dist`); conferido por teste da API e por navegador de verdade clicando o fluxo inteiro (`web/e2e/fluxo.mjs`); falta o olhar do fundador |
+| Revisão independente | 1º juiz 55/100 + time vermelho 15 achados → corrigido. 2º juiz **74/100**, sem bloqueador → os 5 consertos pedidos foram aplicados (tabelas no fim da SPEC-001). Próximo julgamento depois de A7/A8 |
+| Lista "Preciso de você" | `TAREFAS-DO-AMANDUS.md` + tela no painel (8 tarefas abertas) |
+| Tela "O que falta" | `ROTEIRO.md` + tela no painel: 15 etapas até os 200 vídeos/dia, com situação de cada uma |
+| SPEC-003 bancada de modelos | escrita; espera `RUNPOD_API_KEY` e `FAL_KEY` (teto US$ 22) |
+| SPEC-004 ficha de personagem | escrita; passos 1 a 3 não dependem de chave |
 | Modelos pagos (fal.ai) | provedores escritos e testados sem rede; **desligados** até existir `FAL_KEY` e teto em `FABRICA_SPEND_CAP_USD` |
 
 ## A prova real (o que já existe para ver)
 
 - Quadro-chave gerado por IA de verdade (FLUX.2 klein 4B, custo R$ 0, 13 s): personagem de teste "Pablo" na pose e no cenário da atriz. Ver `dados/insumos/prova1/comparar_quadros.jpg`. Foi gerado fora do motor e entregue como arquivo, então no banco aparece como `externo`.
 - Trabalho real `job_f702b8f48d41` (projeto `bancada`) parado no portão. Ele foi planejado **antes** da etapa "ajustar" (som e duração do original), então o vídeo dele sairia mudo.
+- Trabalho real **`job_0ed37645a3d7`** (projeto `bancada`): criado já com a etapa "ajustar", quadro-chave e vídeo por IA dentro do motor. Falhou na cota anônima do Hugging Face, com a mensagem certa. **É este que se retoma** quando o token chegar.
+- Projeto `demonstracao`: trabalho simulado `job_0af26821e781` concluído, com uma correção aplicada. Serve para o fundador ver o fluxo inteiro sem gastar nada.
 
 ## O que trava e o que não trava
 
-- **Trava só a prova de vídeo:** a cota anônima do Hugging Face acabou. Quando houver `HF_TOKEN` no `.env`, criar um trabalho **novo** (para o quadro-chave e o vídeo saírem de dentro do motor, com som):
+- **Trava só a prova de vídeo:** a cota anônima do Hugging Face acabou. Quando houver `HF_TOKEN` no `.env`: no painel, abrir `job_0ed37645a3d7` e clicar em "Tentar de novo" (o servidor relê o `.env` sozinho), ou pela linha de comando `fabrica continuar job_0ed37645a3d7`. Para criar outro do zero:
 
   ```bash
   python -m uv run --extra bancada fabrica modelar src_262264050c71 --tomadas 0 \
@@ -36,12 +41,19 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 
 ## Próximos passos, em ordem
 
-1. Abrir `fabrica servir`, passar pelo fluxo B3/B4/B6 da SPEC-002 num navegador e corrigir o que aparecer.
+1. Depois de mexer no painel, rodar o passeio pelo navegador (instalação separada, só simulados, não toca nos dados reais):
+
+   ```bash
+   FABRICA_DATA_DIR=<pasta temporária> python -m uv run --extra bancada fabrica servir --porta 8611   # em segundo plano
+   cd web && npm run e2e -- http://127.0.0.1:8611 <clipe.mp4> <imagem.png> <pasta das fotos>
+   ```
 2. Com `HF_TOKEN`: rodar a prova acima, assistir, registrar defeito/custo/tempo em SPEC-001 (A7, A8, A9).
 3. Com `FAL_KEY` e teto: o mesmo clipe em `fal-wan22-animate` (720p) e `fal-h3-max-recast` (régua), cerca de US$ 2.
 4. Rejulgar a SPEC-001 (juiz novo). Meta 90+.
 5. SPEC-003 bancada de modelos em GPU alugada (precisa de `RUNPOD_API_KEY`): medir R$/minuto de verdade.
-6. SPEC-004 ficha de personagem · SPEC-005 voz e boca · SPEC-006 análise em camadas.
+6. SPEC-004 ficha de personagem: os passos 1 a 3 (formato da bíblia, receita `ficha` com simulado, escolha da referência por enquadramento) podem ser construídos **já**, sem chave.
+7. SPEC-005 voz e boca · SPEC-006 análise em camadas (a escrever).
+8. Ao fim de cada bloco: atualizar `ROTEIRO.md` e este arquivo.
 
 ## Achados que mudam o plano
 
@@ -59,6 +71,6 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 
 ## Ambiente
 
-- Windows, máquina fraca; antivírus deixa cada processo lento (teste completo ~10 min). `uv` via `python -m uv`; ffmpeg em `C:\Users\amand\tools\ffmpeg\bin`.
+- Windows, máquina fraca; antivírus deixa cada processo lento (teste completo: 50 testes, 5 a 10 min). `uv` via `python -m uv`; ffmpeg em `C:\Users\amand\tools\ffmpeg\bin`.
 - Chaves presentes no `.env`: nenhuma ainda (`HF_TOKEN`, `FAL_KEY`, `RUNPOD_API_KEY` vazias; `FABRICA_SPEND_CAP_USD=0`).
 - Gasto acumulado do projeto: **R$ 0** (📊 medido).

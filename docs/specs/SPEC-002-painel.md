@@ -1,6 +1,6 @@
 # SPEC-002 · Painel: abrir o resultado, assistir, pedir alteração
 
-**Estado:** em execução · **Aberta em:** 2026-12-09 · **Nível:** PADRÃO
+**Estado:** construída; falta conferência humana dos cliques · **Aberta em:** 2026-12-09 · **Nível:** PADRÃO
 
 ## Resultado para o fundador
 
@@ -26,6 +26,7 @@ Um fundador que não é desenvolvedor. Tudo em português do Brasil, sem jargão
    - Atualiza sozinho enquanto o trabalho roda.
 6. **Catálogo** — tabela capacidade × modelo × estado × licença × custo, somente leitura.
 7. **Preciso de você** — as tarefas que só o fundador pode fazer (criar conta, pôr crédito, decidir uma regra), vindas de `TAREFAS-DO-AMANDUS.md` pela API. Cada tarefa mostra para quê serve, custo máximo, tempo dele, minha recomendação com nota, o passo a passo e um botão **Feito**. O menu mostra quantas estão abertas. Nada nesta tela bloqueia o resto do painel.
+8. **O que falta** — o caminho inteiro até os 200 vídeos por dia, vindo de `ROTEIRO.md` pela API: cada etapa com selo (*pronto*, *em andamento*, *esperando você*, *a fazer*), o que ela entrega, do que depende e o tamanho estimado. Uma barra no topo resume quantas etapas estão em cada situação. Situação desconhecida nunca aparece como pronta.
 
 ## Regras
 
@@ -44,6 +45,21 @@ Um fundador que não é desenvolvedor. Tudo em português do Brasil, sem jargão
 | B4 | Trabalho com portão: o botão "Aprovar quadro" libera o vídeo daquela tomada |
 | B5 | Teste automático da API cobre o mesmo fluxo (`tests/test_api.py`) |
 | B6 | A tela "Preciso de você" lista as tarefas do arquivo e o botão "Feito" marca `[x]` no próprio arquivo |
+| B7 | A tela "O que falta" lista as etapas de `ROTEIRO.md` com a situação de cada uma e a contagem por situação |
+
+## Conferência (2026-12-09)
+
+| # | Situação | Como foi conferido |
+|---|---|---|
+| B1 | 📊 passa | `npm run build` (inclui `tsc --noEmit`) sem erros |
+| B2 | 📊 passa | servidor real: `/` devolve o painel, `/api/saude` responde, chamada com outro `Host` é recusada |
+| B3 | 📊 passa, clicando num navegador de verdade | `web/e2e/fluxo.mjs` (Edge, 11 passos, instalação separada só com simulados): criar projeto → enviar vídeo (botão travado sem direitos) → personagem → modelar → aprovar quadros → comparação com selo SIMULADO → correção na tomada 1 → versão 2. Sem erro de console nem resposta 500 |
+| B4 | 📊 passa, clicando num navegador de verdade | mesmo passeio: "Aprovar quadro" numa tomada e "Aprovar todos" nas demais; o vídeo só sai depois |
+| B5 | 📊 passa | `tests/test_api.py` (6 testes) |
+| B6 | 📊 passa pela API; tela conferida por foto | `test_pendencias_do_fundador`; a tela mostra as 8 tarefas com campos e passos |
+| B7 | 📊 passa | `test_roteiro_o_que_falta` + o passeio abre a tela e encontra as etapas "Esperando você" |
+
+As telas Início, Trabalho, Preciso de você e Novo trabalho foram abertas num navegador sem janela e fotografadas: renderizam certo, o selo SIMULADO aparece em vermelho no cabeçalho e a comparação sai com o rótulo queimado na imagem. **O que falta:** o olhar do fundador (clareza dos textos e do caminho) e a mesma conferência com um trabalho de IA de verdade, quando houver token.
 
 ## Estado da arte que modelamos
 

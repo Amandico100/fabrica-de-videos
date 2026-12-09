@@ -1,0 +1,112 @@
+# O que falta até os 200 vídeos por dia
+
+Esta lista aparece no painel em **O que falta**. Quem atualiza é o Claude, ao fim de cada bloco de trabalho.
+Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
+"Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
+
+## Motor da fábrica
+- **Situação:** pronto
+- **Entrega:** trabalhos divididos em tomadas, refazer só um trecho, aprovação do quadro antes do vídeo, registro de custo, tempo e classe de evidência
+- **Documento:** SPEC-001
+
+Funciona de ponta a ponta com o modelo simulado (sem IA). Falta só a prova com IA de verdade, que é a etapa "Primeiro vídeo transformado de verdade".
+
+## Painel
+- **Situação:** pronto
+- **Entrega:** projetos, fontes, trabalhos, comparação lado a lado, pedir correção, catálogo de modelos, listas "Preciso de você" e "O que falta"
+- **Documento:** SPEC-002
+
+Conferido por teste automático da API e por um navegador de verdade clicando o caminho inteiro (criar projeto, enviar vídeo, aprovar quadro, pedir correção, ver a versão 2). Falta o seu olhar: o que está confuso para quem não é técnico.
+
+## Trava de gasto e segurança
+- **Situação:** pronto
+- **Entrega:** nenhum modelo pago roda sem chave e sem teto; o painel só atende nesta máquina; chaves nunca aparecem em tela nem em erro
+- **Documento:** SPEC-001, revisão independente
+
+## Primeiro vídeo transformado de verdade
+- **Situação:** esperando você
+- **Entrega:** o mesmo clipe com outra pessoa, gerado por IA dentro da fábrica, com som e duração do original
+- **Depende de:** token gratuito do Hugging Face (tarefa 1 em "Preciso de você")
+- **Tamanho:** 1 a 2 horas depois do token
+- **Documento:** SPEC-001, itens A7 a A9
+
+O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo", aprovar o quadro e assistir.
+
+## Escolher o modelo campeão medindo
+- **Situação:** esperando você
+- **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
+- **Depende de:** crédito no RunPod e no fal.ai (tarefas 2 e 3), teto total US$ 22
+- **Tamanho:** 1 a 2 dias
+- **Documento:** SPEC-003
+
+É aqui que o custo por minuto deixa de ser estimativa (R$ 1 a R$ 19) e vira número medido.
+
+## Ficha de personagem
+- **Situação:** a fazer
+- **Entrega:** a mesma pessoa de frente, de lado, de corpo inteiro, com roupas e cenários próprios; nota de semelhança em cada imagem
+- **Depende de:** token do Hugging Face para o caminho gratuito
+- **Tamanho:** 2 a 3 dias
+- **Documento:** SPEC-004 (escrita)
+
+Hoje a fábrica guarda uma imagem só por personagem. Basta para uma tomada de frente; não basta para virada de rosto e corpo inteiro.
+
+## Voz e boca
+- **Situação:** a fazer
+- **Entrega:** voz nova da personagem, em português ou outro idioma, com a boca acompanhando
+- **Depende de:** modelo campeão escolhido
+- **Tamanho:** 3 a 4 dias
+- **Documento:** SPEC-005 (a escrever)
+
+## Análise em camadas do vídeo original
+- **Situação:** a fazer
+- **Entrega:** transcrição, legenda nova, cartões e textos de tela refeitos no lugar certo
+- **Tamanho:** 2 a 3 dias
+- **Documento:** SPEC-006 (a escrever)
+
+## Roteiro novo e chamada final
+- **Situação:** a fazer
+- **Entrega:** texto reescrito para a sua oferta, chamada final do projeto, versões por idioma
+- **Depende de:** saber qual é o primeiro projeto real (tarefa 4)
+- **Tamanho:** 2 dias
+- **Documento:** SPEC-007 (a escrever)
+
+## Juiz automático de qualidade
+- **Situação:** a fazer
+- **Entrega:** cada vídeo recebe nota antes de chegar em você; o que sai ruim é refeito sozinho
+- **Tamanho:** 3 dias
+- **Documento:** SPEC-008 (a escrever)
+
+Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
+
+## Produção em lote
+- **Situação:** a fazer
+- **Entrega:** fila com placas alugadas só enquanto há trabalho, teto de gasto por dia, degraus de 10, 30 e 200 vídeos por dia
+- **Depende de:** modelo campeão e juiz automático
+- **Tamanho:** 4 a 5 dias
+- **Documento:** SPEC-009 (a escrever)
+
+## Coleta de vídeos de referência
+- **Situação:** a fazer
+- **Entrega:** acompanhar perfis, guardar métricas e apontar os vídeos fora da curva para modelar
+- **Tamanho:** 2 a 3 dias
+- **Documento:** SPEC-010 (a escrever)
+
+## Revisão em lote e publicação
+- **Situação:** a fazer
+- **Entrega:** aprovar muitos vídeos de uma vez e publicar com selo de IA
+- **Depende de:** produção em lote
+- **Tamanho:** 3 dias
+- **Documento:** SPEC-011 (a escrever)
+
+## Fábrica como conector
+- **Situação:** a fazer
+- **Entrega:** pedir vídeos à fábrica de dentro do Claude e de outras ferramentas
+- **Tamanho:** 1 a 2 dias
+- **Documento:** SPEC-012 (a escrever)
+
+## Instalação para clientes
+- **Situação:** a fazer
+- **Entrega:** a fábrica instalada para um cliente pagante, com os dados dele separados dos seus
+- **Depende de:** produção em lote
+- **Tamanho:** 3 a 4 dias
+- **Documento:** SPEC-013 (a escrever)

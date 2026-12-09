@@ -362,17 +362,24 @@ def receitas() -> None:
 def servir(
     porta: Annotated[int, typer.Option(help="Porta do painel")] = 8600,
     host: Annotated[str, typer.Option(help="Endereço de escuta")] = "127.0.0.1",
+    abrir: Annotated[bool, typer.Option(help="Abrir o navegador sozinho")] = False,
 ) -> None:
-    """Abre o painel da fábrica no navegador (http://127.0.0.1:8600)."""
+    """Liga o painel da fábrica (http://127.0.0.1:8600)."""
+    import threading
+    import webbrowser
+
     import uvicorn
 
-    if host not in ("127.0.0.1", "localhost", "::1"):
+    if host not in ("127.0.0.1", "localhost"):
         typer.secho(
             "O painel ainda não tem login, então só abre nesta máquina (127.0.0.1). "
             "Expor na rede fica para a etapa de empacotamento, com senha.",
             fg=typer.colors.RED,
         )
         raise typer.Exit(2)
+    if abrir:
+        threading.Timer(4.0, webbrowser.open, [f"http://127.0.0.1:{porta}"]).start()
+    _say(f"Painel em http://127.0.0.1:{porta}  (para desligar: Ctrl+C nesta janela)")
     uvicorn.run("fabrica.api:app", host=host, port=porta, log_level="info")
 
 

@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     usd_brl: float = 5.70
     # Lista "Preciso de você": tarefas que dependem do fundador (ver fabrica/pendencias.py).
     founder_tasks_file: Path = REPO_ROOT / "TAREFAS-DO-AMANDUS.md"
+    # Tela "O que falta": etapas até a escala (ver fabrica/roteiro.py).
+    roadmap_file: Path = REPO_ROOT / "ROTEIRO.md"
     # Segredos de provedores: lidos do .env pelo nome padrão de cada serviço.
     # SecretStr: o valor não aparece em repr, log ou mensagem de erro por acidente.
     hf_token: SecretStr | None = Field(

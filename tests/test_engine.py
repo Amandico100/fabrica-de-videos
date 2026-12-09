@@ -384,3 +384,40 @@ def test_tomada_longa_e_dividida_na_importacao(clipe_sintetico: Path):
         )
         duracoes = [s.duration for s in source.shots]
         assert len(duracoes) == 6 and max(duracoes) <= 1.01
+
+
+def test_aviso_que_falha_nao_deixa_etapa_presa(clipe_sintetico: Path):
+    job_id = _criar(_importar(clipe_sintetico), tomadas=[0])
+
+    def quebrado(_nome, _dados):
+        raise UnicodeEncodeError("cp1252", "ã", 0, 1, "console sem acento")
+
+    assert engine.run_job(job_id, on_event=quebrado) == Status.DONE
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        assert {t.status for t in job.tasks} == {Status.DONE}
+
+
+def test_recuperacao_pega_etapa_presa_mesmo_sem_o_trabalho_estar_rodando(clipe_sintetico: Path):
+    job_id = _criar(_importar(clipe_sintetico), tomadas=[0])
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        job.status = Status.PENDING  # ex.: correção pedida pela linha de comando
+        presa, corrigida = job.tasks[0], job.tasks[1]
+        presa.status = Status.RUNNING
+        session.add(Attempt(task_id=presa.id, number=1, provider="ffmpeg"))
+        # etapa marcada como desatualizada enquanto rodava: a tentativa ficou órfã
+        corrigida.status = Status.STALE
+        session.add(Attempt(task_id=corrigida.id, number=1, provider="fal-wan22-animate",
+                            cost_usd=0.2, cost_basis={"reservado": True}))  # fmt: skip
+    assert engine.recover_stuck_jobs() == [job_id]
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        assert job.status == Status.FAILED
+        assert job.tasks[0].status == Status.FAILED
+        assert job.tasks[1].status == Status.STALE  # o estado pedido pela correção fica
+        orfa = job.tasks[1].last_attempt
+        assert orfa.status == Status.FAILED and orfa.error == engine.INTERRUPTED
+        # reserva de provedor pago não some: pode ter sido cobrado
+        assert orfa.cost_usd == 0.2 and "pode ter sido cobrado" in orfa.cost_basis["aviso"]
+    assert engine.recover_stuck_jobs() == []  # nada mais para recuperar
