@@ -345,6 +345,9 @@ class _OpenAITextoBase(TextoBase):
             "saida_maxima_tokens": pedido["max_tokens"],
             "saidas_no_pior_caso": saidas,
             "usd_uma_chamada": round(uma, 6),
+            **({"imagens_ainda_nao_existem": pedido["imagens_ainda_nao_existem"],
+                "imagem_ausente_contada_como": "1024×1024 (pior caso)"}
+               if pedido.get("imagens_ainda_nao_existem") else {}),  # fmt: skip
             "usd_por_milhao": {"entrada": preco[0], "saida": preco[2]},
             "regra": (
                 "texto ~3,5 caracteres por token; imagem ⌈l/32⌉×⌈a/32⌉×1,2; saída máxima "
@@ -355,6 +358,8 @@ class _OpenAITextoBase(TextoBase):
 
     def _chamar(self, ctx: RunContext, pedido: dict[str, Any], validar: Any) -> tuple[Any, dict]:
         estimado, base_estimativa = self._estimativa(pedido)
+        # Esforço do catálogo (`esforco` na linha escolhida), se houver; senão o do provedor.
+        esforco = str(ctx.entry.get("esforco") or self.esforco)
         inicio = time.monotonic()
         dados, chamadas = _pedir_json(
             modelo=self.modelo,
@@ -363,7 +368,7 @@ class _OpenAITextoBase(TextoBase):
             schema=pedido["schema"],
             nome_schema=pedido["nome_schema"],
             max_tokens=pedido["max_tokens"],
-            esforco=self.esforco,
+            esforco=esforco,
             validar=validar,
         )
         real = round(sum(c["usd"] for c in chamadas), 6)
@@ -377,7 +382,7 @@ class _OpenAITextoBase(TextoBase):
             "tabela_de": PRECOS_EM,
             "fonte_precos": FONTE_PRECOS,
             "modelo_pedido": self.modelo,
-            "esforco": self.esforco,
+            "esforco": esforco,
             "estimado_usd": estimado,
             "estimativa": base_estimativa,
             "real_usd": real,
@@ -393,7 +398,10 @@ class _OpenAITextoBase(TextoBase):
             outputs=outputs,
             evidence=Evidence.GENERATIVE,
             model=self.modelo,
-            model_version=f"openai:{', '.join(servidos)} · esforço {self.esforco}",
+            model_version=(
+                f"openai:{', '.join(servidos)} · esforço "
+                f"{custo['basis'].get('esforco', self.esforco)}"
+            ),
             cost_usd=custo["cost_usd"],
             cost_basis={**custo["basis"], **extra},
         )

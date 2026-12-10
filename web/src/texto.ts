@@ -118,6 +118,8 @@ export function rotuloEtapa(chave: string): string {
       "quadro-chave": "Quadro-chave",
       transformar: "Vídeo novo",
       ajustar: "Som e duração do original",
+      "conferir-rosto": "Juiz do rosto",
+      "conferir-ia": "Juiz por IA",
       escrever: "Roteiro",
       imagem: /^cena\d+$/.test(chave.split("/")[0] ?? "")
         ? `Imagem da ${(chave.split("/")[0] ?? "").replace("cena", "cena ")}`

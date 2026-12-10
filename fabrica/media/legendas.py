@@ -144,6 +144,140 @@ def _tempo(t: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+# ------------------------------------------------------------------ posição na tela
+
+POSICOES = ("auto", "baixo", "meio", "topo")
+SOBRE_EXISTENTE = ("manter", "cobrir")
+BASE_PADRAO = 0.73  # base do texto a 73% da altura: faixa segura do Reels (posição de sempre)
+BASE_MEIO = 0.56  # "meio": o bloco fica centrado perto do meio, abaixo do rosto
+TOPO = 0.12  # "topo": o alto do bloco a 12% (abaixo da barra do aplicativo)
+ZONA_SEGURA = (0.10, 0.80)  # fora disso a interface do Reels/TikTok cobre
+FOLGA_MIN = 0.04  # distância mínima (fração da altura) até a legenda que já existia
+ROSTO_ACIMA, ROSTO_ABAIXO = 0.12, 0.14  # quanto do quadro o rosto ocupa acima/abaixo do foco
+COBRIR_ALTURA_MAX = 0.16  # tarja maior que isso cobre demais o vídeo: não cobre
+COBRIR_TOTAL_MAX = 0.25  # somando as faixas cobertas
+COBRIR_VIZINHA = 0.2  # faixa a até 20% da principal é a mesma legenda (aproximada)
+
+
+def tamanho_fonte(largura: int, altura: int) -> int:
+    return max(16, round(min(largura, altura) * 0.085))
+
+
+def altura_do_bloco(largura: int, altura: int) -> float:
+    """Altura reservada para a legenda, em fração da altura.
+
+    Um bloco tem no máximo 20 caracteres (`dividir_em_blocos`): com a fonte em 8,5% do menor
+    lado, cabe numa linha só (medido: 18 caracteres ≈ 60% da largura num vídeo vertical).
+    Reserva uma linha com contorno e 15% de sobra.
+    """
+    tamanho = tamanho_fonte(largura, altura)
+    return 1.15 * (1.2 * tamanho + 2 * max(2, round(tamanho * 0.09))) / altura
+
+
+@dataclass
+class Posicao:
+    base: float  # onde fica a BASE do texto (fração da altura); o texto cresce para cima
+    nome: str  # baixo | meio | topo | livre (escolhida pela fábrica)
+    motivo: str = ""
+    cobrir: list[dict[str, float]] | None = None  # faixas cobertas com tarja ({y0, y1})
+
+    def faixa(self, bloco: float) -> dict[str, float]:
+        return {"y0": round(self.base - bloco, 3), "y1": round(self.base, 3)}
+
+
+def _colide(y0: float, y1: float, faixas: list[tuple[float, float]]) -> bool:
+    return any(y0 < b1 and a0 < y1 for a0, b1 in faixas)
+
+
+def escolher_posicao(
+    pedido: str,
+    *,
+    largura: int,
+    altura: int,
+    existentes: list[dict[str, float]] | None = None,
+    rosto_y: float | None = None,
+    sobre_existente: str = "manter",
+    faixa_principal: dict[str, float] | None = None,
+) -> Posicao:
+    """Onde a legenda nova vai. Regra pura (sem vídeo), testada à parte.
+
+    - `baixo`/`meio`/`topo`: posição fixa pedida pelo fundador (a fábrica obedece).
+    - `auto` sem legenda existente: a posição de sempre (base a 73%).
+    - `auto` com legenda existente: a base mais perto dos 73% em que o bloco (2 linhas) não
+      encosta em nenhuma faixa de texto existente (folga de 4% da altura) nem no rosto, dentro
+      da zona segura do Reels. `cobrir`: a faixa principal ganha uma tarja e a nossa vai NO
+      LUGAR dela — só se a faixa couber (até 16% da altura); senão fica `manter`.
+    """
+    if pedido not in POSICOES:
+        raise ValueError(f"legenda_posicao '{pedido}' não existe: use {', '.join(POSICOES)}")
+    if sobre_existente not in SOBRE_EXISTENTE:
+        raise ValueError("legenda_existente deve ser 'manter' ou 'cobrir'")
+    bloco = altura_do_bloco(largura, altura)
+    fixas = {"baixo": BASE_PADRAO, "meio": BASE_MEIO + bloco / 2, "topo": TOPO + bloco}
+    if pedido != "auto":
+        return Posicao(fixas[pedido], pedido, "posição escolhida no pedido")
+    existentes = existentes or []
+    if not existentes:
+        return Posicao(BASE_PADRAO, "baixo", "sem legenda no vídeo: posição de sempre")
+    motivo_cobrir = ""
+    if sobre_existente == "cobrir" and faixa_principal:
+        y0, y1 = float(faixa_principal["y0"]), float(faixa_principal["y1"])
+        centro = (y0 + y1) / 2
+        # A mesma legenda pode aparecer em duas alturas (o jogo de câmeras aproxima): cobre
+        # todas as faixas perto da principal.
+        cobrir = [f for f in existentes
+                  if abs((float(f["y0"]) + float(f["y1"])) / 2 - centro) <= COBRIR_VIZINHA]
+        alturas = [float(f["y1"]) - float(f["y0"]) for f in cobrir]
+        if max(alturas) <= COBRIR_ALTURA_MAX and sum(alturas) <= COBRIR_TOTAL_MAX:
+            # uma linha centrada na faixa principal, sem passar do quadro
+            base = min(centro + bloco / 2, 0.97)
+            return Posicao(round(base, 3), "livre", "no lugar da legenda antiga (coberta)",
+                           cobrir=[{"y0": float(f["y0"]), "y1": float(f["y1"])}
+                                   for f in cobrir])  # fmt: skip
+        motivo_cobrir = (
+            f"não cobri: a legenda antiga ocupa {round(sum(alturas) * 100)}% da altura "
+            f"(limite {round(COBRIR_ALTURA_MAX * 100)}% por faixa e "
+            f"{round(COBRIR_TOTAL_MAX * 100)}% no total); a nova ficou ao lado"
+        )
+    folga = max(FOLGA_MIN, 0.5 * tamanho_fonte(largura, altura) / altura)
+    proibidas = [(float(f["y0"]) - folga, float(f["y1"]) + folga) for f in existentes]
+    if rosto_y is not None:
+        proibidas.append((rosto_y - ROSTO_ACIMA, rosto_y + ROSTO_ABAIXO))
+    menor, maior = ZONA_SEGURA[0] + bloco, ZONA_SEGURA[1]
+    grade = {round(menor + i * 0.005, 3) for i in range(int((maior - menor) / 0.005) + 1)}
+    candidatas = sorted(grade | {BASE_PADRAO}, key=lambda b: (abs(b - BASE_PADRAO), b))
+    for base in candidatas:
+        if not _colide(base - bloco, base, proibidas):
+            motivo = "longe da legenda que já estava no vídeo"
+            if rosto_y is not None:
+                motivo += " e do rosto"
+            return Posicao(base, "livre", "; ".join(x for x in (motivo_cobrir, motivo) if x))
+    # Nenhuma faixa livre: pelo menos não fica em cima do texto existente.
+    sem_rosto = proibidas[: len(existentes)]
+    for base in candidatas:
+        if not _colide(base - bloco, base, sem_rosto):
+            return Posicao(base, "livre", "sem faixa livre do rosto: só longe da legenda antiga")
+    return Posicao(BASE_PADRAO, "baixo", "sem faixa livre na tela: posição de sempre")
+
+
+def filtro_tarja(faixas: list[dict[str, float]]) -> str:
+    """Filtro do ffmpeg que desfoca e escurece as faixas da legenda antiga (antes da nossa).
+
+    Uma cadeia por faixa; a saída da última fica sem rótulo para a legenda entrar em seguida.
+    """
+    partes = []
+    for i, faixa in enumerate(faixas):
+        y0, y1 = float(faixa["y0"]), float(faixa["y1"])
+        entrada = f"[v{i}]" if i else ""
+        saida = f"[v{i + 1}]" if i + 1 < len(faixas) else ""
+        partes.append(
+            f"{entrada}split[base{i}][tarja{i}];[tarja{i}]crop=iw:ih*{y1 - y0:.4f}:0:"
+            f"ih*{y0:.4f},gblur=sigma=18:steps=3,eq=brightness=-0.12[borrada{i}];"
+            f"[base{i}][borrada{i}]overlay=0:main_h*{y0:.4f}{saida}"
+        )
+    return ";".join(partes)
+
+
 def montar_ass(
     blocos: list[Bloco],
     *,
@@ -152,19 +286,19 @@ def montar_ass(
     estilo: str = "destaque",
     cor_destaque: str = "amarelo",
     nome_fonte: str | None = None,
+    base: float = BASE_PADRAO,
 ) -> str:
-    """Arquivo ASS completo. Posição: base do texto a ~73% da altura (faixa segura do Reels).
-
-    Tamanho proporcional ao menor lado do quadro (vale para vertical e horizontal).
+    """Arquivo ASS completo. Posição: base do texto a `base` da altura (padrão ~73%, faixa
+    segura do Reels). Tamanho proporcional ao menor lado do quadro (vertical e horizontal).
     """
     if estilo not in ESTILOS:
         raise ValueError(f"estilo de legenda '{estilo}' não existe: use {' ou '.join(ESTILOS)}")
     destaque = cor_ass(cor_destaque)
     nome_fonte = nome_fonte or fonte()[0]
-    tamanho = max(16, round(min(largura, altura) * 0.085))
+    tamanho = tamanho_fonte(largura, altura)
     contorno = max(2, round(tamanho * 0.09))
     margem_lado = round(largura * 0.06)
-    margem_baixo = round(altura * 0.27)
+    margem_baixo = round(altura * (1 - base))
     linhas = [
         "[Script Info]",
         "ScriptType: v4.00+",

@@ -38,7 +38,7 @@ from fabrica.db import (
 )
 from fabrica.media import ffmpeg
 from fabrica.providers import get_provider, metered_ids
-from fabrica.providers.base import NotCharged, ProviderError, RunContext
+from fabrica.providers.base import Cap, NotCharged, ProviderError, RunContext
 from fabrica.recipes import delivered_key, get_recipe
 
 EventFn = Callable[[str, dict[str, Any]], None]
@@ -279,6 +279,41 @@ class _Prepared:
     judged_attempt_id: str | None = None  # conferência: a tentativa da etapa conferida
     project_id: str = ""
     source_reference: bool = False  # a fonte do trabalho é "referência" (vídeo de terceiros)
+    retorno: str = ""  # motivo da reprovação anterior, repassado a esta refação (SPEC-008)
+
+
+RETORNO_MAX = 500  # caracteres do motivo repassado à refação: nunca cresce sem limite
+
+
+def _retorno_do_conferente(job: Job, task: Task) -> str:
+    """SPEC-008: na refação AUTOMÁTICA, o motivo e os defeitos da última reprovação.
+
+    Só para conferência que pede (`devolver_motivo` nos parâmetros dela, ex.: juiz da
+    `modelar`). Sai sempre da ÚLTIMA tentativa reprovada (substitui, não acumula) e tem teto
+    de tamanho. Pedido de correção humano zera `rodadas_auto` e, com isso, o repasse.
+    """
+    if not (task.rodadas_auto or 0):
+        return ""
+    pede = [
+        t for t in job.tasks
+        if t.confere == task.key and (t.params or {}).get("devolver_motivo")
+    ]  # fmt: skip
+    if not pede:
+        return ""
+    feitas = [a for a in task.attempts if a.status == Status.DONE and a.veredito]
+    if not feitas or feitas[-1].veredito.get("aprovado"):
+        return ""
+    v = feitas[-1].veredito
+    partes = ["Na tentativa anterior o conferente reprovou"]
+    if v.get("nota") is not None:
+        limiar = f", mínimo {v['limiar']}" if v.get("limiar") is not None else ""
+        partes[0] += f" (nota {v['nota']}{limiar})"
+    texto = partes[0] + f": {str(v.get('motivo') or '').strip()}"
+    defeitos = [str(d).strip() for d in (v.get("defeitos") or []) if str(d).strip()]
+    if defeitos:
+        texto += " Defeitos: " + "; ".join(defeitos[:5]) + "."
+    texto += " Corrija isso e mantenha o resto."
+    return texto[:RETORNO_MAX]
 
 
 def _prepare(job_id: str, task_id: str) -> _Prepared:
@@ -323,12 +358,13 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
         )
         # Pasta própria da tentativa: duas execuções nunca pisam na pasta uma da outra.
         workdir = settings.work_dir / job.id / task.key.replace("/", "_") / attempt.id
+        retorno = _retorno_do_conferente(job, task)
         ctx = RunContext(
             capability=task.capability,
             params=dict(task.params),
             inputs=inputs,
             workdir=workdir,
-            note=task.note,
+            note=f"{task.note} {retorno}".strip() if retorno else task.note,
             entry=dict(entry.raw),
             upstream_evidence=_upstream_evidence(session, tasks, task),
             attempt=number,
@@ -375,6 +411,7 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             judged_attempt_id=judged_id,
             project_id=job.project_id,
             source_reference=third_party,
+            retorno=retorno,
         )
 
 
@@ -520,6 +557,9 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
                 result.cost_basis = {**result.cost_basis, "reservado_usd": attempt.cost_usd}
             attempt.cost_usd = result.cost_usd
             attempt.cost_basis = result.cost_basis
+        if prepared.retorno:
+            # O que foi repassado da reprovação anterior fica registrado nesta tentativa.
+            attempt.cost_basis = {**attempt.cost_basis, "retorno_do_conferente": prepared.retorno}
         attempt.status = Status.DONE
         # Se alguém pediu correção enquanto esta etapa rodava, ela continua "desatualizada".
         finished_now = task.status == Status.RUNNING
@@ -576,9 +616,11 @@ def _apply_verdict(
     outcome = {"tarefa": task.key, "conferida": judged_task.key, **verdict}
     if not react:
         return outcome | {"acao": "nenhuma (etapa já desatualizada)"}
-    judged_task.rodadas_auto = (judged_task.rodadas_auto or 0) + 1
     if verdict["aprovado"]:
+        # Aprovação não gasta rodada: com duas conferências na mesma etapa (rosto + ia), só
+        # as reprovações contam para o limite de tentativas.
         return outcome | {"acao": "aprovada"}
+    judged_task.rodadas_auto = (judged_task.rodadas_auto or 0) + 1
     if verdict.get("medido") is False:
         # Rosto pequeno ou não achado: refazer sozinho não resolve medir. O fundador olha.
         task.gate = True
@@ -637,7 +679,11 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
         verdict = _store_result(job_id, task_id, prepared, result, elapsed)
     except Exception as exc:  # noqa: BLE001 - arquivo corrompido, disco cheio, banco ocupado
         error = f"o provedor terminou, mas não consegui guardar o resultado: {exc!r}"
-        _fail_attempt(prepared.attempt_id, task_id, error, elapsed)
+        # O serviço já pode ter cobrado: o custo que ele informou entra na conta do teto
+        # (vale o maior entre ele e a reserva).
+        informed = float(getattr(result, "cost_usd", 0.0) or 0.0)
+        partial = (informed, dict(getattr(result, "cost_basis", None) or {})) if informed else None
+        _fail_attempt(prepared.attempt_id, task_id, error, elapsed, partial=partial)
         emit("tarefa_falhou", {"tarefa": prepared.task_key, "erro": error})
         return False
     shutil.rmtree(prepared.ctx.workdir, ignore_errors=True)
@@ -776,13 +822,38 @@ def run_job(job_id: str, on_event: EventFn | None = None) -> str:
 # ---------------------------------------------------------------- refazer
 
 
+def _task_refs(value: Any) -> set[str]:
+    """Chaves das etapas cujo RESULTADO aparece nestas entradas (`{"task": ..., "output": ...}`)."""
+    if isinstance(value, dict):
+        found = {str(value["task"])} if "task" in value and "output" in value else set()
+        for item in value.values():
+            found |= _task_refs(item)
+        return found
+    if isinstance(value, list | tuple):
+        return set().union(*(_task_refs(item) for item in value)) if value else set()
+    return set()
+
+
+def _uses_result_of(task: Task) -> set[str]:
+    """Etapas de que esta USA o resultado (entrada ou conferência).
+
+    `depends_on` pode ter mais: uma etapa também pode só ESPERAR outra (ex.: a voz paga da
+    `criar` espera a aprovação das imagens, mas lê só o roteiro). Quem só espera não é
+    invalidado quando a outra é refeita: refazer uma imagem não paga a voz de novo.
+    """
+    used = _task_refs(task.inputs or {})
+    if task.confere:
+        used.add(task.confere)
+    return used & set(task.depends_on)
+
+
 def _downstream(tasks: list[Task], root_key: str) -> list[Task]:
     affected: set[str] = {root_key}
     changed = True
     while changed:
         changed = False
         for task in tasks:
-            if task.key not in affected and affected.intersection(task.depends_on):
+            if task.key not in affected and affected.intersection(_uses_result_of(task)):
                 affected.add(task.key)
                 changed = True
     return [t for t in tasks if t.key in affected and t.key != root_key]
@@ -820,7 +891,9 @@ def redo_task(
     for task in job.tasks:
         if task.confere and task.confere in touched:
             by_key[task.confere].rodadas_auto = 0
-            task.gate = False
+            # Portão humano planejado pela receita (juiz da `modelar`) continua; o portão
+            # ligado só porque as tentativas acabaram é desligado.
+            task.gate = _human_gate(task)
             task.approved = False
     session.flush()
     return [task_key, *affected]
@@ -901,7 +974,7 @@ def give_up(session: Session, job_id: str, task_key: str) -> str:
     judged.status = Status.FAILED
     judged.rodadas_auto = 0
     conference.status = Status.STALE
-    conference.gate = False
+    conference.gate = _human_gate(conference)
     conference.approved = False
     job.status = Status.FAILED
     job.error = f"você desistiu de {judged.key} depois de {conference.max_tentativas} reprovações"
@@ -924,14 +997,30 @@ def retry_failed(session: Session, job_id: str) -> list[str]:
 GATE_TEXT = "texto"  # portão de leitura obrigatória (ex.: roteiro)
 
 
+def _human_gate(task: Task) -> bool:
+    """A receita planejou portão humano nesta conferência (`portao_humano` nos parâmetros)."""
+    return bool((task.params or {}).get("portao_humano"))
+
+
+def approved_by_judge(task: Task) -> bool:
+    """Conferência cuja última tentativa foi APROVADA pelo conferente (SPEC-008)."""
+    last = task.last_attempt
+    return bool(
+        task.confere and last is not None and last.status == Status.DONE
+        and (last.veredito or {}).get("aprovado") is True
+    )  # fmt: skip
+
+
 def _left_out_reason(task: Task) -> str | None:
     """Por que este portão NÃO entra no "aprovar todos" (None = entra)."""
-    if task.confere:
+    if task.confere and not approved_by_judge(task):
         return (
             "conferência parada (reprovada ou sem medida): olhe as tentativas e use \"aprovar "
             "a melhor mesmo assim\" nesta etapa"
         )
-    if task.gate_tipo == GATE_TEXT:
+    # Trabalho criado antes de existir `gate_tipo` tem o campo vazio: o portão de um roteiro
+    # é de leitura obrigatória pela capacidade, com ou sem o campo.
+    if task.gate_tipo == GATE_TEXT or task.capability == Cap.SCRIPT:
         return "precisa ser lido antes de aprovar (ex.: o roteiro): aprove esta etapa sozinha"
     return None
 
@@ -973,7 +1062,7 @@ def approve_task(session: Session, job_id: str, task_key: str | None = None) -> 
     if not pending:
         raise EngineError(f"'{task_key}' não está aguardando aprovação no trabalho {job_id}")
     task = pending[0]
-    if task.confere:
+    if task.confere and not approved_by_judge(task):
         try:
             approve_best(session, job_id, task.key)
             return [task.key]

@@ -89,7 +89,7 @@ def import_source(
         ffmpeg.shots_from_cuts(cuts, info.duration),
         max_len=max_shot_seconds or get_settings().max_shot_seconds,
     )
-    framing = measure_framing(path, shots)
+    framing = measure_framing(path, shots, referencia=rights == Rights.REFERENCE)
     artifact = artifacts.put_file(
         session,
         path,
@@ -128,7 +128,9 @@ def import_source(
     return source
 
 
-def measure_framing(path: Path, shots: list[tuple[float, float]]) -> list[dict[str, Any]]:
+def measure_framing(
+    path: Path, shots: list[tuple[float, float]], *, referencia: bool = False
+) -> list[dict[str, Any]]:
     """Enquadramento de cada tomada pelo medidor que o catálogo escolher para `image.framing`.
 
     Roda fora do motor (não vira tentativa); por isso cada resultado grava quem mediu, a
@@ -140,6 +142,13 @@ def measure_framing(path: Path, shots: list[tuple[float, float]]) -> list[dict[s
         measurer = getattr(get_provider(entry.provider), "medir_enquadramento", None)
         if measurer is None:
             raise ProviderError(f"{entry.provider} não sabe medir enquadramento")
+        if referencia and getattr(get_provider(entry.provider), "externo", False):
+            # Roda fora do motor, então a regra do motor é repetida aqui: vídeo de terceiros
+            # ("referência") não sai desta máquina.
+            raise ProviderError(
+                f"{entry.provider} manda imagens para fora e este vídeo é de terceiros "
+                "(referência): use um medidor que rode nesta máquina"
+            )
     except (catalog.CatalogError, ProviderError) as exc:
         return [{"erro": f"sem medidor de enquadramento: {exc}"} for _ in shots]
     return measurer(Path(path), list(shots), medido_por=entry.id)
@@ -155,7 +164,9 @@ def ensure_framing(session: Session, source: Source) -> int:
     if not missing:
         return 0
     results = measure_framing(
-        artifacts.local_path(source.artifact), [(s.start, s.end) for s in missing]
+        artifacts.local_path(source.artifact),
+        [(s.start, s.end) for s in missing],
+        referencia=source.rights == Rights.REFERENCE,
     )
     for shot, result in zip(missing, results, strict=True):
         shot.meta = {**(shot.meta or {}), "enquadramento": result}

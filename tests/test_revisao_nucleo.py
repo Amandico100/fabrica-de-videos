@@ -814,7 +814,11 @@ def test_coleta_recusa_nome_que_resolve_so_para_ip_interno(monkeypatch):
     monkeypatch.setattr(coleta, "_resolver", lambda host: ["10.1.2.3", "127.0.0.1"])
     with pytest.raises(coleta.ColetaError, match="rede interna"):
         coleta.normalizar_endereco("https://parece-publico.com/video")
+    # Revisão de 2026-12-10: basta UM endereço interno para recusar (antes passava).
     monkeypatch.setattr(coleta, "_resolver", lambda host: ["10.1.2.3", "142.250.1.1"])
+    with pytest.raises(coleta.ColetaError, match="rede interna"):
+        coleta.normalizar_endereco("https://www.youtube.com/@canal")
+    monkeypatch.setattr(coleta, "_resolver", lambda host: ["142.250.1.1"])
     assert coleta.normalizar_endereco("https://www.youtube.com/@canal") == (
         "https://www.youtube.com/@canal/videos")
 
@@ -860,7 +864,7 @@ def test_segunda_estimativa_nao_mede_o_enquadramento_de_novo(api, clipe_sintetic
             shot.meta = {}
     medidas: list[int] = []
 
-    def medir(path, shots):
+    def medir(path, shots, **_):
         medidas.append(len(shots))
         return [{"erro": "medidor falso"} for _ in shots]
 

@@ -141,6 +141,123 @@ def _referencias_por_papel(params: dict[str, Any]) -> dict[str, list[dict[str, s
     }
 
 
+# Juiz automático do quadro-chave (SPEC-008). "rosto": semelhança de rosto local, grátis;
+# "ia": juiz por visão, pago; "rosto+ia": primeiro o grátis, o pago só se o grátis passou.
+JUIZES = ("nenhum", "rosto", "ia", "rosto+ia")
+LIMIAR_IA_PADRAO = 7.0
+
+
+def _numero(params: dict[str, Any], nome: str, minimo: float, maximo: float) -> float | None:
+    valor = params.get(nome)
+    if valor in (None, ""):
+        return None
+    try:
+        numero = float(valor)
+    except (TypeError, ValueError):
+        raise ValueError(f"'{nome}' precisa ser um número (veio {valor!r})") from None
+    if not minimo <= numero <= maximo:
+        raise ValueError(f"'{nome}' precisa estar entre {minimo:g} e {maximo:g} (veio {numero:g})")
+    return numero
+
+
+def _juiz_da_modelar(
+    params: dict[str, Any], *, with_keyframe: bool, mestre: str | None
+) -> dict[str, Any] | None:
+    """Confere e resolve os parâmetros do juiz. None = sem juiz (comportamento de antes)."""
+    tipo = str(params.get("juiz") or "nenhum").strip().lower()
+    if tipo not in JUIZES:
+        raise ValueError(
+            f"juiz '{tipo}' não existe: use nenhum, rosto (grátis, compara o rosto com o "
+            "rosto-mestre), ia (pago, um modelo olha o quadro) ou rosto+ia"
+        )
+    if tipo == "nenhum":
+        if params.get("aprovar_sozinho"):
+            raise ValueError(
+                "'aprovar sozinho' só funciona com juiz: sem juiz, ninguém confere o quadro"
+            )
+        return None
+    if not with_keyframe:
+        raise ValueError(
+            "o juiz confere o quadro-chave, e este trabalho não tem quadro-chave: escolha um "
+            "personagem, uma referência ou escreva o que muda"
+        )
+    if "rosto" in tipo and not mestre:
+        raise ValueError(
+            "o juiz 'rosto' compara o quadro com o rosto-mestre do personagem, e este trabalho "
+            "não tem personagem com rosto-mestre. Escolha um personagem, ou use o juiz 'ia' ou "
+            "'nenhum'."
+        )
+    return {
+        "tipo": tipo,
+        "limiar_rosto": _numero(params, "limiar_rosto", 0.0, 1.0),
+        "limiar_ia": LIMIAR_IA_PADRAO if (lim := _numero(params, "limiar_ia", 0.0, 10.0)) is None
+        else lim,
+        "max_tentativas": _inteiro(params, "max_tentativas", 3, 1, 5),
+        # Portão humano depois do juiz: ligado por padrão; "aprovar sozinho" desliga.
+        "portao": bool(params.get("aprovar_quadro", True)) and not params.get("aprovar_sozinho"),
+    }
+
+
+def _conferencias_do_quadro(
+    juiz: dict[str, Any],
+    *,
+    prefix: str,
+    key_key: str,
+    frame_key: str,
+    shot_id: str,
+    mestre: str | None,
+    personagem: list[dict[str, str]],
+    referencias: list[dict[str, str]],
+    keyframe_params: dict[str, Any],
+) -> list[TaskSpec]:
+    """Etapas de conferência do quadro-chave. O portão humano fica na ÚLTIMA delas."""
+    specs: list[TaskSpec] = []
+    comum = {"devolver_motivo": True}
+    if "rosto" in juiz["tipo"]:
+        rosto_params: dict[str, Any] = comum | {"juiz": "rosto"}
+        if juiz["limiar_rosto"] is not None:
+            rosto_params["limiar"] = juiz["limiar_rosto"]
+        specs.append(
+            TaskSpec(
+                key=f"{prefix}/conferir-rosto",
+                capability=Cap.FACE_SIMILARITY,
+                inputs={"imagem": ref(key_key, "imagem"), "mestre": {"artifact": str(mestre)}},
+                params=rosto_params,
+                depends_on=[key_key],
+                shot_id=shot_id,
+                confere=key_key,
+                max_tentativas=juiz["max_tentativas"],
+            )
+        )
+    if "ia" in juiz["tipo"].split("+"):
+        inputs: dict[str, Any] = {"original": ref(frame_key, "imagem")}
+        if personagem:
+            inputs["personagem"] = list(personagem)
+        if referencias:
+            inputs["referencias"] = list(referencias)
+        inputs["imagens"] = [ref(key_key, "imagem")]
+        ia_params = comum | {"juiz": "ia", "tarefa": "quadro_chave",
+                             "limiar": juiz["limiar_ia"]}  # fmt: skip
+        ia_params |= _pick(keyframe_params, "instrucao", "modo", "roupa", "cenario")
+        specs.append(
+            TaskSpec(
+                key=f"{prefix}/conferir-ia",
+                capability=Cap.JUDGE,
+                inputs=inputs,
+                params=ia_params,
+                # Depois do grátis: o pago só roda se o rosto passou.
+                depends_on=[key_key, frame_key, *(s.key for s in specs)],
+                shot_id=shot_id,
+                confere=key_key,
+                max_tentativas=juiz["max_tentativas"],
+            )
+        )
+    if juiz["portao"]:
+        specs[-1].gate = True
+        specs[-1].params["portao_humano"] = True
+    return specs
+
+
 def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
     """Troca o personagem tomada a tomada e remonta o vídeo.
 
@@ -183,6 +300,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     # Sem personagem, referências ou frase sozinhas também pedem quadro-chave: a pessoa do
     # vídeo fica, e muda só a roupa, o cenário ou o objeto.
     with_keyframe = bool(character or ref_inputs or instrucao)
+    juiz = _juiz_da_modelar(params, with_keyframe=with_keyframe, mestre=character)
     specs: list[TaskSpec] = []
     parts: list[dict[str, str]] = []
     originals: list[dict[str, str]] = []
@@ -244,13 +362,28 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                     depends_on=[frame_key],
                     shot_id=shot.id,
                     # Portão ligado por padrão: ninguém gasta GPU de vídeo sem ver o quadro.
-                    gate=bool(params.get("aprovar_quadro", True)),
+                    # Com juiz, o portão passa para a (última) conferência: o juiz olha
+                    # primeiro e o fundador aprova já vendo a nota.
+                    gate=bool(params.get("aprovar_quadro", True)) and juiz is None,
                 )
             )
             swap_inputs["quadro"] = ref(key_key, "imagem")
             if shot_character:
                 swap_inputs["personagem"] = {"artifact": shot_character}
             swap_deps.append(key_key)
+            if juiz is not None:
+                personagem_imgs = (
+                    extra_refs.get("personagens")
+                    or ([{"artifact": shot_character}] if shot_character else [])
+                )
+                conferencias = _conferencias_do_quadro(
+                    juiz, prefix=prefix, key_key=key_key, frame_key=frame_key,
+                    shot_id=shot.id, mestre=character, personagem=personagem_imgs,
+                    referencias=[i for itens in ref_inputs.values() for i in itens],
+                    keyframe_params=shot_keyframe_params,
+                )  # fmt: skip
+                specs += conferencias
+                swap_deps += [c.key for c in conferencias]
         specs.append(
             TaskSpec(
                 key=swap_key,
@@ -379,7 +512,8 @@ def _finishing_specs(
         transcript = ref("final/transcrever", "transcricao")
     steps: list[tuple[bool, str, str, tuple[str, ...]]] = [
         (cameras, "final/cameras", Cap.MULTICAM, ("zoom", "movimento", "foco", "semente")),
-        (legendas, "final/legendar", Cap.CAPTIONS, ("estilo_legenda", "cor_destaque")),
+        (legendas, "final/legendar", Cap.CAPTIONS,
+         ("estilo_legenda", "cor_destaque", "legenda_posicao", "legenda_existente")),
         (som, "final/som", Cap.AUDIO_MASTER, ("efeitos", "trilha", "volume_trilha")),
     ]
     for on, key, capability, names in steps:
@@ -475,6 +609,8 @@ _FINISHING_HELP = {
     "legendas": "transcreve o vídeo e queima legendas nele",
     "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
     "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
+    "legenda_posicao": "auto (padrão: desvia de legenda que o vídeo já tem), baixo, meio ou topo",
+    "legenda_existente": "manter (padrão) ou cobrir (tarja na legenda antiga, a nova no lugar)",
     "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
     "idioma": "código do idioma da fala (ex.: pt); vazio = detecta sozinho",
     "cameras": "jogo de câmeras: alterna plano aberto e fechado no rosto nos fins de frase",
@@ -500,6 +636,20 @@ _C_LEGENDA_ESTILO = Campo(
     opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco"),
     grupo=_ACABAMENTO,
 )  # fmt: skip
+_C_LEGENDA_POSICAO = Campo(
+    "legenda_posicao", "Posição da legenda", "opcao", padrao="auto",
+    opcoes=("auto", "baixo", "meio", "topo"),
+    rotulos=("Automática (desvia de legenda que já existe)", "Embaixo", "No meio", "No alto"),
+    ajuda="Automática: se o vídeo já tiver legenda queimada, a nova vai para uma faixa livre.",
+    grupo=_ACABAMENTO,
+)  # fmt: skip
+_C_LEGENDA_EXISTENTE = Campo(
+    "legenda_existente", "Legenda que já está no vídeo", "opcao", padrao="manter",
+    opcoes=("manter", "cobrir"),
+    rotulos=("Manter (a nova vai ao lado)", "Cobrir com tarja e pôr a nova no lugar"),
+    ajuda="Cobrir só funciona com a posição automática e quando a legenda antiga é baixa.",
+    grupo=_ACABAMENTO,
+)  # fmt: skip
 _C_WHISPER = Campo(
     "modelo_whisper", "Precisão da transcrição", "opcao", padrao="small",
     opcoes=("tiny", "base", "small"),
@@ -518,6 +668,8 @@ def _campos_acabamento(ligado: bool) -> tuple[Campo, ...]:
         Campo("legendas", "Legendas", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
               ajuda=f"Transcreve a fala e queima legendas curtas no vídeo (padrão: {padrao})."),
         _C_LEGENDA_ESTILO,
+        _C_LEGENDA_POSICAO,
+        _C_LEGENDA_EXISTENTE,
         Campo("cameras", "Jogo de câmeras", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
               ajuda="Alterna plano aberto e fechado no rosto nos fins de frase. Grátis."),
         Campo("som", "Acabamento de som", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
@@ -537,12 +689,33 @@ _CAMPOS_MODELAR = (
     Campo("modo", "Jeito de refazer", "opcao", padrao="trocar", grupo="O que entra no vídeo novo",
           opcoes=MODOS_REFERENCIA, rotulos=("Trocar um elemento", "Manter só o movimento")),
     Campo("versoes", "Quantas versões", "numero", padrao=1, grupo="O que entra no vídeo novo",
-          ajuda="De 1 a 4. Cada versão é um trabalho à parte, para comparar e escolher."),
+          ajuda="De 1 a 4. Cada versão é um trabalho à parte e é cobrada à parte. Atenção: "
+                "hoje as versões saem quase iguais (o modelo de imagem não aceita semente); "
+                "peça mais de uma só para testar."),
     Campo("provedor_quadro", "Modelo do quadro-chave", "provedor", capacidade=Cap.KEYFRAME,
           grupo="Modelos", ajuda="Faz a primeira imagem de cada tomada, para você aprovar "
           "antes de gastar com o vídeo."),
     Campo("provedor_video", "Modelo do vídeo", "provedor", capacidade=Cap.REPLACE_CHARACTER,
           grupo="Modelos", ajuda="Gera o vídeo novo de cada tomada, mantendo a atuação."),
+    Campo("juiz", "Quem confere o quadro-chave antes de você", "opcao", padrao="nenhum",
+          grupo="Juiz automático", opcoes=JUIZES,
+          rotulos=("Ninguém: eu olho cada quadro", "Rosto (grátis)", "IA: nota de 0 a 10 (pago)",
+                   "Rosto e depois IA (pago só se o rosto passar)"),
+          ajuda="Rosto: compara o rosto do quadro com o rosto-mestre do personagem, nesta "
+          "máquina, de graça. IA: um modelo olha o quadro original, o personagem e o quadro "
+          "novo e dá nota de 0 a 10; custa centavos por olhada. Quadro reprovado é refeito "
+          "sozinho, com o motivo da reprovação, até o limite de tentativas."),
+    Campo("provedor_juiz", "Modelo do juiz por IA", "provedor", capacidade=Cap.JUDGE,
+          grupo="Juiz automático", ajuda="Só para o juiz IA. Pago: cada quadro olhado custa "
+          "alguns centavos."),
+    Campo("limiar_ia", "Nota mínima do juiz IA (0 a 10)", "numero", padrao=LIMIAR_IA_PADRAO,
+          grupo="Juiz automático", ajuda="Abaixo disto o quadro é refeito. Padrão: 7."),
+    Campo("max_tentativas", "Tentativas por quadro", "numero", padrao=3,
+          grupo="Juiz automático", ajuda="De 1 a 5. Cada tentativa paga de novo o quadro (e o "
+          "juiz IA). Esgotou: o quadro para e espera você."),
+    Campo("aprovar_sozinho", "Seguir sem me esperar quando o juiz aprovar", "sim_nao",
+          padrao=False, grupo="Juiz automático",
+          ajuda="Para fazer muitos vídeos de uma vez. Quadro reprovado sempre para e espera você."),
     Campo("aprovar_quadro", "Quero aprovar cada quadro-chave antes do vídeo", "sim_nao",
           padrao=True, grupo="Detalhes"),
     Campo("resolucao", "Resolução", "opcao", padrao="baixa", grupo="Detalhes",
@@ -579,6 +752,8 @@ _CAMPOS_ACABAR = (
 
 _CAMPOS_LEGENDAR = (
     _C_LEGENDA_ESTILO,
+    _C_LEGENDA_POSICAO,
+    _C_LEGENDA_EXISTENTE,
     Campo("cor_destaque", "Cor da palavra falada", "texto", grupo=_ACABAMENTO,
           ajuda="Só no estilo amarelo. Ex.: yellow, cyan. Vazio: amarelo."),
     _C_WHISPER,
@@ -608,6 +783,8 @@ _CAMPOS_TRADUZIR = (
     Campo("tom", "Tom da tradução", "texto", grupo="Tradução",
           ajuda="Opcional. Ex.: descontraído, rede social."),
     _C_LEGENDA_ESTILO,
+    _C_LEGENDA_POSICAO,
+    _C_LEGENDA_EXISTENTE,
     Campo("som", "Acabamento de som", "sim_nao", padrao=False, grupo=_ACABAMENTO),
     _C_WHISPER,
     Campo("idioma", "Idioma da fala original", "idioma", grupo="Transcrição",
@@ -645,6 +822,14 @@ register(
             "com o mesmo lote)",
             "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
             "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
+            "juiz": "quem confere o quadro-chave: nenhum (padrão), rosto (grátis, local, "
+            "precisa de rosto-mestre), ia (pago, judge.vision) ou rosto+ia",
+            "limiar_rosto": "nota mínima de semelhança do juiz rosto, de 0 a 1 (padrão: a do "
+            "catálogo)",
+            "limiar_ia": "nota mínima do juiz ia, de 0 a 10 (padrão: 7)",
+            "max_tentativas": "tentativas automáticas por quadro com juiz, de 1 a 5 (padrão: 3)",
+            "aprovar_sozinho": "com juiz: quadro aprovado pelo juiz segue sem parar no portão "
+            "(padrão: não); reprovado sempre para",
             **_FINISHING_HELP,
             "legendas": "transcreve o vídeo novo e queima legendas nele (padrão: não)",
             "cameras": "jogo de câmeras no vídeo novo (padrão: não)",
@@ -675,7 +860,8 @@ register(
         campos=_CAMPOS_LEGENDAR,
         params_help={
             k: _FINISHING_HELP[k]
-            for k in ("estilo_legenda", "cor_destaque", "modelo_whisper", "idioma")
+            for k in ("estilo_legenda", "cor_destaque", "legenda_posicao", "legenda_existente",
+                      "modelo_whisper", "idioma")
         },
     )
 )
@@ -951,6 +1137,8 @@ _CAMPOS_DUBLAR = (
     Campo("legendas", "Legendas no idioma novo", "sim_nao", padrao=True, grupo=_ACABAMENTO,
           ajuda="Com os tempos da fala dublada."),
     _C_LEGENDA_ESTILO,
+    _C_LEGENDA_POSICAO,
+    _C_LEGENDA_EXISTENTE,
     Campo("som", "Acabamento de som", "sim_nao", padrao=True, grupo=_ACABAMENTO,
           ajuda="Volume no padrão das redes. Grátis."),
 )  # fmt: skip

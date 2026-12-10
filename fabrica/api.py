@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from fabrica import (
@@ -272,6 +272,10 @@ def _task(task: Task) -> dict[str, Any]:
         "reprovada_pelo_conferente": bool(
             task.confere and waiting and last_verdict and not last_verdict.get("aprovado")
         ),
+        # SPEC-008: conferência aprovada pelo juiz (pode estar esperando o fundador, se o
+        # portão humano estiver ligado) e se o portão foi planejado pela receita.
+        "aprovada_pelo_conferente": engine.approved_by_judge(task),
+        "portao_humano": bool((task.params or {}).get("portao_humano")),
         "chave": task.key,
         "tomada": task.shot.index if task.shot else None,
         "capacidade": task.capability,
@@ -364,6 +368,8 @@ def _source(source: Source, *, shots: bool = False) -> dict[str, Any]:
         "criado_em": source.created_at.isoformat(),
         # Origem de um vídeo baixado pela coleta: endereço, autor, métricas e data da coleta.
         "coleta": (source.meta or {}).get("coleta"),
+        # Legenda já queimada no vídeo (medida uma vez, na primeira estimativa com legenda).
+        "legenda_existente": (source.meta or {}).get("legenda_existente"),
     }
     if shots:
         data["tomadas"] = [
@@ -397,10 +403,15 @@ def _character(character: Character) -> dict[str, Any]:
     }
 
 
+# Listagens carregam tarefas e tentativas de uma vez (antes: uma consulta por tarefa).
+_TAREFAS_JUNTO = (selectinload(Job.tasks).selectinload(Task.attempts),)
+
+
 def _project(session: Session, project: Project, *, full: bool = False) -> dict[str, Any]:
-    jobs = session.scalars(
-        select(Job).where(Job.project_id == project.id).order_by(Job.created_at.desc())
-    ).all()
+    query = select(Job).where(Job.project_id == project.id).order_by(Job.created_at.desc())
+    if full:
+        query = query.options(*_TAREFAS_JUNTO)
+    jobs = session.scalars(query).all()
     data: dict[str, Any] = {
         "id": project.id,
         "slug": project.slug,
@@ -519,6 +530,12 @@ class Baixar(BaseModel):
     endereco: str | None = None  # só no download avulso
     max_segundos: float = Field(default=coleta.DURACAO_MAXIMA_PADRAO_S, gt=0, le=3600)
     max_mb: float = Field(default=coleta.TAMANHO_MAXIMO_PADRAO_MB, gt=0, le=2048)
+
+
+class ApagarColeta(BaseModel):
+    alvo: str  # vmn_... (vídeo minerado) ou pfl_... (perfil)
+    confirmar: str = ""  # tem de ser exatamente "APAGAR"
+    com_baixados: bool = False  # perfil: apaga também os baixados que nenhum trabalho usa
 
 
 # ---------------------------------------------------------------- rotas
@@ -1003,7 +1020,7 @@ def apagar_referencia(ref_id: str) -> dict[str, str]:
 @app.get("/api/trabalhos")
 def listar_trabalhos(projeto: str | None = None, limite: int = 50) -> list[dict[str, Any]]:
     with session_scope() as session:
-        query = select(Job).order_by(Job.created_at.desc()).limit(limite)
+        query = select(Job).options(*_TAREFAS_JUNTO).order_by(Job.created_at.desc()).limit(limite)
         if projeto:
             try:
                 query = query.where(Job.project_id == services.get_project(session, projeto).id)
@@ -1130,7 +1147,23 @@ def _criar_um(
     except (engine.EngineError, catalog.CatalogError, KeyError, ValueError) as exc:
         raise HTTPException(400, str(exc).strip("'\"")) from exc
     _conferir_imagens_do_quadro(job)
+    _conferir_juiz(job)
     return job
+
+
+def _conferir_juiz(job: Job) -> None:
+    """Juiz por IA sem modelo escolhido vira erro claro ANTES de gastar (SPEC-008)."""
+    for task in job.tasks:
+        if task.capability != Cap.JUDGE:
+            continue
+        try:
+            catalog.choose(task.capability, task.provider_override)
+        except catalog.CatalogError:
+            raise HTTPException(
+                400,
+                "o juiz por IA precisa de um modelo: escolha em 'Modelo do juiz por IA' "
+                "(ou troque o juiz para 'rosto' ou 'nenhum').",
+            ) from None
 
 
 def _conferir_imagens_do_quadro(job: Job) -> None:
@@ -1316,9 +1349,67 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         session.flush()
         rights = source.rights if source else ""
         tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
+        repete = _repeticoes_no_pior_caso(job)
+        maximo = sum(
+            item.get("usd", 0.0) * repete.get(t.key, 1)
+            for t, item in zip(job.tasks, tarefas, strict=True)
+            if item["estimado"]
+        )
         gasto = gastos.gasto_pago_usd(session, metered_ids())
+        tem_legenda = any(t.capability == Cap.CAPTIONS for t in job.tasks)
         session.rollback()  # o plano foi só para a conta: nada fica no banco
-    return _resumir_estimativa(body.receita, tarefas, gasto, rights=rights, versoes=versoes)
+    resultado = _resumir_estimativa(body.receita, tarefas, gasto, rights=rights, versoes=versoes)
+    if repete:
+        _aplicar_pior_caso(resultado, maximo * versoes, max(repete.values()))
+    if tem_legenda and body.fonte_id:
+        aviso = _aviso_legenda_existente(body.fonte_id, str(first.get("legenda_posicao") or "auto"))
+        if aviso:
+            resultado["avisos"].append(aviso)
+    return resultado
+
+
+def _aviso_legenda_existente(fonte_id: str, posicao: str) -> str | None:
+    """A fonte já tem legenda queimada? Mede uma vez e guarda na fonte (como o enquadramento)."""
+    from fabrica.media import texto_queimado
+
+    with session_scope() as session:
+        source = session.get(Source, fonte_id)
+        if source is None:
+            return None
+        return texto_queimado.aviso_da_fonte(texto_queimado.medida_da_fonte(session, source),
+                                             posicao)  # fmt: skip
+
+
+def _repeticoes_no_pior_caso(job: Job) -> dict[str, int]:
+    """Etapas que a refação automática pode repetir: a conferida E a conferência (o juiz
+    pago olha de novo a cada tentativa). {chave: quantas vezes no máximo}."""
+    repete: dict[str, int] = {}
+    for task in job.tasks:
+        if task.confere:
+            repete[task.confere] = max(repete.get(task.confere, 1), task.max_tentativas)
+            repete[task.key] = max(repete.get(task.key, 1), task.max_tentativas)
+    return repete
+
+
+def _aplicar_pior_caso(resultado: dict[str, Any], maximo: float, tentativas: int) -> None:
+    """Total da estimativa = pior caso (todas as tentativas usadas), dito em palavras."""
+    resultado["minimo_usd"] = resultado["total_usd"]
+    resultado["max_tentativas"] = tentativas
+    resultado["pior_caso"] = (
+        f"No pior caso, cada quadro-chave é refeito até {tentativas} vezes e, a cada vez, o "
+        "juiz confere de novo: até "
+        f"{tentativas} × (quadro + juiz). Se o juiz aprovar de primeira, sai pelo mínimo."
+    )
+    if maximo <= resultado["total_usd"] + 1e-9:
+        return
+    resultado["total_usd"] = round(maximo, 4)
+    resultado["total_brl"] = _brl(maximo)
+    teto, restante = resultado["teto_usd"], resultado["restante_usd"]
+    if teto > 0 and maximo > restante + 1e-9 and any(e["pago"] for e in resultado["etapas"]):
+        resultado["avisos"].append(
+            f"No pior caso (todas as tentativas usadas, até US$ {maximo:.2f}), passa do que "
+            f"resta do teto de gasto (US$ {restante:.2f}). A fábrica para sozinha no teto."
+        )
 
 
 def _resumir_estimativa(
@@ -1597,6 +1688,20 @@ def remover_perfil(perfil_id: str) -> dict[str, Any]:
     except coleta.ColetaError as exc:
         raise HTTPException(404, str(exc)) from exc
     return {"removido": perfil_id}
+
+
+@app.post("/api/coleta/apagar")
+def apagar_da_coleta(body: ApagarColeta) -> dict[str, Any]:
+    """Apaga vídeo minerado ou perfil (e a fonte baixada sem uso). Exige confirmar="APAGAR"."""
+    if body.alvo.startswith("pfl_") and coletas.is_active(body.alvo):
+        raise HTTPException(409, "a coleta deste perfil está rodando; espere terminar")
+    try:
+        return coleta.apagar(body.alvo, confirmar=body.confirmar, com_baixados=body.com_baixados)
+    except coleta.ColetaError as exc:
+        codigo = 404 if "não encontrado" in str(exc) else 400
+        if "usada pelos trabalhos" in str(exc):
+            codigo = 409
+        raise HTTPException(codigo, str(exc)) from exc
 
 
 @app.get("/api/projetos/{slug}/minerados")

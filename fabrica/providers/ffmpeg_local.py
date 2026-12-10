@@ -86,12 +86,21 @@ class FfmpegLocal:
             ) from exc
         estilo = str(ctx.params.get("estilo_legenda", "destaque"))
         cor = str(ctx.params.get("cor_destaque", "amarelo"))
+        pedido = str(ctx.params.get("legenda_posicao") or "auto")
+        sobre = str(ctx.params.get("legenda_existente") or "manter")
+        if pedido not in legendas.POSICOES:
+            raise ProviderError(
+                f"legenda_posicao '{pedido}' não existe: use {', '.join(legendas.POSICOES)}"
+            )
+        if sobre not in legendas.SOBRE_EXISTENTE:
+            raise ProviderError("legenda_existente deve ser 'manter' (padrão) ou 'cobrir'")
         basis.update({"tipo": "cpu-local", "estilo_legenda": estilo})
         if legendas.transcricao_vazia(transcricao):
             shutil.copy2(video, dst)
             basis.update(blocos=0, motivo="transcrição vazia (sem fala): vídeo copiado sem legenda")
             return {"video": dst}
         info = ffmpeg.probe(video)
+        posicao, medida = self._posicao_da_legenda(video, transcricao, info, pedido, sobre)
         blocos = legendas.dividir_em_blocos(transcricao)
         nome_fonte, pasta_fonte = legendas.fonte()
         try:
@@ -102,14 +111,54 @@ class FfmpegLocal:
                 estilo=estilo,
                 cor_destaque=cor,
                 nome_fonte=nome_fonte,
+                base=posicao.base,
             )
         except ValueError as exc:
             raise ProviderError(str(exc)) from exc
         ass = ctx.workdir / "legenda.ass"
         ass.write_text(texto, encoding="utf-8")
-        ffmpeg.burn_captions(video, ass, dst, fonts_dir=pasta_fonte)
-        basis.update(blocos=len(blocos), fonte=nome_fonte, cor_destaque=cor)
+        antes = legendas.filtro_tarja(posicao.cobrir) if posicao.cobrir else None
+        ffmpeg.burn_captions(video, ass, dst, fonts_dir=pasta_fonte, antes=antes)
+        bloco = legendas.altura_do_bloco(info.width, info.height)
+        basis.update(
+            blocos=len(blocos), fonte=nome_fonte, cor_destaque=cor,
+            legenda_posicao=pedido,
+            posicao={"nome": posicao.nome, "faixa": posicao.faixa(bloco),
+                     "motivo": posicao.motivo},
+            legenda_existente={
+                "achada": medida.get("achada"), "faixa": medida.get("faixa"),
+                "faixas": medida.get("faixas") or [],
+                "quadros_com_texto": medida.get("quadros_com_texto", 0),
+                "quadros": medida.get("quadros", 0),
+                "tratamento": "coberta com tarja" if posicao.cobrir else "mantida",
+                **({"motivo": medida["motivo"]} if medida.get("motivo") else {}),
+                **({"medido_por": medida["medido_por"]} if medida.get("medido_por") else {}),
+            },
+        )  # fmt: skip
         return {"video": dst}
+
+    @staticmethod
+    def _posicao_da_legenda(
+        video: Path, transcricao: dict[str, Any], info: Any, pedido: str, sobre: str
+    ) -> tuple[legendas.Posicao, dict[str, Any]]:
+        """Mede a legenda que já existe (se precisa) e escolhe onde a nova vai."""
+        from fabrica.media import texto_queimado
+
+        if pedido != "auto":  # posição fixa: obedece (e `cobrir` só vale com `auto`)
+            medida: dict[str, Any] = {"achada": None, "motivo": "não medida: posição fixa pedida"}
+        else:
+            medida = texto_queimado.medir_pelo_catalogo(video, transcricao)
+        rosto_y = None
+        if medida.get("achada"):
+            foco = cameras.foco_do_rosto(video)
+            if str(foco.get("origem", "")).startswith("rosto achado"):
+                rosto_y = float(foco["y"])
+        posicao = legendas.escolher_posicao(
+            pedido, largura=info.width, altura=info.height,
+            existentes=medida.get("faixas") if medida.get("achada") else [],
+            rosto_y=rosto_y, sobre_existente=sobre, faixa_principal=medida.get("faixa"),
+        )  # fmt: skip
+        return posicao, medida
 
     def _multicam(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
         """Jogo de câmeras: alterna plano aberto e fechado (no rosto) nos fins de frase."""

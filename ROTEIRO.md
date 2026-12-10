@@ -101,9 +101,11 @@ Roda nesta máquina, de graça (13 s de vídeo ficam prontos em menos de 1 minut
 - **Situação:** em andamento
 - **Entrega:** cada vídeo recebe nota antes de chegar em você; o que sai ruim é refeito sozinho
 - **Tamanho:** 3 dias
-- **Documento:** SPEC-008 (a escrever)
+- **Documento:** SPEC-008
 
 Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
+
+**Pronto para o quadro-chave (10/12/2026):** em "Novo trabalho" há a seção "Juiz automático". Você escolhe quem confere cada quadro antes de você: ninguém, o **rosto** (grátis, nesta máquina: confere se é o rosto do personagem), a **IA** (pago, centavos: um modelo olha o quadro original, o personagem e o quadro novo e dá nota de 0 a 10) ou os dois. Quadro reprovado é refeito sozinho, com o motivo escrito ("boca fechada; corrija"), até o limite de tentativas; se não resolver, para e espera você. O quadro chega até você com nota e motivo; ligando "seguir sem me esperar quando o juiz aprovar", o aprovado segue direto (é o que vai permitir lote). O custo antes de criar mostra o pior caso (todas as tentativas usadas). Falta: o juiz no vídeo pronto (precisa de modelo de vídeo), calibrar a nota mínima com o seu olho e uma prova com mais tomadas.
 
 ## Produção em lote
 - **Situação:** a fazer

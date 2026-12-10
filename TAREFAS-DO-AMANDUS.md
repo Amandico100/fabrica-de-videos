@@ -71,6 +71,15 @@ O crédito de US$ 30 renova todo mês e paga cerca de 15 horas de uma placa de 4
 
 Se algum nome de menu estiver diferente, me mande uma foto da tela que eu te digo onde clicar.
 
+## [ ] Olhar a prova do juiz automático e dizer se concorda com as notas
+- **Para quê:** decidir se o juiz pode deixar o quadro aprovado seguir sozinho ("seguir sem me esperar"), que é o que permite fazer muitos vídeos por dia
+- **Custo:** R$ 0
+- **Tempo seu:** 3 minutos
+- **Quando:** quando puder; não trava nada (por padrão o quadro continua esperando você)
+- **Minha recomendação:** fazer (nota 70)
+
+Abra `dados/insumos/prova6/juiz.jpg`. Cada linha mostra o quadro original, a personagem e o quadro novo, com a nota que o juiz deu. Me diga no chat, para cada linha: "concordo" ou "o juiz errou porque...". Com 2 ou 3 rodadas dessas eu acerto a nota mínima.
+
 ## [ ] Me contar o primeiro projeto real
 - **Para quê:** a qualidade da modelagem depende de eu saber quem é o personagem e o que ele vende
 - **Custo:** R$ 0

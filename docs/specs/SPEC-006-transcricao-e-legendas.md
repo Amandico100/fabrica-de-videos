@@ -8,7 +8,7 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, em CPU.
 
 Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em qualquer vídeo meu) e recebo o vídeo com legenda curta, 1 a 3 palavras por vez, na parte de baixo da tela, a cerca de 73% da altura da tela (regra de mercado para ficar fora dos botões do Reels/TikTok; 💭 não medida em cada aplicativo). No estilo "destaque" a palavra falada fica amarela. Não custa nada e o áudio não sai do computador.
 
-**O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, a nossa entra por cima e fica **legenda dupla** (visto na prova com fala humana); o primeiro uso precisa de internet e baixa ~480 MB; a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
+**O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, desde 2026-12-10 a fábrica percebe e põe a nossa numa faixa que não encosta na antiga, mas **o vídeo continua com duas legendas visíveis** (a opção de cobrir a antiga funciona, porém deixa uma tarja aparente); o primeiro uso precisa de internet e baixa ~480 MB; a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
 
 ## O que entra
 
@@ -24,7 +24,7 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 - Emojis, animação de entrada, caixa atrás do texto, legendas em duas linhas.
 - Tradução e dublagem (SPEC-005 cuida de voz).
 - Modelos Whisper maiores (`medium`, `large-v3`): lentos demais nesta máquina.
-- **Não funciona hoje, com todas as letras:** revisão manual da transcrição; detectar legenda já queimada no original (sai legenda dupla); uso sem internet na primeira vez (baixa ~480 MB do Hugging Face); prova com fala humana **em português** (a de fala humana foi em inglês).
+- **Não funciona hoje, com todas as letras:** revisão manual da transcrição; tirar de verdade a legenda já queimada no original (dá para desviar dela ou cobri-la com tarja, não apagá-la); uso sem internet na primeira vez (baixa ~480 MB do Hugging Face); prova com fala humana **em português** (a de fala humana foi em inglês).
 
 ## Capacidades e modelos
 
@@ -54,7 +54,7 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 - **Tempo de CPU.** Máquina fraca; o `small` pode ficar lento em vídeo longo. Saída: `modelo_whisper=base`.
 - **Erro de transcrição em gíria e nome próprio.** Sem revisão manual nesta parte; vira legenda errada.
 - **Fonte.** Depende das fontes do Windows; em outra máquina cai para Arial/DejaVu.
-- **Legenda dupla.** Vídeo que já vem com legenda queimada fica com duas legendas (a do original e a nossa, logo acima). Saída hoje: desligar `legendas` nesse vídeo.
+- **Legenda dupla.** Vídeo que já vem com legenda queimada: um detector local de texto (PP-OCRv3 do opencv_zoo, Apache-2.0, 2,4 MB baixados uma vez; sem o modelo ele diz "não sei" e nada muda) acha a faixa da legenda antiga; `legenda_posicao=auto` (padrão) põe a nossa numa faixa que não encosta nela nem no rosto; `legenda_existente=cobrir` desfoca a antiga com uma tarja (só quando a faixa é baixa; a tarja aparece). Continuam duas legendas na tela se a antiga for mantida: para um vídeo limpo, desligar `legendas` ou usar um original sem legenda. Legenda antiga alinhada à esquerda pode escapar do detector.
 - **Primeiro uso baixa o modelo** do Hugging Face (~480 MB no `small`); sem internet na primeira vez, a etapa falha com o erro da biblioteca.
 
 ## Conferência
@@ -75,6 +75,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 | E8 acerto (fala humana) — **parcial: medido só em inglês** | 📊 comparação palavra a palavra contra a **legenda queimada pelo autor no próprio vídeo** (origem desconhecida: pode ter saído de ferramenta automática; lida quadro a quadro por um agente de IA, não por uma pessoa), lida em 37 quadros, um a cada 2 s: amostra de ~192 palavras (~80% do texto) | **5 divergências em ~192 palavras ≈ 2,6 a cada 100**: "a goal" → "the goal"; "And while" → "While"; "donations" → "donation"; "place" → "placed"; "on the blender.org" → "on Blender.org". Nenhuma muda o sentido. A legenda do autor pode não ser literal ("placed" parece ser o que foi dito), então é um teto, não a taxa exata. Segunda régua: a legenda **automática** do YouTube (também é máquina, não serve de verdade): 6 divergências em ~235 palavras, das quais 1 é "uh" (o Whisper omite hesitação) |
 | E8 nomes e números | 📊 | "Blender", "Blender Foundation", "Development Fund", "20 million", "1%", "2%", "200%" e "Blender.org" certos |
 | E7 legenda legível (fala humana) | 📊 olhado em 3 quadros (6,5 s, 9,0 s, 45,0 s) | legível, palavra falada em amarelo, não é ampliada no plano fechado. **Defeito:** o original já tinha legenda queimada (branca, embaixo) e a nossa ficou logo acima dela — **legenda dupla** |
+| Legenda dupla (correção de 2026-12-10) | 📊 detector conferido em 19 vídeos locais (12 com texto queimado, dos quais só 4 com legenda de terceiros e 8 com legendas nossas — amostra otimista; 7 sem legenda, 3 deles com texto no cenário): 19 de 19 certos, 2,5 a 6 s por vídeo. Conferido a olho em 3 quadros da etapa de legenda refeita sobre a saída do `job_1c49945e27c3` (o trabalho inteiro não foi refeito) | legenda antiga achada em 9 de 10 quadros; a nova foi para a faixa 0,605–0,682 da altura, cerca de uma linha acima da antiga, sem encostar, fora do rosto e legível. Num quadro de gravação de tela a legenda fica sobre texto do fundo (legível pelo contorno). Com `cobrir`, a antiga fica ilegível mas aparecem duas tarjas. Vídeo sem legenda: posição igual à de antes. Testes em `tests/test_defeitos_abertos.py` |
 | E7 legendagem (fala humana) | 📊 | 14,8 s para 77,2 s de vídeo 480×854 |
 | E10 primeiro uso sem internet | não medido | hoje sai o erro da biblioteca, não uma mensagem nossa |
 | E11 fala humana em português | **a fazer** | nenhuma prova com gente falando português até hoje (só voz sintética em português e gente falando inglês) |

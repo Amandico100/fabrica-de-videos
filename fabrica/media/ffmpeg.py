@@ -243,12 +243,19 @@ def filter_path(path: Path) -> str:
     return f"'{text}'"
 
 
-def burn_captions(src: Path, ass: Path, dst: Path, *, fonts_dir: Path | None = None) -> Path:
-    """Queima a legenda ASS no vídeo. Mantém áudio, duração, fps e resolução."""
+def burn_captions(
+    src: Path, ass: Path, dst: Path, *, fonts_dir: Path | None = None, antes: str | None = None
+) -> Path:
+    """Queima a legenda ASS no vídeo. Mantém áudio, duração, fps e resolução.
+
+    `antes`: filtro aplicado antes da legenda (ex.: tarja sobre a legenda antiga).
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
     video_filter = f"subtitles=filename={filter_path(ass)}"
     if fonts_dir is not None and fonts_dir.is_dir():
         video_filter += f":fontsdir={filter_path(fonts_dir)}"
+    if antes:
+        video_filter = f"{antes},{video_filter}"
     _ffmpeg(
         "-i", str(src), "-vf", video_filter,
         "-map", "0:v", "-map", "0:a?",

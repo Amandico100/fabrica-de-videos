@@ -80,14 +80,42 @@ def _resolver(host: str) -> list[str]:
     try:
         return sorted({info[4][0] for info in socket.getaddrinfo(host, None)})
     except (OSError, UnicodeError):
-        return []  # não resolveu: o coletor vai falhar sozinho, com o erro dele
+        return []  # não resolveu: `_conferir_destino` recusa (não dá para conferir)
+
+
+def _ipv4_antigo(texto: str) -> str | None:
+    """IPv4 escrito no jeito antigo que o sistema ainda aceita (`127.1`, `0x7f.1`,
+    `2130706433`, `0177.0.0.1`) → forma normal ("127.0.0.1"). None se não for isso."""
+    partes = texto.split(".")
+    if not 1 <= len(partes) <= 4:
+        return None
+    numeros: list[int] = []
+    for parte in partes:
+        try:
+            if parte.lower().startswith("0x"):
+                numeros.append(int(parte[2:] or "0", 16))
+            elif len(parte) > 1 and parte.startswith("0"):
+                numeros.append(int(parte, 8))
+            else:
+                numeros.append(int(parte, 10))
+        except ValueError:
+            return None
+    # O último pedaço ocupa todos os bytes que sobraram (regra do inet_aton).
+    *altos, ultimo = numeros
+    if any(n > 255 for n in altos) or ultimo >= 256 ** (4 - len(altos)):
+        return None
+    valor = ultimo
+    for i, n in enumerate(altos):
+        valor += n << (8 * (3 - i))
+    return ".".join(str((valor >> s) & 255) for s in (24, 16, 8, 0))
 
 
 def _ip_interno(texto: str) -> bool:
     import ipaddress
 
+    texto = texto.split("%")[0]
     try:
-        ip = ipaddress.ip_address(texto.split("%")[0])
+        ip = ipaddress.ip_address(_ipv4_antigo(texto) or texto)
     except ValueError:
         return False
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
@@ -97,7 +125,8 @@ def _ip_interno(texto: str) -> bool:
 
 def _conferir_destino(host: str) -> None:
     """Recusa endereço da própria máquina ou da rede interna (loopback, IP privado,
-    link-local, `localhost`...) e nome que só aponta para esses. A coleta busca coisas da
+    link-local, `localhost`...), nome que aponta para qualquer um desses e nome que não
+    resolve na hora da conferência. A coleta busca coisas da
     internet; apontar para dentro deixaria qualquer página fazer a fábrica falar com o painel
     (127.0.0.1:8600) ou com o roteador."""
     host = host.strip("[]").rstrip(".").lower()
@@ -110,7 +139,15 @@ def _conferir_destino(host: str) -> None:
     if "." not in host and ":" not in host:
         raise recusa  # nome sem domínio (ex.: "roteador") só existe na rede interna
     ips = _resolver(host)
-    if ips and all(_ip_interno(ip) for ip in ips):
+    if not ips:
+        # Sem endereço não dá para conferir; e um nome que só "resolve" depois (ex.: troca
+        # de DNS) não pode passar sem conferência.
+        raise ColetaError(
+            "Não consegui achar o endereço desse site agora (sem internet ou nome errado). "
+            "Confira o endereço e a conexão e tente de novo."
+        )
+    # Basta UM endereço interno para recusar: o coletor pode usar qualquer um da lista.
+    if any(_ip_interno(ip) for ip in ips):
         raise recusa
 
 
@@ -617,3 +654,163 @@ def baixar(
 
 def _fonte_viva(session: Session, source_id: str | None) -> bool:
     return bool(source_id) and session.get(Source, source_id) is not None
+
+
+# ---------------------------------------------------------------- apagar (LGPD e limpeza)
+
+CONFIRMACAO_APAGAR = "APAGAR"
+
+
+def _trabalhos_que_usam(session: Session, source: Source) -> list[str]:
+    """Trabalhos (de qualquer projeto) que usam a fonte ou o arquivo dela como entrada."""
+    from sqlalchemy import String, cast
+
+    from fabrica.db import Job, Task
+
+    ids = set(session.scalars(select(Job.id).where(Job.source_id == source.id)))
+    marca = f'%"{source.artifact_id}"%'
+    ids |= set(
+        session.scalars(select(Task.job_id).where(cast(Task.inputs, String).like(marca)))
+    )
+    return sorted(ids)
+
+
+def _arquivo_em_uso(session: Session, artifact_id: str, *, fora_da_fonte: str) -> list[str]:
+    """Onde mais o arquivo aparece (outra fonte, biblioteca, personagem, etapa)."""
+    from sqlalchemy import String, cast
+
+    from fabrica.db import Attempt, CharacterAsset, Referencia, Task
+
+    usos: list[str] = []
+    outras = session.scalars(
+        select(Source.id).where(Source.artifact_id == artifact_id, Source.id != fora_da_fonte)
+    ).all()
+    usos += [f"fonte {s}" for s in outras]
+    usos += [
+        f"biblioteca {r}"
+        for r in session.scalars(select(Referencia.id).where(Referencia.artifact_id == artifact_id))
+    ]
+    usos += [
+        f"personagem {c}"
+        for c in session.scalars(
+            select(CharacterAsset.character_id).where(CharacterAsset.artifact_id == artifact_id)
+        )
+    ]
+    marca = f'%"{artifact_id}"%'
+    if session.scalar(select(Attempt.id).where(cast(Attempt.outputs, String).like(marca))):
+        usos.append("resultado de etapa")
+    if session.scalar(select(Task.id).where(cast(Task.inputs, String).like(marca))):
+        usos.append("entrada de etapa")
+    return usos
+
+
+def _apagar_fonte(session: Session, source: Source) -> dict[str, Any]:
+    """Apaga a fonte, as tomadas dela e (se ninguém mais usa) o arquivo do depósito."""
+    from fabrica import artifacts
+    from fabrica.db import Artifact, Shot
+
+    artifact_id = source.artifact_id
+    for minerado in session.scalars(
+        select(VideoMinerado).where(VideoMinerado.source_id == source.id)
+    ):
+        minerado.source_id = None
+    for shot in session.scalars(select(Shot).where(Shot.source_id == source.id)):
+        session.delete(shot)
+    session.flush()
+    session.delete(source)
+    session.flush()
+    usos = _arquivo_em_uso(session, artifact_id, fora_da_fonte=source.id)
+    resultado: dict[str, Any] = {"fonte": source.id, "arquivo": artifact_id}
+    if usos:
+        # Depósito por conteúdo: o mesmo arquivo serve a outro registro e fica.
+        resultado["arquivo_mantido"] = f"o mesmo arquivo ainda é usado em: {', '.join(usos)}"
+        return resultado
+    artifact = session.get(Artifact, artifact_id)
+    if artifact is not None:
+        caminho = artifacts.local_path(artifact)
+        session.delete(artifact)
+        session.flush()
+        caminho.unlink(missing_ok=True)
+        resultado["arquivo_apagado"] = True
+    return resultado
+
+
+def apagar(alvo: str, *, confirmar: str, com_baixados: bool = False) -> dict[str, Any]:
+    """Apaga um vídeo minerado (`vmn_...`) ou um perfil (`pfl_...`) e o que a coleta trouxe.
+
+    - Vídeo minerado: some o registro (métricas, autor, título). Se ele foi baixado como
+      fonte "referência" e NENHUM trabalho usa essa fonte, a fonte também some, e o arquivo
+      sai do depósito quando nenhum outro registro aponta para o mesmo conteúdo. Se algum
+      trabalho usa, nada é apagado e a mensagem diz quais trabalhos.
+    - Perfil: para de acompanhar e apaga os vídeos minerados não baixados (o que a SPEC-010
+      promete). Com `com_baixados`, apaga também os baixados que nenhum trabalho usa; os em
+      uso ficam e aparecem em `mantidos` com o motivo.
+
+    `confirmar` precisa ser exatamente "APAGAR": apagar não tem volta.
+    """
+    if confirmar != CONFIRMACAO_APAGAR:
+        raise ColetaError(
+            f'Apagar não tem volta. Para confirmar, mande confirmar="{CONFIRMACAO_APAGAR}".'
+        )
+    alvo = (alvo or "").strip()
+    if alvo.startswith("vmn_"):
+        with session_scope() as session:
+            video = session.get(VideoMinerado, alvo)
+            if video is None:
+                raise ColetaError("vídeo minerado não encontrado")
+            return {"apagado": alvo, **_apagar_video(session, video)}
+    if alvo.startswith("pfl_"):
+        if com_baixados:
+            with session_scope() as session:
+                if session.get(Perfil, alvo) is None:
+                    raise ColetaError("perfil não encontrado")
+                baixados = session.scalars(
+                    select(VideoMinerado.id).where(
+                        VideoMinerado.perfil_id == alvo, VideoMinerado.source_id.is_not(None)
+                    )
+                ).all()
+        else:
+            baixados = []
+        apagados: list[str] = []
+        mantidos: list[dict[str, str]] = []
+        for video_id in baixados:
+            try:
+                with session_scope() as session:
+                    _apagar_video(session, session.get(VideoMinerado, video_id))
+                apagados.append(video_id)
+            except ColetaError as exc:
+                mantidos.append({"video": video_id, "motivo": str(exc)})
+        with session_scope() as session:
+            nao_baixados = session.scalars(
+                select(VideoMinerado.id).where(
+                    VideoMinerado.perfil_id == alvo, VideoMinerado.source_id.is_(None)
+                )
+            ).all()
+        remover_perfil(alvo)
+        return {"apagado": alvo, "videos_apagados": len(nao_baixados) + len(apagados),
+                "baixados_apagados": apagados, "mantidos": mantidos}  # fmt: skip
+    raise ColetaError(
+        "Não reconheci o que apagar. Use o id de um vídeo minerado (vmn_...) ou de um "
+        "perfil (pfl_...); eles aparecem na aba Mineração e em `fabrica coletar lista`."
+    )
+
+
+def _apagar_video(session: Session, video: VideoMinerado) -> dict[str, Any]:
+    resultado: dict[str, Any] = {}
+    source = session.get(Source, video.source_id) if video.source_id else None
+    if source is not None:
+        if source.rights != Rights.REFERENCE:
+            raise ColetaError(
+                f"a fonte {source.id} deste vídeo não é de referência (direitos "
+                f"'{source.rights}'); apague-a pelo projeto, não pela coleta"
+            )
+        usam = _trabalhos_que_usam(session, source)
+        if usam:
+            raise ColetaError(
+                f"Este vídeo é a fonte {source.id}, usada pelos trabalhos {', '.join(usam)}. "
+                "Nada foi apagado. Apague esses trabalhos primeiro ou mantenha o vídeo."
+            )
+        resultado = _apagar_fonte(session, source)
+    session.delete(video)
+    session.flush()
+    return resultado

@@ -30,6 +30,14 @@ const GRUPOS_FECHADOS = new Set(["Detalhes", "Transcrição"]);
 // Campos que a tela da "modelar" desenha do seu jeito (cartões e contador).
 const CAMPOS_ESPECIAIS = new Set(["modo", "versoes"]);
 
+/** Campos do juiz automático (SPEC-008) que só fazem sentido com certo valor de `juiz`. */
+function campoVisivel(c: Campo, valores: Valores): boolean {
+  const juiz = String(valores.juiz ?? "nenhum");
+  if (c.nome === "provedor_juiz" || c.nome === "limiar_ia") return juiz.split("+").includes("ia");
+  if (c.nome === "max_tentativas" || c.nome === "aprovar_sozinho") return juiz !== "nenhum" && "juiz" in valores;
+  return true;
+}
+
 type Valores = Record<string, unknown>;
 
 export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto }) {
@@ -210,6 +218,7 @@ function Formulario({
     let personagem_id: string | null = null;
     for (const c of receita.campos) {
       const v = valores[c.nome];
+      if (!campoVisivel(c, valores)) continue; // escondido: não vai no pedido
       if (c.tipo === "provedor") {
         if (c.capacidade && typeof v === "string" && v) provedores[c.capacidade] = v;
       } else if (c.tipo === "personagem") {
@@ -323,6 +332,7 @@ function Formulario({
   const grupos: [string, Campo[]][] = [];
   for (const c of receita.campos) {
     if (ehModelar && CAMPOS_ESPECIAIS.has(c.nome)) continue;
+    if (!campoVisivel(c, valores)) continue;
     const g = grupos.find(([nome]) => nome === c.grupo);
     if (g) g[1].push(c);
     else grupos.push([c.grupo, [c]]);
@@ -891,6 +901,12 @@ export function PainelCusto({
                       : "Grátis"}
               </p>
               {e.total_usd > 0 && <p className="mt-1 text-muted tabular">cerca de {brl(e.total_brl)}</p>}
+              {e.pior_caso && e.total_usd > 0 && (
+                <p className="mt-1 text-[0.82rem]" data-testid="custo-pior-caso">
+                  <span className="font-semibold">Pior caso.</span> {e.pior_caso}
+                  {e.minimo_usd != null && e.minimo_usd > 0 && ` Mínimo: ${usd(e.minimo_usd)}.`}
+                </p>
+              )}
               {aPartirDe && e.total_usd > 0 && (
                 <p className="text-[0.82rem] text-muted">Há etapa paga sem estimativa: o total pode ser maior.</p>
               )}

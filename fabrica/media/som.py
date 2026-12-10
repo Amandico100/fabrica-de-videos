@@ -105,6 +105,23 @@ def medir_volume(video: Path) -> float | None:
     return _finito(_loudnorm_json(result.stderr).get("input_i"))
 
 
+VOZ_CHAVE_LUFS = -16.0  # nível a que a voz é levada só para comandar o abaixamento da trilha
+LIMIAR_CHAVE = 0.01  # −40 dBFS: com a voz a −16 LUFS, a trilha cai ~15–20 dB durante a fala
+RAZAO_CHAVE = 8
+_LEVEL_SC_MIN, _LEVEL_SC_MAX = 0.015625, 64.0  # limites do `level_sc` no ffmpeg
+
+
+def ganho_chave(volume_voz_lufs: float | None) -> float:
+    """Ganho (linear) que leva a voz medida a −16 LUFS na chave do compressor.
+
+    Voz não medida (silêncio): ganho 1. O ffmpeg aceita de 1/64 a 64 (±36 dB).
+    """
+    if volume_voz_lufs is None:
+        return 1.0
+    ganho = 10 ** ((VOZ_CHAVE_LUFS - volume_voz_lufs) / 20)
+    return min(max(ganho, _LEVEL_SC_MIN), _LEVEL_SC_MAX)
+
+
 def _montar_mistura(
     duracao: float,
     cortes: list[tuple[float, str]],
@@ -113,6 +130,7 @@ def _montar_mistura(
     trilha: Path | None,
     volume_trilha: float,
     picos: dict[str, float] | None = None,
+    volume_voz_lufs: float | None = None,
 ) -> tuple[list[str], list[str]]:
     """Entradas extras e filtros que terminam em [mix] (voz + efeitos + trilha)."""
     entradas: list[str] = []
@@ -149,10 +167,12 @@ def _montar_mistura(
             f"atrim=0:{duracao:.3f},asetpts=PTS-STARTPTS,volume={volume_trilha:.3f},"
             f"afade=t=out:st={max(duracao - fade, 0):.3f}:d={fade:.3f}[trilha0]"
         )
-        # Abaixa a trilha enquanto há voz (a voz comanda o compressor da trilha).
+        # Abaixa a trilha enquanto há voz (a voz comanda o compressor da trilha). A chave do
+        # compressor é a voz levada a −16 LUFS (`level_sc`): o quanto a trilha cai não depende
+        # mais do volume com que a voz chegou.
         filtros.append(
-            "[trilha0][vozsc]sidechaincompress=threshold=0.03:ratio=8:attack=20:release=400"
-            "[trilha]"
+            f"[trilha0][vozsc]sidechaincompress=threshold={LIMIAR_CHAVE}:ratio={RAZAO_CHAVE}:"
+            f"attack=20:release=400:level_sc={ganho_chave(volume_voz_lufs):.4f}[trilha]"
         )
         camadas.append("[trilha]")
     if camadas:
@@ -205,11 +225,19 @@ def masterizar(
             )
         medidas["efeitos_origem"] = {n: "IA" if n in picos else "ffmpeg" for n in sons}
         medidas["picos_efeitos_ia_s"] = {n: round(p, 3) for n, p in picos.items()}
-    entradas, filtros = _montar_mistura(
-        info.duration, cortes, volume_efeito, sons, trilha, volume_trilha, picos
-    )
-    grafo = ";".join(filtros)
     medidas["volume_antes_lufs"] = medir_volume(video)
+    entradas, filtros = _montar_mistura(
+        info.duration, cortes, volume_efeito, sons, trilha, volume_trilha, picos,
+        volume_voz_lufs=medidas["volume_antes_lufs"],
+    )  # fmt: skip
+    grafo = ";".join(filtros)
+    if trilha is not None:
+        medidas["abaixamento_trilha"] = {
+            "chave_voz_lufs": VOZ_CHAVE_LUFS,
+            "ganho_chave_db": round(20 * math.log10(ganho_chave(medidas["volume_antes_lufs"])), 1),
+            "limiar": LIMIAR_CHAVE,
+            "razao": RAZAO_CHAVE,
+        }
     # 1ª passada: mede a mistura pronta; 2ª: normaliza em modo linear (não esmaga a voz).
     alvo = f"I={ALVO_LUFS}:TP={PICO_DBTP}:LRA={LRA}"
     medida = _loudnorm_json(

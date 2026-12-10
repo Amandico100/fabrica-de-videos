@@ -492,6 +492,30 @@ CRITERIOS_PADRAO = (
 )
 CRITERIO_REFERENCIA = CRITERIOS_PADRAO[0]
 
+# Juiz do quadro-chave da `modelar` (SPEC-008, `tarefa = "quadro_chave"`).
+CRITERIO_QC_PESSOA = "mesma pessoa do PERSONAGEM (rosto, cabelo, traços que não mudam)"
+CRITERIO_QC_PEDIDO = (
+    "o pedido foi feito (roupa, cenário ou objeto das REFERÊNCIAS e a instrução escrita)"
+)
+CRITERIOS_QUADRO_CHAVE = (
+    CRITERIO_QC_PESSOA,
+    "pose e enquadramento do ORIGINAL mantidos (posição do corpo, distância da câmera, recorte)",
+    "boca, expressão e direção do olhar iguais às do ORIGINAL",
+    CRITERIO_QC_PEDIDO,
+    "defeitos de imagem (mãos, dentes, texto, borrões, membros a mais)",
+)
+AVISO_QUADRO_CHAVE = (
+    "julgue só o QUADRO NOVO. O ORIGINAL é o quadro do vídeo de origem: pose, enquadramento, "
+    "boca, expressão e olhar do QUADRO NOVO devem ser iguais aos dele. O PERSONAGEM mostra "
+    "quem deve aparecer no lugar da pessoa do original. As REFERÊNCIAS mostram a roupa, o "
+    "cenário ou o objeto pedidos. O que já é assim no ORIGINAL (texto espelhado ou ilegível "
+    "no fundo, cenário, luz, mão cortada pela borda) NÃO é defeito do QUADRO NOVO. "
+    "Escreva `motivo` e `defeitos` em português, curtos, como "
+    "correção a fazer (ex.: 'boca fechada; no original está aberta')."
+)
+# Imagem que ainda não existe na hora da estimativa: contada no maior tamanho enviado.
+TAMANHO_PIOR_CASO = (LADO_MAX, LADO_MAX)
+
 SYSTEM_JUIZ = """Você é um juiz de qualidade de imagens geradas por IA para vídeos.
 
 Olhe cada imagem com atenção. Para cada critério, dê nota de 0 a 10 e uma observação \
@@ -580,16 +604,41 @@ class JuizComum(TextoBase):
     capability = Cap.JUDGE
     max_tokens: int
 
-    def _entradas(self, ctx: RunContext) -> tuple[list[Path], list[Path]]:
-        imagens = ctx.many("imagens") if "imagens" in ctx.inputs else []
-        refs = ctx.many("referencias") if "referencias" in ctx.inputs else []
+    def _quadro_chave(self, ctx: RunContext) -> bool:
+        return ctx.params.get("tarefa") == "quadro_chave"
+
+    def _grupos(self, ctx: RunContext) -> list[tuple[str, list[Path]]]:
+        """Imagens na ordem do pedido, cada grupo com o seu rótulo.
+
+        Quadro-chave: ORIGINAL, PERSONAGEM, REFERÊNCIA, QUADRO NOVO. Uso geral (como antes):
+        REFERÊNCIA, QUADRO.
+        """
+
+        def pegar(nome: str) -> list[Path]:
+            return ctx.many(nome) if nome in ctx.inputs else []
+
+        imagens = pegar("imagens")
         if not imagens:
             raise NotCharged(f"{self.id} precisa de pelo menos uma imagem para julgar")
-        if len(imagens) + len(refs) > MAX_IMAGENS:
+        grupos = [
+            ("ORIGINAL", pegar("original")),
+            ("PERSONAGEM", pegar("personagem")),
+            ("REFERÊNCIA", pegar("referencias")),
+            ("QUADRO NOVO" if self._quadro_chave(ctx) else "QUADRO", imagens),
+        ]
+        grupos = [(r, g) for r, g in grupos if g]
+        total = sum(len(g) for _, g in grupos)
+        if total > MAX_IMAGENS:
             raise NotCharged(
                 f"{self.id} aceita até {MAX_IMAGENS} imagens por pedido (somando as "
-                f"referências); vieram {len(imagens) + len(refs)}"
+                f"referências); vieram {total}"
             )
+        return grupos
+
+    def _entradas(self, ctx: RunContext) -> tuple[list[Path], list[Path]]:
+        grupos = dict(self._grupos(ctx))
+        imagens = grupos.get("QUADRO NOVO") or grupos.get("QUADRO") or []
+        refs = [p for r, g in grupos.items() if r not in ("QUADRO", "QUADRO NOVO") for p in g]
         return imagens, refs
 
     def _criterios(self, ctx: RunContext, tem_referencia: bool) -> list[str]:
@@ -597,7 +646,24 @@ class JuizComum(TextoBase):
         if pedidos:
             lista = [pedidos] if isinstance(pedidos, str) else list(pedidos)
             return [str(c).strip() for c in lista if str(c).strip()]
+        if self._quadro_chave(ctx):
+            tem_pessoa = "personagem" in ctx.inputs
+            tem_pedido = "referencias" in ctx.inputs or any(
+                ctx.params.get(k) for k in ("instrucao", "roupa", "cenario")
+            )
+            return [
+                c for c in CRITERIOS_QUADRO_CHAVE
+                if (tem_pessoa or c != CRITERIO_QC_PESSOA)
+                and (tem_pedido or c != CRITERIO_QC_PEDIDO)
+            ]  # fmt: skip
         return [c for c in CRITERIOS_PADRAO if tem_referencia or c != CRITERIO_REFERENCIA]
+
+    def _saida_maxima(self, ctx: RunContext) -> int:
+        """Saída máxima pedida: a do catálogo (`saida_maxima`), se houver; senão a do provedor."""
+        try:
+            return max(500, int(ctx.entry.get("saida_maxima") or self.max_tokens))
+        except (TypeError, ValueError):
+            return self.max_tokens
 
     def _limiar(self, ctx: RunContext) -> float:
         limiar = float(ctx.params.get("limiar", 7))
@@ -606,30 +672,42 @@ class JuizComum(TextoBase):
         return limiar
 
     def _pedido(self, ctx: RunContext, reduzidas: dict[Path, tuple[Path, int, int]] | None = None):
+        grupos = self._grupos(ctx)
         imagens, refs = self._entradas(ctx)
         criterios = self._criterios(ctx, bool(refs))
         limiar = self._limiar(ctx)
         conteudo: list[dict[str, Any]] = []
         total_tokens = 0
-        for rotulo, grupo in (("REFERÊNCIA", refs), ("QUADRO", imagens)):
+        pior_caso = 0
+        for rotulo, grupo in grupos:
             for i, path in enumerate(grupo, start=1):
+                nome = rotulo if rotulo == "ORIGINAL" and len(grupo) == 1 else f"{rotulo} {i}"
                 if reduzidas is not None:
                     arquivo, w, h = reduzidas[path]
                     data = base64.standard_b64encode(arquivo.read_bytes()).decode("ascii")
-                    conteudo.append(self._bloco_texto(f"{rotulo} {i}:"))
+                    conteudo.append(self._bloco_texto(f"{nome}:"))
                     conteudo.append(self._bloco_imagem(data))
                 else:  # estimativa: só as contas, sem gerar arquivo
-                    info = ffmpeg.probe(path)
-                    w, h = dimensoes_reduzidas(info.width, info.height)
-                    conteudo.append(self._bloco_texto(f"{rotulo} {i}:"))
+                    if Path(path).is_file():
+                        info = ffmpeg.probe(path)
+                        w, h = dimensoes_reduzidas(info.width, info.height)
+                    else:  # saída de etapa que ainda não rodou: maior tamanho enviado
+                        w, h = TAMANHO_PIOR_CASO
+                        pior_caso += 1
+                    conteudo.append(self._bloco_texto(f"{nome}:"))
                 total_tokens += self._tokens_imagem(w, h)
-        instrucao = {
+        instrucao: dict[str, Any] = {
             "quadros_para_julgar": len(imagens),
             "referencias": len(refs),
             "limiar": limiar,
             "criterios": criterios,
             "aviso": "julgue os QUADROS; as REFERÊNCIAS mostram como deveria ser",
         }
+        if self._quadro_chave(ctx):
+            instrucao["aviso"] = AVISO_QUADRO_CHAVE
+            for nome in ("instrucao", "modo", "roupa", "cenario"):
+                if ctx.params.get(nome):
+                    instrucao[f"pedido_{nome}"] = str(ctx.params[nome])[:500]
         if ctx.note:
             instrucao["pedido_do_editor"] = ctx.note[:1000]
         conteudo.append(self._bloco_texto(json.dumps(instrucao, ensure_ascii=False)))
@@ -638,8 +716,9 @@ class JuizComum(TextoBase):
             "conteudo": conteudo,
             "schema": SCHEMA_JUIZ,
             "nome_schema": "parecer",
-            "max_tokens": self.max_tokens,
+            "max_tokens": self._saida_maxima(ctx),
             "tokens_imagem": total_tokens,
+            "imagens_ainda_nao_existem": pior_caso,
             "criterios": criterios,
             "limiar": limiar,
             "imagens": len(imagens),
@@ -648,10 +727,11 @@ class JuizComum(TextoBase):
 
     def run(self, ctx: RunContext) -> RunResult:
         self._checar(ctx)
-        imagens, refs = self._entradas(ctx)
-        reduzidas = {}
-        for i, path in enumerate([*refs, *imagens]):
-            reduzidas[path] = reduzir_imagem(path, ctx.workdir / "enviadas" / f"{i:02d}.jpg")
+        grupos = self._grupos(ctx)
+        reduzidas: dict[Path, tuple[Path, int, int]] = {}
+        for i, path in enumerate(p for _, g in grupos for p in g):
+            if path not in reduzidas:
+                reduzidas[path] = reduzir_imagem(path, ctx.workdir / "enviadas" / f"{i:02d}.jpg")
         pedido = self._pedido(ctx, reduzidas)
         dados, custo = self._chamar(ctx, pedido, validar_parecer(pedido["criterios"]))
         parecer = {
@@ -670,4 +750,16 @@ class JuizComum(TextoBase):
             "lado_maximo_px": LADO_MAX,
             "aprovado": parecer["aprovado"],
         }
-        return self._resultado({"parecer": out}, custo, extra)
+        result = self._resultado({"parecer": out}, custo, extra)
+        # Veredito para o laço "conferir e refazer" do motor (SPEC-004/008). Quem aprova é o
+        # código (nota ≥ limiar), nunca o modelo.
+        result.veredito = {
+            "aprovado": parecer["aprovado"],
+            "nota": parecer["nota"],
+            "limiar": parecer["limiar"],
+            "motivo": parecer["motivo"],
+            "defeitos": parecer["defeitos"][:10],
+            "por_criterio": parecer["por_criterio"],
+            "juiz": "ia",
+        }
+        return result

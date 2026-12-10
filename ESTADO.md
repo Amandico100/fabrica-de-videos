@@ -85,27 +85,33 @@ Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instr
 - as versões da `modelar` saem quase idênticas (o modelo da OpenAI não aceita semente);
 - o passeio pelo navegador precisa rodar SEM as chaves (`OPENAI_API_KEY= ANTHROPIC_API_KEY= GEMINI_API_KEY= ELEVENLABS_API_KEY= HF_TOKEN=` na frente do `fabrica servir`), porque confere que modelo pago sem chave aparece desligado.
 
-**Rodada em andamento (2026-12-10, depois das 02:50; a janela de uso do Claude estourou por volta das 02:00 e os agentes foram retomados com SendMessage):**
+**Onda 4 — pronta (2026-12-10, manhã; suíte inteira: 401 passaram, 3 falharam por um erro meu numa correção, corrigido e os arquivos afetados rodados de novo: 77 passaram; passeio pelo navegador com 19 passos passando, sem chaves):**
 
-- **Rejulgamento das SPECs (feito, commit `294e263`):** 010 **aprovada (90)**; 005 = 88, 006 = 84, 007 = 83 (bloqueador: texto atrás do código), 014 = 76 (bloqueador: descrevia a regra antiga de cortes), 015 = 82 (bloqueador: pagar por versões iguais sem aviso). Os pontos foram respondidos em cada SPEC ("Segundo parecer…"). **Falta o terceiro julgamento das cinco.** Aberto: licença do Mixkit para troca de rosto não conferida (SPEC-015).
-- **Segunda revisão independente do núcleo (feita, só leitura, sobre `39a52cb`):** a procedência no motor se manteve (nenhum caminho leva arquivo de terceiros, de outro projeto ou sem origem a serviço de fora). Provas em `scratchpad\revisao2\test_furos.py`. **Achados a corrigir:**
-  1. (alto) ficha com conferente simulado grava a imagem como "aprovada" e `generativo` com nota inventada (`personagens.py:286-311`): somar a evidência da conferência ao rótulo ou recusar conferente simulado com gerador real;
-  2. (médio) `POST /api/trabalhos/estimar` com `receita=ficha` ignora as refações e diz "até" (`api.py:1300-1321`): levar a conta do `repete` para qualquer receita com `confere`;
-  3. (médio) refazer uma imagem da `criar` paga a voz de novo (`recipes.py:1217`, `engine._downstream`): separar "espera aprovação" de "usa o resultado";
-  4. (médio) coleta: nome com IP público + interno passa; nome que não resolve passa → **com o construtor dos defeitos**;
-  5. (baixo) "aprovar todos" aprova roteiro de trabalho ANTIGO (migração grava `gate_tipo` vazio; `db.py:380`): marcar `roteiro/escrever` como texto na migração;
-  6. (baixo) falha ao guardar o resultado registra só a reserva (`engine.py:640`): passar o custo parcial;
-  7. (baixo) listagem de trabalhos faz varredura com `LIKE` por arquivo de entrada → **com o construtor dos defeitos**; e `_prepare` confere a procedência com a trava de gasto na mão (conferir antes de pegar a trava);
-  8. (baixo) `services.measure_framing` não recusa provedor `externo` em fonte `referencia` (hoje o campeão é local); parâmetro `trilha` sem procedência.
-  Os itens 1, 2, 3, 5, 6, 7 (trava) e 8 ficam para depois que o construtor do juiz automático devolver `engine.py`/`recipes.py`/`api.py`.
-- **Rodando:** construtor do juiz automático (SPEC-008: `juiz` = nenhum | rosto | ia na `modelar`, `aprovar_sozinho`, painel, prova paga com teto de US$ 0,40) e construtor dos defeitos abertos (legenda dupla, abaixamento da trilha, apagar o que a coleta baixou, redirecionamento/DNS na coleta, desempenho da procedência). Mudança minha ainda sem commit: ajuda do campo "Quantas versões" em `recipes.py` (avisa que cada versão é cobrada e que saem quase iguais).
+- **Juiz automático (SPEC-008, ainda não julgada):** na `modelar`, campo `juiz` = `nenhum` | `rosto` (grátis, local: compara com o rosto-mestre) | `ia` (pago, `judge.vision`: nota 0–10 com motivo e defeitos) | `rosto+ia`. Quadro reprovado é refeito sozinho com o motivo da reprovação no pedido seguinte, até `max_tentativas`; esgotou, para em você. `aprovar_sozinho` (desligado por padrão) deixa seguir sem portão quando o juiz aprova. Linha nova no catálogo `openai-juiz-quadro` (esforço baixo, reserva ~US$ 0,39 por olhada; custo calculado ~US$ 0,03). Painel: seção "Juiz automático" no formulário e nota/motivo no cartão do quadro. **Prova paga (US$ 0,20 calculado):** `job_efd68cf200a9` (juiz rosto: 0,883, aprovado na 1ª) e `job_8bad3cf31bd4` (juiz IA: 6,8 e 6,6 contra mínimo 7, reprovou as duas por expressão/boca diferentes do original; o laço funcionou, o gerador não corrigiu). Ver `dados/insumos/prova6/juiz.jpg`. Mínimos 7 e 0,363 ainda 💭 (sem calibrar com o olho do fundador). `rosto+ia` só testado sem rede.
+- **Defeitos fechados:** legenda dupla (detector local de texto queimado PP-OCRv3 do opencv_zoo, capacidade `video.burned_text`; `legenda_posicao` auto/baixo/meio/topo desvia da legenda antiga e do rosto; `legenda_existente=cobrir` põe tarja; 19 de 19 vídeos locais certos — amostra otimista); abaixamento da trilha independente do volume da voz (cai 18 dB com voz a −30 ou −16 LUFS; antes 0,1 e 9,7 dB); `fabrica coletar apagar` e `POST /api/coleta/apagar`; coleta recusa nome com qualquer IP interno e nome que não resolve, yt-dlp só com extratores de YouTube/TikTok/Instagram e reconferindo o endereço final; listagem de trabalhos de 3.351 para 139 consultas num banco 10× maior (1.466 → 158 ms).
+- **Segunda revisão do núcleo, achados corrigidos com teste (`tests/test_revisao_nucleo2.py`):** nota de conferente simulado nunca vira imagem "aprovada/generativo" (e conferente simulado é recusado com rosto-mestre de verdade); estimativa genérica da ficha conta as refações; refazer uma imagem da `criar` não paga a voz de novo (`engine._uses_result_of`: só invalida quem USA o resultado); "aprovar todos" não aprova roteiro de trabalho antigo; falha ao guardar o resultado registra o custo informado; medidor de enquadramento "de fora" não recebe vídeo de terceiros.
+- **SPECs:** 010 aprovada (90). 005 (88), 006 (84), 007 (83), 014 (76), 015 (82) respondidas ponto a ponto e atualizadas com as correções desta onda; **aguardam o terceiro julgamento**. 008 escrita, aguarda o primeiro.
+
+**Gasto acumulado do projeto: US$ 0,94 calculado (uso informado × tabela; não conferido no extrato)**; no banco estão US$ 1,27 por causa das reservas das primeiras tentativas. Teto `FABRICA_SPEND_CAP_USD=5`.
+
+**Aberto (em ordem de importância):**
+- o gerador de quadro da OpenAI copia a expressão do rosto-mestre em vez da boca/olhos do vídeo original (o juiz IA pega isso, mas refazer não corrige): melhorar a instrução ou mandar um recorte do rosto original como referência de expressão;
+- versões da `modelar` quase idênticas (H10 da SPEC-015): hoje só há o aviso no campo;
+- licença do Mixkit para troca de rosto não conferida (SPEC-015);
+- `cobrir` legenda depois do jogo de câmeras deixa duas tarjas (o certo é cobrir antes das câmeras); legenda antiga alinhada à esquerda pode escapar do detector;
+- redirecionamento e troca de DNS dentro das próprias plataformas na coleta;
+- `engine._prepare` confere a procedência com a trava de gasto na mão (lento com banco grande);
+- botão de apagar vídeo baixado ainda não existe no painel;
+- com `rosto+ia`, "aprovar a melhor" compara notas de escalas diferentes; a refação automática aparece no painel como "1 correção";
+- teto por vídeo na `criar` (Z9); prova com fala humana em português (E11).
+
+**Lição de uso (2026-12-10):** a janela de 5 h do Claude estourou por volta das 02:00 depois de 3 agentes Opus grandes seguidos de mais 4. Regra: 2 ou 3 agentes por vez, em escada; agente que parou por limite se retoma com SendMessage. Nesta janela (aberta às 02:50) já rodaram 4 agentes (~1,05 milhão de tokens): **não lançar agente grande antes das 07:50**.
 
 **Próximos, em ordem:**
-1. Receber os dois construtores; corrigir os achados 1, 2, 3, 5, 6, 7 e 8 da segunda revisão; suíte inteira, passeio pelo navegador (sem chaves), commit.
-2. Terceiro julgamento das SPECs 005, 006, 007, 014, 015 e primeiro da 008 (juiz Opus; ~150 mil tokens).
-3. Variação de verdade entre versões (H10 da SPEC-015); teto por vídeo na `criar` (Z9); prova com fala humana em português (E11).
-4. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
-5. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI e a ficha da Lia.
+1. Terceiro julgamento das SPECs 005, 006, 007, 014, 015 e primeiro da 008 (juiz Opus, ~150–200 mil tokens) — **depois das 07:50**.
+2. Expressão do rosto no quadro-chave (acima) com uma prova paga pequena conferida pelo juiz IA; variação de verdade entre versões.
+3. SPEC-003 passos 3–5; fila em lote com teto diário (SPEC-009), que agora pode usar o juiz automático; revisão e publicação com selo de IA (SPEC-011).
+4. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI, a ficha da Lia e o juiz.
 
 | # | Pedaço | Situação |
 |---|---|---|

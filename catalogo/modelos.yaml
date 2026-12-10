@@ -102,6 +102,16 @@ entradas:
     observacao: "Mede o enquadramento de cada tomada na importação: close, meio, corpo ou sem rosto; de frente ou de lado. Nada a baixar. Limiares 35%/12%/30% ainda a calibrar (D5)."
     custo: {tipo: cpu-local}
 
+  - id: opencv-ppocr-legenda-existente
+    capacidade: video.burned_text
+    provedor: opencv-local
+    modelo: PP-OCRv3 detector de texto (text_detection_en_ppocrv3_2023may.onnx), OpenCV Zoo
+    estado: campeao
+    licenca: Apache-2.0 — conferida no arquivo LICENSE de github.com/opencv/opencv_zoo/models/text_detection_ppocr em 2026-12-10
+    fonte: https://github.com/opencv/opencv_zoo/tree/main/models/text_detection_ppocr
+    observacao: "Diz se o vídeo já tem legenda queimada e em que faixa, para a legenda nova não ficar em cima. 2,4 MB baixados uma vez (sha256 conferido). Sem o modelo diz 'não sei'. Acerto medido: 19/19 vídeos locais (2026-12-10)."
+    custo: {tipo: cpu-local}
+
   - id: opencv-yunet-sface
     capacidade: image.face_similarity
     provedor: opencv-local
@@ -494,6 +504,28 @@ entradas:
     fonte: https://developers.openai.com/api/docs/guides/images-vision
     observacao: "Mesmo juiz do claude-juiz: até 20 imagens (1024 px no lado maior, JPEG), nota 0–10, motivo, nota por critério, defeitos. A fábrica aprova se a nota ≥ limiar (padrão 7). Ainda não testado de verdade."
     custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, tokens_por_imagem: "⌈largura/32⌉ × ⌈altura/32⌉ × 1,2", nota: "raciocínio cobrado como saída; conferido em 2026-12-09"}
+
+  # ---- Juiz automático do quadro-chave (SPEC-008) ----
+
+  - id: openai-juiz-quadro
+    capacidade: judge.vision
+    provedor: openai-juiz
+    modelo: gpt-5.6-sol com visão (esforço baixo, saída até 4.000 tokens)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/guides/images-vision
+    observacao: "O mesmo openai-juiz, ajustado para conferir um quadro-chave por vez (original, personagem, referências e quadro novo): esforço baixo e saída menor, para a reserva e o pior caso caberem em centavos. Manda as imagens reduzidas para a OpenAI."
+    esforco: low
+    saida_maxima: 4000
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, tokens_por_imagem: "⌈largura/32⌉ × ⌈altura/32⌉ × 1,2", nota: "raciocínio cobrado como saída; conferido em 2026-12-09"}
+
+  - id: simulado-juiz
+    capacidade: judge.vision
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não olha imagem nenhuma. Nota de mentira (0 a 10), determinística, tirada do conteúdo do quadro. Só valida o laço do juiz automático.
+    custo: {tipo: ficticio}
 
   # ---- Criar do zero (SPEC-007): montagem de imagens paradas + narração ----
 

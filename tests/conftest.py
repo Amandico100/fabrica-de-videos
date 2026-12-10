@@ -22,6 +22,10 @@ def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     from fabrica import coleta
 
     monkeypatch.setattr(coleta, "_resolver", lambda host: ["93.184.215.14"])
+    # Teste nunca baixa o detector de legenda: sem o modelo, a medida sai "não sei".
+    from fabrica.media import texto_queimado
+
+    monkeypatch.setattr(texto_queimado, "BAIXAR_NA_ETAPA", False)
     get_settings.cache_clear()
     catalog.load.cache_clear()
     db.reset_engine()

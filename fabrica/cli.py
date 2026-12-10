@@ -134,9 +134,19 @@ def _print_summary(session, job: Job) -> None:
         out_dir = _export(session, job)
         _say(f"  arquivos           : {out_dir}")
     waiting = engine.waiting_approval(job)
-    conferences = [t for t in waiting if t.confere]
+    # Juiz que APROVOU e espera o fundador (SPEC-008) é um quadro esperando aprovação comum.
+    aprovadas = [t for t in waiting if t.confere and engine.approved_by_judge(t)]
+    conferences = [t for t in waiting if t.confere and t not in aprovadas]
     waiting = [t for t in waiting if not t.confere]
     tasks = {t.key: t for t in job.tasks}
+    for conference in aprovadas:
+        v = conference.last_attempt.veredito or {}
+        typer.secho(
+            f"  APROVADO PELO JUIZ, esperando você: {conference.confere} "
+            f"(nota {v.get('nota')}, mínimo {v.get('limiar')})",
+            fg=typer.colors.GREEN,
+        )
+        _say(f"    aprovar: fabrica aprovar {job.id} {conference.key}")
     for conference in conferences:
         judged = tasks[conference.confere]
         typer.secho(f"  REPROVADA PELO CONFERENTE: {judged.key}", fg=typer.colors.YELLOW)
@@ -351,11 +361,44 @@ def modelar(
     trilha_descricao: _TrilhaDescricao = None,
     musica_por: _MusicaPor = None,
     efeitos_ia: _EfeitosIa = False,
+    juiz: Annotated[
+        str,
+        typer.Option(
+            help="Quem confere o quadro-chave: nenhum, rosto (grátis), ia (pago), rosto+ia",
+        ),
+    ] = "nenhum",
+    provedor_juiz: Annotated[
+        str | None, typer.Option(help="Modelo do juiz por IA (id do catálogo, judge.vision)")
+    ] = None,
+    limiar_ia: Annotated[float | None, typer.Option(help="Nota mínima do juiz ia (0 a 10)")] = None,
+    limiar_rosto: Annotated[
+        float | None, typer.Option(help="Nota mínima do juiz rosto (0 a 1)")
+    ] = None,
+    max_tentativas: Annotated[
+        int | None, typer.Option(help="Tentativas por quadro com juiz (1 a 5; padrão 3)")
+    ] = None,
+    aprovar_sozinho: Annotated[
+        bool,
+        typer.Option(
+            "--aprovar-sozinho/--esperar-por-mim",
+            help="Com juiz: quadro aprovado pelo juiz segue sem esperar (padrão: esperar)",
+        ),
+    ] = False,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte."""
     params: dict = _finishing_params(
         legendas, cameras, som, estilo_legenda, zoom, movimento, efeitos, trilha
     )
+    if juiz != "nenhum":
+        params["juiz"] = juiz
+        if "ia" in juiz.split("+") and not provedor_juiz:
+            _fail("o juiz 'ia' precisa de um modelo: use --provedor-juiz (ex.: openai-juiz-quadro)")
+    for name, value in (("limiar_ia", limiar_ia), ("limiar_rosto", limiar_rosto),
+                        ("max_tentativas", max_tentativas)):  # fmt: skip
+        if value is not None:
+            params[name] = value
+    if aprovar_sozinho:
+        params["aprovar_sozinho"] = True
     if tomadas:
         params["tomadas"] = [int(x) for x in tomadas.split(",") if x.strip()]
     if ate is not None:
@@ -366,7 +409,8 @@ def modelar(
     params["aprovar_quadro"] = aprovar_quadro
     overrides = {
         cap: chosen
-        for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro))
+        for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro),
+                            (Cap.JUDGE, provedor_juiz))  # fmt: skip
         if chosen
     }
     _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
@@ -1124,6 +1168,36 @@ def coletar_baixar(
         _say(f"  origem: {source.origin}")
 
 
+@coletar_app.command("apagar")
+def coletar_apagar(
+    alvo: Annotated[str, typer.Argument(help="Id do vídeo minerado (vmn_) ou do perfil (pfl_)")],
+    com_baixados: Annotated[
+        bool, typer.Option(help="Perfil: apaga também os baixados que nenhum trabalho usa")
+    ] = False,
+    sim: Annotated[bool, typer.Option("--sim", help="Confirma sem perguntar (sem volta)")] = False,
+) -> None:
+    """Apaga um vídeo minerado (e a fonte baixada, se nenhum trabalho usa) ou um perfil."""
+    from fabrica import coleta
+
+    if not sim and not typer.confirm(f"Apagar {alvo}? Não tem volta.", default=False):
+        _fail("Nada foi apagado.")
+    try:
+        feito = coleta.apagar(alvo, confirmar=coleta.CONFIRMACAO_APAGAR, com_baixados=com_baixados)
+    except services.ServiceError as exc:
+        _fail(str(exc))
+    _say(f"Apagado: {feito['apagado']}")
+    if feito.get("fonte"):
+        _say(f"  fonte {feito['fonte']} apagada")
+    if feito.get("arquivo_apagado"):
+        _say(f"  arquivo {feito['arquivo']} saiu do depósito")
+    if feito.get("arquivo_mantido"):
+        _say(f"  arquivo {feito['arquivo']} ficou: {feito['arquivo_mantido']}")
+    if "videos_apagados" in feito:
+        _say(f"  vídeos minerados apagados: {feito['videos_apagados']}")
+    for item in feito.get("mantidos") or []:
+        typer.secho(f"  ficou {item['video']}: {item['motivo']}", fg=typer.colors.YELLOW)
+
+
 # ---------------------------------------------------------------- referências do projeto
 
 referencia_app = typer.Typer(
@@ -1376,15 +1450,17 @@ def personagem_ver(
 
 @personagem_app.command("baixar-modelos")
 def personagem_baixar_modelos() -> None:
-    """Baixa (uma vez) os modelos de semelhança de rosto YuNet e SFace (~39 MB, grátis)."""
-    from fabrica.media import rosto
+    """Baixa (uma vez) os modelos locais: rosto (YuNet e SFace) e detector de legenda (~41 MB)."""
+    from fabrica.media import rosto, texto_queimado
 
     try:
         caminhos = rosto.garantir_modelos()
-    except rosto.RostoError as exc:
+        legenda = texto_queimado.garantir_modelo()
+    except (rosto.RostoError, texto_queimado.TextoError) as exc:
         _fail(str(exc))
     for nome, caminho in caminhos.items():
         _say(f"  {nome:<6} {caminho}  ({rosto.MODELOS[nome].licenca})")
+    _say(f"  legenda {legenda}  ({texto_queimado.MODELO.licenca})")
 
 
 @app.command("enquadramento")

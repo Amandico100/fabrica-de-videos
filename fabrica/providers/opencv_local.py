@@ -2,6 +2,8 @@
 
 - `image.framing`: enquadramento das tomadas (classificadores Haar do próprio pacote).
   Roda na importação da fonte, fora do motor; quem o escolhe é o catálogo.
+- `video.burned_text`: o vídeo já tem legenda queimada, e em que faixa (detector PP-OCRv3).
+  Roda dentro da etapa de legenda e na estimativa (medida guardada na fonte).
 - `image.face_similarity`: nota de semelhança de rosto contra o mestre (YuNet + SFace).
   Roda dentro do motor, como conferente da receita `ficha`, e devolve o veredito.
 """
@@ -23,6 +25,14 @@ class OpencvLocal:
         self, video: Path, tomadas: list[tuple[float, float]], *, medido_por: str
     ) -> list[dict[str, Any]]:
         return enquadramento.medir(video, tomadas, medido_por=medido_por)
+
+    def medir_legenda_existente(
+        self, video: Path, transcricao: dict[str, Any] | None, *, medido_por: str
+    ) -> dict[str, Any]:
+        """`video.burned_text`: o vídeo já tem legenda queimada? Nunca falha: diz "não sei"."""
+        from fabrica.media import texto_queimado
+
+        return texto_queimado.medir(video, transcricao) | {"medido_por": medido_por}
 
     def run(self, ctx: RunContext) -> RunResult:
         if ctx.capability != Cap.FACE_SIMILARITY:

@@ -32,6 +32,8 @@ class Simulado:
             return self._edit_identity(ctx)
         if ctx.capability == Cap.FACE_SIMILARITY:
             return self._similarity(ctx)
+        if ctx.capability == Cap.JUDGE:
+            return self._judge(ctx)
         raise ProviderError(f"simulado não atende a capacidade {ctx.capability}")
 
     # ---- ficha de personagem: imagens de mentira e nota de mentira, sempre "simulado" ----
@@ -90,6 +92,29 @@ class Simulado:
                 "nota": nota,
                 "limiar": limiar,
                 "motivo": f"{motivo} (simulado, sem medir rosto)",
+            },
+        )
+
+    def _judge(self, ctx: RunContext) -> RunResult:
+        """Juiz de mentira (SPEC-008): nota 0–10 tirada do conteúdo do quadro novo. Mesmo
+        quadro, mesma nota; quadro refeito, nota nova. Nunca olha imagem nenhuma de verdade."""
+        conteudo = b"".join(p.read_bytes() for p in ctx.many("imagens"))
+        nota = round(int(hashlib.sha256(conteudo).hexdigest()[:8], 16) / 0xFFFFFFFF * 10, 1)
+        limiar = float(ctx.params.get("limiar", 7))
+        aprovado = nota >= limiar
+        return RunResult(
+            outputs={},
+            evidence=Evidence.SIMULATED,
+            model="simulado",
+            cost_basis={"ficticio": True},
+            veredito={
+                "aprovado": aprovado,
+                "nota": nota,
+                "limiar": limiar,
+                "motivo": ("quadro aceito" if aprovado else "boca fechada; no original está aberta")
+                + " (simulado, ninguém olhou a imagem)",
+                "defeitos": [] if aprovado else ["defeito de mentira para testar o laço"],
+                "juiz": "simulado",
             },
         )
 

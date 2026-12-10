@@ -29,6 +29,9 @@ ALTURA_MAXIMA = 1080
 MB = 1024 * 1024
 
 NOME_PLATAFORMA = {"youtube": "O YouTube", "tiktok": "O TikTok", "instagram": "O Instagram"}
+# Nomes dos extratores do yt-dlp (expressões, sem diferença de maiúscula) que podem rodar.
+EXTRATORES_PERMITIDOS = (r"youtube.*", r"tiktok.*", r"instagram.*")
+PLATAFORMAS_ACEITAS = "YouTube, TikTok ou Instagram"
 TAREFA_COOKIES = '"Arquivo de cookies para a coleta" em Preciso de você'
 
 
@@ -106,8 +109,8 @@ def traduzir_erro(exc: BaseException | str, plataforma: str = "outro") -> str:
         )
     if any(k in low for k in _ENDERECO):
         return (
-            "Endereço não reconhecido. Cole o endereço completo de um perfil ou de um vídeo, "
-            "começando com https://."
+            "Endereço não reconhecido. Cole o endereço completo de um perfil ou de um vídeo "
+            f"do {PLATAFORMAS_ACEITAS}, começando com https://."
         )
     if any(k in low for k in _SEM_REDE):
         return (
@@ -210,6 +213,9 @@ class YtDlp:
             "logger": _Calado(),
             "socket_timeout": 30,
             "retries": 2,
+            # Só os extratores das redes aceitas. Sem o extrator genérico, um endereço (ou um
+            # redirecionamento) para um site qualquer, inclusive da rede interna, não é aberto.
+            "allowed_extractors": list(EXTRATORES_PERMITIDOS),
         }
         cookies = get_settings().cookies_file
         if cookies:
@@ -254,6 +260,12 @@ class YtDlp:
         with _youtube_dl(base | {"noplaylist": True}) as ydl:
             for i, entrada in enumerate(entradas):
                 video = normalizar_video(entrada)
+                if video["endereco"]:
+                    try:  # o endereço de cada vídeo veio da rede: confere antes de abrir
+                        conferir_enderecos_finais({"webpage_url": video["endereco"]})
+                    except ProviderError as exc:
+                        avisos.append(f"{video['id_externo'] or video['endereco']}: {exc}")
+                        continue
                 if detalhar and video["endereco"]:
                     if i > 0 and pausa > 0:
                         time.sleep(pausa)  # educação com a rede: um vídeo por vez
@@ -315,6 +327,7 @@ class YtDlp:
             previsto = _tamanho_previsto(info)
             if previsto is not None and previsto > limite_bytes:
                 raise ProviderError(_grande_demais(previsto, max_mb))
+            conferir_enderecos_finais(info)
             try:
                 info = ydl.process_ie_result(info, download=True) or info
             except Exception as exc:  # noqa: BLE001
@@ -359,6 +372,42 @@ def _grande_demais(bytes_: float, max_mb: float) -> str:
         f"O vídeo tem cerca de {bytes_ / MB:.0f} MB e o limite é {max_mb:.0f} MB. Escolha um "
         "vídeo menor ou aumente o limite de tamanho."
     )
+
+
+def _hosts_finais(info: dict[str, Any]) -> list[str]:
+    """Hosts de onde o vídeo vai ser de fato puxado (página final e arquivos dos formatos)."""
+    from urllib.parse import urlsplit
+
+    urls = [info.get("webpage_url"), info.get("url")]
+    for formato in info.get("requested_formats") or []:
+        if isinstance(formato, dict):
+            urls.append(formato.get("url"))
+    hosts: list[str] = []
+    for url in urls:
+        if isinstance(url, str) and url.startswith(("http://", "https://")):
+            host = urlsplit(url).hostname or ""
+            if host and host not in hosts:
+                hosts.append(host)
+    return hosts
+
+
+def conferir_enderecos_finais(info: dict[str, Any]) -> None:
+    """Confere de novo, DEPOIS da extração, os endereços que o yt-dlp vai abrir para baixar.
+
+    A conferência do endereço colado acontece antes; a rede pode ter mandado para outro
+    lugar (redirecionamento) no caminho. Mesma regra da coleta: interno ou que não resolve
+    é recusado e nada é baixado.
+    """
+    from fabrica import coleta
+
+    for host in _hosts_finais(info):
+        try:
+            coleta._conferir_destino(host)
+        except coleta.ColetaError as exc:
+            raise ProviderError(
+                f"A rede mandou baixar o vídeo de outro endereço, que não passou na conferência "
+                f"({host}): {exc} Nada foi baixado."
+            ) from None
 
 
 def _tamanho_previsto(info: dict[str, Any]) -> int | None:

@@ -32,7 +32,8 @@ import {
 
 type Modo = "arrastar" | "comparar" | "novo" | "original";
 
-const ORDEM_ETAPAS = ["recortar", "quadro0", "quadro-chave", "transformar", "ajustar"];
+const ORDEM_ETAPAS = ["recortar", "quadro0", "quadro-chave", "conferir-rosto", "conferir-ia", "transformar", "ajustar"];
+const JUIZES_DO_QUADRO = ["conferir-rosto", "conferir-ia"];
 
 function estaAtivo(t: Trabalho | null): boolean {
   return !!t && (t.na_fila || t.estado === "pendente" || t.estado === "rodando");
@@ -402,9 +403,15 @@ function ehPortaoTexto(x: Tarefa): boolean {
   );
 }
 
-/** Imagem ou quadro-chave esperando aprovação (fora roteiro e conferência reprovada). */
+/** Imagem ou quadro-chave esperando aprovação (fora roteiro e conferência reprovada). Juiz que
+ * APROVOU e espera o fundador conta como quadro esperando aprovação (SPEC-008). */
 function ehImagemAguardando(x: Tarefa): boolean {
-  return x.aguardando_aprovacao && !ehPortaoTexto(x) && !x.confere && !x.reprovada_pelo_conferente;
+  return (
+    x.aguardando_aprovacao &&
+    !ehPortaoTexto(x) &&
+    !x.reprovada_pelo_conferente &&
+    (!x.confere || x.aprovada_pelo_conferente === true)
+  );
 }
 
 const CURTO_BASE: Record<string, string> = {
@@ -1004,7 +1011,10 @@ function CartaoTomada({
   const recorte = tarefas.get("recortar");
   const lista = ORDEM_ETAPAS.map((n) => tarefas.get(n)).filter((x): x is Tarefa => !!x);
   const estado = estadoDaTomada(lista);
-  const aguardando = !!chave?.aguardando_aprovacao;
+  // Juiz automático (SPEC-008): o portão do quadro fica na conferência que aprovou.
+  const juizes = JUIZES_DO_QUADRO.map((n) => tarefas.get(n)).filter((x): x is Tarefa => !!x);
+  const portaoJuiz = juizes.find((j) => j.aguardando_aprovacao && j.aprovada_pelo_conferente);
+  const aguardando = !!chave?.aguardando_aprovacao || !!portaoJuiz;
   const falhas = lista.filter((x) => x.estado === "falhou");
   const [corrigindo, setCorrigindo] = useState(false);
 
@@ -1060,6 +1070,10 @@ function CartaoTomada({
           ))}
         </ul>
 
+        {juizes.map((j) => (
+          <JuizDoQuadro key={j.chave} juiz={j} />
+        ))}
+
         {lista
           .filter((x) => x.nota)
           .map((x) => (
@@ -1083,7 +1097,12 @@ function CartaoTomada({
 
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
           {aguardando && chave && (
-            <button type="button" className="btn btn-approve btn-small" disabled={ocupado} onClick={() => onAprovar(chave.chave)}>
+            <button
+              type="button"
+              className="btn btn-approve btn-small"
+              disabled={ocupado}
+              onClick={() => onAprovar(portaoJuiz?.chave ?? chave.chave)}
+            >
               Aprovar quadro
             </button>
           )}
@@ -1140,6 +1159,68 @@ function CartaoTomada({
         )}
       </div>
     </li>
+  );
+}
+
+/** Nota do juiz automático no cartão da tomada: aprovado/reprovado, motivo e tentativa. */
+function JuizDoQuadro({ juiz }: { juiz: Tarefa }) {
+  const ultima = [...juiz.tentativas].reverse().find((a) => a.estado === "concluido" && a.veredito);
+  const v = ultima?.veredito;
+  const ehRosto = nomeEtapa(juiz.chave) === "conferir-rosto";
+  const simuladoNome = ultima?.evidencia === "simulado";
+  const nome = simuladoNome
+    ? "juiz simulado, sem custo"
+    : ehRosto
+      ? "juiz do rosto, grátis"
+      : "juiz por IA, pago";
+  if (!v) {
+    return (
+      <p className="rounded bg-paper px-2 py-1 text-[0.8rem] text-muted">
+        {nome}: {juiz.estado === "rodando" ? "olhando o quadro…" : "ainda não olhou o quadro."}
+      </p>
+    );
+  }
+  const casas = ehRosto ? 2 : 1;
+  const simulado = v.juiz === "simulado" || simuladoNome;
+  const refazendo = !v.aprovado && !juiz.aguardando_aprovacao && juiz.estado !== "concluido";
+  const naoMedido = v.medido === false;
+  const tentativa = v.tentativa_conferida ?? null;
+  return (
+    <div
+      className={`rounded border px-2 py-1.5 text-[0.82rem] ${
+        v.aprovado ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "border-red-200 bg-red-50 text-red-900"
+      }`}
+      data-testid="juiz-do-quadro"
+    >
+      <p>
+        <strong>
+          {v.aprovado ? "Aprovado pelo juiz" : naoMedido ? "O juiz não conseguiu medir" : "Reprovado pelo juiz"}
+        </strong>{" "}
+        <span className="text-[0.78rem] opacity-80">({nome})</span>
+      </p>
+      <p className="tabular">
+        {v.nota != null ? `Nota ${v.nota.toFixed(casas)}` : "Sem nota"}
+        {v.limiar != null && ` · mínimo ${v.limiar.toFixed(casas)}`}
+        {tentativa != null && ` · tentativa ${tentativa} de até ${juiz.max_tentativas}`}
+      </p>
+      {v.motivo && <p className="mt-0.5">{v.motivo}</p>}
+      {v.defeitos && v.defeitos.length > 0 && (
+        <ul className="mt-0.5 list-inside list-disc">
+          {v.defeitos.slice(0, 4).map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      )}
+      {refazendo && (
+        <p className="mt-0.5 font-semibold">Refazendo o quadro sozinho, com este motivo.</p>
+      )}
+      {simulado && (
+        <p className="mt-0.5 font-semibold">Juiz simulado: ninguém olhou a imagem de verdade.</p>
+      )}
+      {v.aprovado && juiz.aguardando_aprovacao && (
+        <p className="mt-0.5 text-[0.78rem]">Agora falta você olhar e aprovar.</p>
+      )}
+    </div>
   );
 }
 

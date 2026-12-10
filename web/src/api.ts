@@ -22,6 +22,9 @@ export interface Veredito {
   motivo: string;
   medido?: boolean;
   tentativa_conferida?: number | null;
+  /** Juiz automático (SPEC-008): defeitos apontados e quem julgou ("ia", "rosto", "simulado"). */
+  defeitos?: string[];
+  juiz?: string;
 }
 
 export interface Tentativa {
@@ -54,6 +57,10 @@ export interface Tarefa {
   /** Número da tentativa escolhida pelo fundador ("aprovar a melhor"). */
   escolhida: number | null;
   reprovada_pelo_conferente: boolean;
+  /** SPEC-008: a última conferência aprovou (pode ainda esperar o fundador no portão). */
+  aprovada_pelo_conferente?: boolean;
+  /** SPEC-008: portão humano planejado pela receita nesta conferência. */
+  portao_humano?: boolean;
   chave: string;
   tomada: number | null;
   capacidade: string;
@@ -384,8 +391,11 @@ export interface Estimativa {
   gasto_usd: number;
   restante_usd: number;
   tem_portao: boolean;
-  /** Rostos e ficha: custo se nenhuma imagem for refeita (total_usd = todas refeitas). */
+  /** Rostos, ficha e juiz: custo se nada for refeito (total_usd = pior caso, tudo refeito). */
   minimo_usd?: number;
+  /** Juiz automático (SPEC-008): o pior caso dito em palavras. */
+  pior_caso?: string;
+  max_tentativas?: number;
   /** Há etapa paga sem estimativa: o total é um piso ("a partir de"). Campo novo; pode não vir. */
   a_partir_de?: boolean;
   /** "ate": tudo que pode cobrar está na conta; "a_partir_de": há etapa paga fora dela. */

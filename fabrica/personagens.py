@@ -230,10 +230,18 @@ def criar_ficha(
         params["semente"] = semente
     if limiar is not None:
         params["limiar"] = limiar
-    if conferente is None and (mestre.meta or {}).get("evidencia") == Evidence.SIMULATED:
+    mestre_simulado = (mestre.meta or {}).get("evidencia") == Evidence.SIMULATED
+    if conferente is None and mestre_simulado:
         # Mestre de teste é um retângulo, não um rosto: o medidor de verdade não tem régua.
         # A conferência também fica simulada (e a ficha inteira, rotulada como tal).
         conferente = "simulado-semelhanca"
+    elif conferente and "simulado" in conferente and not mestre_simulado:
+        # Conferente de teste inventa a nota: com rosto de verdade ele mandaria refazer imagem
+        # paga por um número falso e a ficha pareceria conferida sem ter sido.
+        raise ServiceError(
+            "o conferente de teste (simulado) só serve com rosto-mestre de teste. Com rosto de "
+            "verdade, use o medidor local de semelhança (deixe o conferente em branco)."
+        )
     if papeis:
         params["papeis"] = list(papeis)
     try:
@@ -285,6 +293,15 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
         role = task.params["papel"]
         verdict = attempt.veredito or {}
         accepted_anyway = False
+        # Quem deu a nota também conta para o rótulo: nota de conferente simulado é inventada,
+        # então a imagem fica "simulado" (nunca "aprovada por IA de verdade").
+        conferencia = by_conferida.get(task.key)
+        nota_simulada = conferencia is not None and any(
+            a.evidence == Evidence.SIMULATED for a in conferencia.attempts
+        )
+        rotulos = {attempt.evidence, mestre_evidence}
+        if nota_simulada:
+            rotulos.add(Evidence.SIMULATED)
         if task.key not in by_conferida:
             state = "manual"  # sem rosto visível: revisada pelo fundador, sem nota
         elif verdict.get("aprovado"):
@@ -307,7 +324,8 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
                 estado=state,
                 aceita_pelo_fundador=accepted_anyway,
                 # Vale o pior rótulo: ficha feita de mestre simulado é simulada.
-                evidencia=engine._worst({attempt.evidence, mestre_evidence}),
+                evidencia=engine._worst(rotulos),
+                nota_simulada=nota_simulada,
                 origem="ficha",
             ),
         )

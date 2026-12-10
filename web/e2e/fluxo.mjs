@@ -66,6 +66,7 @@ try {
   await pagina.getByLabel(/Nicho/).fill("teste automático");
   await pagina.getByRole("button", { name: "Criar projeto" }).click();
   await pagina.getByRole("heading", { name: PROJETO }).waitFor();
+  const urlProjeto = pagina.url();
   await foto("projeto-criado");
 
   // 2. Enviar vídeo de origem (direitos obrigatórios)
@@ -221,6 +222,31 @@ try {
   await pagina.getByText("1 correção(ões)").waitFor({ timeout: LENTO });
   await aprovarAteFicarPronto();
   await foto("versao-2");
+
+  // 8b. Juiz automático (SPEC-008) com juiz simulado: o cartão da tomada mostra a nota do juiz
+  await pagina.goto(urlProjeto);
+  await pagina.getByRole("link", { name: "Novo trabalho" }).click();
+  await pagina.getByRole("button", { name: /Refazer um vídeo com o meu personagem/ }).click();
+  await pagina.getByRole("heading", { name: "Custo estimado" }).waitFor();
+  await pagina.locator("label", { hasText: "Pablo" }).first().click();
+  if (await pagina.locator('input[name="prov-provedor_juiz"]').count()) {
+    throw new Error("o modelo do juiz por IA não deveria aparecer com juiz 'nenhum'");
+  }
+  await pagina.locator("#campo-juiz").selectOption("ia");
+  await pagina.locator('input[name="prov-provedor_juiz"][value="simulado-juiz"]').check();
+  await pagina.locator("#campo-max_tentativas").fill("2");
+  await pagina.locator('input[name="prov-provedor_quadro"][value="simulado-quadro"]').check();
+  await pagina.locator('input[name="prov-provedor_video"][value="simulado-troca"]').check();
+  await pagina.getByText("recalculando…").waitFor({ state: "hidden", timeout: LENTO });
+  await foto("formulario-juiz");
+  if (!/simulação/.test(await pagina.getByTestId("custo-total").innerText())) {
+    throw new Error("juiz simulado deveria custar zero");
+  }
+  await pagina.getByRole("button", { name: "Criar", exact: true }).click();
+  await pagina.waitForURL(/#\/trabalho\/job_/);
+  await pagina.getByTestId("juiz-do-quadro").first().waitFor({ timeout: LENTO * 2 });
+  await pagina.getByText("Juiz simulado: ninguém olhou a imagem de verdade.").first().waitFor();
+  await foto("juiz-no-quadro");
 
   // 9. Telas de acompanhamento
   await pagina.getByRole("link", { name: /Preciso de você/ }).click();

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import String, cast, select
+from sqlalchemy import String, cast, event, select
 from sqlalchemy.orm import Session
 
 from fabrica.db import (
@@ -101,13 +101,57 @@ def registrar_envio(
 # ------------------------------------------------------------------ ler
 
 
-def _tentativas_que_produziram(session: Session, artifact_id: str) -> list[Attempt]:
-    candidatas = session.scalars(
-        select(Attempt).where(
-            Attempt.status == Status.DONE,
-            cast(Attempt.outputs, String).like(f'%"{artifact_id}"%'),
+# Memória por sessão SÓ para o rótulo de evidência (listagens do painel). A regra de recusa
+# (`motivo_para_nao_enviar`) não usa memória nenhuma: consulta o banco toda vez, como antes.
+_MEMORIA = "procedencia.memoria"  # chave em `session.info`
+
+
+@event.listens_for(Session, "after_flush")
+def _esquecer_memoria(session: Session, _flush_context: Any) -> None:
+    """Qualquer escrita na sessão pode mudar a procedência: a memória é refeita."""
+    session.info.pop(_MEMORIA, None)
+
+
+def _memoria(session: Session) -> dict[str, Any]:
+    if session.autoflush and (session.new or session.dirty or session.deleted):
+        session.flush()  # como uma consulta faria (autoflush); o flush apaga a memória
+    return session.info.setdefault(_MEMORIA, {})
+
+
+def _indice_produtores(session: Session) -> dict[str, list[str]]:
+    """{id do artefato: ids das tentativas prontas que o produziram}, uma leitura por sessão.
+
+    Antes era uma busca `LIKE` na tabela inteira de tentativas para CADA arquivo de entrada de
+    CADA trabalho listado. Mesmo critério: tentativa pronta com o id entre os valores.
+    """
+    memoria = _memoria(session)
+    if "produtores" not in memoria:
+        indice: dict[str, list[str]] = {}
+        linhas = session.execute(
+            select(Attempt.id, Attempt.outputs).where(Attempt.status == Status.DONE)
         )
-    ).all()
+        for attempt_id, outputs in linhas:
+            for valor in set((outputs or {}).values()):
+                if isinstance(valor, str):
+                    indice.setdefault(valor, []).append(attempt_id)
+        memoria["produtores"] = indice
+    return memoria["produtores"]
+
+
+def _tentativas_que_produziram(
+    session: Session, artifact_id: str, *, rapido: bool = False
+) -> list[Attempt]:
+    if rapido:
+        ids = _indice_produtores(session).get(artifact_id, [])
+        candidatas = [a for a in (session.get(Attempt, i) for i in ids) if a is not None]
+        candidatas = [a for a in candidatas if a.status == Status.DONE]
+    else:
+        candidatas = session.scalars(
+            select(Attempt).where(
+                Attempt.status == Status.DONE,
+                cast(Attempt.outputs, String).like(f'%"{artifact_id}"%'),
+            )
+        ).all()
     return [a for a in candidatas if artifact_id in (a.outputs or {}).values()]
 
 
@@ -158,7 +202,9 @@ def origens(
     # Artefato antigo (sem origem gravada) produzido por uma etapa: o projeto é o do trabalho
     # e ele descende de "referência" se a fonte do trabalho é, ou se qualquer arquivo de
     # entrada do trabalho é (conta para cima: o trabalho inteiro, não só a etapa).
-    for attempt in _tentativas_que_produziram(session, artifact_id):
+    # Sem `com_referencia` (só o rótulo, nunca a recusa) vale o índice da sessão.
+    rapido = not com_referencia
+    for attempt in _tentativas_que_produziram(session, artifact_id, rapido=rapido):
         job = attempt.task.job
         referencia = bool(job.source is not None and job.source.rights == Rights.REFERENCE)
         if not referencia and com_referencia:
@@ -185,9 +231,16 @@ def projetos(lista: list[dict[str, Any]]) -> set[str]:
 
 
 def evidencia_de_origem(session: Session, artifact_id: str) -> str:
-    """Pior rótulo entre as origens do arquivo; sem origem conhecida, "externo"."""
-    lista = origens(session, artifact_id, com_referencia=False)
-    return pior({str(o.get("evidencia") or "") for o in lista})
+    """Pior rótulo entre as origens do arquivo; sem origem conhecida, "externo".
+
+    Guardado na memória da sessão: a mesma fonte ou o mesmo rosto-mestre entra em dezenas de
+    trabalhos, e a listagem perguntava a mesma coisa para cada um. Escrita na sessão apaga.
+    """
+    rotulos = _memoria(session).setdefault("evidencia", {})
+    if artifact_id not in rotulos:
+        lista = origens(session, artifact_id, com_referencia=False)
+        rotulos[artifact_id] = pior({str(o.get("evidencia") or "") for o in lista})
+    return rotulos[artifact_id]
 
 
 def motivo_para_nao_enviar(session: Session, artifact_id: str, project_id: str) -> str | None:
