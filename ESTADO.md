@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-09 (quarta), fim da noite**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), madrugada**.
 
 ## Onde estamos
 
@@ -13,9 +13,11 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 | Revisão independente | 1º juiz 55/100 + time vermelho 15 achados → corrigido. 2º juiz **74/100**, sem bloqueador → os 5 consertos pedidos foram aplicados (tabelas no fim da SPEC-001). Próximo julgamento depois de A7/A8 |
 | Lista "Preciso de você" | `TAREFAS-DO-AMANDUS.md` + tela no painel (8 tarefas abertas) |
 | Tela "O que falta" | `ROTEIRO.md` + tela no painel: 15 etapas até os 200 vídeos/dia, com situação de cada uma |
-| SPEC-003 bancada de modelos | 1º parecer 64/100 → **reescrita** para o orçamento de US$ 10 (gratuito primeiro). Falta rejulgar. Passos 1 e 2 da ordem de construção prontos (trava de direitos; provedores WaveSpeed e Viggle) |
-| SPEC-004 ficha de personagem | 1º parecer 56/100 → **reescrita** (mudanças no motor explícitas, custo US$ 0). Falta rejulgar. Nada construído |
+| SPEC-003 bancada de modelos | 1º parecer 64 → reescrita → 77 → 81 → 84 → **89/100 sem bloqueador** (4º parecer); as quatro melhorias de uma linha que o juiz listou foram aplicadas e não rejulgadas. Liberada para construir. Passos 1 e 2 da ordem de construção prontos (trava de direitos; provedores WaveSpeed e Viggle) |
+| SPEC-004 ficha de personagem | 1º parecer 56 → reescrita → 76 → 77 → **90/100, aprovada sem bloqueador** (3º parecer). Passos 1–5 em construção |
 | Modelos por chamada | fal.ai, WaveSpeed e Viggle escritos e testados sem rede; **desligados** até existir a chave de cada um e teto em `FABRICA_SPEND_CAP_USD` |
+| Chaves de IA (autorizadas em 2026-12-09, madrugada) | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY` no `.env` (vieram do documento de credenciais do AutoBrokers; só estas quatro). As quatro respondem. `FABRICA_SPEND_CAP_USD=5` (teto escolhido pelo Claude). Nenhuma conta tem modelo de VÍDEO (sem Veo, sem Sora). Fatos e preços: `docs/pesquisa/R6-apis-das-chaves-disponiveis.md` |
+| Referência de produto | Higgsfield Genjutsu (https://higgsfield.ai/genjutsu): vídeo de 4–30 s + até 30 referências + frase "o que muda"; modos "manter só o movimento" e "trocar um elemento"; várias versões; comparação antes/depois |
 | Orçamento do fundador | **US$ 10 no total** (2026-12-09). Recomendação registrada: não depositar ainda; ver SPEC-003, "Orçamento" |
 
 ## A prova real (o que já existe para ver)
@@ -42,7 +44,24 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 
 ## Fila de construção (o que NÃO depende do fundador), em ordem
 
-Pedido dele em 2026-12-09, à noite: executar o máximo, sem parar, cuidando da janela de 5 horas. Como trabalhar: o Fable só coordena e confere; cada pedaço é entregue a **um agente Opus por vez** (`model: opus`), com instrução completa; ao voltar, rodar a suíte inteira uma vez, corrigir, fazer commit e atualizar este arquivo e o `ROTEIRO.md`. Julgamentos de SPEC também em Opus.
+Como trabalhar (atualizado em 2026-12-10, a pedido dele: "pode usar vários subagentes ao mesmo tempo"): o Fable coordena e confere; os pedaços vão para agentes Opus (`model: opus`) com instrução completa, **até 3 ou 4 ao mesmo tempo desde que em arquivos separados** (a máquina é fraca; cada um roda só os próprios testes). Ao voltar cada um: conferir, rodar a suíte inteira uma vez, corrigir, commit, atualizar este arquivo e o `ROTEIRO.md`. Julgamentos de SPEC também em Opus. Gasto pago: sempre pelo motor (trava de gasto), com teto por prova, e relatado ao fundador.
+
+**Onda em andamento (lançada em 2026-12-10 de madrugada; se a sessão cair, confira `git status` — o que não estiver em commit pode estar pela metade — e rode a suíte antes de continuar):**
+
+| Construtor | O que entrega | Arquivos próprios |
+|---|---|---|
+| Ficha | SPEC-004 passos 1–5 (bíblia, trabalho sem fonte, laço conferir-e-refazer, receitas `rostos`/`ficha`, medidores de rosto e enquadramento) | `tests/test_ficha.py`; mexe em `engine.py`, `recipes.py`, `db.py`, `api.py` |
+| Imagem | `fabrica/providers/gemini_imagem.py` (`gemini-imagem`, `gemini-quadro`, `gemini-edicao`) + biblioteca de referências por projeto (aba "Referências"); prova paga ≤ US$ 0,40 | `tests/test_gemini_imagem.py`, `tests/test_referencias.py` |
+| Voz e música | `elevenlabs.py`, `gemini_audio.py`, receita `narrar`, trilha gerada e efeitos por IA no acabamento; prova paga ≤ US$ 0,40 | `tests/test_voz_e_musica.py` |
+| Texto e juiz | `claude_texto.py` (`claude-traducao`, `claude-roteiro`, `claude-juiz`), receita `traduzir`; prova paga ≤ US$ 0,20 | `tests/test_claude_texto.py` |
+
+**Próxima onda (depois que a de cima estiver em commit):**
+1. Tela "Novo trabalho" no estilo Genjutsu: vídeo + personagem + referências (roupa, cenário, objeto) + frase "o que muda" + modo + número de versões; liga a biblioteca de referências e o `gemini-quadro` à `modelar`; comparação antes/depois com barra de arrastar; custo estimado antes de gerar.
+2. Receita `dublar` (transcrever → traduzir → voz no idioma novo → aplicar → legendas) juntando os provedores de voz e de texto. Sincronia de boca fica para quando houver modelo de vídeo.
+3. Receita `criar` (do zero): roteiro (Claude) → quadros por cena (Gemini) → narração → trilha → montagem com movimento de câmera sobre as imagens → acabamento. Vídeo com movimento de verdade depende de modelo de vídeo.
+4. Juiz automático (SPEC-008) ligando `claude-juiz` ao laço conferir-e-refazer da ficha.
+5. SPEC-004 passos 6+ com gerador real (Gemini) → ficha de verdade de um personagem.
+6. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
 
 | # | Pedaço | Situação |
 |---|---|---|
