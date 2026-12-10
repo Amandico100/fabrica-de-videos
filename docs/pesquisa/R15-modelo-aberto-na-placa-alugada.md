@@ -129,3 +129,61 @@ Leituras:
 5. **Armadilha confirmada:** o LatentSync passa do original (+1,23) borrando a boca. O SyncNet premia quem foi treinado com ele e não vê borrão. Serve como alerta automático, não como aprovação final.
 
 Regra proposta para a fábrica (alerta automático): atraso de no máximo ±2 quadros e LSE-C de pelo menos o do original menos 1,0; junto com o medidor caseiro (ritmo ≥ 0,70) e com o olho humano.
+
+## 8. Rodada 3 (`prova18`, 2026-12-10, noite): botões de boca, SCAIL-2, corretores de boca e troca de voz
+
+Duas placas em paralelo na nuvem segura do RunPod (A6000 a US$ 0,69/h e A40 a US$ 0,59/h; a comunitária não tinha placa). Gasto 📊 US$ 1,14 (0,66 + 0,46 + arredondamentos); saldo 7,101 → 5,957; zero máquinas e volumes ao fim. Scripts: `bancada/placa/wananimate18_prova.py`, `wananimate18_extra.py`, `bocavoz18_prova.py`. Arquivos em `dados/insumos/prova18/a/` e `b/`. Medidor padrão: `dados/insumos/prova18/sincronia_rodada3.jsonl`. Original do Dr. Renan: LSE-C 6,43.
+
+### 8.1 Geração (placa A) — médico no escritório, 480×832, 4 passos, salvo indicação
+
+| Rodada | 📊 Tempo | 🧮 R$/min | 📊 Identidade | 📊 Queixo / lábios (caseiro) | 📊 LSE-C (diferença para o original) |
+|---|---|---|---|---|---|
+| referência: 16 qps, força do guia 1,0 (rodada 2) | 224 s | 2,92 | 0,84 | 0,43 / 0,86 | 4,14 (−2,29) |
+| força do guia 1,3 | 204 s | 2,65 | 0,82 | 0,45 / 0,84 | não medido |
+| força do guia 1,6 | 198 s | 2,57 | 0,81 | 0,48 / 0,83 | 4,48 (−1,95) |
+| **24 qps** (121 quadros, 2 janelas) | 386 s | 5,05 | 0,83 | 0,67 / 0,86 | **6,36 (−0,07)** |
+| 30 qps em 2 trechos de 77 quadros emendados | 377 s | 4,84 | 0,84 | 0,56 / 0,86 | 5,67 (−0,76); pulo visível na emenda |
+| 576×1024, 16 qps | 317 s | 4,12 | 0,83 | 0,48 / 0,86 | 4,25 (−2,18) |
+| SCAIL-2, 6 passos, 16 qps | 308 s | 4,01 | 0,83 | 0,64 / 0,82 (abre 65%) | 5,92 (−0,51) |
+| SCAIL-2 no bar de praia | 334 s | 4,35 | 0,83 | 0,43 / 0,67 | 4,83 (−1,60) |
+| Wan-Animate-2 base, 12 passos, bar | 508 s | 6,61 | 0,82 | 0,37 / 0,46 | não medido |
+| Lia, força do guia 1,0 (repetição) | 201 s | 2,62 | 0,79 | 0,94 / 0,96 | 3,17 (original da Maiara 5,30: −2,13) |
+
+- **24 qps empata com o original no medidor padrão** por 1,9 vez o custo dos 16 qps (são duas janelas inteiras de 81 quadros; é o esperado para 121 quadros, não desperdício).
+- Força do guia e resolução maior não melhoram a boca. Fica em 1,0 e 480p.
+- SCAIL-2: boca melhor que o Wan-Animate-2 a 16 qps no escritório (5,92 contra 4,14), pior no bar, 40% mais caro, fundo quase tão parado. Não substitui; vale um teste a 24 qps.
+- Modelo base (sem destilação): fundo mais vivo (movimento 3,7 contra 1,5), mas cabeça borrada e boca muito pior. Não serve.
+- Movimento do fundo no bar: destilado 1,5; SCAIL-2 1,7; base 3,7. Nenhum modelo sozinho dá cenário vivo: confirma o caminho das camadas (R17).
+
+### 8.2 Corretores de boca guiados pelo áudio (placa B), sobre o médico a 16 qps
+
+| Corretor | 🧮 R$/min | 📊 Identidade | 📊 Queixo (caseiro) | 📊 LSE-C | A olho (recortes da boca) |
+|---|---|---|---|---|---|
+| sem corretor, 480p | — | 0,835 | 0,43 | 4,14 | — |
+| TBDub, 480p | 1,0 | 0,813 | 0,56 | 6,61 | segue o som; boca mole, cor um pouco mais quente |
+| TBDub, 1080p | 1,15 | 0,793 | 0,48 | 7,09 | degrau de nitidez visível na boca |
+| TaoMate 2×, 480p | 6,2 | 0,801 | 0,52 | 6,57 | dentes nítidos; apaga a barba, deixa pontos escuros, muda o rosto |
+| TaoMate 1×, 1080p | 2,1 | 0,762 | 0,65 | 6,79 | lábios inchados, risco vertical no queixo |
+| bar: TBDub / TaoMate 2× | 1,0 / 6,2 | 0,71 / 0,71 | 0,56 / 0,49 | 6,87 / 6,88 | sem ganho visível |
+
+Os dois medidores discordam aqui, e a discordância ensina: **os corretores acertam o som (LSE-C igual ou acima do original), mas desenham uma boca diferente da atuação original e deixam marca visível**. O medidor padrão premia esse tipo de modelo (armadilha da seção 7). Conclusão provisória: corretor não substitui gerar a 24 qps; o TBDub em 480p **antes** da ampliação fica como candidato barato a testar com o olho do dono (16 qps + TBDub = R$ 3,9/min contra R$ 5,05 dos 24 qps).
+
+### 8.3 Troca de voz (placa B): fala do Dr. Renan → voz do dono
+
+| Modelo | 📊 Diferença de duração | 📊 Semelhança com a voz-alvo (trecho não usado como referência) | Custo |
+|---|---|---|---|
+| voz original do Dr. Renan | — | 0,58 a 0,60 | — |
+| **Seed-VC v1** | 7,7 ms (5 s) e 11,4 ms (30 s) | **0,81 a 0,85** | 14 s de placa por minuto de áudio; 2 a 3 GB |
+| Chatterbox VC | 0 ms | 0,77 a 0,78 (põe marca d'água) | parecido |
+| teto prático (dono contra dono) | — | 0,92 a 0,96 | — |
+
+- Separação de voz e fundo antes (54 s) e fundo recolocado depois.
+- **A troca de voz baixa a nota do medidor padrão por si só:** o vídeo ORIGINAL do Dr. Renan com a voz convertida dá LSE-C 4,91 (contra 6,43 com a voz dele). Para vídeo com voz trocada, a referência passa a ser esse controle. O vídeo completo (personagem + cenário + voz + TaoMate) dá 4,97: empata com o controle.
+- Falta o ouvido do dono (ruído, sotaque) e testar com voz de personagem que não seja a dele.
+
+### 8.4 O que fica decidido para a rodada 4
+
+1. Boca: gerar a 24 ou 25 qps é o caminho de qualidade; baratear por placa mais rápida e mais barata (R18) e por aceleração (SageAttention), não por corretor.
+2. Voz: Seed-VC v1 entra na receita.
+3. Fundo com vida: camadas (R17), variante com placa de vídeo real.
+4. Ampliação: trocar o SeedVR2 por ampliador rápido e ampliar só a camada do personagem.
