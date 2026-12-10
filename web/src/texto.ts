@@ -8,6 +8,7 @@ export const ROTULO_ESTADO: Record<string, string> = {
   falhou: "Deu erro",
   desatualizado: "Vai refazer",
   aguardando: "Esperando sua aprovação",
+  parado: "Parado no teto de gasto",
 };
 
 export function rotuloEstado(estado: string): string {

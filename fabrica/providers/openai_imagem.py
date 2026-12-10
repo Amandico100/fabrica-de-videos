@@ -364,9 +364,15 @@ class _OpenAIImagem(_Referencias):
                 "general, clique em 'Verify Organization' e siga os passos (documento com "
                 "foto); a liberação pode levar alguns minutos. Depois tente de novo."
             )
-        if code == 429 and codigo == "insufficient_quota":
+        # A OpenAI avisa "sem crédito" de mais de um jeito (visto em 2026-12-10: 429 sem o
+        # código insufficient_quota, só com "You have no credits remaining").
+        sem_saldo = codigo in ("insufficient_quota", "billing_hard_limit_reached") or any(
+            trecho in motivo.lower()
+            for trecho in ("no credits remaining", "add credits", "exceeded your current quota")
+        )
+        if code == 429 and sem_saldo:
             raise NotCharged(
-                "a conta da OpenAI está sem saldo (erro 429, insufficient_quota). Ponha "
+                "a conta da OpenAI está sem saldo (erro 429, sem crédito). Ponha "
                 "crédito em https://platform.openai.com/settings/organization/billing e "
                 "tente de novo. Nada foi cobrado."
             )

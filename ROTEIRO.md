@@ -30,14 +30,18 @@ Conferido por teste automático da API e por um navegador de verdade clicando o 
 
 Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/job_0ed37645a3d7/v0/comparacao.mp4` (folha de quadros em `dados/insumos/prova8/primeiro_video.jpg`). Movimento, mãos e boca acompanham o original. **Limite descoberto:** o modelo gratuito usado (Wan 2.2 Animate numa cópia pública) troca só o rosto; roupa e cenário ficam os do original. No mesmo dia o JoyAI (também grátis) trocou roupa e cenário mantendo o movimento, mas não trocou a pessoa (`dados/insumos/prova9/joyai_folha.jpg`). Juntar os dois em sequência está criado e parado: a cota gratuita do dia acabou.
 
-## Escolher o modelo campeão medindo
-- **Situação:** esperando você
-- **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
-- **Depende de:** conta gratuita do WaveSpeed (Wan de corpo inteiro por chamada) e os US$ 10 no RunPod (JoyAI 1.1 em placa alugada), em "Preciso de você"
-- **Tamanho:** 3 a 4 dias
-- **Documento:** SPEC-003 e a pesquisa `docs/pesquisa/R7-modelos-de-video-dez-2026.md`
+**Troca de corpo inteiro (10/12/2026, tarde):** com o crédito grátis do WaveSpeed, o Wan 2.2 Animate trocou a pessoa toda pela Lia (rosto, cabelo e corpo) mantendo gestos, fala, expressões e o fundo: `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4`. 📊 Custou US$ 0,24 (5 s em 480p), 2 min 12 s de espera; semelhança do rosto com o rosto-mestre 0,69 de média em 8 quadros (mínimo para "mesma pessoa": 0,36; a pessoa original dá 0,27).
 
-Pesquisa conferida em 10/12/2026: o candidato aberto mais completo é o **JoyAI Video Edit 1.1** (troca pessoa, roupa, objeto e cenário, feito para vídeo longo; só roda em placa alugada). O **Wan 2.2 Animate** segue como campeão por chamada (US$ 0,04 por segundo no WaveSpeed). Wan Animate 2 e MAGI-2 não servem para trocar dentro da cena; "Happy Magic" não existe (os parecidos são fechados). A cota gratuita do Hugging Face rende uns 3 clipes de 5 segundos por dia: serve para provar o caminho, não para medir.
+## Escolher o modelo campeão medindo
+- **Situação:** em andamento
+- **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
+- **Depende de:** nada para continuar; a rodada de réguas com os modelos fechados de ponta pede uns US$ 4 de crédito no WaveSpeed (pergunto antes)
+- **Tamanho:** 2 a 3 dias
+- **Documento:** SPEC-003 e as pesquisas `docs/pesquisa/R7-modelos-de-video-dez-2026.md` e `R10-catalogo-wavespeed-e-reguas.md`
+
+**Primeira comparação lado a lado (10/12/2026):** no mesmo clipe de 5 s em 480p, o **Wan 2.2 Animate ganhou do SCAIL-2**: manteve o fundo e as expressões do original; o SCAIL-2 refez o fundo (trocou os textos), errou expressões e deixou tarjas pretas. Folha: `dados/insumos/prova12/original_wan_scail_folha.jpg`. Os dois custaram US$ 0,24 cada (crédito grátis).
+
+**Custo:** por chamada, nenhum modelo chega à sua meta de R$ 2 por minuto (o Wan no WaveSpeed dá R$ 13,60; os fechados de ponta, R$ 30 a 135). A meta só fecha com modelo aberto em placa alugada: a primeira prova no RunPod (JoyAI 1.1 numa RTX 5090, teto de US$ 3) começou em 10/12/2026. Falta: medir o Wan 2.2 Animate na nossa placa, testar o modo que troca pessoa + roupa + cenário de uma vez, e a rodada de réguas com os fechados (Seedance 2.5, Kling 4.0, Wan 3.0, HappyWan).
 
 ## Ficha de personagem
 - **Situação:** em andamento
@@ -108,12 +112,13 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 **10/12/2026, depois:** o juiz ganhou um critério só de dentes, e a nota que decide passou a ser calculada pela fábrica (se "mesma pessoa" ou "dentes" ficam abaixo do mínimo, reprova). O laço reprovar-e-refazer rodou pela primeira vez com gerador pago (6,6 reprovado, refeito, 7,4 aprovado). Um time vermelho achou que dava para deixar vídeo pago seguir sem ninguém ver o quadro; consertado: enquanto esta especificação não for aprovada (hoje 78/100), vídeo pago sempre espera uma pessoa.
 
 ## Padrões do projeto
-- **Situação:** a fazer
+- **Situação:** pronto
 - **Entrega:** cada projeto guarda personagem, roupa, cenário, voz, legenda, juiz e tetos padrão; todo vídeo usa esses padrões, pode trocar o que quiser, e grava o que usou
-- **Tamanho:** 2 a 3 dias
 - **Documento:** SPEC-016 (aprovada por juiz independente, 92/100, em 10/12/2026)
 
-É o que garante "sempre as configurações do projeto": cenário padrão trocável por vídeo, e o vídeo 500 comparável com o 1. Traz também o teto de gasto por vídeo.
+Construído em 10/12/2026: aba "Padrões" no projeto, "Novo trabalho" mostra de onde vem cada valor, e o teto de gasto por vídeo (o trabalho para e pergunta se você quer aumentar). Falta pouco: a legenda com texto já conhecido e um passo novo no passeio automático do navegador.
+
+**Próximo pedaço — kit do projeto (SPEC-017, em julgamento):** produto do projeto (nome, capa/mockup em vários ângulos), chamada final (CTA) trocada pela sua, remoção das menções do vídeo original (produto, @, preço, cupom), de 1 a 5 cenários padrão em modo fixo ou rodízio, e roupa padrão. O juiz deu 80/100 na primeira leitura e o time vermelho achou 26 pontos; o autor está consertando.
 
 ## Produção em lote
 - **Situação:** a fazer

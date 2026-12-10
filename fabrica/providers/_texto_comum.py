@@ -615,22 +615,44 @@ def _critico(criterio: str) -> bool:
     return criterio.strip().lower().startswith(PREFIXOS_CRITICOS)
 
 
-def decidir_parecer(por_criterio: list[dict[str, Any]], limiar: float) -> dict[str, Any]:
-    """Nota que decide, calculada pelo CÓDIGO a partir das notas por critério (time vermelho
-    3, V2): a menor entre a média dos critérios e as notas dos critérios críticos ("mesma
-    pessoa" e "dentes"). A nota geral livre do modelo não entra na decisão."""
+# Nenhum critério pode ficar mais que isto abaixo da nota mínima (ex.: mínimo 7 → piso 5).
+FOLGA_DO_PISO = 2.0
+
+
+def decidir_parecer(
+    por_criterio: list[dict[str, Any]], limiar: float, nota_modelo: float | None = None
+) -> dict[str, Any]:
+    """Nota que decide, calculada pelo CÓDIGO (time vermelho 3, V2): a menor entre a média
+    dos critérios, as notas dos critérios críticos ("mesma pessoa" e "dentes") e a nota geral
+    do modelo. A nota geral só pode BAIXAR a decisão, nunca subir: critérios zerados com nota
+    geral 9 reprovam. Além disso, nenhum critério pode ficar abaixo do piso (`limiar` menos
+    `FOLGA_DO_PISO`): na prova `job_ced28a89fc61` a boca tirou 4,2 e a média sozinha (7,2)
+    teria aprovado o quadro."""
     notas = [float(c["nota"]) for c in por_criterio]
     if not notas:
         raise ValueError("o parecer veio sem nota por critério")
     media = round(sum(notas) / len(notas), 1)
     criticos = [c for c in por_criterio if _critico(c["criterio"])]
-    nota = round(min([media, *(float(c["nota"]) for c in criticos)]), 1)
+    partes = [media, *(float(c["nota"]) for c in criticos)]
+    if nota_modelo is not None:
+        partes.append(float(nota_modelo))
+    nota = round(min(partes), 1)
+    piso = limiar - FOLGA_DO_PISO
+
+    def nome(c: dict[str, Any]) -> str:
+        return str(c["criterio"]).split("(")[0].strip()
+
     reprovados = [
-        f"'{c['criterio'].split('(')[0].strip()}' com nota {float(c['nota']):g} (mínimo {limiar:g})"
+        f"'{nome(c)}' com nota {float(c['nota']):g} (mínimo {limiar:g})"
         for c in criticos
         if float(c["nota"]) < limiar
+    ] + [
+        f"'{nome(c)}' com nota {float(c['nota']):g} (piso {piso:g})"
+        for c in por_criterio
+        if not _critico(c["criterio"]) and float(c["nota"]) < piso
     ]
-    return {"nota": nota, "media_criterios": media, "aprovado": nota >= limiar,
+    return {"nota": nota, "media_criterios": media,
+            "aprovado": nota >= limiar and not reprovados,
             "criterios_reprovados": reprovados}  # fmt: skip
 
 
@@ -638,7 +660,8 @@ class JuizComum(TextoBase):
     """Juiz automático: olha quadros (e referências) e dá parecer com nota e motivo.
 
     A aprovação é decidida aqui, pelo código, com a nota calculada das notas por critério
-    (`decidir_parecer`); a nota geral do modelo fica gravada só para consulta.
+    (`decidir_parecer`); a nota geral do modelo fica gravada e entra na decisão quando é a menor
+    (só pode baixar a nota, nunca subir).
     """
 
     capability = Cap.JUDGE
@@ -774,7 +797,7 @@ class JuizComum(TextoBase):
                 reduzidas[path] = reduzir_imagem(path, ctx.workdir / "enviadas" / f"{i:02d}.jpg")
         pedido = self._pedido(ctx, reduzidas)
         dados, custo = self._chamar(ctx, pedido, validar_parecer(pedido["criterios"]))
-        decisao = decidir_parecer(dados["por_criterio"], pedido["limiar"])
+        decisao = decidir_parecer(dados["por_criterio"], pedido["limiar"], dados["nota"])
         motivo = dados["motivo"]
         if decisao["criterios_reprovados"]:
             motivo = (

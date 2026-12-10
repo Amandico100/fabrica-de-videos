@@ -94,17 +94,23 @@ def test_provedor_pago_respeita_o_teto_e_o_custo_nunca_some(
     monkeypatch.setattr(fal_ai, "_download", _download)
     job_id = _trabalho_pago(clipe_sintetico, tmp_path)
 
-    # 1. Sem teto definido: gasto pago vem desligado. Nada sai da máquina.
+    # 1. Sem teto definido: gasto pago vem desligado. Nada sai da máquina. SPEC-016: o
+    #    trabalho fica "parado" (não é falha) e nenhuma tentativa é aberta.
     _teto(monkeypatch, None)
-    assert engine.run_job(job_id) == Status.FAILED
-    assert "gasto pago está desligado" in _ultima(job_id).error
+    assert engine.run_job(job_id) == Status.PARADO
+    assert _ultima(job_id) is None
+    with session_scope() as session:
+        parada = session.get(Job, job_id).parada
+    assert parada["tipo"] == "gasto_desligado" and "gasto pago está desligado" in parada["motivo"]
     assert chamadas == []
 
     # 2. Teto menor que a estimativa (2 s a 30 q/s = 3,75 "segundos cobrados" x 0,04 = 0,15).
     _teto(monkeypatch, 0.10)
-    assert _de_novo(job_id) == Status.FAILED
-    assert "o teto é US$ 0.10" in _ultima(job_id).error
-    assert chamadas == [] and _ultima(job_id).cost_usd == 0
+    assert _de_novo(job_id) == Status.PARADO
+    with session_scope() as session:
+        parada = session.get(Job, job_id).parada
+    assert parada["tipo"] == "instalacao" and "o teto é US$ 0.10" in parada["motivo"]
+    assert chamadas == [] and _ultima(job_id) is None
 
     # 3. Falha DEPOIS de enviar: a reserva fica na conta (pode ter sido cobrado).
     _teto(monkeypatch, 5)

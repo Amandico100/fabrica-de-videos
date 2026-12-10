@@ -7,7 +7,9 @@ export type Estado =
   | "concluido"
   | "falhou"
   | "desatualizado"
-  | "aguardando";
+  | "aguardando"
+  /** Parado por um teto de gasto (SPEC-016): não é erro; ver `parada`. */
+  | "parado";
 
 // "nenhuma": tentativa que ainda não produziu nada (rodando ou com erro).
 export type Evidencia = "montagem" | "simulado" | "externo" | "generativo" | "nenhuma";
@@ -111,6 +113,8 @@ export interface TrabalhoBreve {
   fonte_direitos: string;
   /** Motivo, em português, quando o trabalho inteiro caiu. */
   erro: string;
+  /** Parado por teto (SPEC-016): tipo, motivo e números para a faixa. Nulo = não parado. */
+  parada?: Parada | null;
   receita: string;
   modo: string;
   estado: Estado;
@@ -123,8 +127,39 @@ export interface TrabalhoBreve {
   >;
 }
 
+export interface Parada {
+  tipo: "gasto_desligado" | "instalacao" | "video" | string;
+  motivo: string;
+  desde: string;
+  libera_em?: string | null;
+  teto_usd?: number;
+  gasto_usd?: number;
+  proxima_usd?: number;
+}
+
+export interface CampoUsado {
+  origem?: "trabalho" | "projeto" | "fabrica";
+  valor?: unknown;
+  aplica?: boolean;
+  repetido_pelo_pedido?: boolean;
+}
+
+/** Fotografia dos padrões gravada no trabalho (SPEC-016). Vazia = criado antes dos padrões. */
+export interface FotografiaPadroes {
+  versao_projeto?: number;
+  campos?: Record<string, CampoUsado>;
+  mudados_neste_video?: string[];
+  ficha?: { personagem_id: string; versao: number | null; artefatos: Record<string, string> } | null;
+  modelos?: Record<string, { id: string | null; origem?: string; motivo?: string }>;
+  semente_base?: number | null;
+  tetos?: { por_video_usd?: number | null; por_dia_usd?: number | null; instalacao_usd?: number };
+  alteracoes?: { campo: string; de: unknown; para: unknown; por: string; quando: string; motivo: string }[];
+  avisos?: string[];
+}
+
 export interface Trabalho extends TrabalhoBreve {
   params: Record<string, unknown>;
+  padroes?: FotografiaPadroes;
   tarefas: Tarefa[];
   aguardando: string[];
   /** Versões irmãs criadas no mesmo pedido (vazio se o trabalho é único). */
@@ -331,6 +366,37 @@ export interface BibliotecaReferencias {
   referencias: Referencia[];
 }
 
+export interface CampoPadrao {
+  nome: string;
+  rotulo: string;
+  grupo: string;
+  tipo: "opcao" | "sim_nao" | "numero" | "inteiro" | "texto" | "lista" | "mapa" | "id";
+  opcoes: string[];
+  rotulos: string[];
+  ajuda: string;
+  valor: unknown;
+  origem: "projeto" | "fabrica";
+  minimo: number | null;
+  maximo: number | null;
+}
+
+export interface PadroesProjeto {
+  versao: number;
+  valores: Record<string, unknown>;
+  /** Valor do projeto já com o nome do parâmetro da receita (para o formulário). */
+  parametros: Record<string, unknown>;
+  parametros_com_padrao: string[];
+  provedores: Record<string, string>;
+  personagem_id: string | null;
+  campos: CampoPadrao[];
+  travas: { nome: string; texto: string }[];
+  avisos: string[];
+  ficha_atual: number | null;
+  teto_instalacao_usd: number;
+  trabalhos_em_versao_antiga: string[];
+  mensagem?: string;
+}
+
 export interface Projeto {
   id: string;
   slug: string;
@@ -338,6 +404,8 @@ export interface Projeto {
   nicho: string;
   idioma: string;
   config: Record<string, unknown>;
+  /** Versão dos padrões em vigor (0 = sem padrões). */
+  padroes_versao?: number;
   fontes_total: number;
   personagens_total: number;
   trabalhos_total: number;
@@ -528,6 +596,8 @@ export interface NovoTrabalho {
   params?: Record<string, unknown>;
   provedores?: Record<string, string>;
   iniciar?: boolean;
+  /** SPEC-016: false = ignora os padrões do projeto. */
+  usar_padroes?: boolean;
 }
 
 export interface PedidoRostos {
@@ -718,8 +788,20 @@ export const api = {
       tarefa,
       ...(tentativa ? { tentativa } : {}),
     }),
-  desistir: (id: string, tarefa: string) =>
-    json<Trabalho>(`/api/trabalhos/${enc(id)}/desistir`, "POST", { tarefa }),
+  desistir: (id: string, tarefa?: string) =>
+    json<Trabalho>(`/api/trabalhos/${enc(id)}/desistir`, "POST", tarefa ? { tarefa } : {}),
+  /** Novo teto por vídeo deste trabalho (fica registrado). */
+  aumentarTeto: (id: string, teto: number, motivo: string) =>
+    json<Trabalho>(`/api/trabalhos/${enc(id)}/teto`, "POST", { teto_por_video_usd: teto, motivo }),
+
+  // ---- padrões do projeto (SPEC-016)
+  padroes: (slug: string) => pedir<PadroesProjeto>(`/api/projetos/${enc(slug)}/padroes`),
+  salvarPadroes: (slug: string, valores: Record<string, unknown>, versaoBase: number, nota = "") =>
+    json<PadroesProjeto>(`/api/projetos/${enc(slug)}/padroes`, "PUT", {
+      valores,
+      nota,
+      versao_base: versaoBase,
+    }),
   refazer: (id: string, tarefa: string, nota: string, provedor?: string) =>
     json<Trabalho>(`/api/trabalhos/${enc(id)}/refazer`, "POST", {
       tarefa,

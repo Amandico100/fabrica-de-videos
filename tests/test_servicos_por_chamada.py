@@ -155,6 +155,18 @@ def test_wavespeed_troca_o_personagem_e_registra_o_custo(ws, clipe_sintetico, tm
     assert all("authorization" not in {k.lower() for k in e["headers"]} for e in ws.envios)
 
 
+def test_wavespeed_manter_so_o_movimento_pede_o_modo_animate(ws, clipe_sintetico, tmp_path):
+    """Com `modo` = "movimento" a cena inteira vem do quadro-chave: o serviço recebe `animate`."""
+    provedor = get_provider("wavespeed-wan22-animate")
+    resultado = provedor.run(_ctx(clipe_sintetico, tmp_path, modo="movimento"))
+    assert ws.corpo["mode"] == "animate"
+    assert "animate" in resultado.model_version
+    assert resultado.cost_basis["modo_do_servico"] == "animate"
+    # "trocar" (ou nada) continua no modo de troca, que mantém o fundo do vídeo
+    provedor.run(_ctx(clipe_sintetico, tmp_path, modo="trocar"))
+    assert ws.corpo["mode"] == "replace"
+
+
 def test_wavespeed_recusa_antes_de_cobrar(ws, clipe_sintetico, tmp_path):
     provedor = get_provider("wavespeed-wan22-animate")
     # crédito insuficiente: nem envia arquivo

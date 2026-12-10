@@ -244,3 +244,79 @@ Nota recebida: **88/100**, sem bloqueador.
 | Melhoria · como se confere "a condição continua valendo" | Decisão 10: regra por tipo, com a estimativa da próxima etapa pelo cálculo de `/estimar`, sem abrir tentativa; P9c |
 | Melhoria · imagens da `rostos` em `ficha_da_versao` | Decisão 8: só o mestre vem da `rostos` e entra em todas as versões; envio à mão depois das versões fica fora com aviso (`meta.fora_de_versao`); ficha antiga conta como v1; P8 |
 | Coerência | Releitura das três: tipos de parada (`gasto_desligado`, `instalacao`, `video`, `dia_instalacao`, `dia_projeto`, `lote`, `trava`, `pausa`, `cancelado`) com os mesmos nomes e destinos na 016 e na 009; a 011 lê `params.ficha_versao` com a mesma regra da v1 legada |
+
+## Construção (2026-12-10)
+
+Construída sobre o commit `11ee85e`, só com provedores simulados ou falsos e testes sem rede (US$ 0). Arquivo de testes: `tests/test_padroes_do_projeto.py` (21 testes).
+
+### O que foi construído
+
+- **Passo 1 — parar sem falhar.** `gastos.TetoAtingido(NotCharged)` com `tipo` (`gasto_desligado`, `instalacao`, `video`), `libera_em` e `dados` (teto, gasto, próxima). `gastos.autorizar(..., job=)` confere, na trava de gasto, gasto desligado → teto da instalação → teto por vídeo (`Job.padroes.tetos.por_video_usd`). `engine._run_task` trata `TetoAtingido` **antes** do tratamento genérico: não abre tentativa, grava `jobs.parada` e devolve `PARAR`; `run_job` sai do laço na hora. No começo, `run_job` usa `condicao_continua` (sem abrir tentativa nem chamar provedor; a estimativa da próxima etapa é o mesmo `estimate_cost` da reserva) e, se a parada ainda vale, devolve `parado` sem rodar nada; se mudou, limpa e segue. `_final_status` devolve `parado` enquanto houver parada. `Status.PARADO`, colunas `jobs.padroes` e `jobs.parada` (migração leve em `_NEW_COLUMNS`).
+- **Passo 2 — junção pura.** `fabrica/padroes.py`: tabela `CAMPOS` (os campos da SPEC), `juntar()` (trabalho > projeto > fábrica; a fábrica nunca é materializada; marca "repetido pelo pedido"; "não se aplica" quando a receita não usa o campo). Tabela `padroes_projeto` (`PadroesProjeto`) e `Project.settings["padroes_versao"]`.
+- **Passo 3 — salvar, validar, travas.** `GET/PUT /api/projetos/{slug}/padroes` (409 com `versao_base` velha; resposta diz quantos não começados seguem na versão antiga), `GET .../padroes/versoes` e `/versoes/{n}`. Validação em português de todos os itens da lista da SPEC; nomes de trava recusados. `aprovar_roteiro=false` recusado em `POST /api/trabalhos`, `/estimar` e `PUT /padroes`; a opção `--aprovar-roteiro/--sem-aprovar-roteiro` saiu da CLI e o campo saiu do formulário da `criar`.
+- **Passo 4 — fotografia na criação.** `padroes.preparar()` lê versão e valores na mesma sessão que cria o trabalho; `padroes.gravar()` grava a fotografia (versão, campos com origem, ficha, modelos, semente usada, tetos, divisão da fonte, alterações, avisos) e congela os modelos em `Task.provider_override` (campeão do momento ou preferido). Capacidade sem campeão: `null` + "sem campeão no catálogo", aviso na criação, "não estimado" na estimativa, falha na etapa com a mensagem de hoje. Preferido aposentado, fora do catálogo, de outra etapa ou sem chave: erro ao salvar e ao criar. A estimativa devolve `padroes`, `pior_caso_por_video_usd` e aviso quando passa do teto por vídeo; a criação devolve `avisos` (inclui o de gasto desligado).
+- **Passo 5 — ficha da versão.** `personagens.ficha_da_versao(character, n) → ({papel: id}, avisos)` com as regras da decisão 8; `params_do_personagem(..., versao)` e `params_para_modelar(..., versao)`; `services.add_character_asset` grava `fora_de_versao=true` quando já há `ficha_versoes`.
+- **Passo 6 — teto por vídeo.** `engine.aumentar_teto` + `POST /api/trabalhos/{id}/teto` (registra em `padroes.alteracoes`, nunca passa do teto da instalação, limpa a parada e põe na fila se cobrir a próxima etapa); `continuar` responde 409 com o motivo quando a parada continua; `POST /desistir` sem tarefa desiste do trabalho parado.
+- **Passo 7 — comparar e CLI.** `GET /api/padroes/comparar?a=&b=` e `fabrica padroes ver|historico|definir|comparar`; `fabrica trabalho teto <job> <valor> [--motivo]`; `fabrica fonte redividir <src> --max N`; `modelar`, `criar` e `legendar` na CLI passam pelos padrões (opções com padrão "não informado", `--sem-padroes`, linha "Padrões do projeto vN; mudados neste vídeo: ...").
+- **Passo 8 — importação e vídeo longo.** Importação pelo painel usa `importacao.tomada_max_s` e grava `Source.meta["divisao"]` (`max_s`, `versao_padroes`); `POST /api/fontes/{id}/redividir` recusa fonte usada (lista os trabalhos). O motor recusa na criação plano em que uma entrada de identidade (`personagem`, `personagens`, `roupa`, `cenario`, `roupa:*`, `cenario:*`) aponta para a saída de outra tomada. `criar` aceita até 300 s e 60 cenas; sem número de cenas e acima de 2 min, cenas = ⌈duração ÷ tomada do projeto (padrão 10 s)⌉.
+- **Passo 10 — painel.** Aba "Padrões" (`web/src/telas/Padroes.tsx`): versão em vigor, grupos, "padrão da fábrica" em cinza, roupa e cenário em três cartões, "Ficha vN (há vM — Usar a vM)", modelos com aviso de simulado, avisos em vermelho, travas com cadeado (não editáveis), mensagem ao salvar. "Novo trabalho": valores do projeto já preenchidos, etiquetas "do projeto" / "padrão da fábrica" / "só neste vídeo" com "voltar ao padrão", e o pedido leva só os campos mexidos. Trabalho: estado "Parado no teto de gasto", faixa "Parado: este vídeo chegou ao teto de US$ X. Já gastou US$ Y; a próxima etapa custa cerca de US$ Z" com [Aumentar o teto deste vídeo] [Desistir] (ou [Tentar de novo] para os tetos da instalação), e bloco "Configurações usadas". `npm run build` verde.
+
+### Critério → teste (`tests/test_padroes_do_projeto.py`)
+
+| # | Teste | Situação |
+|---|---|---|
+| P1 | `test_p1_precedencia_trabalho_projeto_fabrica_com_origem` | ✅ |
+| P2 | `test_p2_projeto_sem_padroes_gera_o_mesmo_plano_de_hoje` (modelar, legendar, criar: API × motor direto) | ✅ |
+| P2b | `test_p2b_campo_padrao_igual_ao_padrao_escrito_no_plano` (percorre receitas × campos; ≥ 20 pares) | ✅ |
+| P3 | `test_p3_salvar_cria_versao_nova_sem_tocar_a_anterior_e_409` | ✅ |
+| P3b | `test_p3b_criacao_concorrente_com_put_fica_inteira_numa_versao` | ✅ |
+| P4 | `test_p4_trabalho_criado_na_v3_nao_muda_com_a_v4` | ✅ |
+| P5 | `test_p5_comparar_lista_so_os_campos_diferentes` (dois trabalhos, troca de padrão entre eles) | ✅ |
+| P6 | `test_p6_trocar_o_campeao_depois_nao_muda_o_trabalho_criado` | ✅ |
+| P6b | `test_p6b_etapa_sem_campeao_fica_null_nao_estimada_e_falha_como_hoje` | ✅ (sem a classe "configuração", que é da SPEC-009) |
+| P7 | `test_p7_modelo_preferido_inexistente_aposentado_ou_de_outra_etapa` | ✅ |
+| P8 | `test_p8_ficha_da_versao` | ✅ |
+| P9 | `test_p9_teto_por_video_para_no_teto_continuar_409_e_aumentar_roda` | ✅ |
+| P9b | `test_p9b_teto_da_instalacao_estourado_para_sem_tentativa_falha`, `test_p9b_gasto_desligado_para_com_o_que_fazer_e_tentar_de_novo_roda` | ✅ |
+| P9c | `test_p9c_condicao_conferida_sem_chamar_provedor_e_pela_estimativa` | ✅ |
+| P10 | `test_p10_teto_acima_do_da_instalacao_e_recusado` | ✅ |
+| P11 | `test_p11_importacao_usa_tomada_do_projeto_e_redividir_recusa_fonte_usada` | ✅ com fonte de 30 s (não 150 s), para caber na máquina |
+| P11b | `test_p11b_tomadas_do_video_longo_usam_a_mesma_fotografia_sem_encadear` (16 tomadas) | ✅ |
+| P11c | `test_p11c_e_p12_criar_longa_cenas_pela_regra_mesmo_mestre_e_mesma_voz` | ✅ (criar e narrar têm uma etapa de voz por trabalho; o teste confere que todas são iguais) |
+| P12 | mesmo teste acima | ✅ |
+| P13a–c | — | ❌ aberto |
+| P14 | API: P2/P4 (origem `projeto` para o que não veio); painel manda só o mexido | ⚠️ parcial: sem passo novo no passeio `web/e2e/fluxo.mjs` |
+| P15 | `test_p15_cli_sem_juiz_usa_o_do_projeto_e_sem_padroes_usa_o_da_fabrica` (+ `fabrica trabalho teto`) | ✅ |
+| P16 | `test_p16_aprovar_roteiro_e_trava_e_nomes_de_trava_sao_recusados` | ✅ |
+
+Testes existentes ajustados porque o comportamento mudou de propósito: `tests/test_gastos.py` (teto zero e teto estourado agora deixam o trabalho `parado`, sem tentativa falha) e `tests/test_criar.py` (limite de cenas 8 → 60).
+
+### O que ficou aberto
+
+- **P13a–c (legenda com texto conhecido):** não construído. Hoje `criar`, `narrar` e `dublar` já legendam com a transcrição devolvida pela própria etapa de voz, mas não há teste lendo o arquivo de legenda contra o texto lido.
+- **`legenda.vocabulario`:** salvo e gravado na fotografia como "não se aplica (ainda não usado pela transcrição)"; a dica para o Whisper e a conferência de grafia não foram feitas.
+- **Passeio do navegador (P14):** nenhum passo novo; os 19 passos atuais não foram alterados nem rodados aqui.
+- **CLI de `acabar`, `narrar`, `traduzir` e `dublar`:** ainda não passam pelos padrões (opções com valor fixo). `modelar`, `criar` e `legendar` passam.
+- **`teto_por_dia_usd`:** só guardado (SPEC-009 aplica).
+- Roteirista de verdade com 30+ cenas pode recusar (os provedores de roteiro têm limite próprio de cenas); só o plano longo foi provado.
+
+### Divergências da SPEC (implementado o mais próximo)
+
+1. **`aprovar_roteiro`** é recusado nas entradas (API, estimativa, `PUT /padroes`, CLI), mas a receita ainda lê o parâmetro quando o trabalho é criado direto pelo motor (`engine.create_job`), caminho interno usado por testes antigos. Fechar isso exige trocar esses testes por `roteiro_pronto` (SPEC-009).
+2. **`fabrica trabalho teto <job> <valor>`**: `trabalho` já era um comando que mostra o trabalho; virou `fabrica trabalho <job>` **ou** `fabrica trabalho teto <job> <valor>` (o primeiro argumento "teto" escolhe a ação).
+3. **Origem de modelos**: o modelo congelado do campeão aparece com origem `fabrica` e `congelado: true`; `Task.provider_override` passa a vir preenchido em todo trabalho criado pela API (antes, vazio = campeão na hora de rodar).
+4. **Nº de cenas padrão da `criar`** pela regra "duração ÷ tomada" só vale acima de 2 min; até 2 min continua 4 (senão o P2 — "mesmo plano de hoje" — quebraria: 20 s ÷ 10 s = 2 cenas).
+5. **Roupa/cenário do projeto** viram imagens em `referencias_por_papel` só na `modelar` (a `criar` não tem entrada de referência por papel); na `criar` esses campos ficam "não se aplica".
+6. **P11** usou fonte de 30 s em vez de 150 s (mesma regra; 150 s deixaria o teste lento demais nesta máquina).
+
+### Banco real (somente leitura, 2026-12-10)
+
+📊 `dados/fabrica.db`: 3 imagens de personagem — 2 com papel `frente` e `meta` vazio (sem `origem`), 1 `mestre` com `origem="rostos"`; nenhum personagem tem ficha aprovada nem `ficha_versoes`. Não existe imagem com `origem="ficha"` sem `ficha_versao`. `ficha_da_versao` trata `frente` como mestre da v1 e imagem sem versão de personagem sem `ficha_versoes` como v1 (testado no P8 com um personagem "antigo" artificial).
+
+### Números
+
+| Número | Tipo |
+|---|---|
+| 21 testes novos verdes; `test_gastos.py` + `test_engine.py` verdes (32) | 📊 medido |
+| 2 min = 12 cenas (tomada 10 s); 5 min = 30 cenas (10 s) ou 43 (7 s) | 🧮 calculado (⌈s ÷ tomada⌉) |
+| Tamanho da fotografia por trabalho: alguns KB | 💭 estimado (não medido) |

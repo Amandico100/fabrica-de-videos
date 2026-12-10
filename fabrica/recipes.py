@@ -1478,8 +1478,11 @@ register(
 
 # ------------------------------------------------------------------ criar do zero (SPEC-007)
 
-CENAS_MIN, CENAS_MAX, CENAS_PADRAO = 2, 8, 4
+CENAS_MIN, CENAS_MAX, CENAS_PADRAO = 2, 60, 4
 DURACAO_ALVO_PADRAO = 20
+DURACAO_MAX = 300  # vídeo longo (SPEC-016): até 5 min
+DURACAO_CURTA_MAX = 120  # até aqui, o número de cenas padrão continua o de antes (4)
+TOMADA_MAX_PADRAO = 10
 
 
 def _inteiro(params: dict[str, Any], nome: str, padrao: int, minimo: int, maximo: int) -> int:
@@ -1510,6 +1513,15 @@ def _imagens_do_personagem(params: dict[str, Any]) -> list[dict[str, str]]:
     return []
 
 
+def _cenas_padrao(params: dict[str, Any], duracao: int) -> int:
+    """Cenas quando ninguém informa: 4 no vídeo curto (como antes); no vídeo longo (> 2 min),
+    duração ÷ tamanho máximo da tomada do projeto (`tomada_max_s`, padrão 10 s)."""
+    if duracao <= DURACAO_CURTA_MAX:
+        return CENAS_PADRAO
+    tomada = float(params.get("tomada_max_s") or TOMADA_MAX_PADRAO)
+    return max(CENAS_MIN, min(CENAS_MAX, -(-duracao // max(int(tomada), 1))))
+
+
 def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[TaskSpec]:
     """Vídeo novo de imagens geradas por IA com movimento de câmera e narração.
 
@@ -1522,8 +1534,8 @@ def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
     oferta = str(params.get("oferta") or params.get("tema") or "").strip()
     if not oferta:
         raise ValueError("diga o tema ou a oferta do vídeo (parâmetro 'tema')")
-    cenas = _inteiro(params, "cenas", CENAS_PADRAO, CENAS_MIN, CENAS_MAX)
-    duracao = _inteiro(params, "duracao_alvo_s", DURACAO_ALVO_PADRAO, 5, 120)
+    duracao = _inteiro(params, "duracao_alvo_s", DURACAO_ALVO_PADRAO, 5, DURACAO_MAX)
+    cenas = _inteiro(params, "cenas", _cenas_padrao(params, duracao), CENAS_MIN, CENAS_MAX)
     personagem = _imagens_do_personagem(params)
     specs: list[TaskSpec] = []
     script_inputs: dict[str, Any] = {}
@@ -1633,9 +1645,10 @@ _CAMPOS_CRIAR = (
     Campo("chamada_final", "Chamada final", "texto", grupo="Ideia",
           ajuda="O que a pessoa deve fazer no fim. Ex.: siga para mais dicas."),
     Campo("duracao_alvo_s", "Duração aproximada (segundos)", "numero",
-          padrao=DURACAO_ALVO_PADRAO, grupo="Ideia", ajuda="De 5 a 120."),
+          padrao=DURACAO_ALVO_PADRAO, grupo="Ideia", ajuda="De 5 a 300 (até 5 minutos)."),
     Campo("cenas", "Número de cenas", "numero", padrao=CENAS_PADRAO, grupo="Ideia",
-          ajuda="De 2 a 8. Cada cena é uma imagem (cerca de US$ 0,06 cada)."),
+          ajuda="De 2 a 60. Cada cena é uma imagem (cerca de US$ 0,06 cada). Vídeo com mais "
+          "de 2 minutos sem número: duração ÷ tamanho da tomada do projeto."),
     Campo("idioma", "Idioma", "idioma", padrao="pt-BR", grupo="Ideia"),
     Campo("personagem_id", "Personagem", "personagem", grupo="Personagem e visual",
           ajuda="A mesma pessoa em todas as cenas. Vazio: as imagens saem só do texto."),
@@ -1649,8 +1662,6 @@ _CAMPOS_CRIAR = (
           grupo="Voz"),
     Campo("voz", "Voz", "texto", grupo="Voz",
           ajuda="ElevenLabs: id da voz. Gemini: Kore, Puck... Vazio: a voz padrão."),
-    Campo("aprovar_roteiro", "Quero ler e aprovar o roteiro antes das imagens", "sim_nao",
-          padrao=True, grupo="Aprovações"),
     Campo("aprovar_imagens", "Quero aprovar as imagens antes da montagem", "sim_nao",
           padrao=True, grupo="Aprovações"),
     Campo("legendas", "Legendas", "sim_nao", padrao=True, grupo=_ACABAMENTO,
@@ -1680,7 +1691,8 @@ register(
             "publico": "para quem é o vídeo",
             "chamada_final": "o que a pessoa deve fazer no fim",
             "duracao_alvo_s": f"duração aproximada em segundos (padrão: {DURACAO_ALVO_PADRAO})",
-            "cenas": f"número de cenas, de {CENAS_MIN} a {CENAS_MAX} (padrão: {CENAS_PADRAO})",
+            "cenas": f"número de cenas, de {CENAS_MIN} a {CENAS_MAX} (padrão: {CENAS_PADRAO}; "
+            "acima de 2 min: duração ÷ tomada_max_s)",
             "idioma": "idioma do roteiro e da voz (padrão: pt-BR)",
             "referencia_artifact": "imagem do personagem (id do artefato)",
             "ficha": "imagens do personagem por papel; usa o rosto-mestre (preenchido pela API)",
@@ -1689,7 +1701,10 @@ register(
             "voz": "id da voz no provedor de voz",
             "estilo_voz": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
             "estilo": "nome antigo de estilo_voz nesta receita (continua aceito)",
-            "aprovar_roteiro": "para depois do roteiro até alguém aprovar (padrão: sim)",
+            "aprovar_roteiro": "o roteiro escrito por IA sempre para para você ler (trava; "
+            "a API e a linha de comando recusam desligar)",
+            "tomada_max_s": "vídeo longo: tamanho da tomada para calcular as cenas (preenchido "
+            "pela fábrica a partir do padrão do projeto)",
             "aprovar_imagens": "para depois das imagens até alguém aprovar (padrão: sim); "
             "ligado, a voz (paga) só roda depois dessa aprovação",
             "largura": "largura do vídeo (padrão: 1080)",

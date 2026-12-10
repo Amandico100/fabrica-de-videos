@@ -1,6 +1,6 @@
 # SPEC-005 · Voz e idiomas: narrar, traduzir e dublar
 
-**Estado:** implementada (dublar sem sincronia de boca); V6 **parcial** (prova real só com voz sintética, falta fala humana); V7 cumprido por teste automático em 2026-12-10 · **Aberta em:** 2026-12-09 · **Nível:** PAGO (centavos por vídeo; teto da prova: US$ 0,15)
+**Estado:** implementada (dublar sem sincronia de boca); V6 **parcial** (prova real só com voz sintética, falta fala humana); V7 cumprido por teste automático em 2026-12-10 · **aprovada no quarto julgamento (2026-12-10), nota 91** · **Aberta em:** 2026-12-09 · **Nível:** PAGO (centavos por vídeo; teto da prova: US$ 0,15)
 
 ## Resultado para o fundador
 

@@ -63,6 +63,7 @@ const COR_ESTADO: Record<string, string> = {
   falhou: "bg-red-50 text-red-800 ring-red-300",
   desatualizado: "bg-amber-50 text-amber-900 ring-amber-300",
   aguardando: "bg-violet-50 text-violet-900 ring-violet-300",
+  parado: "bg-orange-50 text-orange-900 ring-orange-300",
 };
 
 const PONTO_ESTADO: Record<string, string> = {
@@ -72,6 +73,7 @@ const PONTO_ESTADO: Record<string, string> = {
   falhou: "bg-red-600",
   desatualizado: "bg-amber-500",
   aguardando: "bg-violet-600",
+  parado: "bg-orange-500",
 };
 
 export function PontoEstado({ estado }: { estado: string }) {

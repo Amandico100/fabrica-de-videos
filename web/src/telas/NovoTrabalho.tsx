@@ -185,6 +185,26 @@ function Formulario({
   );
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // SPEC-016: o formulário vem com os padrões do projeto; só o que você mexe vai no pedido.
+  const padroes = useCarregar(() => api.padroes(projeto.slug), [projeto.slug]);
+  const [mexidos, setMexidos] = useState<Set<string>>(new Set());
+  const comPadrao = useMemo(
+    () => new Set([...(padroes.dados?.parametros_com_padrao ?? []), "personagem_id"]),
+    [padroes.dados],
+  );
+  useEffect(() => {
+    const d = padroes.dados;
+    if (!d) return;
+    setValores((atual) => {
+      const novo = { ...atual };
+      for (const c of receita.campos) {
+        if (c.tipo === "provedor" && c.capacidade && d.provedores[c.capacidade]) novo[c.nome] = d.provedores[c.capacidade];
+        else if (c.tipo === "personagem" && d.personagem_id) novo[c.nome] = d.personagem_id;
+        else if (c.nome in d.parametros) novo[c.nome] = d.parametros[c.nome];
+      }
+      return novo;
+    });
+  }, [padroes.dados, receita.campos]);
 
   const fonte = useCarregar(
     () => (receita.precisa_de_fonte && fonteId ? api.fonte(fonteId) : Promise.resolve(null)),
@@ -210,7 +230,29 @@ function Formulario({
     });
   }, [catalogo.dados, receita.campos]);
 
-  const definir = (nome: string, valor: unknown) => setValores((v) => ({ ...v, [nome]: valor }));
+  const definir = (nome: string, valor: unknown) => {
+    setValores((v) => ({ ...v, [nome]: valor }));
+    setMexidos((m) => (m.has(nome) ? m : new Set(m).add(nome)));
+  };
+  /** Volta o campo ao padrão (do projeto, se houver; senão o da fábrica). */
+  const voltarAoPadrao = (c: Campo) => {
+    const d = padroes.dados;
+    const doProjeto =
+      c.tipo === "personagem" ? d?.personagem_id : d && c.nome in d.parametros ? d.parametros[c.nome] : undefined;
+    setValores((v) => ({ ...v, [c.nome]: doProjeto ?? valorInicial(c) }));
+    setMexidos((m) => {
+      const novo = new Set(m);
+      novo.delete(c.nome);
+      return novo;
+    });
+  };
+  const origemDe = (c: Campo): "trabalho" | "projeto" | "fabrica" | null => {
+    if (!comPadrao.has(c.nome) || c.tipo === "provedor") return null;
+    if (mexidos.has(c.nome)) return "trabalho";
+    const d = padroes.dados;
+    const doProjeto = c.tipo === "personagem" ? !!d?.personagem_id : !!d && c.nome in d.parametros;
+    return doProjeto ? "projeto" : "fabrica";
+  };
 
   const corpo = useMemo<NovoTrabalho>(() => {
     const params: Record<string, unknown> = {};
@@ -219,6 +261,8 @@ function Formulario({
     for (const c of receita.campos) {
       const v = valores[c.nome];
       if (!campoVisivel(c, valores)) continue; // escondido: não vai no pedido
+      // Campo com padrão (do projeto ou da fábrica) que você não mexeu: quem decide é o servidor.
+      if (comPadrao.has(c.nome) && c.tipo !== "provedor" && !mexidos.has(c.nome)) continue;
       if (c.tipo === "provedor") {
         if (c.capacidade && typeof v === "string" && v) provedores[c.capacidade] = v;
       } else if (c.tipo === "personagem") {
@@ -244,7 +288,7 @@ function Formulario({
       params,
       provedores,
     };
-  }, [receita, valores, tomadas, listaTomadas.length, ehModelar, fonteId, projeto.slug]);
+  }, [receita, valores, tomadas, listaTomadas.length, ehModelar, fonteId, projeto.slug, comPadrao, mexidos]);
 
   // Custo estimado: refeito um instante depois de cada mudança (o plano é montado no servidor).
   const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
@@ -253,8 +297,9 @@ function Formulario({
   const geracao = useRef(0);
   const chaveCorpo = JSON.stringify(corpo);
   const faltaFonte = receita.precisa_de_fonte && !fonteId;
+  const esperandoPadroes = padroes.carregando && !padroes.dados && !padroes.erro;
   useEffect(() => {
-    if (faltaFonte) return;
+    if (faltaFonte || esperandoPadroes) return;
     const minha = ++geracao.current;
     setEstimando(true);
     const h = window.setTimeout(() => {
@@ -275,7 +320,7 @@ function Formulario({
         });
     }, 450);
     return () => window.clearTimeout(h);
-  }, [chaveCorpo, faltaFonte]);
+  }, [chaveCorpo, faltaFonte, esperandoPadroes]);
 
   // O que falta para poder criar.
   const semModelo = (estimativa?.nao_estimado ?? []).filter((n) => !n.modelo);
@@ -292,7 +337,7 @@ function Formulario({
     ...semModelo.map((n) => `escolha o modelo de ${rotuloCapacidade(n.capacidade).toLowerCase()}`),
   ];
   const versoes = Number(valores.versoes ?? 1) || 1;
-  const podeCriar = pendencias.length === 0 && !erroEstimativa && !enviando;
+  const podeCriar = pendencias.length === 0 && !erroEstimativa && !enviando && !esperandoPadroes;
 
   // `modelar` sem modelo de vídeo de verdade: hoje só sai o quadro-chave; o vídeo é simulado.
   const campoVideo = receita.campos.find((c) => c.tipo === "provedor" && c.capacidade === CAP_VIDEO);
@@ -419,14 +464,16 @@ function Formulario({
           const conteudo = (
             <div className="space-y-4">
               {campos.map((c) => (
-                <CampoView
-                  key={c.nome}
-                  campo={c}
-                  valor={valores[c.nome]}
-                  onMudar={(v) => definir(c.nome, v)}
-                  projeto={projeto}
-                  catalogo={catalogo.dados ?? []}
-                />
+                <div key={c.nome}>
+                  <CampoView
+                    campo={c}
+                    valor={valores[c.nome]}
+                    onMudar={(v) => definir(c.nome, v)}
+                    projeto={projeto}
+                    catalogo={catalogo.dados ?? []}
+                  />
+                  <EtiquetaOrigem origem={origemDe(c)} onVoltar={() => voltarAoPadrao(c)} />
+                </div>
               ))}
               {grupo === "O que entra no vídeo novo" && campoVersoes && (
                 <Versoes campo={campoVersoes} valor={versoes} onMudar={(v) => definir("versoes", v)} />
@@ -468,6 +515,32 @@ function Formulario({
 }
 
 // ------------------------------------------------------------------ peças do formulário
+
+/** De onde vem o valor do campo (SPEC-016): deste vídeo, do projeto ou da fábrica. */
+function EtiquetaOrigem({
+  origem,
+  onVoltar,
+}: {
+  origem: "trabalho" | "projeto" | "fabrica" | null;
+  onVoltar: () => void;
+}) {
+  if (!origem) return null;
+  if (origem === "trabalho") {
+    return (
+      <p className="mt-0.5 text-[0.76rem] font-semibold text-amber-800">
+        só neste vídeo ·{" "}
+        <button type="button" className="font-normal text-accent underline" onClick={onVoltar}>
+          voltar ao padrão
+        </button>
+      </p>
+    );
+  }
+  return (
+    <p className={`mt-0.5 text-[0.76rem] ${origem === "projeto" ? "font-semibold text-accent" : "text-muted"}`}>
+      {origem === "projeto" ? "do projeto" : "padrão da fábrica"}
+    </p>
+  );
+}
 
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   const id = `sec-${titulo.replace(/\W+/g, "-").toLowerCase()}`;

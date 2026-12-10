@@ -266,10 +266,26 @@ def test_v2_mesma_pessoa_abaixo_do_limiar_reprova(monkeypatch, clipe_sintetico, 
     assert v["aprovado"] is False and "mesma pessoa" in v["motivo"]
 
 
-def test_v2_a_nota_que_decide_e_a_calculada_pelo_codigo(monkeypatch, clipe_sintetico, tmp_path):
+def test_v2_a_nota_geral_do_modelo_so_pode_baixar(monkeypatch, clipe_sintetico, tmp_path):
+    # geral baixa com critérios altos: vale a mais baixa (conservador)
     _juiz_responde(monkeypatch, 3.0, {}, padrao=8)
     v = _veredito(clipe_sintetico, tmp_path)
-    assert v["aprovado"] is True and v["nota"] == 8 and v["nota_modelo"] == 3.0
+    assert v["aprovado"] is False and v["nota"] == 3 and v["nota_modelo"] == 3.0
+    # geral alta com critérios no limite: vale a calculada, não a do modelo
+    _juiz_responde(monkeypatch, 10.0, {}, padrao=7)
+    v = _veredito(clipe_sintetico, tmp_path)
+    assert v["aprovado"] is True and v["nota"] == 7 and v["nota_modelo"] == 10.0
+
+
+def test_criterio_muito_abaixo_do_minimo_reprova_mesmo_com_media_boa(
+    monkeypatch, clipe_sintetico, tmp_path
+):
+    # prova job_ced28a89fc61: boca 4,2 com média 7,2 não pode aprovar (piso = mínimo - 2)
+    _juiz_responde(monkeypatch, 8.0, {"boca": 4.2}, padrao=8)
+    v = _veredito(clipe_sintetico, tmp_path)
+    assert v["aprovado"] is False and "piso 5" in v["motivo"] and "boca" in v["motivo"]
+    _juiz_responde(monkeypatch, 8.0, {"boca": 5.5}, padrao=8)  # acima do piso: passa
+    assert _veredito(clipe_sintetico, tmp_path)["aprovado"] is True
 
 
 # ------------------------------------------------------------------ V3 (médio)

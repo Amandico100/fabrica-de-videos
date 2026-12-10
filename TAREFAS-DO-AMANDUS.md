@@ -7,20 +7,50 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora: US$ 10 no total** (você me disse em 09/12/2026). **Não deposite ainda.** As quatro primeiras contas abaixo são gratuitas e cobrem toda a primeira rodada de testes; os US$ 10 entram só na tarefa do RunPod, quando eu avisar que chegou a hora.
+- **Orçamento de agora (10/12/2026):** US$ 15 no RunPod (10 seus + 5 de bônus), US$ 1 de crédito grátis no WaveSpeed, e o teto da fábrica nas chaves de IA (US$ 5). Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Trocar o token do Hugging Face por um só de leitura (2 minutos)
-- **Para quê:** o token que você mandou em 10/12/2026 tem todas as permissões e foi usado em dois serviços de terceiros (cópias não oficiais dos modelos). Não há prova de vazamento, mas esses serviços recebem o token junto com o pedido. Um token só de leitura não deixa ninguém escrever nem mexer em nada seu
+## [ ] Assistir a primeira troca de corpo inteiro e dizer o que achou (3 minutos)
+- **Para quê:** é a primeira vez que a fábrica troca a pessoa toda (rosto, cabelo e corpo) mantendo gestos, fala e fundo. A sua opinião calibra a régua: está no caminho do nível Higgsfield ou falta o quê?
+- **Custo:** R$ 0
+- **Tempo seu:** 3 minutos
+- **Quando:** hoje, se puder
+- **Minha recomendação:** fazer (nota 95)
+
+1. Abra `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4` (original à esquerda, Lia à direita; modelo Wan 2.2 Animate pelo WaveSpeed, 480p).
+2. Abra `dados/insumos/prova12/original_wan_scail_folha.jpg`: linha 1 o original, linha 2 o Wan, linha 3 o SCAIL-2 (o segundo modelo aberto, que perdeu: refez o fundo e errou expressões).
+3. Me diga no chat: o rosto convence? os dentes? o cabelo? o que tem cara de IA?
+
+## [ ] RunPod: conferir que a recarga automática está desligada (1 minuto)
+- **Para quê:** é a trava de fora. Se a fábrica errar a conta, o saldo pré-pago acaba e tudo para; com recarga automática ligada, não para
+- **Custo:** R$ 0
+- **Tempo seu:** 1 minuto
+- **Quando:** hoje
+- **Minha recomendação:** fazer (nota 95)
+
+1. Abra https://www.runpod.io/console/user/billing.
+2. Veja se **Auto-Pay** (recarga automática) está **desligado**. Se estiver ligado, desligue.
+
+## [ ] URGENTE: a conta da OpenAI ficou sem crédito (conferir o AutoBrokers e decidir a recarga)
+- **Para quê:** em 10/12/2026, por volta das 12h, a OpenAI passou a responder "You have no credits remaining" para a chave que veio do documento de credenciais do AutoBrokers. **Se o AutoBrokers usa essa mesma conta, ele também está sem crédito agora.** Sem crédito, a fábrica não gera imagem, ficha, quadro-chave nem nota do juiz por IA (o resto continua: cortes, legendas, som, vídeo pelo Hugging Face)
+- **Custo:** o valor da recarga que você escolher (mínimo da OpenAI: US$ 5)
+- **Tempo seu:** 5 minutos
+- **Quando:** hoje
+- **Minha recomendação:** conferir o extrato já (nota 95); recarregar US$ 10 numa conta ou chave só da fábrica (nota 85)
+
+1. Abra https://platform.openai.com/settings/organization/billing e veja o saldo e o extrato de uso (Usage).
+2. **Confira o gasto da fábrica:** pelas minhas contas (uso informado × tabela de preço), a fábrica gastou cerca de **US$ 1,52** nesta chave entre 09/12 e 10/12. Se o extrato mostrar muito mais do que isso em imagens (`gpt-image`), me avise: quer dizer que a minha tabela de preço está errada.
+3. Se o AutoBrokers usa esta conta, recarregue para ele voltar.
+4. Para a fábrica, o ideal é uma chave separada (em https://platform.openai.com/api-keys, "Create new secret key", nome `fabrica`), com limite de gasto próprio. Cole no `.env` depois de `OPENAI_API_KEY=` ou me mande.
+
+## [ ] Apagar o token antigo do Hugging Face (`VideoFactory`)
+- **Para quê:** o token novo (limitado) que você mandou em 10/12/2026 já está em uso. O antigo tinha todas as permissões e passou por dois serviços de terceiros; apagá-lo encerra o assunto
 - **Custo:** R$ 0
 - **Tempo seu:** 2 minutos
 - **Quando:** hoje, se puder
 - **Minha recomendação:** fazer (nota 90)
 
-1. Abra https://huggingface.co/settings/tokens e apague o token `VideoFactory`.
-2. Clique em **Create new token**, escolha o tipo **Read** (não o "Fine-grained"), nome `fabrica-leitura`, **Create token**, **Copy**.
-3. No VS Code, abra o arquivo `.env` e troque o valor depois de `HF_TOKEN=` pelo novo. Salve. (Ou me mande no chat.)
-
-Enquanto você não troca, eu não chamo serviço de terceiros com o token.
+1. Abra https://huggingface.co/settings/tokens.
+2. Na linha do token `VideoFactory`, clique nos três pontinhos e em **Delete**. Deixe só o token novo.
 
 ## [x] Criar o token gratuito do Hugging Face
 - **Feito em 10/12/2026:** você mandou o token; está guardado só no `.env`. O quadro-chave do trabalho parado já saiu com ele.
@@ -40,29 +70,30 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 
 Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
 
-## [ ] Responder 10 perguntas rápidas sobre padrões, lote e postagem
-- **Para quê:** são as escolhas de negócio das três especificações aprovadas pelo juiz em 10/12/2026 (padrões do projeto, fila em lote, revisão e publicação). Enquanto você não responde, eu construo com a minha recomendação e tudo fica trocável depois
+## [ ] Responder as perguntas em aberto (padrões, lote, postagem, ficha, produto, vídeo de terceiros)
+- **Para quê:** são as escolhas de negócio que só você pode fazer. Enquanto você não responde, eu construo com a minha recomendação e tudo fica trocável depois — menos a 13, que eu não mudo sem você
 - **Custo:** R$ 0
 - **Tempo seu:** 5 minutos
-- **Quando:** quando puder; não trava nada
-- **Minha recomendação:** responder (nota 85). Pode ser só "concordo com tudo" ou "muda a 3 e a 7"
+- **Quando:** quando puder; só a 13 trava alguma coisa (modelar vídeo de outras pessoas)
+- **Minha recomendação:** responder (nota 90). Pode ser só "concordo com tudo" ou "muda a 3 e a 7". As mesmas perguntas estão escritas no chat de 10/12/2026
 
 | # | Pergunta | Minha recomendação | Nota |
 |---|---|---|---|
-| 1 | Roupa padrão do personagem | a roupa assinatura da ficha (trocável por vídeo) | 75 |
-| 2 | Cenário | um cenário fixo do projeto, trocando por vídeo quando você quiser | 80 |
-| 3 | Teto de gasto por vídeo | US$ 0,50 | 70 |
-| 4 | Teto de gasto por dia | US$ 1 por enquanto | 75 |
-| 5 | Quadro aprovado pelo juiz segue sozinho no lote? | sim, com juiz de rosto, e 1 em cada 10 para você olhar | 70 |
-| 6 | Caminho para 200 vídeos por dia | decidir depois de medir o degrau de 30 por dia; a tendência é placa alugada | 80 |
-| 7 | Como publicar | pasta pronta + agenda agora (você posta à mão); serviço Upload-Post (US$ 24/mês) depois, se ele repassar o selo de IA nas três redes | 72 |
-| 8 | Por onde começar | 1 marca, 3 redes, 3 posts por dia por conta | 75 |
-| 9 | Escrever "Conteúdo feito com IA." na descrição, além do selo oficial | sim | 70 |
-| 10 | Nas 2 primeiras semanas, publicar só o que você assistiu inteiro | sim | 75 |
+| 1 | Roupa padrão do personagem | a "roupa assinatura" da ficha, trocável em qualquer vídeo | 80 |
+| 2 | Cenário (você disse "você define") | cada projeto guarda de 1 a 5 cenários padrão, em modo fixo ou rodízio; em qualquer vídeo dá para pedir outro | 85 |
+| 3 | Teto de gasto por vídeo nesta fase de testes | US$ 1 por vídeo de teste (até 15 s); em produção o teto sai da meta de R$ 2 a 3 por minuto | 75 |
+| 4 | Teto de gasto por dia nesta fase | US$ 3 por dia | 75 |
+| 5 | Quadro aprovado pelo juiz automático segue sozinho? | sim, depois de calibrar com você (uns 20 quadros); depois, 1 em cada 10 vai para você olhar | 75 |
+| 6 | Caminho para 200 vídeos por dia | placa alugada (RunPod) com modelo aberto; serviço por chamada fica como régua e reforço | 85 |
+| 7 | Como publicar | agora: pasta pronta + agenda por conta (a cada 30 min, 1 h, 5 h ou horários fixos); postagem automática entra na SPEC profunda de postagem | 80 |
+| 8 | Por onde começar a postar | 1 marca, 3 redes, 3 posts por dia por conta | 75 |
+| 9 | Aviso de IA | selo oficial da rede sempre ligado (protege a conta); frase extra "feito com IA" na descrição: não precisa | 70 |
+| 10 | Nas 2 primeiras semanas, publicar só o que você assistiu inteiro? | sim | 80 |
+| 11 | Ficha do personagem feita no seu ChatGPT e importada | sim, enquanto a API da OpenAI estiver sem saldo: eu entrego os pedidos prontos, você gera e joga as imagens numa pasta, a fábrica importa e confere | 85 |
+| 12 | Produto do primeiro projeto de verdade | preciso de você: nome do produto, frase da chamada final (CTA) e a imagem da capa/mockup — ou me autorize a gerar o mockup (custo de uma vez, centavos) | — |
+| 13 | **Vídeo de outras pessoas pode sair desta máquina para ser modelado?** Hoje a regra é "nunca". Só que a troca de pessoa acontece em placa de vídeo fora daqui | **A)** liberar só para a placa alugada (máquina nossa, temporária, apagada no fim): modela qualquer vídeo e o original não fica com ninguém — **nota 85, recomendo**. **B)** liberar também para serviços por chamada (WaveSpeed etc.): mais modelos, mas o original passa por servidor de terceiros — nota 60. **C)** manter: só vídeo seu ou licenciado — nota 30 | 85 |
 
-Os detalhes e o efeito de cada opção estão em `docs/specs/SPEC-016-padroes-do-projeto.md`, `SPEC-009-fila-em-lote.md` e `SPEC-011-revisao-e-publicacao.md`, seção "Perguntas para o fundador".
-
-**Um número para você ter em mente (conta do juiz, estimativa):** um vídeo de 2 minutos refeito com personagem custa de US$ 5,76 a 11,52 pelo preço por chamada. Duzentos por dia dariam mais de US$ 1.100 por dia por chamada, ou cerca de US$ 460 a 650 por dia com placa alugada. Trinta por dia: cerca de US$ 70 a 100 por dia com placa alugada. Nada disso foi medido ainda; mede-se no primeiro lote de verdade.
+**Números para você ter em mente (10/12/2026):** a troca de corpo inteiro pelo WaveSpeed custa US$ 0,04 por segundo em 480p (📊 medido: US$ 0,24 por um clipe de 5 s), ou cerca de R$ 13,60 por minuto. A sua meta de R$ 2 por minuto só fecha com modelo aberto em placa alugada; é o que estou medindo no RunPod.
 
 ## [ ] Fazer a busca reversa do rosto da Lia (personagem de demonstração)
 - **Para quê:** liberar a primeira ficha de personagem feita por IA de verdade. Sem essa caixa marcada a fábrica não aprova a ficha (é regra da SPEC-004, para nenhuma personagem parecer alguém real por acaso)
@@ -78,7 +109,8 @@ A Lia foi criada só a partir de texto. A ficha dela ficou boa (veja `dados/insu
 3. Se não aparecer ninguém: no painel, abra o projeto **Bancada**, depois **Personagens** e **Lia**. Lá embaixo, marque as duas caixas e clique em **Aprovar ficha**. (Ou me diga no chat "busca feita, pode aprovar".)
 4. Se aparecer alguém parecido: me avise. A gente cria outra personagem, porque o rosto-mestre não muda.
 
-## [ ] Criar a conta gratuita do WaveSpeed (US$ 1 de crédito, sem cartão)
+## [x] Criar a conta gratuita do WaveSpeed (US$ 1 de crédito, sem cartão)
+- **Feito em 10/12/2026:** você mandou a chave; está só no `.env`. Com o crédito grátis saiu a primeira troca de corpo inteiro (ver a tarefa "Assistir a primeira troca de corpo inteiro").
 - **Para quê:** ver os dois modelos abertos candidatos (Wan 2.2 Animate e SCAIL-2) trocando a pessoa em 480p, sem instalar nada
 - **Custo:** R$ 0. A conta nova ganha US$ 1 de crédito e não pede cartão: não tem como passar disso
 - **Tempo seu:** 5 minutos
@@ -224,7 +256,8 @@ Fale em português, frases normais, e salve os dois arquivos na pasta `dados/ins
 3. **Sem título falso:** personagem sintético não se apresenta como "Dr." nem como profissional com registro que não existe.
 4. **Contas:** não crio contas de rede social em massa por robô. As contas são suas, conectadas por você.
 
-## [ ] Só quando eu avisar: colocar os US$ 10 no RunPod (a placa de produção)
+## [x] Só quando eu avisar: colocar os US$ 10 no RunPod (a placa de produção)
+- **Feito em 10/12/2026:** você depositou US$ 10 (+ US$ 5 de bônus) e mandou a chave; está só no `.env`. Primeira prova (JoyAI 1.1 numa RTX 5090) rodou no mesmo dia com teto de US$ 3.
 - **Para quê:** rodar os modelos abertos por conta própria — é o caminho do "preço de custo" e dos 200 vídeos por dia
 - **Custo:** US$ 10 pré-pagos (cerca de R$ 57, mais o IOF do cartão). É o orçamento inteiro de agora; eu travo a fábrica em US$ 9 e deixo US$ 1 de folga
 - **Tempo seu:** 10 minutos
@@ -257,7 +290,8 @@ Por que não agora: US$ 10 no fal.ai compram de 4 a 13 clipes de 10 segundos e a
 3. Em **Keys**, crie uma chave e copie.
 4. No `.env`, cole depois de `FAL_KEY=`. Se o teto `FABRICA_SPEND_CAP_USD` já estiver em uso, eu combino o novo valor com você antes. Salve e me avise.
 
-## [ ] Ligar o GitHub (cópia de segurança do código)
+## [x] Ligar o GitHub (cópia de segurança do código)
+- **Feito em 10/12/2026:** com a sua autorização, criei o repositório **privado** https://github.com/Amandico100/fabrica-de-videos e enviei o código (sem chaves e sem vídeos). Envio de novo a cada commit conferido.
 - **Para quê:** hoje o código só existe nesta máquina
 - **Custo:** R$ 0
 - **Tempo seu:** 3 minutos

@@ -1,6 +1,6 @@
 # SPEC-007 · Roteiro e "criar do zero"
 
-**Estado:** implementada; Z3 **parcial** (pedido real de imagem só com `openai-imagem`); Z10 cumprido por teste automático em 2026-12-10; teto por vídeo (antigo Z9) **saiu desta SPEC** e passou para a SPEC-009 (hoje só existe o teto geral); prova paga com portões e com fonte **aberta** · **Aberta em:** 2026-12-09 · **Nível:** PAGO (roteiro, imagens e voz por serviços de fora)
+**Estado:** implementada; Z3 **parcial** (pedido real de imagem só com `openai-imagem`); Z10 cumprido por teste automático em 2026-12-10; teto por vídeo (antigo Z9) **saiu desta SPEC** e passou para a SPEC-009 (hoje só existe o teto geral); prova paga com portões e com fonte **aberta** · **aprovada no quarto julgamento (2026-12-10), nota 90** · **Aberta em:** 2026-12-09 · **Nível:** PAGO (roteiro, imagens e voz por serviços de fora)
 
 Orçamento da prova real: **até US$ 0,60** (teto geral do `.env`: US$ 5).
 

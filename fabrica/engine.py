@@ -129,13 +129,31 @@ def create_job(
     session.flush()
     tasks = {t.key: t for t in session.scalars(select(Task).where(Task.job_id == job.id))}
     for task in tasks.values():
-        motivo = motivo_para_nao_seguir_sozinho(tasks, task)
+        motivo = motivo_para_nao_seguir_sozinho(tasks, task) or _encadeia_identidade(tasks, task)
         if motivo:
             raise EngineError(motivo)
     return job
 
 
 MIN_TENTATIVAS, MAX_TENTATIVAS = 1, 5
+# Entradas de identidade: nunca podem vir da saída de OUTRA tomada (SPEC-016, vídeo longo):
+# encadear uma tomada na outra acumula deriva de rosto, roupa e cenário.
+_ENTRADAS_DE_IDENTIDADE = ("personagem", "personagens", "roupa", "cenario")
+
+
+def _encadeia_identidade(tasks: dict[str, Task], task: Task) -> str | None:
+    for nome, valor in (task.inputs or {}).items():
+        if nome not in _ENTRADAS_DE_IDENTIDADE and not nome.startswith(("roupa:", "cenario:")):
+            continue
+        for item in valor if isinstance(valor, list) else [valor]:
+            origem = tasks.get(item.get("task", "")) if isinstance(item, dict) else None
+            if origem and origem.shot_id and task.shot_id and origem.shot_id != task.shot_id:
+                return (
+                    f"{task.key} usaria como '{nome}' a imagem gerada por outra tomada "
+                    f"({origem.key}). Cada tomada usa só a ficha e as referências congeladas "
+                    "do trabalho: encadear uma tomada na outra acumula deriva."
+                )
+    return None
 
 
 # ---------------------------------------------------------------- juiz que libera sozinho
@@ -510,7 +528,7 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
                     f"{entry.provider} é pago mas não sabe estimar o custo; não vou chamar"
                 )
             estimate, basis = estimator(ctx)
-            guard = gastos.autorizar(session, entry.provider, estimate, metered_ids())
+            guard = gastos.autorizar(session, entry.provider, estimate, metered_ids(), job=job)
             attempt.cost_usd = round(float(estimate), 4)
             attempt.cost_basis = {"reservado": True, "estimativa": basis, **guard}
         workdir.mkdir(parents=True, exist_ok=True)
@@ -753,14 +771,40 @@ def _apply_verdict(
     return outcome | {"acao": "aguardando o fundador", "rodada": judged_task.rodadas_auto}
 
 
-def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
-    """Executa uma tentativa da tarefa. Devolve True se concluiu.
+PARAR = "parar"  # _run_task: um teto barrou; o laço de run_job encerra na hora
+
+
+def _parar(job_id: str, exc: gastos.TetoAtingido) -> dict[str, Any]:
+    """Grava a parada no trabalho (SPEC-016): sem tentativa, a etapa segue pendente."""
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        assert job is not None
+        parada = {
+            "tipo": exc.tipo,
+            "motivo": get_settings().scrub(str(exc)),
+            "desde": now().isoformat(),
+            "libera_em": exc.libera_em,
+            **{k: v for k, v in exc.dados.items()},
+        }
+        job.parada = parada
+        job.status = Status.PARADO
+        return parada
+
+
+def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool | str:
+    """Executa uma tentativa da tarefa. Devolve True se concluiu, False se falhou e
+    `PARAR` se um teto barrou antes de abrir a tentativa (o trabalho fica "parado").
 
     Nenhum caminho deixa a tarefa presa em "rodando": toda falha, antes, durante ou depois
-    do provedor, vira tentativa falha com o motivo escrito.
+    do provedor, vira tentativa falha com o motivo escrito. Teto atingido NÃO é falha: é
+    tratado antes do tratamento genérico e não abre tentativa (SPEC-016, decisão 10).
     """
     try:
         prepared = _prepare(job_id, task_id)
+    except gastos.TetoAtingido as exc:
+        parada = _parar(job_id, exc)
+        emit("trabalho_parou", {"tipo": parada["tipo"], "motivo": parada["motivo"]})
+        return PARAR
     except Exception as exc:  # noqa: BLE001 - sem campeão, entrada faltando, banco ocupado...
         expected = isinstance(exc, catalog.CatalogError | ProviderError | EngineError)
         error = str(exc) if expected else f"não consegui preparar a etapa: {exc!r}"
@@ -878,6 +922,8 @@ def recover_stuck_jobs() -> list[str]:
 
 
 def _final_status(job: Job) -> str:
+    if job.parada:
+        return Status.PARADO
     statuses = {t.status for t in job.tasks}
     if statuses == {Status.DONE} and not waiting_approval(job):
         return Status.DONE
@@ -910,8 +956,19 @@ def run_job(job_id: str, on_event: EventFn | None = None) -> str:
             if job is None:
                 raise EngineError(f"trabalho {job_id} não existe")
             recover_interrupted(session, job_id)
-            job.status = Status.RUNNING
-            job.error = ""
+            if job.parada and condicao_continua(session, job):
+                # Parado por teto e nada mudou: não roda nada (nem abre tentativa).
+                job.status = Status.PARADO
+                final = job.status
+                parado = True
+            else:
+                job.parada = None
+                job.status = Status.RUNNING
+                job.error = ""
+                parado = False
+        if parado:
+            emit("trabalho_terminou", {"trabalho": job_id, "estado": final})
+            return final
 
         try:
             while True:
@@ -922,7 +979,8 @@ def run_job(job_id: str, on_event: EventFn | None = None) -> str:
                     ready = [t.id for t in job.tasks if _runnable(t, tasks)]
                 if not ready:
                     break
-                _run_task(job_id, ready[0], emit)
+                if _run_task(job_id, ready[0], emit) == PARAR:
+                    break  # um teto barrou: nenhuma outra etapa roda nesta volta
         finally:
             # Mesmo se o laço cair, o trabalho não fica marcado como "rodando".
             with session_scope() as session:
@@ -934,6 +992,131 @@ def run_job(job_id: str, on_event: EventFn | None = None) -> str:
                 final = job.status
     emit("trabalho_terminou", {"trabalho": job_id, "estado": final})
     return final
+
+
+# ---------------------------------------------------------------- tetos (SPEC-016)
+
+
+def proxima_etapa(job: Job) -> Task | None:
+    """A etapa que `run_job` pegaria agora (a primeira executável, na ordem do plano)."""
+    tasks = {t.key: t for t in job.tasks}
+    return next((t for t in job.tasks if _runnable(t, tasks)), None)
+
+
+def estimativa_da_proxima(session: Session, job: Job) -> float:
+    """Quanto a próxima etapa paga executável reservaria, SEM abrir tentativa nem chamar o
+    provedor: o mesmo `estimate_cost` que `_prepare` usa para a reserva. Etapa grátis, sem
+    modelo ou que não dá para estimar conta 0 (ao rodar, `_prepare` confere de novo)."""
+    task = proxima_etapa(job)
+    if task is None:
+        return 0.0
+    try:
+        entry = catalog.choose(task.capability, task.provider_override)
+        provider = get_provider(entry.provider)
+        if not getattr(provider, "metered", False):
+            return 0.0
+        tasks = {t.key: t for t in job.tasks}
+        inputs, _ = _resolve_inputs(session, tasks, task.inputs)
+        ctx = RunContext(
+            capability=task.capability,
+            params=dict(task.params),
+            inputs=inputs,
+            workdir=get_settings().work_dir / "estimativa",
+            note=task.note,
+            entry=dict(entry.raw),
+            attempt=len(task.attempts) + 1,
+        )
+        usd, _ = provider.estimate_cost(ctx)  # type: ignore[attr-defined]
+        return float(usd)
+    except Exception:  # noqa: BLE001 - sem estimativa: deixa rodar e _prepare explica
+        return 0.0
+
+
+def condicao_continua(session: Session, job: Job) -> bool:
+    """A parada do trabalho ainda vale? Conferido sem abrir tentativa nem chamar provedor.
+
+    gasto_desligado: o teto da instalação ainda é 0. instalacao: gasto pago total +
+    estimativa da próxima etapa > teto. video: custo do trabalho + estimativa da próxima >
+    teto por vídeo da fotografia. Tipo desconhecido continua parado (conservador).
+    """
+    parada = job.parada or {}
+    tipo = parada.get("tipo")
+    teto = get_settings().spend_cap_usd
+    if tipo == "gasto_desligado":
+        return teto <= 0
+    pagos = metered_ids()
+    if tipo == "instalacao":
+        if teto <= 0:
+            return True
+        proxima = estimativa_da_proxima(session, job)
+        return gastos.gasto_pago_usd(session, pagos) + proxima > teto + 1e-9
+    if tipo == "video":
+        teto_video = gastos.teto_do_video(job)
+        if teto_video is None:
+            return False
+        proxima = estimativa_da_proxima(session, job)
+        return gastos.gasto_do_trabalho_usd(session, job.id, pagos) + proxima > teto_video + 1e-9
+    return True
+
+
+def aumentar_teto(
+    session: Session, job_id: str, valor: float, *, motivo: str = "", por: str = "painel"
+) -> dict[str, Any]:
+    """Novo teto por vídeo para UM trabalho já criado (SPEC-016, decisão 11).
+
+    Grava o valor na fotografia, registra a alteração (campo, de, para, por, quando, motivo)
+    e limpa a parada de teto do vídeo se o novo teto cobrir a próxima etapa. Nunca passa do
+    teto da instalação.
+    """
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    try:
+        novo = round(float(valor), 4)
+    except (TypeError, ValueError):
+        raise EngineError("teto por vídeo: use um valor em dólares, ex.: 1.50") from None
+    if novo <= 0:
+        raise EngineError("teto por vídeo: use um valor maior que zero, ex.: 1.50")
+    instalacao = get_settings().spend_cap_usd
+    if novo > instalacao + 1e-9:
+        raise EngineError(
+            f"o teto deste vídeo (US$ {novo:.2f}) não pode passar do teto da instalação "
+            f"(US$ {instalacao:.2f}, FABRICA_SPEND_CAP_USD no .env). Aumente primeiro o da "
+            "instalação."
+        )
+    padroes = dict(job.padroes or {})
+    tetos = dict(padroes.get("tetos") or {})
+    antigo = tetos.get("por_video_usd")
+    tetos["por_video_usd"] = novo
+    padroes["tetos"] = tetos
+    padroes["alteracoes"] = [
+        *(padroes.get("alteracoes") or []),
+        {"campo": "teto_por_video_usd", "de": antigo, "para": novo, "por": por,
+         "quando": now().isoformat(), "motivo": str(motivo or "")},
+    ]  # fmt: skip
+    job.padroes = padroes
+    liberou = False
+    if (job.parada or {}).get("tipo") == "video" and not condicao_continua(session, job):
+        job.parada = None
+        job.status = _final_status(job)
+        liberou = True
+    session.flush()
+    return {"teto_por_video_usd": novo, "anterior": antigo, "liberou": liberou,
+            "parada": job.parada}  # fmt: skip
+
+
+def desistir_do_parado(session: Session, job_id: str) -> None:
+    """"Desistir" de um trabalho parado por teto: ele vai para "falhou", sem gastar mais."""
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    if not job.parada:
+        raise EngineError("este trabalho não está parado por teto")
+    tipo = job.parada.get("tipo")
+    job.parada = None
+    job.status = Status.FAILED
+    job.error = f"você desistiu deste vídeo quando ele parou no teto ({tipo})"
+    session.flush()
 
 
 # ---------------------------------------------------------------- refazer

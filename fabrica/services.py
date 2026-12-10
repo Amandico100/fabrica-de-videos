@@ -70,6 +70,7 @@ def import_source(
     cut_threshold: float = 0.30,
     max_shot_seconds: float | None = None,
     meta: dict[str, Any] | None = None,
+    versao_padroes: int | None = None,
 ) -> Source:
     """Importa um vídeo: mede, guarda no depósito e divide em tomadas pelos cortes.
 
@@ -85,10 +86,8 @@ def import_source(
     # Tudo que é pesado (ler o vídeo inteiro atrás dos cortes) acontece ANTES da primeira
     # escrita no banco: assim a importação não trava um trabalho que esteja rodando.
     cuts = ffmpeg.detect_cuts(path, threshold=cut_threshold)
-    shots = ffmpeg.split_long(
-        ffmpeg.shots_from_cuts(cuts, info.duration),
-        max_len=max_shot_seconds or get_settings().max_shot_seconds,
-    )
+    max_len = float(max_shot_seconds or get_settings().max_shot_seconds)
+    shots = ffmpeg.split_long(ffmpeg.shots_from_cuts(cuts, info.duration), max_len=max_len)
     framing = measure_framing(path, shots, referencia=rights == Rights.REFERENCE)
     artifact = artifacts.put_file(
         session,
@@ -103,7 +102,9 @@ def import_source(
         rights=rights,
         artifact_id=artifact.id,
         probe=info.as_dict(),
-        meta=meta or {},
+        # SPEC-016: a divisão em tomadas fica gravada (tamanho máximo e versão dos padrões).
+        meta=(meta or {}) | {"divisao": {"max_s": max_len, "versao_padroes": versao_padroes,
+                                         "corte": cut_threshold}},
     )
     session.add(source)
     session.flush()
@@ -125,6 +126,42 @@ def import_source(
         )
     session.flush()
     session.refresh(source)
+    return source
+
+
+def redividir(session: Session, source: Source, max_s: float) -> Source:
+    """Refaz a divisão em tomadas de uma fonte que NENHUM trabalho usa (SPEC-016, decisão 12).
+
+    Fonte já usada é recusada com a lista dos trabalhos: redividir mudaria as tomadas
+    debaixo deles.
+    """
+    from fabrica.db import Job
+
+    if not 5 <= float(max_s) <= 10:
+        raise ServiceError("tamanho máximo da tomada: de 5 a 10 segundos")
+    usados = sorted(session.scalars(select(Job.id).where(Job.source_id == source.id)))
+    if usados:
+        raise ServiceError(
+            "esta fonte já é usada por trabalho(s) e não pode ser redividida: "
+            + ", ".join(usados)
+            + ". Importe o vídeo de novo com o tamanho de tomada desejado."
+        )
+    path = artifacts.local_path(source.artifact)
+    divisao = dict((source.meta or {}).get("divisao") or {})
+    cuts = ffmpeg.detect_cuts(path, threshold=float(divisao.get("corte") or 0.30))
+    duration = float(source.probe.get("duration") or ffmpeg.probe(path).duration)
+    shots = ffmpeg.split_long(ffmpeg.shots_from_cuts(cuts, duration), max_len=float(max_s))
+    framing = measure_framing(path, shots, referencia=source.rights == Rights.REFERENCE)
+    for shot in list(source.shots):
+        session.delete(shot)
+    session.flush()
+    for index, (start, end) in enumerate(shots):
+        session.add(Shot(source_id=source.id, index=index, start=start, end=end,
+                         meta={"enquadramento": framing[index]}))  # fmt: skip
+    divisao |= {"max_s": float(max_s), "redividida_em": now().isoformat()}
+    source.meta = {**(source.meta or {}), "divisao": divisao}
+    session.flush()
+    session.expire(source, ["shots"])
     return source
 
 
@@ -238,6 +275,10 @@ def add_character_asset(
         meta={"evidencia": Evidence.EXTERNAL, "estado": "manual", "data": now().isoformat(),
               "origem": "envio", "nota_semelhanca": None},  # fmt: skip
     )
+    if (character.bible or {}).get("ficha_versoes"):
+        # SPEC-016: depois de existir versão da ficha, o envio fica fora de qualquer versão
+        # congelada até uma versão nova ser aprovada (não dá para saber em qual entrou).
+        asset.meta = {**asset.meta, "fora_de_versao": True}
     session.add(asset)
     session.flush()
     return asset

@@ -329,6 +329,10 @@ def test_erros_claros_antes_de_gerar_nao_cobram(oa, tmp_path):
     oa.erro = {"message": "You exceeded your current quota", "code": "insufficient_quota"}
     with pytest.raises(NotCharged, match="sem saldo.*billing"):
         provedor.run(ctx)
+    # visto de verdade em 2026-12-10: sem crédito, mas sem o código insufficient_quota
+    oa.erro = {"message": "You have no credits remaining. Add credits to continue using the API"}
+    with pytest.raises(NotCharged, match="sem saldo.*billing"):
+        provedor.run(ctx)
     oa.erro = {"message": "Rate limit reached", "code": "rate_limit_exceeded"}
     with pytest.raises(NotCharged, match="limite de uso"):
         provedor.run(ctx)

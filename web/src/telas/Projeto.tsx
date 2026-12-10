@@ -6,6 +6,7 @@ import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarreg
 import NovoTrabalhoForm from "./NovoTrabalho";
 import Mineracao from "./Mineracao";
 import Referencias from "./Referencias";
+import Padroes from "./Padroes";
 
 const ABAS = [
   { id: "trabalhos", rotulo: "Trabalhos" },
@@ -13,6 +14,7 @@ const ABAS = [
   { id: "personagens", rotulo: "Personagens" },
   { id: "referencias", rotulo: "Referências" },
   { id: "mineracao", rotulo: "Mineração" },
+  { id: "padroes", rotulo: "Padrões" },
   { id: "novo", rotulo: "Novo trabalho" },
 ] as const;
 
@@ -70,6 +72,7 @@ export default function ProjetoTela() {
       {aba === "personagens" && <AbaPersonagens p={p} onMudou={projeto.recarregar} />}
       {aba === "referencias" && <Referencias slug={slug} />}
       {aba === "novo" && <NovoTrabalhoForm projeto={p} />}
+      {aba === "padroes" && <Padroes projeto={p} onMudou={() => void projeto.recarregar()} />}
       {aba === "mineracao" && <Mineracao slug={slug} onMudou={() => void projeto.recarregar()} />}
     </div>
   );

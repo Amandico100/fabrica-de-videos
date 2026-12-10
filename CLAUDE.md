@@ -19,6 +19,15 @@ Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo 
 - **Evidência honesta:** montagem, simulação, arquivo externo e geração por IA são coisas diferentes e aparecem com rótulos diferentes. Um resultado simulado nunca pode parecer real.
 - Vídeos de terceiros (`VIDEOS EXEMPLOS/`) são régua visual local; não entram no git nem em serviço externo.
 
+## Régua de qualidade e de custo (pedido do dono em 2026-12-10)
+
+- **Qualidade primeiro:** o alvo é nível Higgsfield Genjutsu / Google Flow: vídeo profissional, humano, sem cara de IA. Vídeo meia-boca não engaja e, por isso, é caro mesmo sendo barato.
+- **Economizar com inteligência:** se alguns centavos de um serviço pago mudam muito a qualidade em relação à alternativa aberta, usa-se o pago. Custo de uma vez por projeto (ficha, mockup do produto) ou de teste pode ser gasto; custo que se repete em todo vídeo precisa de caminho barato.
+- **Meta de custo (não obrigatória):** cerca de R$ 2 por minuto de vídeo modelado; até R$ 3 se a qualidade mudar muito. Primeiro vídeos excelentes, depois baixar o custo.
+- **Aproveitar o que existe:** preferir estruturas prontas e completas de código aberto e melhorar em cima, em vez de reinventar.
+- **Perguntas e tarefas do dono vão escritas no chat** (com recomendação e nota), além de `TAREFAS-DO-AMANDUS.md`.
+- **GitHub:** repositório privado `Amandico100/fabrica-de-videos`. Enviar (`git push`) depois de cada commit conferido.
+
 ## Como o projeto funciona
 
 - `fabrica/` — motor em Python 3.12: `engine.py` (trabalhos, etapas, tentativas, portões de aprovação), `recipes.py` (receitas), `catalog.py` + `catalogo/modelos.yaml` (capacidade → modelo, um campeão por capacidade, sem queda silenciosa para simulado), `providers/` (um arquivo por provedor), `api.py` (FastAPI, contrato único do painel e do futuro MCP), `cli.py` (linha de comando `fabrica`).

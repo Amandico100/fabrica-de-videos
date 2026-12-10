@@ -1,12 +1,12 @@
 # SPEC-014 · Acabamento local, parte 2: jogo de câmeras e som
 
-**Estado:** implementada · **Aberta em:** 2026-12-09 · **Nível:** NORMAL (não gasta dinheiro, não sai da máquina)
+**Estado:** implementada; reprovada no quarto julgamento (2026-12-10), nota 89, só por texto · **Aberta em:** 2026-12-09 · **Nível:** NORMAL; opções pagas opcionais (`efeitos_ia` e `trilha_descricao`, item 6), desligadas por padrão, pela trava do teto
 
-Orçamento: **US$ 0** — tudo roda nesta máquina, com ffmpeg em CPU.
+Orçamento: **US$ 0** no padrão — tudo roda nesta máquina, com ffmpeg em CPU. As duas opções pagas do item 6 só rodam se escolhidas, com custo por uso e pela trava do teto geral; nenhuma prova paga foi feita nesta SPEC.
 
 ## Resultado para o fundador
 
-Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som" no painel) e recebo o vídeo com cara de editado: a câmera alterna entre o plano aberto e um plano fechado no rosto nos fins de frase, a legenda fica por cima sem ser aproximada junto, o volume fica no padrão das redes (−14 LUFS) e cada corte tem um "whoosh" ou "pop" discreto. Grátis, e o vídeo não sai do computador.
+Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som" no painel) e recebo o vídeo com cara de editado: a câmera alterna entre o plano aberto e um plano fechado no rosto nos fins de frase, a legenda fica por cima sem ser aproximada junto, o volume fica no padrão das redes (−14 LUFS) e cada corte tem um "whoosh" ou "pop" discreto. No padrão é grátis e o vídeo não sai do computador (as opções pagas de som por IA, desligadas por padrão, estão no item 6).
 
 **Cortes e frases:** na prova com fala humana, 9 de 28 cortes caíram no meio da frase, porque o corte seguia os pedaços do transcritor. **Desde 2026-12-10 o corte prefere fim de frase, depois vírgula, depois pausa**; refazendo só a etapa de câmeras da mesma prova com a regra nova, **3 de 23 cortes caem no meio da frase** (📊 contado no `planos` real da etapa refeita, 1 vídeo; o vídeo refeito não foi assistido). **O que NÃO funciona hoje:** frase com mais de 5 s sem vírgula ainda leva corte no meio (cada plano dura no máximo 5 s); o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha (o abaixamento da trilha sob a voz só foi medido com tons sintéticos); efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
 
@@ -77,7 +77,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (conta sob
 | F11 com a regra nova (2026-12-10) | 📊 **etapa refeita**: a etapa `final/cameras` do `job_1c49945e27c3` rodou de novo com o código de hoje (provedor `ffmpeg`, mesmos parâmetros: zoom 1,25, `corte`, **semente 0**, a mesma do trabalho original, que não tinha semente e usa o padrão 0), sobre o mesmo vídeo e a transcrição gravada (`art_7a3fb58b9a7df447`), numa pasta de rascunho fora do banco (o trabalho não foi alterado; tudo local, nada saiu da máquina). Cortes contados no `planos.json` real pela palavra antes e depois de cada corte. 23,4 s de CPU para a etapa | 24 planos (1,84 a 4,51 s), **23 cortes: 11 em fim de frase, 8 em vírgula, 1 em pausa ≥ 0,25 s, 3 no meio da frase** ("campaign \| with", "people \| that", "Blender \| with", todos sem pausa) = **20 de 23 (87%)**, acima dos 80%. **Cumprido em 1 vídeo (amostra pequena), contado no plano real; o vídeo refeito não foi assistido.** Bate com o cálculo anterior (🧮, mesmos 23 cortes). Teste: `test_cortes_caem_em_fim_de_frase_e_nunca_na_emenda_do_meio_da_frase` (6 sementes, fala sintética pontuada) |
 | 2ª prova: enquadramento | 📊 olhado em 3 quadros (6,5 s aberto; 9,0 s e 45,0 s fechados) | fechado 1,25× com o rosto inteiro, topo do cabelo dentro do quadro, sem cortar a cabeça; no plano aberto das montagens não há rosto (esperado). A legenda do próprio vídeo original, queimada, é ampliada junto no plano fechado |
 | 2ª prova: volume | 📊 `loudnorm` + conferência à parte com `ebur128` | −23,1 → **−14,2 LUFS** (ebur128 independente: −14,1 LUFS, LRA 3,3 LU); 28 efeitos colocados |
-| 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **~109 s de relógio** pelo banco (início da 1ª tentativa ao fim da última; 107,7 s somando as etapas). F10 **parcial**: medido num vídeo de 77 s em 480×854; em 1080×1920 não medido |
+| 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **~109 s de relógio** pelo banco (início da 1ª tentativa ao fim da última; 107,7 s somando as etapas). F10 **cumprido** pelo critério escrito ("vídeo de 60 s … tempo registrado"), com um vídeo de 77 s em 480×854 (leitura do 4º parecer). **Lacuna declarada:** em 1080×1920 não foi medido (exigência que esta SPEC acrescentou depois; vídeo maior deve levar mais tempo nesta máquina) |
 | Gosto do whoosh/pop e da trilha ao ouvido | não medido | — |
 
 ## Parecer do juiz independente (2026-12-10)
@@ -104,7 +104,7 @@ Nota: **76/100**. Pontos levantados e o que foi feito:
 |---|---|
 | SPEC descrevia a regra antiga de cortes (o código já mudou) | Resultado, F11 e Conferência reescritos: regra nova, 3 de 23 no meio da frase por cálculo, vídeo não refeito |
 | "118 s de relógio" sem origem | Corrigido para ~109 s, pelo banco |
-| F10 "coberto" em 480p | Marcado **parcial** |
+| F10 "coberto" em 480p | Marcado **parcial** (revisto no 4º parecer: cumprido pelo critério escrito; 1080×1920 é lacuna declarada) |
 | Contagem de testes desatualizada | 54 casos em 2026-12-10 |
 
 Aguarda novo julgamento.
@@ -119,6 +119,16 @@ Nota recebida: **80/100**, sem bloqueador.
 | 2. Rótulo de F11 e semente | Legenda do 🧮 corrigida ("conta sobre dados gravados"). F11 agora é 📊: etapa refeita de verdade com **semente 0**, a mesma do `job_1c49945e27c3` (o trabalho não tinha semente; vale o padrão 0) |
 | 3. F9 sem teste | Testes novos `tests/test_parecer3.py::test_f9_rosto_fica_a_40_por_cento_da_altura_do_recorte` (9 casos) e `test_f9_rosto_perto_da_borda_o_recorte_nao_sai_do_quadro`. F9 marcado cumprido (movimento `suave` sem teste próprio, dito na Conferência) |
 | 4. Prova grátis: refazer `final/cameras` do `job_1c49945e27c3` e contar no `planos` real | **Feito**: etapa rodada de novo pelo provedor `ffmpeg` com o código de hoje, numa pasta de rascunho (o banco só foi lido; o trabalho não mudou). 23 cortes, 20 em ponto bom (87%), 3 no meio da frase. Vídeo refeito não assistido |
-| 5. F10 em 1080×1920 com 60 s | **Aberto**: não rodado nesta revisão (fica para o coordenador; é grátis e local, mas pesado nesta máquina). F10 segue parcial (77 s em 480×854) |
+| 5. F10 em 1080×1920 com 60 s | **Aberto**: não rodado nesta revisão (fica para o coordenador; é grátis e local, mas pesado nesta máquina). F10 seguia parcial (77 s em 480×854); no 4º parecer passou a cumprido pelo critério escrito, com 1080×1920 como lacuna declarada |
 | 6. "O que entra" item 1 com a regra antiga | Reescrito: ordem fim de frase > vírgula > pausa > emenda, e o teto de 5 s que força corte no meio |
-| 7. Ouvir whoosh/pop e a trilha | **Aberto, depende do fundador.** Não achei tarefa específica em `TAREFAS-DO-AMANDUS.md` (a de "ver e ouvir" é sobre voz e rosto); registrar fica com o coordenador (este construtor não edita esse arquivo) |
+| 7. Ouvir whoosh/pop e a trilha | **Aberto, depende do fundador.** (Corrigido no 4º parecer: a tarefa existe, ver abaixo.) |
+
+## Resposta ao quarto parecer (2026-12-10)
+
+Nota recebida: **89/100**, reprovada sem bloqueador, só por texto.
+
+| Item do parecer | O que mudou |
+|---|---|
+| 1. A resposta ao item 7 dizia "Não achei tarefa" para ouvir os efeitos | Corrigido: a tarefa existe em `TAREFAS-DO-AMANDUS.md`, "Ver os dois primeiros vídeos com movimento por IA e ouvir os efeitos" (item 3: abrir `dados/saidas/job_b9236a081c5f/v0/video.mp4` com som e dizer se os efeitos e o volume agradam). Segue aberto, dependendo do fundador |
+| 2. Cabeçalho dizia "NORMAL (não gasta dinheiro …)", mas o item 6 tem opções pagas | Cabeçalho: "NORMAL; opções pagas opcionais (`efeitos_ia` e `trilha_descricao`), desligadas por padrão, pela trava do teto". Orçamento e Resultado dizem "grátis no padrão" |
+| (aberto) F10 | Seguida a leitura do parecer: F10 **cumprido** pelo critério escrito (77 s, tempo registrado); 1080×1920 fica como **lacuna declarada** na Conferência |

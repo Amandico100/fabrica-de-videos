@@ -1,6 +1,6 @@
 # SPEC-006 · Acabamento local, parte 1: transcrição e legendas
 
-**Estado:** implementada (parte 1) · **Aberta em:** 2026-12-09 · **Nível:** NORMAL (não gasta dinheiro, não sai da máquina)
+**Estado:** implementada (parte 1); E7 **parcial** (português só com voz sintética; fala humana só em inglês); E8 **não cumprido** (a régua usada não foi escrita por pessoa); E11 **aberto** (nenhuma prova com fala humana em português); reprovada no quarto julgamento (2026-12-10), nota 88 · **Menor prova que destrava os três (grátis, local, ~5 min):** os 2 clipes do fundador falando em português (tarefa "Gravar 2 clipes seus de 10 a 15 segundos, falando em português" em `TAREFAS-DO-AMANDUS.md`), com ele escrevendo ou confirmando palavra por palavra o texto falado; `fabrica legendar <fonte>` com o modelo `small` (o padrão); contar os erros a cada 100 palavras e olhar 3 quadros · **Aberta em:** 2026-12-09 · **Nível:** NORMAL (não gasta dinheiro, não sai da máquina)
 
 Orçamento: **US$ 0** — tudo roda nesta máquina, em CPU.
 
@@ -91,9 +91,9 @@ Nota recebida: **82/100** (meta ≥ 90).
 | Ponto do parecer | Como foi resolvido |
 |---|---|
 | Item 4 de "O que entra" desatualizado (`video-sem-legenda.mp4`) | Corrigido para `video-sem-acabamento.mp4`, conferido em `fabrica/cli.py` (`_export`) |
-| E4 só testado com transcrição vazia injetada | Marcado **parcial** na Conferência |
+| E4 só testado com transcrição vazia injetada | Marcado **parcial** na Conferência (depois, no 3º parecer, o E4 foi reescrito para "sem áudio" e está cumprido por teste) |
 | E7 só com voz sintética | Prova com fala humana feita (`job_1c49945e27c3`, inglês, régua local); E7 segue **parcial** até haver fala humana em português |
-| Faltava critério de acerto em fala humana | E8: no máximo 3 palavras erradas a cada 100; 📊 medido ~2,6 a cada 100 contra a legenda do autor |
+| Faltava critério de acerto em fala humana | E8: no máximo 3 palavras erradas a cada 100; 📊 medido ~2,6 a cada 100 contra a legenda do autor (depois reconhecido: essa régua não serve, e o E8 **não** está cumprido) |
 | Faltava tempo por minuto de vídeo | E9; 📊 ~44 s por minuto com fala humana |
 | Faltava dizer que o primeiro uso precisa de internet e baixa ~480 MB | Resultado, "O que fica de fora" e E10 |
 | (achado da prova) legenda dupla em vídeo que já tem legenda | Resultado, Riscos e Conferência |
@@ -123,3 +123,12 @@ Nota recebida: **85/100**, sem bloqueador.
 | 3. E4 parcial | Escolhida a saída de texto: E4 passa a ser "sem áudio" (já testado em `test_video_sem_audio_da_transcricao_vazia_sem_chamar_o_modelo`); "áudio sem fala pelo Whisper de verdade" entrou em Riscos como lacuna. Motivo: o teste com Whisper de verdade baixaria o modelo `tiny` na primeira rodada (rede) e deixaria a suíte mais lenta nesta máquina |
 | 4. E7, E8 e E11 dependem de fala humana em português; "tarefa não existe" | **A tarefa já existe** em `TAREFAS-DO-AMANDUS.md` ("Gravar 2 clipes seus de 10 a 15 segundos, falando em português", cita SPEC-005 e SPEC-006 e pede a autorização de uso). Seguem **abertos, dependem do fundador** |
 | 5. E8: dizer no próprio critério que a régua usada não serve | Escrito no critério E8 do Aceite: a régua (legenda do autor, lida por IA) não é "referência escrita por pessoa"; o 2,6/100 **não** cumpre o E8 |
+
+## Resposta ao quarto parecer (2026-12-10)
+
+Nota recebida: **88/100**, reprovada sem bloqueador.
+
+| Item do parecer | O que mudou |
+|---|---|
+| 1. [PROVA + FUNDADOR] E8 e E11 sem medida válida com fala humana em português | **Aberto, depende do fundador.** Nada foi medido. O cabeçalho agora diz qual é a menor prova que destrava E7, E8 e E11 de uma vez (grátis, local): os 2 clipes da tarefa "Gravar 2 clipes seus de 10 a 15 segundos, falando em português", o fundador escrevendo ou confirmando o texto falado, `fabrica legendar` com o `small` e a contagem de erros a cada 100 palavras, mais 3 quadros olhados |
+| 2. [TEXTO] Cabeçalho dizia só "implementada (parte 1)" | Cabeçalho lista E7 parcial, E8 não cumprido e E11 aberto, como a 005 e a 007 |

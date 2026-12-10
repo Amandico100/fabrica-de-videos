@@ -1,6 +1,6 @@
 # SPEC-015 · Criar por referência (estilo Genjutsu)
 
-**Estado:** implementada; H6, H7, H8 e H9 (versões) **parciais**; H10 feito e não medido (prova paga aberta) · **Aberta em:** 2026-12-10 · **Nível:** PAGO · **CRÍTICO** pelo `docs/PROTOCOLO.md` §2 (gasta dinheiro: centavos por quadro-chave pago, sempre pela trava do teto geral)
+**Estado:** implementada; H6, H7, H8 e H9 (versões) **parciais**; H10a (a variação chega ao pedido) **cumprido por teste**; H10b (diferença visível) **lacuna declarada**: prova paga de ~US$ 0,12 a fazer, hoje impossível porque a conta da OpenAI ficou sem crédito em 2026-12-10; time vermelho: coberto pelo do núcleo e pelo time vermelho 3, menos versões e `variacao` (ver "Time vermelho"); reprovada no quarto julgamento (2026-12-10), nota 86 · **Aberta em:** 2026-12-10 · **Nível:** PAGO · **CRÍTICO** pelo `docs/PROTOCOLO.md` §2 (gasta dinheiro: centavos por quadro-chave pago, sempre pela trava do teto geral)
 
 Orçamento da prova: **até US$ 0,30**. Gasto: **US$ 0,1026** (🧮 calculado: uso que a OpenAI informou × preço de tabela; não é o extrato — conferir no extrato).
 
@@ -10,7 +10,7 @@ Referência de produto: Higgsfield Genjutsu. A pessoa manda um vídeo e imagens 
 
 No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartão por receita. O principal é **"Refazer um vídeo com o meu personagem"**. Nele escolho o vídeo, o jeito de refazer (dois cartões), o personagem (com foto), as referências da biblioteca (roupa, cenário, objeto, com foto), escrevo a frase do que muda e digo quantas versões quero (1 a 4). À direita vejo **o custo antes de criar** ("até US$ X, cerca de R$ Y"), o que é de graça, o que é simulação e os avisos (modelo sem chave, teto curto). Depois de criar, a tela do trabalho mostra as versões lado a lado e uma **barra de arrastar** entre o original e o novo, no quadro-chave e no vídeo final (os dois vídeos tocam juntos; **hoje a barra no vídeo final só foi vista com vídeo simulado**, porque ainda não há modelo de vídeo).
 
-**Hoje entrega só o quadro-chave novo; o vídeo com movimento por IA ainda não existe (sem modelo com chave) — no painel ele aparece como simulado.** O painel avisa isso em destaque na escolha e no custo. Também não funciona hoje: "várias versões" quase não variam (a OpenAI não aceita semente; as duas versões da prova saíram quase idênticas); o modo "manter só o movimento" nunca foi provado com IA de verdade; a barra no vídeo final só foi vista com vídeo simulado.
+**Hoje entrega só o quadro-chave novo; o vídeo com movimento por IA ainda não existe (sem modelo com chave) — no painel ele aparece como simulado.** O painel avisa isso em destaque na escolha e no custo. Também não está provado hoje: que "várias versões" variam de forma visível (a OpenAI não aceita semente; as duas versões da prova, feitas antes da `variacao`, saíram quase idênticas; com a `variacao` ninguém mediu ainda, H10b); o modo "manter só o movimento" nunca foi provado com IA de verdade; a barra no vídeo final só foi vista com vídeo simulado.
 
 ## O que entra
 
@@ -30,7 +30,7 @@ No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartã
 - Escolher a versão vencedora num botão (hoje: abrir a versão e aprovar o quadro dela).
 - Vídeo com movimento por IA: não há modelo de vídeo com chave; os trabalhos param no portão do quadro.
 - Mostrar/ocultar campo conforme outro (ex.: estilo da legenda só com legendas ligadas).
-- **Não funciona hoje, com todas as letras:** vídeo final com IA (só quadro-chave; o vídeo é simulado); versões que diferem de verdade; modo `movimento` com IA de verdade; barra no vídeo final com vídeo real.
+- **Não funciona hoje, com todas as letras:** vídeo final com IA (só quadro-chave; o vídeo é simulado); versões com diferença visível provada (H10b); modo `movimento` com IA de verdade; barra no vídeo final com vídeo real.
 
 ## Aceite
 
@@ -45,7 +45,8 @@ No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartã
 | H7 | Texto enviado ao modelo segue o modo; sem modo, igual ao de antes | teste automático |
 | H8 | Painel: passo 1, formulário da `modelar`, custo, versões, barra no quadro e no vídeo, pelo navegador | `web/e2e/fluxo.mjs` |
 | H9 | Prova real paga: troca de pessoa e de roupa por referência em 2 versões, parada no portão | quadros olhados ao lado do original |
-| H10 | As versões 2 a 4 recebem uma `variacao` pequena e fixa pelo número da versão (dobras da roupa e mechas do cabelo; luz mais quente; luz mais fria e outras dobras), que chega ao pedido do quadro-chave com a regra de **nunca** mudar identidade, pose, enquadramento nem expressão; e a diferença fica **visível** lado a lado | teste automático (`tests/test_expressao.py::test_versoes_ganham_variacao_que_chega_ao_quadro_chave`) para o caminho; quadros olhados lado a lado (prova paga) para o "visível" |
+| H10a | As versões 2 a 4 recebem uma `variacao` pequena e fixa pelo número da versão (dobras da roupa e mechas do cabelo; luz mais quente; luz mais fria e outras dobras), que chega ao pedido do quadro-chave com a regra de **nunca** mudar identidade, pose, enquadramento nem expressão | teste automático (`tests/test_expressao.py::test_versoes_ganham_variacao_que_chega_ao_quadro_chave`) |
+| H10b | A diferença entre as versões fica **visível** lado a lado | 2 versões de 1 tomada com `openai-quadro`, olhadas lado a lado (prova paga, ~US$ 0,12, com aviso ao fundador antes) |
 
 ## Riscos
 
@@ -72,11 +73,22 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso infor
 | H9 licença da fonte | **não conferido** | a fonte da prova é um vídeo do banco Mixkit (licença gratuita de vídeo). Ninguém conferiu se essa licença permite trocar o rosto da pessoa filmada; a tentativa de ler o texto da licença em 2026-12-10 não achou as cláusulas. Até conferir: os quadros da prova não são publicados e servem só de teste interno |
 | H9 custo | 🧮 calculado (uso × tabela); 💭 estimado antes | estimado US$ 0,0931 por quadro (US$ 0,1862 no total); calculado US$ 0,0513 + 0,0513 = **US$ 0,1026** (não é o extrato); 📊 18 s por quadro |
 | H9 resultado | 📊 olhado em `dados/insumos/prova3/comparar_roupa.jpg` | a prova trocou **a pessoa** (atriz → personagem de teste "Pablo", sintético) **e a roupa** (a referência era um conjunto: jaqueta rosa felpuda sobre blusa magenta), fiel à referência; boca aberta no meio da fala como no original; mãos na mesma região; câmera mais próxima que no original (cabeça maior); fundo de caixas de cereal mantido, mas reenquadrado |
-| H9 versões | **parcial** | as duas versões saíram **quase idênticas** (a OpenAI não aceita semente). Hoje "várias versões" quase não variam; ver H10. Hoje a ajuda do campo "Quantas versões" (`fabrica/recipes.py`, campo `versoes`) diz: "De 1 a 4. Cada versão é um trabalho à parte e é cobrada à parte. Da 2ª em diante, cada uma pede uma diferença pequena (dobras da roupa, cabelo, luz mais quente ou mais fria); rosto, pose e enquadramento ficam iguais. Atenção: a diferença ainda não foi medida e pode sair sutil." |
-| H10 versões diferentes | **parcial — feito, não medido** | desde 2026-12-10 as versões 2 a 4 recebem uma `variacao` fixa pelo número da versão (dobras da roupa e mechas do cabelo; luz um pouco mais quente; luz um pouco mais fria e outras dobras), gravada nos parâmetros e mostrada no painel; nunca muda identidade, pose, enquadramento ou expressão. O caminho até o pedido tem teste (`tests/test_expressao.py::test_versoes_ganham_variacao_que_chega_ao_quadro_chave`, sem rede). **Ninguém mediu ainda se a diferença fica visível** (nenhuma chamada paga com 2+ versões depois da mudança) |
+| H9 versões | **parcial** | as duas versões saíram **quase idênticas** (a OpenAI não aceita semente). Isso foi antes da `variacao`; com ela, a diferença visível segue não medida (ver H10a e H10b). Hoje a ajuda do campo "Quantas versões" (`fabrica/recipes.py`, campo `versoes`) diz: "De 1 a 4. Cada versão é um trabalho à parte e é cobrada à parte. Da 2ª em diante, cada uma pede uma diferença pequena (dobras da roupa, cabelo, luz mais quente ou mais fria); rosto, pose e enquadramento ficam iguais. Atenção: a diferença ainda não foi medida e pode sair sutil." |
+| H10a a variação chega ao pedido | **cumprido por teste** | desde 2026-12-10 as versões 2 a 4 recebem uma `variacao` fixa pelo número da versão (dobras da roupa e mechas do cabelo; luz um pouco mais quente; luz um pouco mais fria e outras dobras), gravada nos parâmetros e mostrada no painel; nunca muda identidade, pose, enquadramento ou expressão. O caminho até o pedido tem teste (`tests/test_expressao.py::test_versoes_ganham_variacao_que_chega_ao_quadro_chave`, sem rede) |
+| H10b diferença visível | **lacuna declarada, não medido** | **Ninguém mediu se a diferença fica visível** (nenhuma chamada paga com 2+ versões depois da mudança). Menor prova: 2 versões de 1 tomada com `openai-quadro`, lado a lado, ~US$ 0,12 (💭, pelos ~US$ 0,05 a 0,06 calculados por quadro nas provas), com aviso ao fundador antes. **Hoje impossível:** a conta da OpenAI ficou sem crédito em 2026-12-10 (tarefa "URGENTE: a conta da OpenAI ficou sem crédito" em `TAREFAS-DO-AMANDUS.md`). O padrão é 1 versão, e a ajuda do campo avisa que a diferença pode sair sutil |
 | H9 expressão (2026-12-10) | 📊 `job_2ac0aa419cab`, juiz por IA | o quadro-chave recebe o recorte do rosto original (etapa local `image.face_crop`, grátis) como referência de expressão; as fotos do personagem dão só identidade. Nota do juiz 6,8 → **7,6** (uma amostra); boca aberta e olhos como no original, identidade e enquadramento mantidos. Ver `dados/insumos/prova7/expressao.jpg` |
 | Referência de roupa | 📊 | recorte do tronco (sem rosto) de um quadro do Mixkit 42308 (licença gratuita do Mixkit) |
 | Vídeo final com IA | **não existe** | não há modelo de vídeo com chave; no painel o vídeo aparece como simulado, com aviso em destaque |
+
+## Time vermelho
+
+Esta SPEC é CRÍTICA (gasta dinheiro). Não houve um time vermelho só dela, mas dois times vermelhos independentes atacaram as superfícies de dinheiro e de vídeo de terceiros que ela usa:
+
+- **Time vermelho do núcleo** (achados 1 a 10, resumidos no `ESTADO.md`, testados em `tests/test_revisao_nucleo.py`):
+  - procedência (achado 1): `referencias_por_papel` mandado pelo cliente é recusado em `/api/trabalhos` e em `/api/trabalhos/estimar` (`test_api_recusa_ids_de_artefato_mandados_direto_pelo_cliente`, linhas 266–282); quadro de vídeo de terceiros (`referencia`) e arquivo de outro projeto ou sem procedência são barrados pelo motor antes de ir para um serviço de fora (testes logo abaixo, no mesmo arquivo);
+  - estimativa e custo pelo pior caso (achados 2, 3 e 5): a estimativa cobre as tentativas internas, e o custo medido acima da reserva fica como veio, com aviso.
+- **Time vermelho 3** (`docs/specs/pareceres/2026-12-10-time-vermelho-3.md`, testes em `tests/test_vermelho3.py`): atacou as **várias imagens do personagem** (no quadro-chave, `personagem` + `personagens` são contados os dois na estimativa, que fica acima do real, lado seguro) e a **procedência** (toda entrada de provedor externo passa por `motivo_para_nao_enviar`; o furo "local primeiro, externo depois" virou o achado V3, consertado com `procedencia.motivo_de_outro_projeto`).
+- **Não foram atacadas:** as **versões** (`versoes`, `lote`) e a **`variacao`**. Risco baixo: cada versão é um trabalho separado, que passa pela mesma trava de gasto, pela mesma estimativa e pela mesma conferência de procedência; a `variacao` que a API põe nas versões 2 a 4 é um texto fixo escolhido pelo número da versão. Ponto não atacado e anotado aqui: quem chama a API pode mandar uma `variacao` própria nos parâmetros; a API não a troca (`fabrica/api.py`, só preenche quando vem vazia) e ela vai ao pedido de imagem como texto livre, do mesmo jeito que a `instrucao` (`fabrica/recipes.py`, `_plan_modelar`). Isso não mexe em dinheiro nem em procedência, só no texto do pedido. Um time vermelho curto só sobre `versoes`/`lote`/`variacao` fecharia isso de vez.
 
 ## Parecer do juiz independente (2026-12-10)
 
@@ -119,6 +131,16 @@ Nota recebida: **84/100**, sem bloqueador.
 | 1. H10 dizia "(a fazer)" com exemplo contrário ao código (ângulo, expressão) | Reescrito com o que existe: variação de dobras da roupa, cabelo, luz mais quente ou mais fria, **nunca** enquadramento nem expressão; cita `tests/test_expressao.py::test_versoes_ganham_variacao_que_chega_ao_quadro_chave` |
 | 2. Conferência citava uma ajuda do campo "versões" que não é a de hoje | Citado o texto de hoje, palavra por palavra, de `fabrica/recipes.py` |
 | 3. "O que entra" não descrevia a `variacao` nem a etapa `rosto-original` | Item 3 descreve a `variacao` por versão; item 3a novo descreve `tNNN/rosto-original` (`image.face_crop`, local, grátis, `referencia_expressao` ligado por padrão) |
-| 4. "Nível: NORMAL" numa SPEC que gasta dinheiro | Nível passa a **PAGO · CRÍTICO** pelo PROTOCOLO §2. Consequência declarada: CRÍTICO pede time vermelho; **não há registro de time vermelho específico desta SPEC** — fica aberto, a cargo do coordenador |
-| 5. Prova paga de H10 (2 versões lado a lado, teto ≤ US$ 0,15) | **Aberto: prova paga a fazer pelo coordenador**, com aviso ao fundador antes. Nenhuma chamada paga nesta revisão |
+| 4. "Nível: NORMAL" numa SPEC que gasta dinheiro | Nível passa a **PAGO · CRÍTICO** pelo PROTOCOLO §2. Consequência declarada: CRÍTICO pede time vermelho; **não há registro de time vermelho específico desta SPEC** (no 4º parecer foi registrado que o do núcleo e o time vermelho 3 cobriram dinheiro e procedência; ver "Time vermelho") |
+| 5. Prova paga de H10 (2 versões lado a lado, teto ≤ US$ 0,15) | **Aberto: prova paga a fazer pelo coordenador**, com aviso ao fundador antes. Nenhuma chamada paga nesta revisão (no 4º parecer o H10 foi dividido em H10a e H10b) |
 | 6. H7: teste do texto completo de cada modo (opcional) | **Não feito.** O texto do pedido ao modelo de imagem mudou hoje (regra dos dentes, frase de correção do juiz) e outro construtor mexe nele; uma cópia gravada quebraria a cada ajuste. H7 segue **parcial**; fazer quando o texto estabilizar |
+
+## Resposta ao quarto parecer (2026-12-10)
+
+Nota recebida: **86/100**, reprovada sem bloqueador formal, com pendência de processo.
+
+| Item do parecer | O que mudou |
+|---|---|
+| 1. [TEXTO] A SPEC dizia "sem time vermelho" | Seção nova "Time vermelho": o do núcleo atacou procedência e custo desta SPEC (`tests/test_revisao_nucleo.py`, `referencias_por_papel` recusado nas duas rotas, linhas 266–282); o time vermelho 3 atacou as várias imagens do personagem e a procedência (`tests/test_vermelho3.py`). Versões e `variacao` **não** foram atacadas (risco baixo: cada versão é um trabalho separado que passa pela trava). Achado ao escrever: a `variacao` também pode vir do cliente como texto livre; anotado na seção |
+| 2. [TEXTO ou PROVA] H10 exigia "visível" sem medida | Escolhida a saída (b), texto: H10a (a variação chega ao pedido) **cumprido** por `test_versoes_ganham_variacao_que_chega_ao_quadro_chave`; H10b (diferença visível) **lacuna declarada**, com a prova paga de ~US$ 0,12 a fazer. A saída (a) hoje é impossível: a conta da OpenAI ficou sem crédito em 2026-12-10 |
+| (abertos) H6, H7, H8 parciais; licença do Mixkit | Seguem declarados, sem mudança |

@@ -74,6 +74,9 @@ class Status:
     FAILED = "falhou"
     STALE = "desatualizado"  # precisa rodar de novo porque algo antes mudou
     WAITING = "aguardando"  # parado num portão: falta aprovação humana
+    # Parado por um teto (SPEC-016): nenhuma tentativa foi aberta; o motivo e o que fazer
+    # ficam em `Job.parada`. Não é falha: liberado o teto, segue de onde parou.
+    PARADO = "parado"
 
 
 class Evidence:
@@ -201,6 +204,11 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
     finished_at: Mapped[datetime | None] = mapped_column(nullable=True)
     error: Mapped[str] = mapped_column(Text, default="")  # motivo legível quando o trabalho cai
+    # Fotografia dos padrões usados na criação (SPEC-016): versão, valor e origem de cada
+    # campo, ficha, modelos, semente, tetos e alterações. `{}` = criado antes dos padrões.
+    padroes: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # Parada por teto (SPEC-016): {tipo, motivo, desde, libera_em, ...}; nulo = não parado.
+    parada: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     project: Mapped[Project] = relationship()
     source: Mapped[Source | None] = relationship()
@@ -345,6 +353,21 @@ class Referencia(Base):
     artifact: Mapped[Artifact] = relationship()
 
 
+class PadroesProjeto(Base):
+    """Uma versão dos padrões do projeto (SPEC-016). Nunca alterada nem apagada: salvar
+    cria a versão seguinte. A versão em vigor fica em `Project.settings["padroes_versao"]`."""
+
+    __tablename__ = "padroes_projeto"
+    __table_args__ = (UniqueConstraint("project_id", "versao"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("pdr"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    versao: Mapped[int] = mapped_column(Integer)
+    valores: Mapped[dict[str, Any]] = mapped_column(default=dict)  # só os campos definidos
+    nota: Mapped[str] = mapped_column(Text, default="")
+    criado_em: Mapped[datetime] = mapped_column(default=now)
+
+
 # ---------------------------------------------------------------- sessão
 
 _engine: Engine | None = None
@@ -379,6 +402,8 @@ _NEW_COLUMNS = [
     ("tasks", "escolhida", "VARCHAR"),
     ("tasks", "gate_tipo", "VARCHAR NOT NULL DEFAULT ''"),
     ("attempts", "veredito", "JSON"),
+    ("jobs", "padroes", "JSON NOT NULL DEFAULT '{}'"),
+    ("jobs", "parada", "JSON"),
 ]
 
 

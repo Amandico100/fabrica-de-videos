@@ -34,6 +34,7 @@ from fabrica import (
     engine,
     gastos,
     locks,
+    padroes,
     pendencias,
     personagens,
     recipes,
@@ -309,6 +310,8 @@ def _job_brief(session: Session, job: Job) -> dict[str, Any]:
         # "referencia" = vídeo de terceiros, só para estudo: o painel avisa para não publicar.
         "fonte_direitos": job.source.rights if job.source else "",
         "erro": job.error,
+        # Parado por teto (SPEC-016): {tipo, motivo, desde, libera_em, teto_usd...}.
+        "parada": job.parada,
         "receita": job.recipe,
         "modo": job.mode,
         "estado": job.status,
@@ -350,6 +353,8 @@ def _quadros(job: Job) -> list[str]:
 def _job_detail(session: Session, job: Job) -> dict[str, Any]:
     return _job_brief(session, job) | {
         "params": job.params,
+        # Fotografia dos padrões usados (SPEC-016); {} = criado antes dos padrões.
+        "padroes": job.padroes or {},
         "tarefas": [_task(t) for t in job.tasks],
         "aguardando": [t.key for t in engine.waiting_approval(job)],
         "lote": _lote(session, job),
@@ -429,6 +434,7 @@ def _project(session: Session, project: Project, *, full: bool = False) -> dict[
         "nicho": project.niche,
         "idioma": project.language,
         "config": project.settings,
+        "padroes_versao": padroes.versao_em_vigor(project),
         "fontes_total": len(project.sources),
         "personagens_total": len(project.characters),
         "trabalhos_total": len(jobs),
@@ -509,6 +515,8 @@ class NovoTrabalho(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     provedores: dict[str, str] = Field(default_factory=dict)  # capacidade -> id do catálogo
     iniciar: bool = True
+    # SPEC-016: junta trabalho > padrões do projeto > fábrica. False = ignora o projeto.
+    usar_padroes: bool = True
 
 
 class Refazer(BaseModel):
@@ -668,6 +676,8 @@ def importar_fonte(
     try:
         with session_scope() as session:
             project = services.get_project(session, slug)
+            # SPEC-016 (decisão 12): o tamanho de tomada é padrão de importação do projeto.
+            versao_padroes, valores = padroes.vigentes(session, project)
             source = services.import_source(
                 session,
                 project,
@@ -675,6 +685,8 @@ def importar_fonte(
                 rights=direitos,
                 title=titulo or Path(arquivo.filename or "video").stem,
                 origin=f"envio:{arquivo.filename}",
+                max_shot_seconds=valores.get("importacao.tomada_max_s"),
+                versao_padroes=versao_padroes,
             )
             return _source(source, shots=True)
     except services.ServiceError as exc:
@@ -770,7 +782,22 @@ class AprovarMelhor(BaseModel):
 
 
 class Desistir(BaseModel):
-    tarefa: str
+    tarefa: str | None = None  # vazio: desistir do trabalho parado por teto
+
+
+class NovoTeto(BaseModel):
+    teto_por_video_usd: float
+    motivo: str = ""
+
+
+class SalvarPadroes(BaseModel):
+    valores: dict[str, Any] = Field(default_factory=dict)
+    nota: str = ""
+    versao_base: int | None = None
+
+
+class Redividir(BaseModel):
+    tomada_max_s: float
 
 
 def _character_action(character_id: str, action) -> dict[str, Any]:
@@ -1091,11 +1118,13 @@ _RECEITAS_DO_PERSONAGEM = frozenset({"ficha", "rostos"})
 
 def _pedido_do_trabalho(
     session: Session, body: NovoTrabalho
-) -> tuple[str, Source | None, dict[str, Any], int]:
-    """Confere o pedido e devolve (projeto, fonte, parâmetros, número de versões).
+) -> tuple[str, Source | None, dict[str, Any], int, padroes.Juncao]:
+    """Confere o pedido e devolve (projeto, fonte, parâmetros, número de versões, junção).
 
-    Resolve o personagem (ficha por papel) e as referências da biblioteca (por papel, só do
-    mesmo projeto). Nada é gravado aqui além do que a ficha já fazia (medir enquadramento).
+    Junta trabalho > padrões do projeto > fábrica (SPEC-016), lendo a versão dos padrões
+    nesta mesma sessão. Resolve o personagem (ficha por papel, na versão do padrão) e as
+    referências da biblioteca (por papel, só do mesmo projeto). Nada é gravado aqui além do
+    que a ficha já fazia (medir enquadramento).
     """
     source: Source | None = None
     if body.fonte_id:
@@ -1120,25 +1149,39 @@ def _pedido_do_trabalho(
             "do projeto (referencias); uma imagem nova entra pela biblioteca de referências.",
         )
     try:
+        juncao = padroes.preparar(
+            session, session.get(Project, project_id), body.receita, params, body.provedores,
+            body.personagem_id, usar=body.usar_padroes,
+        )  # fmt: skip
+    except padroes.PadroesErro as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(400, str(exc).strip("'\"")) from exc
+    params = juncao.params
+    try:
         versoes = int(params.pop("versoes", 1) or 1)
     except (TypeError, ValueError):
         raise HTTPException(400, "versões: use um número de 1 a 4") from None
     if not 1 <= versoes <= MAX_VERSOES:
         raise HTTPException(400, f"versões: de 1 a {MAX_VERSOES}")
-    if body.personagem_id:
-        character = _or_404(session.get(Character, body.personagem_id), "personagem")
+    if juncao.personagem_id:
+        character = _or_404(session.get(Character, juncao.personagem_id), "personagem")
         if character.project_id != project_id:
             raise HTTPException(400, "o personagem é de outro projeto")
         # SPEC-004: a API não escolhe mais UMA imagem; passa a ficha por papel e a receita
         # escolhe por tomada, pelo enquadramento (medido aqui se a fonte for antiga).
+        # SPEC-016: com padrão do projeto, a ficha congelada da versão escolhida.
+        versao_ficha = juncao.ficha_versao
         try:
             if source is not None:
-                params |= personagens.params_para_modelar(session, character, source)
+                params |= personagens.params_para_modelar(session, character, source,
+                                                          versao_ficha)  # fmt: skip
             else:
-                params |= personagens.params_do_personagem(character)
+                params |= personagens.params_do_personagem(character, versao_ficha)
         except services.ServiceError as exc:
             raise HTTPException(400, str(exc)) from exc
     ids = params.get("referencias")
+    grupos_do_pedido: set[str] = set()
     if ids:
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
             raise HTTPException(400, "referências: mande a lista de ids da biblioteca")
@@ -1149,19 +1192,30 @@ def _pedido_do_trabalho(
         params["referencias_por_papel"] = {
             papel: [item["artifact"] for item in itens] for papel, itens in grupos.items()
         }
+        grupos_do_pedido = set(grupos)
+    try:
+        padroes.aplicar_imagens(session, juncao, params, grupos_do_pedido)
+    except padroes.PadroesErro as exc:
+        raise HTTPException(400, str(exc)) from exc
     if isinstance(params.get("instrucao"), str):
         params["instrucao"] = params["instrucao"].strip()
         if not params["instrucao"]:
             del params["instrucao"]
-    unknown = set(body.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
+    unknown = set(juncao.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
     if unknown:
         raise HTTPException(400, f"capacidades desconhecidas: {sorted(unknown)}")
     try:
-        for capability, chosen in body.provedores.items():
+        for capability, chosen in juncao.provedores.items():
             catalog.choose(capability, chosen)
     except catalog.CatalogError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return project_id, source, params, versoes
+    for capability, chosen in juncao.provedores.items():
+        # Preferido do projeto aposentado ou sem chave: erro claro, nunca troca por outro.
+        if juncao.origem_provedores.get(capability) == padroes.ORIGEM_PROJETO and (
+            motivo := padroes.conferir_modelo(capability, chosen)
+        ):
+            raise HTTPException(400, f"padrão do projeto: {motivo}")
+    return project_id, source, params, versoes, juncao
 
 
 def _params_das_versoes(params: dict[str, Any], versoes: int) -> list[dict[str, Any]]:
@@ -1185,7 +1239,7 @@ def _params_das_versoes(params: dict[str, Any], versoes: int) -> list[dict[str, 
 
 def _criar_um(
     session: Session, body: NovoTrabalho, project_id: str, source: Source | None,
-    params: dict[str, Any],
+    params: dict[str, Any], juncao: padroes.Juncao,
 ) -> Job:  # fmt: skip
     try:
         job = engine.create_job(
@@ -1195,8 +1249,10 @@ def _criar_um(
             recipe_id=body.receita,
             params=params,
             mode=body.modo,
-            provider_overrides=body.provedores,
+            provider_overrides=juncao.provedores,
         )
+        # Fotografia dos padrões e modelos congelados, na mesma sessão (SPEC-016).
+        padroes.gravar(session, job, juncao, source, por="painel")
     except (engine.EngineError, catalog.CatalogError, KeyError, ValueError) as exc:
         raise HTTPException(400, str(exc).strip("'\"")) from exc
     _conferir_imagens_do_quadro(job)
@@ -1279,17 +1335,19 @@ def criar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
             "(rotas /api/personagens/...), que confere a bíblia, o rosto-mestre e o corpo.",
         )
     with session_scope() as session:
-        project_id, source, params, versoes = _pedido_do_trabalho(session, body)
+        project_id, source, params, versoes, juncao = _pedido_do_trabalho(session, body)
         job_ids = []
         for version_params in _params_das_versoes(params, versoes):
-            job = _criar_um(session, body, project_id, source, version_params)
+            job = _criar_um(session, body, project_id, source, version_params, juncao)
             session.flush()
             job_ids.append(job.id)
     if body.iniciar:
         for job_id in job_ids:
             runner.submit(job_id)
     with session_scope() as session:
-        return _job_detail(session, session.get(Job, job_ids[0]))
+        job = session.get(Job, job_ids[0])
+        # Avisos da criação (ex.: gasto pago desligado, etapa sem modelo campeão).
+        return _job_detail(session, job) | {"avisos": list((job.padroes or {}).get("avisos", []))}
 
 
 def _caminho_para_estimar(session: Session, value: Any) -> Path | list[Path]:
@@ -1337,8 +1395,10 @@ def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
     try:
         entry = catalog.choose(task.capability, task.provider_override)
     except catalog.CatalogError as exc:
+        # SPEC-016 (P6b): etapa sem campeão e sem modelo escolhido fica "não estimado".
+        motivo = str(exc) if task.provider_override else f"sem campeão no catálogo: {exc}"
         return {"capacidade": task.capability, "modelo_id": None, "estimado": False,
-                "pago": False, "motivo": str(exc)}  # fmt: skip
+                "pago": False, "motivo": motivo}  # fmt: skip
     provider = get_provider(entry.provider)
     pago = bool(getattr(provider, "metered", False))
     info: dict[str, Any] = {
@@ -1414,10 +1474,11 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
             if source is not None:
                 services.ensure_framing(session, source)
     with session_scope() as session:
-        project_id, source, params, versoes = _pedido_do_trabalho(session, body)
+        project_id, source, params, versoes, juncao = _pedido_do_trabalho(session, body)
         first = _params_das_versoes(params, versoes)[0]
-        job = _criar_um(session, body, project_id, source, first)
+        job = _criar_um(session, body, project_id, source, first, juncao)
         session.flush()
+        fotografia = dict(job.padroes or {})
         rights = source.rights if source else ""
         tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
         repete = _repeticoes_no_pior_caso(job)
@@ -1436,6 +1497,17 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         aviso = _aviso_legenda_existente(body.fonte_id, str(first.get("legenda_posicao") or "auto"))
         if aviso:
             resultado["avisos"].append(aviso)
+    # SPEC-016: os padrões usados e o pior caso por vídeo contra o teto por vídeo.
+    resultado["padroes"] = fotografia
+    teto_video = (fotografia.get("tetos") or {}).get("por_video_usd")
+    resultado["teto_por_video_usd"] = teto_video
+    pior_por_video = resultado["total_usd"] / max(versoes, 1)
+    resultado["pior_caso_por_video_usd"] = round(pior_por_video, 4)
+    if teto_video and pior_por_video > teto_video + 1e-9:
+        resultado["avisos"].append(
+            f"No pior caso, cada vídeo custa até US$ {pior_por_video:.2f}, acima do teto por "
+            f"vídeo (US$ {teto_video:.2f}): o vídeo para no teto e espera você aumentar."
+        )
     return resultado
 
 
@@ -1531,8 +1603,8 @@ def _resumir_estimativa(
             )
     if pagas and teto <= 0:
         avisos.append(
-            "O gasto pago está desligado (FABRICA_SPEND_CAP_USD=0 no .env): as etapas pagas "
-            "vão parar com erro."
+            "O gasto pago está desligado (FABRICA_SPEND_CAP_USD=0 no .env): o vídeo vai parar "
+            f"na primeira etapa paga. {gastos.PARA_LIBERAR[0].upper()}{gastos.PARA_LIBERAR[1:]}."
         )
     elif pagas and total > restante + 1e-9:
         avisos.append(
@@ -1587,12 +1659,113 @@ def continuar_trabalho(job_id: str) -> dict[str, Any]:
     # Relê o .env: quem acabou de colar uma chave não precisa desligar e ligar a fábrica.
     get_settings.cache_clear()
     with session_scope() as session:
-        _or_404(session.get(Job, job_id), "trabalho")
+        job = _or_404(session.get(Job, job_id), "trabalho")
+        if job.parada and engine.condicao_continua(session, job):
+            # Parado por teto e nada mudou: não roda nada (SPEC-016).
+            raise HTTPException(409, f"o trabalho continua parado: {job.parada.get('motivo')}")
         if not runner.is_active(job_id):
             engine.retry_failed(session, job_id)
     runner.submit(job_id)
     with session_scope() as session:
         return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/teto")
+def aumentar_teto(job_id: str, body: NovoTeto) -> dict[str, Any]:
+    """Novo teto por vídeo para um trabalho criado (SPEC-016, decisão 11). Se cobrir a
+    próxima etapa, limpa a parada e põe o trabalho na fila."""
+    get_settings.cache_clear()
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        try:
+            resultado = engine.aumentar_teto(session, job_id, body.teto_por_video_usd,
+                                             motivo=body.motivo, por="painel")  # fmt: skip
+        except engine.EngineError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    if resultado["liberou"]:
+        runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id)) | {"teto": resultado}
+
+
+@app.get("/api/projetos/{slug}/padroes")
+def ver_padroes(slug: str) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return padroes.efetivos(session, project)
+
+
+@app.put("/api/projetos/{slug}/padroes")
+def salvar_padroes(slug: str, body: SalvarPadroes) -> dict[str, Any]:
+    """Grava a versão N+1 dos padrões. `versao_base` velha → 409."""
+    get_settings.cache_clear()
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        try:
+            linha, antigos = padroes.salvar(session, project, body.valores, nota=body.nota,
+                                            versao_base=body.versao_base)  # fmt: skip
+        except padroes.Conflito as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except padroes.PadroesErro as exc:
+            raise HTTPException(400, str(exc)) from exc
+        return padroes.efetivos(session, project) | {
+            "salvo": {"versao": linha.versao, "trabalhos_em_versao_antiga": antigos},
+            "mensagem": f"Padrões salvos (versão {linha.versao}). Valem para os próximos "
+            f"vídeos." + (f" {antigos} já criado(s) continuam numa versão anterior."
+                          if antigos else ""),
+        }  # fmt: skip
+
+
+def _versao_dict(linha: Any) -> dict[str, Any]:
+    return {"versao": linha.versao, "valores": linha.valores, "nota": linha.nota,
+            "criado_em": linha.criado_em.isoformat()}  # fmt: skip
+
+
+@app.get("/api/projetos/{slug}/padroes/versoes")
+def historico_padroes(slug: str) -> list[dict[str, Any]]:
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return [_versao_dict(v) for v in padroes.historico(session, project)]
+
+
+@app.get("/api/projetos/{slug}/padroes/versoes/{n}")
+def versao_dos_padroes(slug: str, n: int) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+            return _versao_dict(padroes.versao(session, project, n))
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+
+@app.get("/api/padroes/comparar")
+def comparar_padroes(a: str, b: str) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            return padroes.comparar(session, a, b)
+        except padroes.PadroesErro as exc:
+            raise HTTPException(404, str(exc)) from exc
+
+
+@app.post("/api/fontes/{source_id}/redividir")
+def redividir_fonte(source_id: str, body: Redividir) -> dict[str, Any]:
+    with session_scope() as session:
+        source = _or_404(session.get(Source, source_id), "fonte")
+        try:
+            services.redividir(session, source, body.tomada_max_s)
+        except services.ServiceError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        session.refresh(source)
+        return _source(source, shots=True)
 
 
 @app.post("/api/trabalhos/{job_id}/aprovar")
@@ -1641,13 +1814,17 @@ def aprovar_melhor(job_id: str, body: AprovarMelhor) -> dict[str, Any]:
 
 @app.post("/api/trabalhos/{job_id}/desistir")
 def desistir(job_id: str, body: Desistir) -> dict[str, Any]:
-    """Conferência reprovada: desiste da etapa (ela e o trabalho ficam "falhou")."""
+    """Conferência reprovada: desiste da etapa (ela e o trabalho ficam "falhou"). Sem
+    tarefa, com o trabalho parado por teto: desiste do trabalho (SPEC-016)."""
     if runner.is_active(job_id):
         raise HTTPException(409, "o trabalho está rodando; espere terminar")
     with session_scope() as session:
         _or_404(session.get(Job, job_id), "trabalho")
         try:
-            engine.give_up(session, job_id, body.tarefa)
+            if body.tarefa is None:
+                engine.desistir_do_parado(session, job_id)
+            else:
+                engine.give_up(session, job_id, body.tarefa)
         except engine.EngineError as exc:
             raise HTTPException(409, str(exc)) from exc
     with session_scope() as session:

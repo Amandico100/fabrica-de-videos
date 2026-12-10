@@ -257,7 +257,8 @@ def test_plano_sem_portoes_sem_personagem_e_limites():
         }
         assert len([k for k in tarefas if k.endswith("/imagem")]) == 4  # padrão
         assert list(tarefas)[-1] == "final/montar-cenas"
-    for errado, msg in (({"cenas": 1}, "entre 2 e 8"), ({"cenas": 9}, "entre 2 e 8"),
+    # SPEC-016: vídeo longo aceita até 60 cenas (antes: 8).
+    for errado, msg in (({"cenas": 1}, "entre 2 e 60"), ({"cenas": 61}, "entre 2 e 60"),
                         ({}, "tema")):  # fmt: skip
         params = {"tema": "x"} | errado if errado else {}
         with pytest.raises(ValueError, match=msg):

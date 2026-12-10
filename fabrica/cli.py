@@ -9,10 +9,11 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from sqlalchemy import select
 
 from fabrica import artifacts, catalog, engine, locks, services
 from fabrica.config import get_settings
-from fabrica.db import Artifact, Job, Project, Rights, Source, session_scope
+from fabrica.db import Artifact, Job, Project, Rights, Shot, Source, session_scope
 from fabrica.providers.base import Cap
 from fabrica.recipes import all_recipes
 
@@ -49,6 +50,8 @@ def _on_event(name: str, data: dict) -> None:
         _say(f"    ok em {data['segundos']}s{cost}")
     elif name == "tarefa_falhou":
         typer.secho(f"    FALHOU: {data['erro']}", fg=typer.colors.RED)
+    elif name == "trabalho_parou":
+        typer.secho(f"    PARADO ({data['tipo']}): {data['motivo']}", fg=typer.colors.YELLOW)
     elif name == "conferencia_reprovou":
         nota = "sem nota" if data.get("nota") is None else f"nota {data['nota']:.3f}"
         limiar = "" if data.get("limiar") is None else f" (limiar {data['limiar']:.3f})"
@@ -130,6 +133,11 @@ def _print_summary(session, job: Job) -> None:
     if summary.cost_brl_per_output_minute is not None:
         _say(f"  custo por minuto   : R$ {summary.cost_brl_per_output_minute:.2f}")
     _say(f"  tipo de evidência  : {engine.worst_evidence(summary).upper()}")
+    if job.parada:
+        typer.secho(f"  PARADO ({job.parada.get('tipo')}): {job.parada.get('motivo')}",
+                    fg=typer.colors.YELLOW)  # fmt: skip
+        if job.parada.get("tipo") == "video":
+            _say(f"    aumentar o teto: fabrica trabalho teto {job.id} <valor>")
     if summary.outputs:
         out_dir = _export(session, job)
         _say(f"  arquivos           : {out_dir}")
@@ -248,6 +256,64 @@ def _ai_audio(
         overrides[Cap.SFX] = "elevenlabs-efeito"  # único candidato hoje
 
 
+_SemPadroes = Annotated[
+    bool, typer.Option("--sem-padroes", help="Ignora os padrões do projeto (usa os da fábrica)")
+]
+
+
+def _criar_com_padroes(
+    session,
+    *,
+    project: Project,
+    source: Source | None,
+    recipe_id: str,
+    params: dict,
+    overrides: dict,
+    personagem: str | None = None,
+    sem_padroes: bool = False,
+    mode: str = "normal",
+) -> Job:
+    """Cria o trabalho juntando o que foi dado na linha de comando > padrões do projeto >
+    fábrica (SPEC-016) e grava a fotografia. Opção não dada = padrão do projeto."""
+    from fabrica import padroes, personagens
+
+    juncao = padroes.preparar(session, project, recipe_id, params, overrides, personagem,
+                              usar=not sem_padroes)  # fmt: skip
+    params = juncao.params
+    params.pop("versoes", None)  # várias versões só pelo painel
+    if juncao.personagem_id:
+        character = personagens.get_character(session, juncao.personagem_id)
+        if character.project_id != project.id:
+            raise services.ServiceError("o personagem é de outro projeto")
+        if source is not None and recipe_id == "modelar":
+            params |= personagens.params_para_modelar(session, character, source,
+                                                      juncao.ficha_versao)  # fmt: skip
+        else:
+            params |= personagens.params_do_personagem(character, juncao.ficha_versao)
+    padroes.aplicar_imagens(session, juncao, params, set())
+    for capability, chosen in juncao.provedores.items():
+        catalog.choose(capability, chosen)
+    job = engine.create_job(
+        session,
+        project_id=project.id,
+        source_id=source.id if source else None,
+        recipe_id=recipe_id,
+        params=params,
+        mode=mode,
+        provider_overrides=juncao.provedores,
+    )
+    padroes.gravar(session, job, juncao, source, por="cli")
+    mudados = juncao.mudados()
+    if juncao.versao:
+        _say(f"Padrões do projeto v{juncao.versao}; mudados neste vídeo: "
+             f"{', '.join(mudados) or 'nada'}")  # fmt: skip
+    elif sem_padroes:
+        _say("Padrões do projeto ignorados (--sem-padroes): valem os da fábrica.")
+    for aviso in (job.padroes or {}).get("avisos", []):
+        typer.secho(f"  Aviso: {aviso}", fg=typer.colors.YELLOW)
+    return job
+
+
 
 @app.command("projeto")
 def projeto(
@@ -337,36 +403,41 @@ def modelar(
     cenario: Annotated[str | None, typer.Option(help="Cenário novo (vazio = mantém)")] = None,
     resolucao: Annotated[str | None, typer.Option(help="baixa, media ou alta")] = None,
     aprovar_quadro: Annotated[
-        bool,
+        bool | None,
         typer.Option(
             "--aprovar-quadro/--sem-aprovar",
-            help="Parar em cada quadro-chave até eu aprovar (padrão: parar)",
+            help="Parar em cada quadro-chave até eu aprovar (padrão: o do projeto; senão parar)",
         ),
-    ] = True,
+    ] = None,
     modo: Annotated[str, typer.Option(help="normal ou aaa")] = "normal",
     legendas: Annotated[
-        bool, typer.Option("--legendas/--sem-legendas", help="Queimar legendas no vídeo novo")
-    ] = False,
-    estilo_legenda: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
+        bool | None,
+        typer.Option("--legendas/--sem-legendas", help="Queimar legendas no vídeo novo"),
+    ] = None,
+    estilo_legenda: Annotated[str | None, typer.Option(help="bloco ou destaque")] = None,
     cameras: Annotated[
-        bool, typer.Option("--cameras/--sem-cameras", help="Jogo de câmeras no vídeo novo")
-    ] = False,
+        bool | None,
+        typer.Option("--cameras/--sem-cameras", help="Jogo de câmeras no vídeo novo"),
+    ] = None,
     som: Annotated[
-        bool, typer.Option("--som/--sem-som", help="Acabamento de som no vídeo novo")
-    ] = False,
-    zoom: _Zoom = 1.25,
-    movimento: _Movimento = "corte",
-    efeitos: _Efeitos = "sutil",
+        bool | None, typer.Option("--som/--sem-som", help="Acabamento de som no vídeo novo")
+    ] = None,
+    zoom: Annotated[float | None, typer.Option(help="Aproximação do plano fechado, 1.0 a 1.6")]
+    = None,
+    movimento: Annotated[str | None, typer.Option(help="corte (seco) ou suave")] = None,
+    efeitos: Annotated[str | None, typer.Option(help="Efeitos nos cortes: nenhum, sutil, marcado")]
+    = None,
     trilha: _Trilha = None,
     trilha_descricao: _TrilhaDescricao = None,
     musica_por: _MusicaPor = None,
     efeitos_ia: _EfeitosIa = False,
     juiz: Annotated[
-        str,
+        str | None,
         typer.Option(
-            help="Quem confere o quadro-chave: nenhum, rosto (grátis), ia (pago), rosto+ia",
+            help="Quem confere o quadro-chave: nenhum, rosto (grátis), ia (pago), rosto+ia "
+            "(padrão: o do projeto)",
         ),
-    ] = "nenhum",
+    ] = None,
     provedor_juiz: Annotated[
         str | None, typer.Option(help="Modelo do juiz por IA (id do catálogo, judge.vision)")
     ] = None,
@@ -386,29 +457,30 @@ def modelar(
             "Recusado com modelo de vídeo pago até o juiz ser aprovado",
         ),
     ] = False,
+    sem_padroes: _SemPadroes = False,
 ) -> None:
-    """Cria e executa um trabalho de modelagem sobre uma fonte."""
-    params: dict = _finishing_params(
-        legendas, cameras, som, estilo_legenda, zoom, movimento, efeitos, trilha
-    )
-    if juiz != "nenhum":
-        params["juiz"] = juiz
-        if "ia" in juiz.split("+") and not provedor_juiz:
-            _fail("o juiz 'ia' precisa de um modelo: use --provedor-juiz (ex.: openai-juiz-quadro)")
-    for name, value in (("limiar_ia", limiar_ia), ("limiar_rosto", limiar_rosto),
-                        ("max_tentativas", max_tentativas)):  # fmt: skip
-        if value is not None:
+    """Cria e executa um trabalho de modelagem sobre uma fonte.
+
+    Opção não dada = padrão do projeto (SPEC-016); --sem-padroes usa os da fábrica."""
+    params: dict = {}
+    # Só entra o que foi dado aqui: o resto vem dos padrões do projeto (ou da fábrica).
+    for name, value in (("legendas", legendas), ("cameras", cameras), ("som", som),
+                        ("estilo_legenda", estilo_legenda), ("zoom", zoom),
+                        ("movimento", movimento), ("efeitos", efeitos), ("juiz", juiz),
+                        ("limiar_ia", limiar_ia), ("limiar_rosto", limiar_rosto),
+                        ("max_tentativas", max_tentativas), ("aprovar_quadro", aprovar_quadro),
+                        ("roupa", roupa), ("cenario", cenario),
+                        ("resolucao", resolucao)):  # fmt: skip
+        if value not in (None, ""):
             params[name] = value
+    if trilha:
+        params["trilha"] = str(trilha.resolve())
     if aprovar_sozinho:
         params["aprovar_sozinho"] = True
     if tomadas:
         params["tomadas"] = [int(x) for x in tomadas.split(",") if x.strip()]
     if ate is not None:
         params["ate_segundo"] = ate
-    for name, value in (("roupa", roupa), ("cenario", cenario), ("resolucao", resolucao)):
-        if value:
-            params[name] = value
-    params["aprovar_quadro"] = aprovar_quadro
     overrides = {
         cap: chosen
         for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro),
@@ -423,21 +495,21 @@ def modelar(
                 params["referencia_artifact"] = _enviar_referencia(
                     session, referencia, source.project_id
                 )
-            if personagem:
-                from fabrica import personagens
-
-                character = personagens.get_character(session, personagem)
-                params |= personagens.params_para_modelar(session, character, source)
-            job = engine.create_job(
-                session,
-                project_id=source.project_id,
-                source_id=source.id,
-                recipe_id="modelar",
-                params=params,
-                mode=modo,
-                provider_overrides=overrides,
-            )
-        except (services.ServiceError, engine.EngineError, ValueError) as exc:
+            job = _criar_com_padroes(
+                session, project=source.project, source=source, recipe_id="modelar",
+                params=params, overrides=overrides, personagem=personagem,
+                sem_padroes=sem_padroes, mode=modo,
+            )  # fmt: skip
+            juiz_final = str(job.params.get("juiz") or "nenhum")
+            if "ia" in juiz_final.split("+") and not any(
+                t.capability == Cap.JUDGE and t.provider_override for t in job.tasks
+            ):
+                raise services.ServiceError(
+                    "o juiz 'ia' precisa de um modelo: use --provedor-juiz (ex.: "
+                    "openai-juiz-quadro) ou defina o modelo do juiz nos padrões do projeto"
+                )
+        except (services.ServiceError, engine.EngineError, catalog.CatalogError,
+                ValueError) as exc:  # fmt: skip
             _fail(str(exc))
         job_id = job.id
         _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
@@ -449,29 +521,30 @@ def modelar(
 @app.command("legendar")
 def legendar(
     fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
-    estilo: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
-    cor: Annotated[str, typer.Option(help="Cor da palavra falada (destaque)")] = "amarelo",
+    estilo: Annotated[
+        str | None, typer.Option(help="bloco ou destaque (padrão: o do projeto)")
+    ] = None,
+    cor: Annotated[str | None, typer.Option(help="Cor da palavra falada (destaque)")] = None,
     modelo: Annotated[str, typer.Option(help="Modelo de transcrição: tiny, base ou small")] = (
         "small"
     ),
     idioma: Annotated[
         str | None, typer.Option(help="Idioma da fala (ex.: pt); vazio = detecta")
     ] = None,
+    sem_padroes: _SemPadroes = False,
 ) -> None:
     """Transcreve a fala de um vídeo e queima legendas nele (tudo nesta máquina, grátis)."""
-    params: dict = {"estilo_legenda": estilo, "cor_destaque": cor, "modelo_whisper": modelo}
-    if idioma:
-        params["idioma"] = idioma
+    params: dict = {"modelo_whisper": modelo}
+    for name, value in (("estilo_legenda", estilo), ("cor_destaque", cor), ("idioma", idioma)):
+        if value:
+            params[name] = value
     with session_scope() as session:
         try:
             source = services.get_source(session, fonte)
-            job = engine.create_job(
-                session,
-                project_id=source.project_id,
-                source_id=source.id,
-                recipe_id="legendar",
-                params=params,
-            )
+            job = _criar_com_padroes(
+                session, project=source.project, source=source, recipe_id="legendar",
+                params=params, overrides={}, sem_padroes=sem_padroes,
+            )  # fmt: skip
         except (services.ServiceError, engine.EngineError, ValueError) as exc:
             _fail(str(exc))
         job_id = job.id
@@ -798,39 +871,43 @@ def criar(
         Path | None,
         typer.Option(exists=True, dir_okay=False, help="Imagem do personagem (sem ficha)"),
     ] = None,
-    cenas: Annotated[int, typer.Option(help="Número de cenas, de 2 a 8")] = 4,
-    duracao: Annotated[int, typer.Option(help="Duração aproximada em segundos")] = 20,
+    cenas: Annotated[
+        int | None, typer.Option(help="Número de cenas, de 2 a 60 (padrão: 4; vídeo longo: pela "
+                                 "duração)")
+    ] = None,
+    duracao: Annotated[int, typer.Option(help="Duração aproximada em segundos (até 300)")] = 20,
     publico: Annotated[str | None, typer.Option(help="Para quem é o vídeo")] = None,
     chamada_final: Annotated[str | None, typer.Option(help="Chamada final desejada")] = None,
-    idioma: Annotated[str, typer.Option(help="Idioma do roteiro e da voz")] = "pt-BR",
+    idioma: Annotated[
+        str | None, typer.Option(help="Idioma do roteiro e da voz (padrão: o do projeto)")
+    ] = None,
     estilo_visual: Annotated[str | None, typer.Option(help="Estilo das imagens")] = None,
     voz: Annotated[str | None, typer.Option(help="Id da voz no provedor")] = None,
-    aprovar_roteiro: Annotated[
-        bool,
-        typer.Option("--aprovar-roteiro/--sem-aprovar-roteiro",
-                     help="Parar para eu ler o roteiro antes das imagens (padrão: parar)"),
-    ] = True,  # fmt: skip
     aprovar_imagens: Annotated[
-        bool,
+        bool | None,
         typer.Option("--aprovar-imagens/--sem-aprovar-imagens",
                      help="Parar para eu ver as imagens antes da montagem (padrão: parar)"),
-    ] = True,  # fmt: skip
+    ] = None,  # fmt: skip
     legendas: Annotated[
-        bool, typer.Option("--legendas/--sem-legendas", help="Legendas com os tempos da voz")
-    ] = True,
+        bool | None,
+        typer.Option("--legendas/--sem-legendas", help="Legendas com os tempos da voz"),
+    ] = None,
     textos_de_tela: Annotated[
         bool, typer.Option("--textos-de-tela/--sem-textos-de-tela", help="Título de cada cena")
     ] = True,
     som: Annotated[
-        bool, typer.Option("--som/--sem-som", help="Volume de rede social")
-    ] = True,
+        bool | None, typer.Option("--som/--sem-som", help="Volume de rede social")
+    ] = None,
     transicao: Annotated[str, typer.Option(help="fusao ou corte entre as cenas")] = "fusao",
     trilha: _Trilha = None,
     trilha_descricao: _TrilhaDescricao = None,
     musica_por: _MusicaPor = None,
     semente: Annotated[int | None, typer.Option(help="Semente (movimentos e imagens)")] = None,
+    sem_padroes: _SemPadroes = False,
 ) -> None:
-    """Cria um vídeo novo: roteiro, imagens com o mesmo personagem, voz e montagem (PAGO)."""
+    """Cria um vídeo novo: roteiro, imagens com o mesmo personagem, voz e montagem (PAGO).
+
+    O roteiro escrito por IA sempre para para você ler (trava, SPEC-016)."""
     escolhas = {Cap.SCRIPT: roteiro_por, Cap.IMAGE_GENERATE: imagem_por, Cap.SPEECH: voz_por}
     nomes = {Cap.SCRIPT: "--roteiro-por", Cap.IMAGE_GENERATE: "--imagem-por",
              Cap.SPEECH: "--voz-por"}  # fmt: skip
@@ -843,17 +920,17 @@ def criar(
     if personagem and referencia:
         _fail("use --personagem OU --referencia, não os dois")
     params: dict = {
-        "tema": tema, "cenas": cenas, "duracao_alvo_s": duracao, "idioma": idioma,
-        "aprovar_roteiro": aprovar_roteiro, "aprovar_imagens": aprovar_imagens,
-        "legendas": legendas, "textos_de_tela": textos_de_tela, "som": som,
+        "tema": tema, "duracao_alvo_s": duracao, "textos_de_tela": textos_de_tela,
         "transicao": transicao,
     }  # fmt: skip
     for name, value in (("publico", publico), ("chamada_final", chamada_final),
                         ("estilo_visual", estilo_visual), ("voz", voz),
-                        ("semente", semente)):  # fmt: skip
+                        ("semente", semente), ("cenas", cenas), ("idioma", idioma),
+                        ("aprovar_imagens", aprovar_imagens), ("legendas", legendas),
+                        ("som", som)):  # fmt: skip
         if value not in (None, ""):
             params[name] = value
-    if som and trilha:
+    if som is not False and trilha:
         params["trilha"] = str(trilha.resolve())
     overrides: dict = dict(escolhas)
     _ai_audio(params, overrides, trilha_descricao, musica_por, False)
@@ -870,27 +947,19 @@ def criar(
                 source_id = source.id
             if referencia:
                 params["referencia_artifact"] = _enviar_referencia(session, referencia, project.id)
-            if personagem:
-                from fabrica import personagens
-
-                character = personagens.get_character(session, personagem)
-                if character.project_id != project.id:
-                    raise services.ServiceError("o personagem é de outro projeto")
-                params |= personagens.params_do_personagem(character)
-            job = engine.create_job(
-                session,
-                project_id=project.id,
-                source_id=source_id,
-                recipe_id="criar",
-                params=params,
-                provider_overrides=overrides,
-            )
+            job = _criar_com_padroes(
+                session, project=project,
+                source=session.get(Source, source_id) if source_id else None,
+                recipe_id="criar", params=params, overrides=overrides, personagem=personagem,
+                sem_padroes=sem_padroes,
+            )  # fmt: skip
         except (
             services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError
         ) as exc:  # fmt: skip
             _fail(str(exc))
         job_id = job.id
-        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas ({cenas} cenas).")
+        n_cenas = sum(1 for t in job.tasks if t.key.endswith("/imagem"))
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas ({n_cenas} cenas).")
     _run(job_id, _on_event)
     with session_scope() as session:
         job = session.get(Job, job_id)
@@ -991,6 +1060,9 @@ def desistir(
 def continuar(trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_...)")]) -> None:
     """Retoma um trabalho: tenta de novo o que falhou e roda o que ficou pendente."""
     with session_scope() as session:
+        job = engine.find_job(session, trabalho)
+        if job.parada and engine.condicao_continua(session, job):
+            _fail(f"o trabalho continua parado: {job.parada.get('motivo')}")
         retried = engine.retry_failed(session, trabalho)
     if retried:
         _say(f"Tentando de novo: {', '.join(retried)}")
@@ -1000,8 +1072,24 @@ def continuar(trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_
 
 
 @app.command("trabalho")
-def trabalho(job_id: Annotated[str, typer.Argument(help="Id do trabalho (job_...)")]) -> None:
-    """Mostra tarefas, tentativas e custo de um trabalho."""
+def trabalho(
+    job_id: Annotated[str, typer.Argument(help="Id do trabalho (job_...), ou 'teto'")],
+    extra: Annotated[
+        list[str] | None,
+        typer.Argument(help="Com 'teto': <job> <valor em US$>, ex.: teto job_x 1.50"),
+    ] = None,
+    motivo: Annotated[str, typer.Option(help="Por que o teto mudou (fica registrado)")] = "",
+) -> None:
+    """Mostra tarefas, tentativas e custo de um trabalho.
+
+    `fabrica trabalho teto <job> <valor>`: aumenta o teto por vídeo de um trabalho criado
+    (fica registrado na fotografia); se ele estava parado no teto e o novo cobre a próxima
+    etapa, ele volta a rodar."""
+    if job_id == "teto":
+        if not extra or len(extra) != 2:
+            _fail("use: fabrica trabalho teto <job> <valor em US$>, ex.: teto job_x 1.50")
+        _teto_do_trabalho(extra[0], extra[1], motivo)
+        return
     with session_scope() as session:
         try:
             job = engine.find_job(session, job_id)
@@ -1019,6 +1107,27 @@ def trabalho(job_id: Annotated[str, typer.Argument(help="Id do trabalho (job_...
             if last and last.error:
                 _say(f"      erro: {last.error.splitlines()[0]}")
         _print_summary(session, job)
+
+
+def _teto_do_trabalho(job_id: str, valor: str, motivo: str) -> None:
+    try:
+        numero = float(valor.replace(",", "."))
+    except ValueError:
+        _fail(f"valor do teto inválido: {valor!r} (use dólares, ex.: 1.50)")
+    with session_scope() as session:
+        try:
+            resultado = engine.aumentar_teto(session, job_id, numero, motivo=motivo, por="cli")
+        except engine.EngineError as exc:
+            _fail(str(exc))
+    _say(f"Teto por vídeo de {job_id}: US$ {resultado['teto_por_video_usd']:.2f} "
+         f"(antes: {resultado['anterior']})")  # fmt: skip
+    if resultado["liberou"]:
+        _say("O novo teto cobre a próxima etapa: seguindo.")
+        _run(job_id, _on_event)
+        with session_scope() as session:
+            _print_summary(session, session.get(Job, job_id))
+    elif resultado["parada"]:
+        _say(f"Continua parado: {resultado['parada'].get('motivo')}")
 
 
 @app.command("trabalhos")
@@ -1071,6 +1180,126 @@ def servir(
 
 
 # ---------------------------------------------------------------- coleta (SPEC-010)
+
+padroes_app = typer.Typer(
+    no_args_is_help=True, help="Padrões do projeto: o que vale para todo vídeo novo (SPEC-016)."
+)
+app.add_typer(padroes_app, name="padroes")
+
+
+def _valor_da_linha(texto: str):
+    """Valor de `campo=valor`: sim/não, números e listas JSON viram o tipo certo."""
+    baixo = texto.strip().lower()
+    if baixo in ("sim", "true", "s"):
+        return True
+    if baixo in ("nao", "não", "false", "n"):
+        return False
+    if baixo in ("", "vazio", "padrao-da-fabrica"):
+        return None
+    try:
+        return json.loads(texto)
+    except ValueError:
+        return texto
+
+
+@padroes_app.command("ver")
+def padroes_ver(projeto: Annotated[str, typer.Option("--projeto", "-p")]) -> None:
+    """Mostra os padrões em vigor: valor de cada campo e de onde vem."""
+    from fabrica import padroes
+
+    with session_scope() as session:
+        project = services.get_project(session, projeto)
+        dados = padroes.efetivos(session, project)
+    _say(f"Padrões do projeto {projeto}: versão {dados['versao']}")
+    for campo in dados["campos"]:
+        valor = campo["valor"] if campo["origem"] == "projeto" else "(padrão da fábrica)"
+        _say(f"  {campo['nome']:<26} {valor}")
+    _say("Travas (não são padrões): " + "; ".join(t["texto"] for t in dados["travas"]))
+    for aviso in dados["avisos"]:
+        typer.secho(f"  Aviso: {aviso}", fg=typer.colors.YELLOW)
+
+
+@padroes_app.command("historico")
+def padroes_historico(projeto: Annotated[str, typer.Option("--projeto", "-p")]) -> None:
+    """Lista as versões dos padrões (nenhuma é alterada depois de salva)."""
+    from fabrica import padroes
+
+    with session_scope() as session:
+        project = services.get_project(session, projeto)
+        for linha in padroes.historico(session, project):
+            _say(f"v{linha.versao}  {linha.criado_em:%Y-%m-%d %H:%M}  {linha.nota}  "
+                 f"{json.dumps(linha.valores, ensure_ascii=False)}")  # fmt: skip
+
+
+@padroes_app.command("definir")
+def padroes_definir(
+    projeto: Annotated[str, typer.Option("--projeto", "-p")],
+    campos: Annotated[list[str], typer.Argument(help="campo=valor, ex.: juiz.tipo=rosto")],
+    nota: Annotated[str, typer.Option(help="Por que mudou")] = "",
+) -> None:
+    """Salva uma versão nova dos padrões, mudando só os campos dados (o resto continua)."""
+    from fabrica import padroes
+
+    mudancas = {}
+    for item in campos:
+        if "=" not in item:
+            _fail(f"use campo=valor (veio {item!r})")
+        nome, valor = item.split("=", 1)
+        mudancas[nome.strip()] = _valor_da_linha(valor)
+    get_settings.cache_clear()
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, projeto)
+            versao_atual, valores = padroes.vigentes(session, project)
+            novos = {**valores, **mudancas}
+            linha, antigos = padroes.salvar(session, project, novos, nota=nota,
+                                            versao_base=versao_atual)  # fmt: skip
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _say(f"Padrões salvos (versão {linha.versao}). Valem para os próximos vídeos."
+             + (f" {antigos} já criado(s) continuam numa versão anterior." if antigos else ""))
+
+
+@padroes_app.command("comparar")
+def padroes_comparar(
+    job_a: Annotated[str, typer.Argument(help="Primeiro trabalho")],
+    job_b: Annotated[str, typer.Argument(help="Segundo trabalho")],
+) -> None:
+    """Mostra só o que mudou entre as configurações de dois trabalhos."""
+    from fabrica import padroes
+
+    with session_scope() as session:
+        try:
+            dados = padroes.comparar(session, job_a, job_b)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    for job_id in dados["antigos"]:
+        _say(f"{job_id}: criado antes dos padrões (sem fotografia)")
+    if not dados["diferentes"]:
+        _say("Nenhuma diferença nas configurações.")
+    for item in dados["diferentes"]:
+        _say(f"  {item['campo']:<34} {item['a']!s:<24} → {item['b']}")
+
+
+fonte_app = typer.Typer(no_args_is_help=True, help="Ações numa fonte (vídeo importado).")
+app.add_typer(fonte_app, name="fonte")
+
+
+@fonte_app.command("redividir")
+def fonte_redividir(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    maximo: Annotated[float, typer.Option("--max", help="Tamanho máximo da tomada (5 a 10 s)")],
+) -> None:
+    """Refaz a divisão em tomadas de uma fonte que nenhum trabalho usa."""
+    with session_scope() as session:
+        try:
+            source = services.get_source(session, fonte)
+            services.redividir(session, source, maximo)
+            total = len(session.scalars(select(Shot).where(Shot.source_id == source.id)).all())
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say(f"Fonte {fonte} redividida: {total} tomadas de até {maximo:g} s.")
+
 
 coletar_app = typer.Typer(
     no_args_is_help=True,

@@ -59,13 +59,78 @@ def ficha_do_personagem(character: Character) -> dict[str, str]:
     return roles
 
 
-def params_do_personagem(character: Character) -> dict[str, Any]:
+FORA_DE_VERSAO = (
+    "imagem enviada fora de uma versão da ficha: aprove uma versão nova para incluí-la"
+)
+
+
+def _versao_da_imagem(asset: CharacterAsset, tem_versoes: bool) -> int | None:
+    """Em que versão da ficha a imagem entrou (None = fica fora de qualquer versão).
+
+    Mestre (de `rostos`) e o `frente` antigo valem desde a v1. Sem `ficha_versao`: imagem
+    de ficha aprovada antes das versões conta como v1; imagem enviada à mão conta como v1
+    só se o personagem ainda não tem versões (depois disso não dá para saber quando entrou).
+    """
+    meta = asset.meta or {}
+    if asset.role in (ficha.MESTRE, ficha.LEGADO_FRENTE):
+        return 1
+    if isinstance(meta.get("ficha_versao"), int):
+        return meta["ficha_versao"]
+    if meta.get("origem") == "ficha":
+        return 1
+    if meta.get("fora_de_versao") or tem_versoes:
+        return None
+    return 1
+
+
+def ficha_da_versao(character: Character, n: int) -> tuple[dict[str, str], list[str]]:
+    """Imagens por papel da versão `n` da ficha, mesmo que já substituídas: ({papel: id},
+    avisos). Entra cada imagem com versão ≤ n cuja `substituida_na_versao` está vazia ou é
+    maior que n. O rosto-mestre entra em todas. Versão inexistente ou futura = erro."""
+    atual = versao_da_ficha(character)
+    if not isinstance(n, int) or n < 1 or n > max(atual, 1):
+        raise ServiceError(
+            f"a ficha v{n} não existe para {character.name}: a versão atual é v{atual or 1}"
+        )
+    tem_versoes = bool((character.bible or {}).get("ficha_versoes"))
+    roles: dict[str, str] = {}
+    escolhida: dict[str, int] = {}
+    avisos: list[str] = []
+    for asset in character.assets:
+        if not ficha.papel_valido(asset.role) and asset.role != ficha.LEGADO_FRENTE:
+            continue
+        versao = _versao_da_imagem(asset, tem_versoes)
+        if versao is None:
+            if FORA_DE_VERSAO not in avisos:
+                avisos.append(FORA_DE_VERSAO)
+            continue
+        substituida = (asset.meta or {}).get("substituida_na_versao")
+        if versao > n or (isinstance(substituida, int) and substituida <= n):
+            continue
+        # Duas imagens válidas no mesmo papel: vale a de versão mais nova.
+        if asset.role not in roles or versao >= escolhida[asset.role]:
+            roles[asset.role] = asset.artifact_id
+            escolhida[asset.role] = versao
+    if ficha.MESTRE not in roles and ficha.LEGADO_FRENTE in roles:
+        roles[ficha.MESTRE] = roles[ficha.LEGADO_FRENTE]
+    roles.pop(ficha.LEGADO_FRENTE, None)
+    return roles, avisos
+
+
+def params_do_personagem(character: Character, versao: int | None = None) -> dict[str, Any]:
     """O que todo trabalho que usa o personagem recebe: a ficha por papel, a versão da ficha
-    em uso (fica gravada no trabalho) e a descrição dos dentes da bíblia (vazia = padrão)."""
+    em uso (fica gravada no trabalho) e a descrição dos dentes da bíblia (vazia = padrão).
+
+    Com `versao` (padrão do projeto, SPEC-016), usa a ficha congelada daquela versão."""
+    if versao is None:
+        imagens, numero = ficha_do_personagem(character), versao_da_ficha(character)
+    else:
+        imagens, _ = ficha_da_versao(character, versao)
+        numero = versao
     params: dict[str, Any] = {
-        "ficha": ficha_do_personagem(character),
+        "ficha": imagens,
         "personagem_id": character.id,
-        "ficha_versao": versao_da_ficha(character),
+        "ficha_versao": numero,
     }
     dentes = str((character.bible or {}).get("dentes") or "").strip()
     if dentes:
@@ -73,12 +138,14 @@ def params_do_personagem(character: Character) -> dict[str, Any]:
     return params
 
 
-def params_para_modelar(session: Session, character: Character, source: Source) -> dict[str, Any]:
+def params_para_modelar(
+    session: Session, character: Character, source: Source, versao: int | None = None
+) -> dict[str, Any]:
     """Parâmetros da `modelar` para um personagem: a ficha por papel. Antes, mede o
     enquadramento das tomadas de fonte antiga (a receita só lê o que já está gravado)."""
     if character.project_id != source.project_id:
         raise ServiceError("o personagem é de outro projeto")
-    params = params_do_personagem(character)
+    params = params_do_personagem(character, versao)
     if ficha.MESTRE not in params["ficha"]:
         raise ServiceError("o personagem ainda não tem imagem de referência")
     services.ensure_framing(session, source)

@@ -180,7 +180,12 @@ def _gerar(modelo: str, body: dict[str, Any], video: Path, image: Path, custo: f
 
 
 class _WaveSpeedTroca:
-    """Troca de personagem guiada pela atuação (modo `replace`), em 480p ou 720p."""
+    """Troca de personagem guiada pela atuação, em 480p ou 720p.
+
+    Dois modos do serviço: `replace` (padrão: troca só a pessoa e mantém o fundo do vídeo) e
+    `animate` (a cena inteira vem da imagem — pessoa, roupa e cenário do quadro-chave — e só o
+    movimento vem do vídeo). O segundo é pedido com `modo` = "movimento" (ou o antigo "recriar").
+    """
 
     id: str
     model_path: str
@@ -221,7 +226,8 @@ class _WaveSpeedTroca:
         cost, basis = self.estimate(ffmpeg.probe(video).duration, resolution)
         offset = sum(ctx.note.encode()) % 9973 if ctx.note else 0
         seed = int(ctx.params.get("semente", 7)) + offset
-        body: dict[str, Any] = {"mode": "replace", "resolution": resolution, "seed": seed}
+        mode = "animate" if ctx.params.get("modo") in ("recriar", "movimento") else "replace"
+        body: dict[str, Any] = {"mode": mode, "resolution": resolution, "seed": seed}
         if ctx.note:
             body["prompt"] = ctx.note[:2000]
         started = time.monotonic()
@@ -232,7 +238,7 @@ class _WaveSpeedTroca:
             outputs={"video": out},
             evidence=Evidence.GENERATIVE,
             model=self.model_name,
-            model_version=f"wavespeed:{self.model_path} · replace · {resolution}",
+            model_version=f"wavespeed:{self.model_path} · {mode} · {resolution}",
             cost_usd=round(cost, 4),
             cost_basis={
                 "plano": "WaveSpeed pago por uso",
@@ -241,6 +247,7 @@ class _WaveSpeedTroca:
                 "entrada": basis,
                 "espera_total_s": round(elapsed, 1),
                 "semente": seed,
+                "modo_do_servico": mode,
             },
         )
 

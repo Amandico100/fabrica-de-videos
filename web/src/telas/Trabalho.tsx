@@ -207,6 +207,17 @@ export default function TrabalhoTela() {
 
       <Erro onFechar={erroAcao ? () => setErroAcao(null) : undefined}>{erroAcao}</Erro>
 
+      {/* -------- parado num teto de gasto (SPEC-016): não é erro; diz o que fazer */}
+      {t.parada && (
+        <FaixaParada
+          t={t}
+          ocupado={ocupado}
+          onAumentar={(teto, motivo) => agir(() => api.aumentarTeto(t.id, teto, motivo))}
+          onTentar={() => agir(() => api.continuar(t.id))}
+          onDesistir={() => agir(() => api.desistir(t.id))}
+        />
+      )}
+
       {/* -------- conferências reprovadas (SPEC-004): o fundador decide */}
       {conferencias.map((c) => (
         <ConferenciaReprovada
@@ -378,6 +389,14 @@ export default function TrabalhoTela() {
         </section>
       )}
 
+      {/* -------- configurações usadas (SPEC-016) */}
+      <details className="panel">
+        <summary className="cursor-pointer px-4 py-3 font-display text-lg font-semibold">Configurações usadas</summary>
+        <div className="border-t border-line p-4">
+          <ConfiguracoesUsadas t={t} />
+        </div>
+      </details>
+
       {/* -------- histórico */}
       <Historico tarefas={t.tarefas} />
     </div>
@@ -393,6 +412,137 @@ const TITULO_SEM_FONTE: Record<string, string> = {
 };
 
 /** Portão de texto (roteiro): pelo campo novo da API, ou pela chave da etapa enquanto ele não vem. */
+// ------------------------------------------------------------------ parada por teto (SPEC-016)
+
+function FaixaParada({
+  t,
+  ocupado,
+  onAumentar,
+  onTentar,
+  onDesistir,
+}: {
+  t: Trabalho;
+  ocupado: boolean;
+  onAumentar: (teto: number, motivo: string) => void;
+  onTentar: () => void;
+  onDesistir: () => void;
+}) {
+  const p = t.parada!;
+  const [abrir, setAbrir] = useState(false);
+  const sugestao = Math.max((p.teto_usd ?? 0) * 2, (p.gasto_usd ?? 0) + (p.proxima_usd ?? 0));
+  const [valor, setValor] = useState(sugestao ? sugestao.toFixed(2) : "");
+  const [motivo, setMotivo] = useState("");
+  const numero = Number(valor.replace(",", "."));
+  return (
+    <section
+      role="alert"
+      aria-labelledby="tit-parado"
+      className="space-y-2 rounded-md border-2 border-orange-400 bg-orange-50 px-4 py-3 text-orange-950"
+    >
+      <h2 id="tit-parado" className="font-semibold">
+        {p.tipo === "video"
+          ? `Parado: este vídeo chegou ao teto de ${usd(p.teto_usd ?? 0)}.`
+          : p.tipo === "gasto_desligado"
+            ? "Parado: o gasto pago está desligado."
+            : "Parado: a fábrica chegou ao teto de gasto da instalação."}
+      </h2>
+      {p.tipo === "video" ? (
+        <p className="text-sm">
+          Já gastou {usd(p.gasto_usd ?? 0)}; a próxima etapa custa cerca de {usd(p.proxima_usd ?? 0)}. Nada foi
+          cobrado a mais. Aumente o teto deste vídeo para seguir, ou desista dele.
+        </p>
+      ) : (
+        <p className="text-sm">
+          {p.motivo} Depois de mudar o arquivo .env, clique em “Tentar de novo”.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {p.tipo === "video" ? (
+          <button type="button" className="btn btn-primary" disabled={ocupado} onClick={() => setAbrir(true)}>
+            Aumentar o teto deste vídeo
+          </button>
+        ) : (
+          <button type="button" className="btn btn-primary" disabled={ocupado} onClick={onTentar}>
+            Tentar de novo
+          </button>
+        )}
+        <button type="button" className="btn btn-secondary" disabled={ocupado} onClick={onDesistir}>
+          Desistir
+        </button>
+      </div>
+      {abrir && (
+        <form
+          className="flex flex-wrap items-end gap-2 border-t border-orange-200 pt-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (Number.isFinite(numero) && numero > 0) onAumentar(numero, motivo);
+          }}
+        >
+          <div>
+            <label htmlFor="novo-teto" className="field-label">
+              Novo teto deste vídeo (US$)
+            </label>
+            <input id="novo-teto" className="input w-32" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />
+          </div>
+          <div className="min-w-[14rem] flex-1">
+            <label htmlFor="motivo-teto" className="field-label">
+              Por quê? (fica registrado)
+            </label>
+            <input id="motivo-teto" className="input" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={ocupado || !(numero > 0)}>
+            Salvar novo teto
+          </button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+const ROTULO_ORIGEM: Record<string, string> = {
+  trabalho: "só neste vídeo",
+  projeto: "do projeto",
+  fabrica: "padrão da fábrica",
+};
+
+function ConfiguracoesUsadas({ t }: { t: Trabalho }) {
+  const f = t.padroes ?? {};
+  if (!f.campos) {
+    return <p className="text-sm text-muted">Criado antes dos padrões do projeto.</p>;
+  }
+  const mudados = f.mudados_neste_video ?? [];
+  const doProjeto = Object.entries(f.campos).filter(([, c]) => c.origem === "projeto");
+  return (
+    <div className="space-y-2 text-sm">
+      <p>
+        Padrões do projeto: <strong>{f.versao_projeto ? `versão ${f.versao_projeto}` : "nenhum (padrões da fábrica)"}</strong>
+        {f.ficha ? `; ficha v${f.ficha.versao ?? "?"}` : ""}
+        {f.tetos?.por_video_usd ? `; teto por vídeo ${usd(f.tetos.por_video_usd)}` : ""}
+      </p>
+      {mudados.length > 0 && (
+        <p>
+          Só neste vídeo: <strong>{mudados.join(", ")}</strong>
+        </p>
+      )}
+      {doProjeto.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {doProjeto.map(([nome, c]) => (
+            <li key={nome} className="rounded bg-paper px-1.5 py-0.5 ring-1 ring-line">
+              {nome}: {String(c.valor)} <span className="text-muted">({ROTULO_ORIGEM[c.origem ?? "fabrica"]})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(f.alteracoes ?? []).map((a, i) => (
+        <p key={i} className="text-muted">
+          {data(a.quando)}: teto mudou de {a.de == null ? "nenhum" : usd(Number(a.de))} para {usd(Number(a.para))} ({a.por}
+          {a.motivo ? `: ${a.motivo}` : ""})
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ehPortaoTexto(x: Tarefa): boolean {
   return (
     x.portao &&
