@@ -46,22 +46,33 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 
 Como trabalhar (atualizado em 2026-12-10, a pedido dele: "pode usar vários subagentes ao mesmo tempo"): o Fable coordena e confere; os pedaços vão para agentes Opus (`model: opus`) com instrução completa, **até 3 ou 4 ao mesmo tempo desde que em arquivos separados** (a máquina é fraca; cada um roda só os próprios testes). Ao voltar cada um: conferir, rodar a suíte inteira uma vez, corrigir, commit, atualizar este arquivo e o `ROTEIRO.md`. Julgamentos de SPEC também em Opus. Gasto pago: sempre pelo motor (trava de gasto), com teto por prova, e relatado ao fundador.
 
-**Onda em andamento (lançada em 2026-12-10 de madrugada; se a sessão cair, confira `git status` — o que não estiver em commit pode estar pela metade — e rode a suíte antes de continuar):**
+**Onda 1 — pronta e em commit (`537bc8e`, 2026-12-10; 239 testes passando, 1 pulado):** ficha de personagem (SPEC-004 passos 1–5), imagem por referência (OpenAI e Gemini) + biblioteca de referências, voz/música/efeitos por IA + receita `narrar`, tradução/roteiro/juiz (OpenAI e Claude) + receita `traduzir`, custo medido pelo serviço no motor.
+
+**O que as chaves fazem de verdade (provado em 2026-12-10; gasto real total US$ 0,11):**
+
+| Chave | Situação | Provado |
+|---|---|---|
+| OpenAI | funciona, com saldo | `openai-quadro` (quadro-chave, ≈ US$ 0,045 por imagem; `job_32bd8c67b268`, `job_44e282444bb7`; ver `dados/insumos/prova2/comparar_quadros_openai.jpg`) e `openai-traducao` (≈ US$ 0,002; `job_e3f08f2859b9`). `openai-roteiro`, `openai-juiz`, `openai-imagem`, `openai-edicao` só testados sem rede |
+| ElevenLabs | funciona só para voz (chave restrita a `text_to_speech`) | `elevenlabs-voz` (≈ US$ 0,01 por 134 letras; `job_54370517386a`). Efeitos (`sound_generation`) sem permissão |
+| Gemini | SEM crédito pré-pago (erro 402, sem cobrança) | nada. `gemini-quadro/imagem/edicao/voz/musica` só testados sem rede |
+| Anthropic | SEM saldo (erro 400, sem cobrança) | nada. `claude-traducao/roteiro/juiz` só testados sem rede |
+
+Defeito conhecido do quadro pela OpenAI: copiava a expressão da foto de referência em vez da boca do vídeo original; a instrução foi corrigida depois da prova e ainda não foi refeita com chamada real.
+
+**Onda 2 — em andamento (lançada em 2026-12-10; se a sessão cair, confira `git status`: o que não estiver em commit pode estar pela metade; rode a suíte antes de continuar):**
 
 | Construtor | O que entrega | Arquivos próprios |
 |---|---|---|
-| Ficha | SPEC-004 passos 1–5 (bíblia, trabalho sem fonte, laço conferir-e-refazer, receitas `rostos`/`ficha`, medidores de rosto e enquadramento) | `tests/test_ficha.py`; mexe em `engine.py`, `recipes.py`, `db.py`, `api.py` |
-| Imagem | `fabrica/providers/gemini_imagem.py` (`gemini-imagem`, `gemini-quadro`, `gemini-edicao`) + biblioteca de referências por projeto (aba "Referências"); prova paga ≤ US$ 0,40 | `tests/test_gemini_imagem.py`, `tests/test_referencias.py` |
-| Voz e música | `elevenlabs.py`, `gemini_audio.py`, receita `narrar`, trilha gerada e efeitos por IA no acabamento; prova paga ≤ US$ 0,40 | `tests/test_voz_e_musica.py` |
-| Texto e juiz | `claude_texto.py` (`claude-traducao`, `claude-roteiro`, `claude-juiz`), receita `traduzir`; prova paga ≤ US$ 0,20 | `tests/test_claude_texto.py` |
+| Criar por referência | SPEC-015: `modelar` com `referencias`, `instrucao`, `modo`, `versoes`; rota `/api/trabalhos/estimar` (custo antes de gerar); tela "Novo trabalho" refeita, com formulário desenhado a partir de `Recipe.campos`; comparação antes/depois com barra; passeio pelo navegador atualizado; prova paga ≤ US$ 0,30 | dono de `web/`, `api.py`, `_plan_modelar`; `tests/test_criar_por_referencia.py` |
+| Dublar | SPEC-005: receita `dublar` (transcrever → traduzir → falar → encaixar no tempo → legendas → som), sem sincronia de boca; prova paga ≤ US$ 0,15 | `tests/test_dublar.py` |
+| Criar do zero | SPEC-007: receita `criar` (roteiro → imagem por cena com o personagem → narração → montagem com movimento de câmera → acabamento); prova paga ≤ US$ 0,60 | `tests/test_criar.py` |
 
-**Próxima onda (depois que a de cima estiver em commit):**
-1. Tela "Novo trabalho" no estilo Genjutsu: vídeo + personagem + referências (roupa, cenário, objeto) + frase "o que muda" + modo + número de versões; liga a biblioteca de referências e o `gemini-quadro` à `modelar`; comparação antes/depois com barra de arrastar; custo estimado antes de gerar.
-2. Receita `dublar` (transcrever → traduzir → voz no idioma novo → aplicar → legendas) juntando os provedores de voz e de texto. Sincronia de boca fica para quando houver modelo de vídeo.
-3. Receita `criar` (do zero): roteiro (Claude) → quadros por cena (Gemini) → narração → trilha → montagem com movimento de câmera sobre as imagens → acabamento. Vídeo com movimento de verdade depende de modelo de vídeo.
-4. Juiz automático (SPEC-008) ligando `claude-juiz` ao laço conferir-e-refazer da ficha.
-5. SPEC-004 passos 6+ com gerador real (Gemini) → ficha de verdade de um personagem.
-6. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
+**Depois da onda 2:**
+1. Revisão independente de tudo o que entrou nesta noite (um revisor de código que não escreveu nada + juiz para as SPECs 005, 006, 007, 010, 014, 015, que nasceram sem julgamento).
+2. Juiz automático na produção (SPEC-008): `openai-juiz` conferindo o quadro-chave da `modelar` pelo laço conferir-e-refazer.
+3. Primeira ficha de personagem de verdade (SPEC-004 passos 6+) com `openai-imagem`, e a tela completa de personagem no painel.
+4. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
+5. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI.
 
 | # | Pedaço | Situação |
 |---|---|---|
