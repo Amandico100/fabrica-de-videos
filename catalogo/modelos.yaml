@@ -371,6 +371,14 @@ entradas:
     observacao: "Troca o áudio do vídeo pela narração. Fala mais longa: congela o último quadro até caber; mais curta: silêncio no fim."
     custo: {tipo: cpu-local, usd_por_segundo: 0}
 
+  - id: ffmpeg-dublagem
+    capacidade: compose.dub
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    observacao: "Encaixa a fala traduzida no tempo do vídeo, frase a frase: no lugar da original; se não couber, acelera até 15% (sem mudar o tom), invade a pausa ou empurra a seguinte. Sem sincronia de boca."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
   - id: elevenlabs-voz
     capacidade: audio.speech
     provedor: elevenlabs-voz
@@ -475,3 +483,13 @@ entradas:
     fonte: https://developers.openai.com/api/docs/guides/images-vision
     observacao: "Mesmo juiz do claude-juiz: até 20 imagens (1024 px no lado maior, JPEG), nota 0–10, motivo, nota por critério, defeitos. A fábrica aprova se a nota ≥ limiar (padrão 7). Ainda não testado de verdade."
     custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, tokens_por_imagem: "⌈largura/32⌉ × ⌈altura/32⌉ × 1,2", nota: "raciocínio cobrado como saída; conferido em 2026-12-09"}
+
+  # ---- Criar do zero (SPEC-007): montagem de imagens paradas + narração ----
+
+  - id: ffmpeg-cenas
+    capacidade: compose.stills
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg + libass)
+    observacao: "Monta o vídeo vertical a partir das imagens das cenas: cada cena dura o tempo em que a narração fala dela, com movimento de câmera lento (aproximar, afastar, deslizar; sem tremor) e fusão curta. Queima o texto de tela no terço de cima. É montagem: o movimento não é gerado por IA."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}

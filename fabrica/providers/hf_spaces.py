@@ -196,7 +196,8 @@ class HfWan22Animate:
             )
         duration = max(2, min(20, int(-(-seconds // 1))))
         resolution = "Medium Res" if ctx.params.get("resolucao") == "media" else "Low Res"
-        mode = "Pose Retarget" if ctx.params.get("modo") == "recriar" else "Character Swap"
+        retarget = ctx.params.get("modo") in ("recriar", "movimento")  # manter só o movimento
+        mode = "Pose Retarget" if retarget else "Character Swap"
         started = time.monotonic()
         client = _client(self.space)
         try:

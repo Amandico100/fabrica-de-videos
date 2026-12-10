@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type ItemCatalogo, type Tarefa, type TomadaFonte, type Trabalho } from "../api";
+import { ComparadorImagens, ComparadorVideos } from "../Comparar";
 import { opcoesDe } from "../EscolhaModelo";
 import {
   EXPLICA_EVIDENCIA,
   EXPLICA_QUADRO_CHAVE,
+  ROTULO_RECEITA,
   brl,
   data,
   duracao,
@@ -25,7 +27,7 @@ import {
   useCarregar,
 } from "../ui";
 
-type Modo = "comparar" | "novo" | "original";
+type Modo = "arrastar" | "comparar" | "novo" | "original";
 
 const ORDEM_ETAPAS = ["recortar", "quadro0", "quadro-chave", "transformar", "ajustar"];
 
@@ -115,7 +117,11 @@ export default function TrabalhoTela() {
               {t.fonte_titulo || TITULO_SEM_FONTE[t.receita] || "Vídeo sem título"}
             </h1>
             <p className="text-[0.85rem] text-muted">
-              {TITULO_SEM_FONTE[t.receita] ? "Personagem" : "Modelar vídeo"}, criado {data(t.criado_em)}
+              {ROTULO_RECEITA[t.receita] ?? t.receita}
+              {t.lote.length > 1 && typeof t.params.versao_lote === "number"
+                ? `, versão ${t.params.versao_lote} de ${t.lote.length}`
+                : ""}
+              , criado {data(t.criado_em)}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -231,6 +237,12 @@ export default function TrabalhoTela() {
           </ul>
         </section>
       )}
+
+      {/* -------- versões irmãs (mesmo pedido) */}
+      {t.lote.length > 1 && <Versoes atual={t.id} lote={t.lote} />}
+
+      {/* -------- quadro-chave: antes e depois */}
+      <QuadrosAntesDepois porTomada={porTomada} />
 
       {/* -------- palco */}
       {t.fonte_id && <Palco videos={t.videos} entregue={t.resumo.delivered} ativo={ativo} estado={t.estado} />}
@@ -383,17 +395,21 @@ function Palco({
 }) {
   // O vídeo entregue é o último elo de acabamento pronto (som, legenda, câmeras); senão, o montado.
   const nomeEntregue = (entregue?.split("/")[1] ?? "montar") as keyof Trabalho["videos"];
+  const novo = videos[nomeEntregue] ?? videos.montar;
   const fontes: Record<Modo, string | null | undefined> = {
+    arrastar: videos.original && novo ? novo : null,
     comparar: videos.comparar,
-    novo: videos[nomeEntregue] ?? videos.montar,
+    novo,
     original: videos.original,
   };
-  const [modo, setModo] = useState<Modo>("comparar");
+  const [modo, setModo] = useState<Modo>("arrastar");
   // Se o modo escolhido ainda não tem vídeo, mostra o melhor disponível.
-  const efetivo: Modo = fontes[modo] ? modo : (["comparar", "novo", "original"] as Modo[]).find((m) => fontes[m]) ?? modo;
+  const efetivo: Modo =
+    fontes[modo] ? modo : (["arrastar", "comparar", "novo", "original"] as Modo[]).find((m) => fontes[m]) ?? modo;
   const src = fontes[efetivo];
   const botoes: { id: Modo; rotulo: string }[] = [
-    { id: "comparar", rotulo: "Comparar" },
+    { id: "arrastar", rotulo: "Antes e depois" },
+    { id: "comparar", rotulo: "Lado a lado" },
     { id: "novo", rotulo: "Só o novo" },
     { id: "original", rotulo: "Só o original" },
   ];
@@ -423,7 +439,11 @@ function Palco({
         )}
       </div>
       <div className="grid min-h-[16rem] place-items-center p-2">
-        {src ? (
+        {efetivo === "arrastar" && src && videos.original ? (
+          <div className="w-full">
+            <ComparadorVideos antes={videos.original} depois={src} />
+          </div>
+        ) : src ? (
           <video
             key={src}
             src={src}
@@ -443,6 +463,94 @@ function Palco({
                   : "Ainda não há vídeo para mostrar."}
           </p>
         )}
+      </div>
+    </section>
+  );
+}
+
+function Versoes({ atual, lote }: { atual: string; lote: Trabalho["lote"] }) {
+  return (
+    <section aria-labelledby="tit-versoes" className="space-y-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="tit-versoes" className="text-xl font-semibold">
+          Versões deste pedido
+        </h2>
+        <p className="text-[0.82rem] text-muted">Mesmo pedido, resultados diferentes. Abra cada uma e aprove a que ficou melhor.</p>
+      </div>
+      <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(11rem,1fr))]">
+        {lote.map((v) => {
+          const esta = v.id === atual;
+          const conteudo = (
+            <>
+              <div className="aspect-[4/5] bg-stage">
+                {v.quadros[0] ? (
+                  <img src={v.quadros[0]} alt={`Quadro-chave da versão ${v.versao}`} className="h-full w-full object-contain" />
+                ) : (
+                  <div className="grid h-full place-items-center text-[0.8rem] text-slate-400">Ainda sem quadro</div>
+                )}
+              </div>
+              <div className="flex flex-col items-start gap-1 px-2.5 py-2">
+                <span className="whitespace-nowrap font-display text-base font-semibold">Versão {v.versao}</span>
+                <EstadoSelo estado={v.estado} naFila={v.na_fila} />
+              </div>
+            </>
+          );
+          return (
+            <li key={v.id} className={`panel overflow-hidden ${esta ? "border-accent ring-2 ring-accent/30" : ""}`}>
+              {esta ? (
+                <div aria-current="page">{conteudo}</div>
+              ) : (
+                <Link to={`/trabalho/${v.id}`} className="block hover:bg-accent-soft/40" aria-label={`Abrir a versão ${v.versao}`}>
+                  {conteudo}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Quadro original × quadro-chave de cada tomada, com a barra de arrastar. */
+function QuadrosAntesDepois({ porTomada }: { porTomada: [number, Map<string, Tarefa>][] }) {
+  const pares = porTomada
+    .map(([indice, tarefas]) => ({
+      indice,
+      antes: tarefas.get("quadro0")?.resultado.imagem,
+      depois: tarefas.get("quadro-chave")?.resultado.imagem,
+    }))
+    .filter((p): p is { indice: number; antes: string; depois: string } => !!p.antes && !!p.depois);
+  const [escolhida, setEscolhida] = useState<number | null>(null);
+  const par = pares.find((p) => p.indice === escolhida) ?? pares[0];
+  if (!par) return null;
+  return (
+    <section aria-labelledby="tit-quadros" className="overflow-hidden rounded-lg bg-stage">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stage-line px-3 py-2">
+        <h2 id="tit-quadros" className="text-base font-semibold text-white">
+          Quadro-chave: antes e depois
+        </h2>
+        {pares.length > 1 && (
+          <div role="radiogroup" aria-label="Qual tomada" className="flex flex-wrap rounded-md bg-black/30 p-0.5">
+            {pares.map((p) => (
+              <button
+                key={p.indice}
+                type="button"
+                role="radio"
+                aria-checked={p.indice === par.indice}
+                onClick={() => setEscolhida(p.indice)}
+                className={`rounded px-2.5 py-1 text-sm font-semibold tabular ${
+                  p.indice === par.indice ? "bg-white text-stage" : "text-slate-200 hover:text-white"
+                }`}
+              >
+                Tomada {p.indice + 1}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="p-3">
+        <ComparadorImagens key={par.indice} antes={par.antes} depois={par.depois} titulo={`Tomada ${par.indice + 1}`} />
       </div>
     </section>
   );

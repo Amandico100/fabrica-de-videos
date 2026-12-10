@@ -5,8 +5,10 @@ Rodar: `fabrica servir` → http://127.0.0.1:8600  (documentação automática e
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import queue
+import random
 import tempfile
 import threading
 import uuid
@@ -29,6 +31,7 @@ from fabrica import (
     catalog,
     coleta,
     engine,
+    gastos,
     locks,
     pendencias,
     personagens,
@@ -50,11 +53,12 @@ from fabrica.db import (
     Status,
     Task,
     VideoMinerado,
+    new_id,
     session_scope,
 )
 from fabrica.media import ffmpeg
-from fabrica.providers import metered_ids, registered
-from fabrica.providers.base import Cap, ProviderError
+from fabrica.providers import get_provider, metered_ids, registered
+from fabrica.providers.base import Cap, ProviderError, RunContext
 from fabrica.recipes import all_recipes
 
 log = logging.getLogger("fabrica.api")
@@ -306,11 +310,39 @@ def _job_brief(session: Session, job: Job) -> dict[str, Any]:
     }
 
 
+def _lote(session: Session, job: Job) -> list[dict[str, Any]]:
+    """Versões irmãs (mesmo `lote` nos parâmetros), em ordem; vazio se o trabalho é único."""
+    lote = (job.params or {}).get("lote")
+    if not lote:
+        return []
+    jobs = session.scalars(select(Job).where(Job.project_id == job.project_id)).all()
+    irmas = sorted(
+        (j for j in jobs if (j.params or {}).get("lote") == lote),
+        key=lambda j: int((j.params or {}).get("versao_lote") or 0),
+    )
+    return [
+        {"id": j.id, "versao": (j.params or {}).get("versao_lote"), "estado": j.status,
+         "na_fila": runner.is_active(j.id), "quadros": _quadros(j)}
+        for j in irmas
+    ]  # fmt: skip
+
+
+def _quadros(job: Job) -> list[str]:
+    """Imagens de quadro-chave já prontas (para mostrar as versões lado a lado)."""
+    urls = []
+    for task in job.tasks:
+        good = task.last_good_attempt
+        if task.capability == Cap.KEYFRAME and good and good.outputs.get("imagem"):
+            urls.append(_artifact_url(good.outputs["imagem"]))
+    return urls
+
+
 def _job_detail(session: Session, job: Job) -> dict[str, Any]:
     return _job_brief(session, job) | {
         "params": job.params,
         "tarefas": [_task(t) for t in job.tasks],
         "aguardando": [t.key for t in engine.waiting_approval(job)],
+        "lote": _lote(session, job),
     }
 
 
@@ -442,7 +474,9 @@ class NovoProjeto(BaseModel):
 
 
 class NovoTrabalho(BaseModel):
-    fonte_id: str
+    # Receita que não precisa de vídeo (precisa_de_fonte = False) manda `projeto` (slug).
+    fonte_id: str | None = None
+    projeto: str | None = None
     receita: str = "modelar"
     modo: str = "normal"
     personagem_id: str | None = None
@@ -505,10 +539,46 @@ def saude() -> dict[str, Any]:
 
 @app.get("/api/receitas")
 def receitas() -> list[dict[str, Any]]:
+    """Receitas e o formulário de cada uma (`campos`): o painel desenha a tela a partir daqui."""
     return [
-        {"id": r.id, "titulo": r.title, "descricao": r.description, "params": r.params_help}
+        {
+            "id": r.id,
+            "titulo": r.title,
+            "descricao": r.description,
+            "params": r.params_help,
+            "precisa_de_fonte": r.precisa_de_fonte,
+            "campos": [dataclasses.asdict(c) for c in r.campos],
+        }
         for r in all_recipes()
     ]
+
+
+# Segredo de que cada provedor precisa (nome do campo em config.SECRET_FIELDS). Provedor que
+# roda sem chave (nesta máquina, cota anônima, simulado) não aparece aqui.
+_CHAVE_POR_PREFIXO = {
+    "openai-": "openai_api_key",
+    "gemini-": "gemini_api_key",
+    "claude-": "anthropic_api_key",
+    "elevenlabs-": "elevenlabs_api_key",
+    "fal-": "fal_key",
+    "wavespeed-": "wavespeed_api_key",
+    "viggle-": "viggle_api_key",
+}
+_CHAVE_POR_PROVEDOR = {"hf-wan22-animate": "hf_token"}
+
+
+def chave_necessaria(provider_id: str) -> str | None:
+    """Nome do segredo que o provedor exige (ex.: openai_api_key) ou None."""
+    if provider_id in _CHAVE_POR_PROVEDOR:
+        return _CHAVE_POR_PROVEDOR[provider_id]
+    return next((v for k, v in _CHAVE_POR_PREFIXO.items() if provider_id.startswith(k)), None)
+
+
+def _chave_info(provider_id: str) -> dict[str, Any]:
+    """Só o NOME da variável e se ela está preenchida; nunca o valor."""
+    nome = chave_necessaria(provider_id)
+    presente = True if nome is None else bool(get_settings().secret(nome))
+    return {"chave": nome.upper() if nome else None, "chave_presente": presente}
 
 
 @app.get("/api/catalogo")
@@ -519,6 +589,7 @@ def catalogo() -> list[dict[str, Any]]:
         {"id": e.id, "capacidade": e.capability, "provedor": e.provider, "estado": e.state}
         | {k: v for k, v in e.raw.items() if k in extras}
         | {"pago": e.provider in paid}
+        | _chave_info(e.provider)
         for e in catalog.load()
     ]
 
@@ -838,42 +909,307 @@ def listar_trabalhos(projeto: str | None = None, limite: int = 50) -> list[dict[
         return [_job_brief(session, j) for j in session.scalars(query).all()]
 
 
+MAX_VERSOES = 4
+# Imagens por pedido de quadro-chave quando o provedor não declara limite: o menor entre os
+# provedores de imagem por referência (Gemini: 14; OpenAI: 16).
+LIMITE_IMAGENS_PADRAO = 14
+_PAPEIS_IMAGEM = ("quadro", "personagem", *referencias.TIPOS)
+
+
+def _pedido_do_trabalho(
+    session: Session, body: NovoTrabalho
+) -> tuple[str, Source | None, dict[str, Any], int]:
+    """Confere o pedido e devolve (projeto, fonte, parâmetros, número de versões).
+
+    Resolve o personagem (ficha por papel) e as referências da biblioteca (por papel, só do
+    mesmo projeto). Nada é gravado aqui além do que a ficha já fazia (medir enquadramento).
+    """
+    source: Source | None = None
+    if body.fonte_id:
+        source = _or_404(session.get(Source, body.fonte_id), "fonte")
+        project_id = source.project_id
+    elif body.projeto:
+        try:
+            project_id = services.get_project(session, body.projeto).id
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+    else:
+        raise HTTPException(400, "escolha o vídeo de origem (fonte_id) ou o projeto")
+    params = dict(body.params)
+    try:
+        versoes = int(params.pop("versoes", 1) or 1)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "versões: use um número de 1 a 4") from None
+    if not 1 <= versoes <= MAX_VERSOES:
+        raise HTTPException(400, f"versões: de 1 a {MAX_VERSOES}")
+    if body.personagem_id:
+        character = _or_404(session.get(Character, body.personagem_id), "personagem")
+        if character.project_id != project_id:
+            raise HTTPException(400, "o personagem é de outro projeto")
+        # SPEC-004: a API não escolhe mais UMA imagem; passa a ficha por papel e a receita
+        # escolhe por tomada, pelo enquadramento (medido aqui se a fonte for antiga).
+        try:
+            if source is not None:
+                params |= personagens.params_para_modelar(session, character, source)
+            else:
+                params |= {
+                    "ficha": personagens.ficha_do_personagem(character),
+                    "personagem_id": character.id,
+                }
+        except services.ServiceError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    ids = params.get("referencias")
+    if ids:
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise HTTPException(400, "referências: mande a lista de ids da biblioteca")
+        try:
+            grupos = referencias.agrupar_por_papel(session, ids, project_id)
+        except services.ServiceError as exc:
+            raise HTTPException(400, str(exc)) from exc
+        params["referencias_por_papel"] = {
+            papel: [item["artifact"] for item in itens] for papel, itens in grupos.items()
+        }
+    if isinstance(params.get("instrucao"), str):
+        params["instrucao"] = params["instrucao"].strip()
+        if not params["instrucao"]:
+            del params["instrucao"]
+    unknown = set(body.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
+    if unknown:
+        raise HTTPException(400, f"capacidades desconhecidas: {sorted(unknown)}")
+    try:
+        for capability, chosen in body.provedores.items():
+            catalog.choose(capability, chosen)
+    except catalog.CatalogError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    return project_id, source, params, versoes
+
+
+def _params_das_versoes(params: dict[str, Any], versoes: int) -> list[dict[str, Any]]:
+    """Uma versão: os parâmetros como vieram. Várias: mesmo lote, sementes diferentes."""
+    if versoes == 1:
+        return [params]
+    lote = new_id("lote")
+    semente = params.get("semente")
+    base = int(semente) if semente not in (None, "") else random.randint(1, 999_999)
+    return [
+        params | {"lote": lote, "versao_lote": i + 1, "versoes": versoes,
+                  "semente": base + i * 1000}  # fmt: skip
+        for i in range(versoes)
+    ]
+
+
+def _criar_um(
+    session: Session, body: NovoTrabalho, project_id: str, source: Source | None,
+    params: dict[str, Any],
+) -> Job:  # fmt: skip
+    try:
+        job = engine.create_job(
+            session,
+            project_id=project_id,
+            source_id=source.id if source else None,
+            recipe_id=body.receita,
+            params=params,
+            mode=body.modo,
+            provider_overrides=body.provedores,
+        )
+    except (engine.EngineError, catalog.CatalogError, KeyError, ValueError) as exc:
+        raise HTTPException(400, str(exc).strip("'\"")) from exc
+    _conferir_imagens_do_quadro(job)
+    return job
+
+
+def _conferir_imagens_do_quadro(job: Job) -> None:
+    """Pedido de quadro-chave com imagens demais vira erro claro ANTES de gastar."""
+    for task in job.tasks:
+        if task.capability != Cap.KEYFRAME:
+            continue
+        try:
+            entry = catalog.choose(task.capability, task.provider_override)
+        except catalog.CatalogError:
+            continue  # sem modelo escolhido: o motor avisa na hora de rodar
+        provider = get_provider(entry.provider)
+        contagem = {
+            papel: len(v) if isinstance(v, list) else 1
+            for papel, v in task.inputs.items()
+            if papel in _PAPEIS_IMAGEM
+        }
+        total = sum(contagem.values())
+        limite = int(getattr(provider, "max_total", 0) or LIMITE_IMAGENS_PADRAO)
+        sem_personagem = total - contagem.get("personagem", 0)
+        max_objetos = getattr(provider, "max_objetos", None)
+        tomada = f"da tomada {task.shot.index + 1}" if task.shot else ""
+        nome = entry.raw.get("modelo") or entry.id
+        if total > limite:
+            raise HTTPException(
+                400,
+                f"o quadro-chave {tomada} teria {total} imagens (o quadro original, o "
+                f"personagem e as referências), mas o {nome} aceita até {limite}. Tire "
+                f"{total - limite} referência(s) e tente de novo.",
+            )
+        if max_objetos and sem_personagem > max_objetos:
+            raise HTTPException(
+                400,
+                f"o quadro-chave {tomada} teria {sem_personagem} imagens de roupa, cenário, "
+                f"objeto ou quadro, mas o {nome} aceita até {max_objetos}. Tire "
+                f"{sem_personagem - max_objetos} referência(s) e tente de novo.",
+            )
+
+
 @app.post("/api/trabalhos", status_code=201)
 def criar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
+    """Cria o trabalho. Com `params.versoes` > 1, cria um trabalho por versão (mesmo `lote`)
+    e devolve o primeiro, com a lista das versões em `lote`."""
     with session_scope() as session:
-        source = _or_404(session.get(Source, body.fonte_id), "fonte")
-        params = dict(body.params)
-        if body.personagem_id:
-            character = _or_404(session.get(Character, body.personagem_id), "personagem")
-            # SPEC-004: a API não escolhe mais UMA imagem; passa a ficha por papel e a receita
-            # escolhe por tomada, pelo enquadramento (medido aqui se a fonte for antiga).
-            try:
-                params |= personagens.params_para_modelar(session, character, source)
-            except services.ServiceError as exc:
-                raise HTTPException(400, str(exc)) from exc
-        unknown = set(body.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
-        if unknown:
-            raise HTTPException(400, f"capacidades desconhecidas: {sorted(unknown)}")
-        try:
-            for capability, chosen in body.provedores.items():
-                catalog.choose(capability, chosen)
-            job = engine.create_job(
-                session,
-                project_id=source.project_id,
-                source_id=source.id,
-                recipe_id=body.receita,
-                params=params,
-                mode=body.modo,
-                provider_overrides=body.provedores,
-            )
-        except (engine.EngineError, catalog.CatalogError, KeyError, ValueError) as exc:
-            raise HTTPException(400, str(exc).strip("'\"")) from exc
-        session.flush()
-        job_id = job.id
+        project_id, source, params, versoes = _pedido_do_trabalho(session, body)
+        job_ids = []
+        for version_params in _params_das_versoes(params, versoes):
+            job = _criar_um(session, body, project_id, source, version_params)
+            session.flush()
+            job_ids.append(job.id)
     if body.iniciar:
-        runner.submit(job_id)
+        for job_id in job_ids:
+            runner.submit(job_id)
     with session_scope() as session:
-        return _job_detail(session, session.get(Job, job_id))
+        return _job_detail(session, session.get(Job, job_ids[0]))
+
+
+def _caminho_para_estimar(session: Session, value: Any) -> Path | list[Path]:
+    """Entrada de uma etapa para a estimativa: artefato que já existe vira o arquivo; saída
+    de etapa que ainda não rodou vira um caminho que não existe (o provedor usa o padrão)."""
+    items = value if isinstance(value, list) else [value]
+    paths: list[Path] = []
+    for item in items:
+        artifact = session.get(Artifact, item["artifact"]) if "artifact" in item else None
+        paths.append(
+            artifacts.local_path(artifact) if artifact
+            else Path(f"ainda-nao-existe/{item.get('task', '?')}")
+        )  # fmt: skip
+    return paths if isinstance(value, list) else paths[0]
+
+
+def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
+    """Custo previsto de uma etapa, sem chamar nada pago."""
+    try:
+        entry = catalog.choose(task.capability, task.provider_override)
+    except catalog.CatalogError as exc:
+        return {"capacidade": task.capability, "modelo_id": None, "estimado": False,
+                "pago": False, "motivo": str(exc)}  # fmt: skip
+    provider = get_provider(entry.provider)
+    pago = bool(getattr(provider, "metered", False))
+    info: dict[str, Any] = {
+        "capacidade": task.capability,
+        "modelo_id": entry.id,
+        "modelo": entry.raw.get("modelo") or entry.id,
+        "provedor": entry.provider,
+        "tipo_custo": (entry.raw.get("custo") or {}).get("tipo", ""),
+        "pago": pago,
+        "externo": bool(getattr(provider, "externo", False)),
+        "usd": 0.0,
+        "estimado": True,
+        **_chave_info(entry.provider),
+    }
+    if not pago:
+        return info
+    ctx = RunContext(
+        capability=task.capability,
+        params=dict(task.params),
+        inputs={n: _caminho_para_estimar(session, v) for n, v in task.inputs.items()},
+        workdir=get_settings().work_dir / "estimativa",
+        entry=dict(entry.raw),
+    )
+    try:
+        usd, base = provider.estimate_cost(ctx)  # type: ignore[attr-defined]
+    except Exception as exc:  # noqa: BLE001 - estimativa que não fecha vira motivo escrito
+        # Vídeo de uma tomada que ainda não existe: estima pela duração da tomada.
+        seconds = task.shot.duration if task.shot else None
+        try:
+            if seconds is None or not hasattr(provider, "estimate"):
+                raise exc
+            resolution = provider._resolution(ctx) if hasattr(provider, "_resolution") else None
+            usd, base = provider.estimate(seconds, resolution)  # type: ignore[attr-defined]
+        except Exception as exc2:  # noqa: BLE001
+            return info | {"estimado": False,
+                           "motivo": get_settings().scrub(str(exc2))[:300]}  # fmt: skip
+    return info | {"usd": round(float(usd), 4), "base": base}
+
+
+@app.post("/api/trabalhos/estimar")
+def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
+    """Custo ANTES de gerar: monta o plano como na criação, estima cada etapa paga e desfaz
+    tudo (nada fica gravado). Mesmo corpo de POST /api/trabalhos."""
+    settings = get_settings()
+    with session_scope() as session:
+        project_id, source, params, versoes = _pedido_do_trabalho(session, body)
+        first = _params_das_versoes(params, versoes)[0]
+        job = _criar_um(session, body, project_id, source, first)
+        session.flush()
+        rights = source.rights if source else ""
+        tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
+        gasto = gastos.gasto_pago_usd(session, metered_ids())
+        session.rollback()  # o plano foi só para a conta: nada fica no banco
+    grupos: dict[tuple[str, str | None], dict[str, Any]] = {}
+    for item in tarefas:
+        key = (item["capacidade"], item.get("modelo_id"))
+        grupo = grupos.setdefault(key, {**item, "quantidade": 0, "usd_total": 0.0})
+        grupo["quantidade"] += 1
+        grupo["usd_total"] = round(grupo["usd_total"] + item.get("usd", 0.0), 4)
+        if not item["estimado"]:
+            grupo["estimado"] = False
+            grupo["motivo"] = item.get("motivo", "")
+    etapas = [g | {"usd_cada": g.pop("usd", 0.0)} for g in grupos.values()]
+    por_versao = round(sum(e["usd_total"] for e in etapas if e["estimado"]), 4)
+    total = round(por_versao * versoes, 4)
+    teto = settings.spend_cap_usd
+    restante = round(max(0.0, teto - gasto), 4)
+    pagas = [e for e in etapas if e["pago"]]
+    avisos: list[str] = []
+    for e in etapas:
+        if not e.get("chave_presente", True):
+            avisos.append(
+                f"{e['modelo']}: falta a chave {e['chave']} no arquivo .env. Sem ela, esta "
+                "etapa para com erro. Escolha outro modelo ou peça a chave."
+            )
+        if rights == Rights.REFERENCE and e.get("externo"):
+            avisos.append(
+                f"{e['modelo']} manda imagens para fora desta máquina, e este vídeo é de "
+                "terceiros (referência, só para estudo): a fábrica vai recusar. Use um vídeo "
+                "próprio, licenciado ou sintético."
+            )
+    if pagas and teto <= 0:
+        avisos.append(
+            "O gasto pago está desligado (FABRICA_SPEND_CAP_USD=0 no .env): as etapas pagas "
+            "vão parar com erro."
+        )
+    elif pagas and total > restante + 1e-9:
+        avisos.append(
+            f"A estimativa (até US$ {total:.2f}) passa do que resta do teto de gasto "
+            f"(US$ {restante:.2f} de US$ {teto:.2f}). Faça menos versões ou aumente "
+            "FABRICA_SPEND_CAP_USD no .env."
+        )
+    return {
+        "receita": body.receita,
+        "versoes": versoes,
+        "etapas": etapas,
+        "por_versao_usd": por_versao,
+        "total_usd": total,
+        "total_brl": _brl(total),
+        "gratis": sorted({
+            e["capacidade"] for e in etapas
+            if not e["pago"] and e["estimado"] and e.get("tipo_custo") != "ficticio"
+        }),  # fmt: skip
+        # Simulação: custo zero porque não é de verdade (nunca aparece como "grátis").
+        "simulado": sorted({e["capacidade"] for e in etapas if e.get("tipo_custo") == "ficticio"}),
+        "nao_estimado": [
+            {"capacidade": e["capacidade"], "modelo": e.get("modelo"), "motivo": e["motivo"]}
+            for e in etapas if not e["estimado"]
+        ],  # fmt: skip
+        "avisos": list(dict.fromkeys(avisos)),
+        "teto_usd": teto,
+        "gasto_usd": round(gasto, 4),
+        "restante_usd": restante,
+        # O vídeo pago só roda depois de alguém aprovar o quadro-chave.
+        "tem_portao": any(e["capacidade"] == Cap.KEYFRAME for e in etapas),
+    }
 
 
 @app.get("/api/trabalhos/{job_id}")

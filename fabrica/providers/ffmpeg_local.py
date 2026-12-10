@@ -60,12 +60,15 @@ class FfmpegLocal:
             Cap.MULTICAM: self._multicam,
             Cap.AUDIO_MASTER: self._audio_master,
             Cap.VOICE_APPLY: self._voice_apply,
+            Cap.DUB: self._dub,
+            Cap.COMPOSE_STILLS: self._stills,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
         basis: dict[str, Any] = {}
         with_basis = (self._conform, self._captions, self._multicam, self._audio_master,
-                      self._voice_apply)  # fmt: skip
+                      self._voice_apply, self._dub)  # fmt: skip
+        with_basis += (self._stills,)
         outputs = handler(ctx, basis) if handler in with_basis else handler(ctx)
         return RunResult(
             outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
@@ -202,6 +205,108 @@ class FfmpegLocal:
             audio_original="descartado (trocado pela narração)",
         )
         return {"video": dst}
+
+    def _dub(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Encaixa a fala traduzida no tempo do vídeo original, segmento a segmento.
+
+        Entradas: video (o original), audio + transcricao (a fala nova, com tempo por
+        palavra) e traducao (a transcrição traduzida, com os tempos do original). Regra de
+        encaixe em `media/dublagem.py`. Devolve o áudio encaixado e a transcrição com os
+        tempos FINAIS (a legenda usa esta).
+        """
+        from fabrica.media import audio, dublagem
+
+        video, fala = ctx.one("video"), ctx.one("audio")
+        falada = _ler_json(ctx.one("transcricao"), "a transcrição da fala nova", "voz")
+        traducao = _ler_json(ctx.one("traducao"), "a tradução", "tradução")
+        try:
+            volume = float(ctx.params.get("volume_original", 0.15))
+        except (TypeError, ValueError):
+            volume = -1.0
+        if not 0 <= volume <= 1:
+            raise ProviderError("volume_original precisa ser um número de 0 a 1 (padrão 0.15)")
+        segs = [s for s in traducao.get("segmentos") or [] if str(s.get("texto", "")).strip()]
+        frases = dublagem.juntar_frases(segs)  # a unidade do encaixe é a frase inteira
+        textos = [t for _, _, t in frases]
+        originais = [(a, b) for a, b, _ in frases]
+        info = ffmpeg.probe(video)
+        dur_fala = audio.duracao(fala)
+        palavras = [p for s in falada.get("segmentos") or [] for p in s.get("palavras") or []]
+        tempos = str(falada.get("tempos") or "estimados")
+        if not palavras and textos:  # o serviço não devolveu tempos: estima pela fala inteira
+            palavras = audio.palavras_estimadas(" ".join(textos), 0.0, dur_fala)
+        if tempos != "medidos":
+            tempos = "estimados"
+        grupos, exato = dublagem.agrupar_palavras(palavras, textos)
+        cortes = dublagem.cortes_dos_grupos(grupos, dur_fala)
+        encaixes = dublagem.planejar_encaixe(
+            originais, cortes, info.duration, folga_final=FOLGA_FINAL_S
+        )
+        fim_fala = max((e.fim for e in encaixes if e.regra != "vazio"), default=0.0)
+        manter = bool(ctx.params.get("manter_som_original")) and info.has_audio
+        # O compose.voice estica o vídeo até (duração do áudio + folga): o áudio só passa
+        # do vídeo quando a fala não coube; com o som original, vai até perto do fim.
+        dur_audio = max(fim_fala, 0.1)
+        if manter:
+            dur_audio = max(fim_fala, info.duration - FOLGA_FINAL_S - 0.01)
+        dst = dublagem.montar_audio(
+            fala, encaixes, ctx.workdir / "dublagem.wav", duracao=dur_audio,
+            original=video if manter else None, volume_original=volume,
+        )  # fmt: skip
+        duracao_total = max(info.duration, fim_fala + FOLGA_FINAL_S)
+        transcricao = dublagem.transcricao_final(
+            encaixes, grupos, textos, exato=exato,
+            idioma=str(traducao.get("idioma") or falada.get("idioma") or ""),
+            tempos=tempos, duracao_total=duracao_total,
+            fonte=f"{falada.get('fonte_dos_tempos') or 'voz gerada'}, reposicionados no encaixe",
+        )  # fmt: skip
+        arquivo = ctx.workdir / "transcricao.json"
+        arquivo.write_text(json.dumps(transcricao, ensure_ascii=False, indent=1), "utf-8")
+        if manter:
+            original = (f"misturado baixo (volume {volume:g}) por baixo da dublagem: a voz "
+                        "original vaza junto (não há separação de voz e fundo)")  # fmt: skip
+        elif ctx.params.get("manter_som_original"):
+            original = "o vídeo original não tem som: nada para misturar"
+        else:
+            original = "descartado (trocado pela dublagem)"
+        basis.update(
+            tipo="cpu-local",
+            aviso="dublagem SEM sincronia de boca: a boca no vídeo continua no idioma original",
+            segmentos=[e.relatorio() for e in encaixes],
+            segmentos_da_traducao=len(segs),
+            frases_encaixadas=len(frases),
+            mapeamento="exato (palavra a palavra)" if exato else "proporcional (aproximado)",
+            tempos=tempos,
+            duracao_video_s=round(info.duration, 3),
+            duracao_fala_gerada_s=round(dur_fala, 3),
+            fim_da_fala_s=round(fim_fala, 3),
+            vai_congelar_s=round(max(0.0, duracao_total - info.duration), 3),
+            maior_fator=round(max((e.fator for e in encaixes), default=1.0), 3),
+            audio_original=original,
+        )
+        return {"audio": dst, "transcricao": arquivo}
+
+    def _stills(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Vídeo a partir das imagens das cenas + narração (receita `criar`, SPEC-007).
+
+        Entradas: imagens (uma por cena, na ordem), audio + transcricao (a narração, com
+        tempo por palavra) e roteiro (as falas e os textos de tela). Regras em `media/cenas`.
+        """
+        from fabrica.media import cenas
+
+        transcricao = None
+        if "transcricao" in ctx.inputs:
+            transcricao = _ler_json(ctx.one("transcricao"), "a transcrição da narração", "voz")
+        roteiro = _ler_json(ctx.one("roteiro"), "o roteiro", "roteiro")
+        try:
+            outputs, medidas = cenas.montar_etapa(
+                ctx.many("imagens"), ctx.one("audio"), transcricao, roteiro, ctx.workdir,
+                ctx.params,
+            )  # fmt: skip
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+        basis.update(medidas)
+        return outputs
 
     def _conform(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
         out, measures = ffmpeg.conform(

@@ -35,6 +35,23 @@ KEYFRAME_PROMPT = (
     "expression, mouth shape (open or closed, mid-speech), eye direction and head tilt from "
     "Image 1, so the new frame can replace the original frame of the video."
 )
+# Sem personagem (SPEC-015): a pessoa do vídeo fica; muda só o que as referências pedem.
+KEYFRAME_PROMPT_SEM_PERSONAGEM = (
+    "Edit Image 1. Image 1 is a frame from a vertical video: keep exactly its framing, camera "
+    "angle, pose, hand positions, body proportions and aspect ratio. Keep the SAME person: "
+    "same face, hair, skin tone, facial expression, mouth shape (open or closed, mid-speech), "
+    "eye direction and head tilt, so the new frame can replace the original frame of the video."
+)
+# Modos da criação por referência (parâmetro `modo` da etapa).
+TROCAR_PROMPT = (
+    "Change ONLY what the references and the instruction below ask for; everything else "
+    "stays exactly as in Image 1."
+)
+MOVIMENTO_PROMPT = (
+    "From Image 1 keep ONLY the movement: pose, gesture, body position, facial expression, "
+    "mouth shape, framing and camera angle. Rebuild the outfit, the setting and the lighting "
+    "from the references and the instruction below, as a new scene shot with the same camera."
+)
 
 
 def png_size(path: Path) -> tuple[int, int] | None:
@@ -73,6 +90,49 @@ def lista(value: Path | list[Path] | None) -> list[Path]:
 def nomes(numeros: list[int]) -> str:
     texto = ", ".join(str(n) for n in numeros)
     return f"Image {texto}" if len(numeros) == 1 else f"Images {texto}"
+
+
+ESTILO_CENA_PADRAO = (
+    "photorealistic smartphone photo, natural light, realistic skin texture, vertical 9:16"
+)
+
+
+def prompt_da_cena(ctx: RunContext) -> str:
+    """Pedido de imagem de UMA cena do roteiro (receita `criar`, SPEC-007).
+
+    Com a entrada `roteiro` (JSON do `text.script`) e o parâmetro `cena` (número, a partir
+    de 1), o pedido vem da `descricao_visual` daquela cena + `estilo_visual`. Sem roteiro,
+    devolve "" e vale o `prompt` de sempre.
+    """
+    import json
+
+    arquivo = ctx.inputs.get("roteiro")
+    if not isinstance(arquivo, Path):
+        return ""
+    try:
+        numero = int(ctx.params.get("cena"))  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        raise NotCharged("diga qual cena do roteiro desenhar (parâmetro 'cena')") from None
+    try:
+        roteiro = json.loads(arquivo.read_text(encoding="utf-8"))
+        cenas = list(roteiro["cenas"])
+    except (OSError, ValueError, KeyError, TypeError):
+        raise NotCharged("não consegui ler o roteiro; refaça a etapa do roteiro") from None
+    cena = next((c for c in cenas if int(c.get("numero", 0)) == numero), None)
+    if cena is None:
+        raise NotCharged(
+            f"o roteiro tem {len(cenas)} cena(s) e não tem a cena {numero}; refaça o roteiro "
+            "pedindo o número certo de cenas"
+        )
+    descricao = " ".join(str(cena.get("descricao_visual") or "").split()).rstrip(".")
+    if not descricao:
+        raise NotCharged(f"a cena {numero} do roteiro veio sem descrição visual; refaça o roteiro")
+    estilo = " ".join(str(ctx.params.get("estilo_visual") or ESTILO_CENA_PADRAO).split())
+    return (
+        f"Scene {numero} of a short vertical social media video: {descricao}. "
+        f"Visual style: {estilo.rstrip('.')}. A single photo, no text, no letters, no captions, "
+        "no logos, no watermark, no borders; natural hands with five fingers."
+    )
 
 
 class Pedido:
@@ -154,8 +214,9 @@ class Gerar(_Referencias):
     nome_saida = "personagem"
 
     def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:
-        if not str(ctx.params.get("prompt") or "").strip():
+        if not str(ctx.params.get("prompt") or "").strip() and "roteiro" not in ctx.inputs:
             raise NotCharged("falta a descrição da imagem (parâmetro 'prompt')")
+        prompt_da_cena(ctx)  # roteiro sem a cena pedida: erro claro antes de gastar
         pedido = self._novo_pedido(ctx)
         for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
             pedido.imagem("personagem", "CHARACTER reference (same face and hair)", path)
@@ -163,7 +224,7 @@ class Gerar(_Referencias):
         return pedido, self._proporcao(ctx, None)
 
     def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:
-        frases = [str(ctx.params["prompt"]).strip()]
+        frases = [prompt_da_cena(ctx) or str(ctx.params["prompt"]).strip()]
         if n := pedido.numeros("personagem"):
             frases.append(f"The person is exactly the one shown in {nomes(n)}.")
         frases += self._frases_extras(pedido)
@@ -184,12 +245,15 @@ class Quadro(_Referencias):
     nome_saida = "quadro_chave"
 
     def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:
-        if "quadro" not in ctx.inputs or "personagem" not in ctx.inputs:
+        # Sem personagem vale se houver referência ou frase (SPEC-015): a pessoa do vídeo
+        # fica e muda só a roupa, o cenário ou o objeto.
+        tem_pedido = ctx.params.get("instrucao") or any(p in ctx.inputs for p in PAPEIS_EXTRAS)
+        if "quadro" not in ctx.inputs or ("personagem" not in ctx.inputs and not tem_pedido):
             raise NotCharged(f"{self.id} precisa do quadro original e da imagem do personagem")
         pedido = self._novo_pedido(ctx)
         quadro = ctx.one("quadro")
         pedido.imagem("quadro", "ORIGINAL VIDEO FRAME (keep pose, framing and light)", quadro)
-        for path in ctx.many("personagem"):
+        for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
             pedido.imagem("personagem", "CHARACTER reference (use this face and hair)", path)
         self._extras(ctx, pedido)
         return pedido, self._proporcao(ctx, quadro)
@@ -197,20 +261,30 @@ class Quadro(_Referencias):
     def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:
         if ctx.params.get("prompt_completo"):
             return str(ctx.params["prompt_completo"])
-        frases = [KEYFRAME_PROMPT.format(personagem=nomes(pedido.numeros("personagem")))]
+        movimento = ctx.params.get("modo") == "movimento"
+        if pedido.numeros("personagem"):
+            frases = [KEYFRAME_PROMPT.format(personagem=nomes(pedido.numeros("personagem")))]
+        else:
+            frases = [KEYFRAME_PROMPT_SEM_PERSONAGEM]
+        if movimento:
+            frases.append(MOVIMENTO_PROMPT)
+        elif ctx.params.get("modo") == "trocar":
+            frases.append(TROCAR_PROMPT)
+        # No modo "movimento" a roupa e o cenário NÃO vêm do quadro original: saem das
+        # referências, do texto e da frase. Nos demais, o que não foi pedido fica igual.
+        roupa, cenario = ctx.params.get("roupa"), ctx.params.get("cenario")
         if not pedido.numeros("roupa"):
-            roupa = ctx.params.get("roupa")
-            frases.append(
-                f"The person wears: {roupa}." if roupa
-                else "Keep the clothing of the person in Image 1."
-            )  # fmt: skip
+            if roupa:
+                frases.append(f"The person wears: {roupa}.")
+            elif not movimento:
+                frases.append("Keep the clothing of the person in Image 1.")
         if not pedido.numeros("cenario"):
-            cenario = ctx.params.get("cenario")
-            frases.append(
-                f"Replace the background with: {cenario}, keeping the camera angle and light."
-                if cenario
-                else "Keep the background of Image 1 unchanged."
-            )
+            if cenario:
+                frases.append(
+                    f"Replace the background with: {cenario}, keeping the camera angle and light."
+                )
+            elif not movimento:
+                frases.append("Keep the background of Image 1 unchanged.")
         frases += self._frases_extras(pedido)
         if ctx.params.get("instrucao"):
             frases.append(f"Also: {ctx.params['instrucao']}")

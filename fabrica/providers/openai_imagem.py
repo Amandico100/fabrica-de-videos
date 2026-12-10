@@ -187,7 +187,11 @@ class _OpenAIImagem(_Referencias):
     # ------------------------------------------------------------ custo
 
     def _imagens_de_entrada(self, ctx: RunContext) -> int:
-        return sum(len(v) if isinstance(v, list) else 1 for v in ctx.inputs.values())
+        return sum(
+            len(v) if isinstance(v, list) else 1
+            for nome, v in ctx.inputs.items()
+            if nome != "roteiro"  # texto (JSON do roteiro), não vai como imagem
+        )
 
     def estimate_cost(self, ctx: RunContext) -> tuple[float, dict[str, Any]]:
         qualidade = self._qualidade(ctx)

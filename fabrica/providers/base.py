@@ -35,6 +35,7 @@ class Cap:
     SFX = "audio.sfx"  # efeito sonoro a partir de descrição
     MUSIC = "audio.music"  # trilha instrumental a partir de descrição
     VOICE_APPLY = "compose.voice"  # troca a faixa de áudio do vídeo pela narração
+    DUB = "compose.dub"  # encaixa a fala traduzida no tempo do vídeo original (dublagem)
     TRANSLATE = "text.translate"  # traduzir a transcrição mantendo tempos e tom
     SCRIPT = "text.script"  # escrever/reescrever roteiro
     JUDGE = "judge.vision"  # juiz automático: olha imagens/quadros e dá nota com motivo
@@ -42,6 +43,8 @@ class Cap:
     IMAGE_EDIT_IDENTITY = "image.edit_identity"  # variação da mesma pessoa (ângulo, corpo, roupa)
     FACE_SIMILARITY = "image.face_similarity"  # nota de semelhança de rosto contra o mestre
     FRAMING = "image.framing"  # enquadramento da tomada (close/meio/corpo, frente/lado)
+    # Criar do zero (SPEC-007)
+    COMPOSE_STILLS = "compose.stills"  # vídeo a partir de imagens paradas + narração
 
 
 @dataclass

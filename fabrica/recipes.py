@@ -50,6 +50,8 @@ class Campo:
     obrigatorio: bool = False
     capacidade: str | None = None
     grupo: str = ""
+    # Rótulo de cada opção, na mesma ordem de `opcoes` (vazio: o painel mostra o valor).
+    rotulos: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -104,6 +106,37 @@ def select_shots(shots: list[Shot], params: dict[str, Any]) -> list[Shot]:
 
 # ------------------------------------------------------------------ modelar
 
+# Modos da criação por referência (SPEC-015): "trocar" troca o personagem e só o que as
+# referências/frase pedirem; "movimento" mantém movimento, pose e enquadramento e refaz o
+# resto pelas referências. Os nomes antigos continuam valendo (substituir ≈ trocar,
+# recriar ≈ movimento) para trabalhos já criados.
+MODOS_REFERENCIA = ("trocar", "movimento")
+MODOS_ANTIGOS = ("substituir", "recriar")
+# Papéis das referências da biblioteca do projeto (fabrica/referencias.py, TIPOS).
+PAPEIS_REFERENCIA = ("roupa", "cenario", "objeto", "produto", "outro")
+
+
+def _referencias_por_papel(params: dict[str, Any]) -> dict[str, list[dict[str, str]]]:
+    """Entradas extras do quadro-chave: {papel: [{"artifact": id}, ...]}.
+
+    A API resolve os ids da biblioteca (`referencias`) e grava `referencias_por_papel`
+    ({papel: [id do artefato]}); a receita só lê o que já está resolvido.
+    """
+    grupos = params.get("referencias_por_papel") or {}
+    if params.get("referencias") and not grupos:
+        raise ValueError(
+            "as referências escolhidas não foram resolvidas; crie o trabalho pelo painel ou "
+            "pela API (elas conferem se cada imagem é deste projeto)"
+        )
+    invalidos = sorted(set(grupos) - set(PAPEIS_REFERENCIA))
+    if invalidos:
+        raise ValueError(f"papéis de referência inválidos: {invalidos}")
+    return {
+        papel: [{"artifact": str(a)} for a in grupos[papel]]
+        for papel in PAPEIS_REFERENCIA
+        if grupos.get(papel)
+    }
+
 
 def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
     """Troca o personagem tomada a tomada e remonta o vídeo.
@@ -130,6 +163,23 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     keyframe_params = {
         k: params[k] for k in ("roupa", "cenario", "prompt_completo", "semente") if k in params
     }
+    # Criar por referência (SPEC-015): imagens da biblioteca por papel, frase "o que muda" e
+    # modo. Sem nada disso, o plano é exatamente o de antes.
+    modo = params.get("modo")
+    if modo is not None and modo not in MODOS_REFERENCIA + MODOS_ANTIGOS:
+        raise ValueError(
+            f"modo '{modo}' não existe: use 'trocar' (troca só o que você pedir) ou "
+            "'movimento' (mantém só o movimento e refaz a cena)"
+        )
+    ref_inputs = _referencias_por_papel(params)
+    instrucao = str(params.get("instrucao") or "").strip()
+    if instrucao:
+        keyframe_params["instrucao"] = instrucao
+    if modo in MODOS_REFERENCIA:
+        keyframe_params["modo"] = modo
+    # Sem personagem, referências ou frase sozinhas também pedem quadro-chave: a pessoa do
+    # vídeo fica, e muda só a roupa, o cenário ou o objeto.
+    with_keyframe = bool(character or ref_inputs or instrucao)
     specs: list[TaskSpec] = []
     parts: list[dict[str, str]] = []
     originals: list[dict[str, str]] = []
@@ -148,7 +198,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
         )
         swap_inputs: dict[str, Any] = {"video": ref(cut_key)}
         swap_deps = [cut_key]
-        if character:
+        if with_keyframe:
             shot_character = character
             shot_keyframe_params = dict(keyframe_params)
             extra_refs: dict[str, Any] = {}
@@ -183,8 +233,9 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                     capability=Cap.KEYFRAME,
                     inputs={
                         "quadro": ref(frame_key, "imagem"),
-                        "personagem": {"artifact": shot_character},
+                        **({"personagem": {"artifact": shot_character}} if shot_character else {}),
                         **extra_refs,
+                        **ref_inputs,
                     },
                     params=shot_keyframe_params,
                     depends_on=[frame_key],
@@ -194,7 +245,8 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                 )
             )
             swap_inputs["quadro"] = ref(key_key, "imagem")
-            swap_inputs["personagem"] = {"artifact": shot_character}
+            if shot_character:
+                swap_inputs["personagem"] = {"artifact": shot_character}
             swap_deps.append(key_key)
         specs.append(
             TaskSpec(
@@ -260,6 +312,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
 
 # Vídeo entregue: o último elo de acabamento que ficou pronto; sem acabamento, o montado.
 DELIVERY_ORDER = ("final/som", "final/legendar", "final/cameras", "final/montar", "final/voz")
+DELIVERY_ORDER += ("final/montar-cenas",)  # criar (SPEC-007): o vídeo montado das imagens
 
 
 def delivered_key(outputs: dict[str, str]) -> str | None:
@@ -423,15 +476,138 @@ _FINISHING_HELP = {
 }
 
 
+# ------------------------------------------------------------------ formulários do painel
+# Campos de cada receita: o painel desenha a tela "Novo trabalho" a partir daqui.
+
+_ACABAMENTO = "Acabamento"
+_C_LEGENDA_ESTILO = Campo(
+    "estilo_legenda", "Estilo da legenda", "opcao", padrao="destaque",
+    opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco"),
+    grupo=_ACABAMENTO,
+)  # fmt: skip
+_C_WHISPER = Campo(
+    "modelo_whisper", "Precisão da transcrição", "opcao", padrao="small",
+    opcoes=("tiny", "base", "small"),
+    rotulos=("Rápida (erra mais)", "Média", "Boa (mais lenta, padrão)"),
+    ajuda="A fala é transcrita nesta máquina, de graça.", grupo="Transcrição",
+)  # fmt: skip
+_C_IDIOMA_FALA = Campo(
+    "idioma", "Idioma da fala", "idioma",
+    ajuda="Vazio: a fábrica descobre sozinha.", grupo="Transcrição",
+)  # fmt: skip
+
+
+def _campos_acabamento(ligado: bool) -> tuple[Campo, ...]:
+    padrao = "sim" if ligado else "não"
+    return (
+        Campo("legendas", "Legendas", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
+              ajuda=f"Transcreve a fala e queima legendas curtas no vídeo (padrão: {padrao})."),
+        _C_LEGENDA_ESTILO,
+        Campo("cameras", "Jogo de câmeras", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
+              ajuda="Alterna plano aberto e fechado no rosto nos fins de frase. Grátis."),
+        Campo("som", "Acabamento de som", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
+              ajuda="Volume no padrão das redes e efeito discreto em cada corte. Grátis."),
+    )  # fmt: skip
+
+
+_CAMPOS_MODELAR = (
+    Campo("personagem_id", "Personagem", "personagem", grupo="O que entra no vídeo novo",
+          ajuda="Quem vai aparecer no lugar da pessoa do vídeo. Sem personagem, a pessoa do "
+          "vídeo fica e muda só o que as referências e a frase pedirem."),
+    Campo("referencias", "Referências", "referencias", grupo="O que entra no vídeo novo",
+          ajuda="Roupa, cenário, objeto ou produto da biblioteca do projeto."),
+    Campo("instrucao", "O que muda", "texto_longo", grupo="O que entra no vídeo novo",
+          ajuda="Uma frase simples. Ex.: trocar o moletom pela roupa da referência."),
+    Campo("modo", "Jeito de refazer", "opcao", padrao="trocar", grupo="O que entra no vídeo novo",
+          opcoes=MODOS_REFERENCIA, rotulos=("Trocar um elemento", "Manter só o movimento")),
+    Campo("versoes", "Quantas versões", "numero", padrao=1, grupo="O que entra no vídeo novo",
+          ajuda="De 1 a 4. Cada versão é um trabalho à parte, para comparar e escolher."),
+    Campo("provedor_quadro", "Modelo do quadro-chave", "provedor", capacidade=Cap.KEYFRAME,
+          grupo="Modelos", ajuda="Faz a primeira imagem de cada tomada, para você aprovar "
+          "antes de gastar com o vídeo."),
+    Campo("provedor_video", "Modelo do vídeo", "provedor", capacidade=Cap.REPLACE_CHARACTER,
+          grupo="Modelos", ajuda="Gera o vídeo novo de cada tomada, mantendo a atuação."),
+    Campo("aprovar_quadro", "Quero aprovar cada quadro-chave antes do vídeo", "sim_nao",
+          padrao=True, grupo="Detalhes"),
+    Campo("resolucao", "Resolução", "opcao", padrao="baixa", grupo="Detalhes",
+          opcoes=("baixa", "media", "alta"),
+          rotulos=("Baixa (mais rápida e barata)", "Média", "Alta (custa mais)")),
+    Campo("roupa", "Roupa escrita", "texto", grupo="Detalhes",
+          ajuda="Só se não houver referência de roupa. Em inglês rende melhor."),
+    Campo("cenario", "Cenário escrito", "texto", grupo="Detalhes",
+          ajuda="Só se não houver referência de cenário. Vazio: mantém o original."),
+    Campo("semente", "Semente", "numero", grupo="Detalhes",
+          ajuda="O mesmo número repete o mesmo resultado. Vazio: sorteado."),
+    *_campos_acabamento(False),
+)  # fmt: skip
+
+_CAMPOS_ACABAR = (
+    *_campos_acabamento(True),
+    Campo("zoom", "Aproximação do plano fechado", "numero", padrao=1.25, grupo=_ACABAMENTO,
+          ajuda="De 1.0 a 1.6."),
+    Campo("movimento", "Corte de câmera", "opcao", padrao="corte", grupo=_ACABAMENTO,
+          opcoes=("corte", "suave"), rotulos=("Corte seco", "Aproxima devagar")),
+    Campo("efeitos", "Efeitos nos cortes", "opcao", padrao="sutil", grupo=_ACABAMENTO,
+          opcoes=("nenhum", "sutil", "marcado"), rotulos=("Nenhum", "Sutil", "Marcado")),
+    Campo("trilha_descricao", "Música gerada por IA", "texto", grupo="Música (pago)",
+          ajuda="Ex.: lo-fi calmo, sem vocal. Vazio: sem música. Custa cerca de US$ 0,08."),
+    Campo("provedor_musica", "Modelo da música", "provedor", capacidade=Cap.MUSIC,
+          grupo="Música (pago)"),
+    Campo("efeitos_ia", "Sons de corte gerados por IA", "sim_nao", padrao=False,
+          grupo="Música (pago)", ajuda="Precisa de câmeras e som ligados. Pago, centavos."),
+    Campo("provedor_efeitos", "Modelo dos sons", "provedor", capacidade=Cap.SFX,
+          grupo="Música (pago)"),
+    _C_WHISPER,
+    _C_IDIOMA_FALA,
+)  # fmt: skip
+
+_CAMPOS_LEGENDAR = (
+    _C_LEGENDA_ESTILO,
+    Campo("cor_destaque", "Cor da palavra falada", "texto", grupo=_ACABAMENTO,
+          ajuda="Só no estilo amarelo. Ex.: yellow, cyan. Vazio: amarelo."),
+    _C_WHISPER,
+    _C_IDIOMA_FALA,
+)  # fmt: skip
+
+_CAMPOS_NARRAR = (
+    Campo("texto", "O que a voz vai dizer", "texto_longo", grupo="Voz",
+          ajuda="Vazio: a voz nova repete a fala do próprio vídeo."),
+    Campo("provedor_voz", "Modelo de voz", "provedor", capacidade=Cap.SPEECH, grupo="Voz",
+          obrigatorio=True),
+    Campo("voz", "Voz", "texto", grupo="Voz",
+          ajuda="ElevenLabs: id da voz. Gemini: Kore, Puck... Vazio: a voz padrão."),
+    Campo("idioma", "Idioma da fala", "idioma", grupo="Voz"),
+    Campo("estilo", "Jeito de falar", "texto", grupo="Voz",
+          ajuda="Gemini: texto livre (ex.: animado). ElevenLabs: número de 0 a 1."),
+    *_campos_acabamento(True),
+)  # fmt: skip
+
+_CAMPOS_TRADUZIR = (
+    Campo("idioma_destino", "Traduzir para", "idioma", obrigatorio=True, grupo="Tradução"),
+    Campo("provedor_traducao", "Tradutor", "provedor", capacidade=Cap.TRANSLATE,
+          obrigatorio=True, grupo="Tradução"),
+    Campo("tom", "Tom da tradução", "texto", grupo="Tradução",
+          ajuda="Opcional. Ex.: descontraído, rede social."),
+    Campo("estilo", "Estilo da legenda", "opcao", padrao="destaque", grupo=_ACABAMENTO,
+          opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco")),
+    Campo("som", "Acabamento de som", "sim_nao", padrao=False, grupo=_ACABAMENTO),
+    _C_WHISPER,
+    Campo("idioma", "Idioma da fala original", "idioma", grupo="Transcrição",
+          ajuda="Vazio: a fábrica descobre sozinha."),
+)  # fmt: skip
+
+
 register(
     Recipe(
         id="modelar",
-        title="Modelar vídeo",
+        title="Refazer um vídeo com o meu personagem",
         description=(
-            "Pega um vídeo existente, troca o personagem tomada a tomada mantendo a atuação "
-            "e remonta. Entrega o vídeo novo e a comparação lado a lado com o original."
+            "Pega um vídeo existente e refaz tomada a tomada: troca a pessoa pelo seu "
+            "personagem, a roupa, o cenário ou um objeto, mantendo a atuação. Você aprova a "
+            "primeira imagem de cada tomada antes de gastar com o vídeo."
         ),
         plan=_plan_modelar,
+        campos=_CAMPOS_MODELAR,
         params_help={
             "tomadas": "lista de índices de tomadas a processar (padrão: todas)",
             "ate_segundo": "processa só as tomadas que terminam até este segundo",
@@ -440,7 +616,15 @@ register(
             "escolhe por tomada, pelo enquadramento medido (preenchido pela API)",
             "roupa": "roupa do personagem no quadro-chave (em inglês rende melhor)",
             "cenario": "cenário novo; vazio = mantém o cenário original",
-            "modo": "substituir (mantém o cenário) ou recriar (cenário novo)",
+            "modo": "trocar (padrão: troca só o que for pedido) ou movimento (mantém movimento, "
+            "pose e enquadramento e refaz cenário/roupa pelas referências); os nomes antigos "
+            "substituir e recriar continuam valendo",
+            "referencias": "ids da biblioteca de referências do projeto (roupa, cenário, "
+            "objeto...); a API confere o projeto e preenche referencias_por_papel",
+            "referencias_por_papel": "{papel: [id do artefato]} (preenchido pela API)",
+            "instrucao": "frase do que muda, ex.: 'trocar o moletom pela roupa da referência'",
+            "versoes": "quantas versões criar, de 1 a 4 (a API cria um trabalho por versão, "
+            "com o mesmo lote)",
             "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
             "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
             **_FINISHING_HELP,
@@ -470,6 +654,7 @@ register(
             "Reels/TikTok. Não usa IA de vídeo e não custa nada."
         ),
         plan=_plan_legendar,
+        campos=_CAMPOS_LEGENDAR,
         params_help={
             k: _FINISHING_HELP[k]
             for k in ("estilo_legenda", "cor_destaque", "modelo_whisper", "idioma")
@@ -498,6 +683,7 @@ register(
             "jogo de câmeras (aberto/fechado no rosto), legendas e som no volume das redes."
         ),
         plan=_plan_acabar,
+        campos=_CAMPOS_ACABAR,
         params_help={
             **_FINISHING_HELP,
             "legendas": "transcreve o vídeo e queima legendas nele (padrão: sim)",
@@ -566,6 +752,7 @@ register(
             "e som. PAGO: escolha o provedor de voz (elevenlabs-voz ou gemini-voz)."
         ),
         plan=_plan_narrar,
+        campos=_CAMPOS_NARRAR,
         params_help={
             "texto": "o que a voz vai dizer; vazio = repete a fala do vídeo com a voz nova",
             "voz": "id da voz no provedor (ElevenLabs: id da voz; Gemini: Kore, Puck...)",
@@ -630,6 +817,7 @@ register(
             "(openai-traducao ou claude-traducao)."
         ),
         plan=_plan_traduzir,
+        campos=_CAMPOS_TRADUZIR,
         params_help={
             "idioma_destino": "idioma da legenda (obrigatório), ex.: en, es",
             "tom": "tom da tradução, ex.: 'descontraído, rede social' (opcional)",
@@ -639,6 +827,131 @@ register(
             "modelo_whisper": _FINISHING_HELP["modelo_whisper"],
             "idioma": "idioma da fala original (ex.: pt); vazio = detecta sozinho",
             "som": "acabamento de som depois da legenda (padrão: não)",
+        },
+    )
+)
+
+
+# ------------------------------------------------------------------ dublar (SPEC-005)
+
+
+def _plan_dublar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
+    """O mesmo vídeo falando outro idioma (dublagem SEM sincronia de boca).
+
+    transcrever (nesta máquina) → traduzir (text.translate) → falar no idioma novo
+    (audio.speech, uma chamada para o texto todo) → encaixar a fala frase a frase no tempo
+    do original (compose.dub) → aplicar no vídeo (final/voz) → acabamento, com a legenda
+    nos tempos FINAIS da fala encaixada. Tradutor e voz vêm por escolha explícita.
+    """
+    params = job.params
+    destino = str(params.get("idioma_destino") or "").strip()
+    if not destino:
+        raise ValueError("diga para qual idioma dublar: idioma_destino (ex.: en, es)")
+    source_ref = {"artifact": source.artifact_id}
+    falar_params = {"idioma": destino} | _pick(params, "voz", "estabilidade")
+    if params.get("estilo_voz") not in (None, ""):
+        falar_params["estilo"] = params["estilo_voz"]
+    specs = [
+        TaskSpec(
+            key="final/transcrever",
+            capability=Cap.TRANSCRIBE,
+            inputs={"video": source_ref},
+            params=_pick(params, "modelo_whisper", "idioma"),
+        ),
+        TaskSpec(
+            key="idioma/traduzir",
+            capability=Cap.TRANSLATE,
+            inputs={"transcricao": ref("final/transcrever", "transcricao")},
+            params=_pick(params, "idioma_destino", "tom", "glossario"),
+            depends_on=["final/transcrever"],
+        ),
+        TaskSpec(
+            key="voz/falar",
+            capability=Cap.SPEECH,
+            inputs={"transcricao": ref("idioma/traduzir", "transcricao")},
+            params=falar_params,
+            depends_on=["idioma/traduzir"],
+        ),
+        TaskSpec(
+            key="voz/encaixar",
+            capability=Cap.DUB,
+            inputs={
+                "video": source_ref,
+                "audio": ref("voz/falar", "audio"),
+                "transcricao": ref("voz/falar", "transcricao"),
+                "traducao": ref("idioma/traduzir", "transcricao"),
+            },
+            params=_pick(params, "manter_som_original", "volume_original"),
+            depends_on=["voz/falar", "idioma/traduzir"],
+        ),
+        TaskSpec(
+            key="final/voz",
+            capability=Cap.VOICE_APPLY,
+            inputs={"video": source_ref, "audio": ref("voz/encaixar", "audio")},
+            depends_on=["voz/encaixar"],
+        ),
+    ]
+    finishing_params = dict(params)
+    finishing_params["cameras"] = bool(params.get("cameras", False))
+    if params.get("estilo") and "estilo_legenda" not in params:
+        finishing_params["estilo_legenda"] = params["estilo"]
+    finishing, _ = _finishing_specs(
+        finishing_params, "final/voz", default_on=True,
+        transcricao=ref("voz/encaixar", "transcricao"),
+    )  # fmt: skip
+    return specs + finishing
+
+
+_CAMPOS_DUBLAR = (
+    Campo("idioma_destino", "Dublar para", "idioma", obrigatorio=True, grupo="Idioma"),
+    Campo("provedor_traducao", "Quem traduz", "provedor", capacidade=Cap.TRANSLATE,
+          obrigatorio=True, grupo="Idioma", ajuda="Pago, centavos."),
+    Campo("provedor_voz", "Quem fala", "provedor", capacidade=Cap.SPEECH, obrigatorio=True,
+          grupo="Voz", ajuda="Pago. ElevenLabs: cerca de US$ 0,08 a cada 1.000 letras."),
+    Campo("voz", "Voz", "texto", grupo="Voz",
+          ajuda="ElevenLabs: id da voz. Gemini: Kore, Puck... Vazio: a voz padrão."),
+    Campo("manter_som_original", "Manter o som original bem baixinho", "sim_nao",
+          padrao=False, grupo="Voz",
+          ajuda="Mistura o áudio original baixo por baixo da dublagem. Atenção: a voz "
+          "original vaza junto (ainda não separamos voz e música)."),
+    Campo("legendas", "Legendas no idioma novo", "sim_nao", padrao=True, grupo=_ACABAMENTO,
+          ajuda="Com os tempos da fala dublada."),
+    Campo("estilo", "Estilo da legenda", "opcao", padrao="destaque", grupo=_ACABAMENTO,
+          opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco")),
+    Campo("som", "Acabamento de som", "sim_nao", padrao=True, grupo=_ACABAMENTO,
+          ajuda="Volume no padrão das redes. Grátis."),
+)  # fmt: skip
+
+
+register(
+    Recipe(
+        id="dublar",
+        title="Dublar vídeo (sem sincronia de boca)",
+        description=(
+            "O mesmo vídeo falando outro idioma: transcreve nesta máquina, traduz com IA, gera "
+            "a fala nova com voz de IA e encaixa frase a frase no tempo do original, com "
+            "legenda no idioma novo. A boca no vídeo NÃO acompanha a fala nova. PAGO "
+            "(centavos): escolha quem traduz e quem fala."
+        ),
+        plan=_plan_dublar,
+        campos=_CAMPOS_DUBLAR,
+        params_help={
+            "idioma_destino": "idioma da dublagem (obrigatório), ex.: en, es",
+            "voz": "id da voz no provedor (vazio = voz padrão do provedor)",
+            "estabilidade": "ElevenLabs: estabilidade da voz, de 0 a 1 (padrão do serviço)",
+            "estilo_voz": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "manter_som_original": "mistura o som original bem baixo por baixo da dublagem; a "
+            "voz original vaza junto (padrão: não)",
+            "volume_original": "volume do som original quando mantido, de 0 a 1 (padrão: 0.15)",
+            "tom": "tom da tradução, ex.: 'descontraído, rede social' (opcional)",
+            "glossario": "termos fixos, ex.: {'Fábrica': 'Factory'} (opcional)",
+            "estilo": "estilo da legenda: bloco ou destaque (padrão: destaque)",
+            "modelo_whisper": _FINISHING_HELP["modelo_whisper"],
+            "idioma": "idioma da fala original (ex.: pt); vazio = detecta sozinho",
+            "legendas": "legenda no idioma novo com os tempos da fala dublada (padrão: sim)",
+            "cameras": "jogo de câmeras (padrão: não)",
+            "som": "acabamento de som (padrão: sim)",
+            "efeitos": _FINISHING_HELP["efeitos"],
         },
     )
 )
@@ -754,6 +1067,232 @@ register(
             "tamanho": "minima (6 imagens, padrão) ou padrao (20)",
             "limiar": "nota mínima de semelhança (padrão: o do conferente)",
             "max_tentativas": "tentativas automáticas por imagem (padrão: 3)",
+        },
+        precisa_de_fonte=False,
+    )
+)
+
+
+# ------------------------------------------------------------------ criar do zero (SPEC-007)
+
+CENAS_MIN, CENAS_MAX, CENAS_PADRAO = 2, 8, 4
+DURACAO_ALVO_PADRAO = 20
+
+
+def _inteiro(params: dict[str, Any], nome: str, padrao: int, minimo: int, maximo: int) -> int:
+    valor = params.get(nome)
+    try:
+        numero = padrao if valor in (None, "") else int(valor)
+    except (TypeError, ValueError):
+        raise ValueError(f"'{nome}' precisa ser um número inteiro (veio {valor!r})") from None
+    if not minimo <= numero <= maximo:
+        raise ValueError(f"'{nome}' precisa estar entre {minimo} e {maximo} (veio {numero})")
+    return numero
+
+
+def _imagens_do_personagem(params: dict[str, Any]) -> list[dict[str, str]]:
+    """Imagem(ns) de identidade do personagem: o rosto-mestre da ficha, ou a imagem avulsa."""
+    roles: dict[str, str] = dict(params.get("ficha") or {})
+    if roles:
+        if ficha.MESTRE not in roles:
+            raise ValueError("a ficha do personagem não tem o rosto-mestre")
+        return [{"artifact": roles[ficha.MESTRE]}]
+    if params.get("referencia_artifact"):
+        return [{"artifact": str(params["referencia_artifact"])}]
+    if params.get("personagem_id"):
+        raise ValueError(
+            "o personagem escolhido não foi resolvido em imagens; crie o trabalho pelo painel, "
+            "pela API ou pela linha de comando (fabrica criar --personagem)"
+        )
+    return []
+
+
+def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[TaskSpec]:
+    """Vídeo novo de imagens geradas por IA com movimento de câmera e narração.
+
+    [transcrever a fonte] → roteiro (portão) → uma imagem por cena (portão) → voz →
+    montar as cenas pelos tempos da voz → acabamento (legenda com os tempos da voz, som).
+    O número de cenas é fixo (parâmetro): o motor precisa saber quantas imagens criar
+    antes de o roteiro existir; o roteirista recebe esse número como exigência.
+    """
+    params = job.params
+    oferta = str(params.get("oferta") or params.get("tema") or "").strip()
+    if not oferta:
+        raise ValueError("diga o tema ou a oferta do vídeo (parâmetro 'tema')")
+    cenas = _inteiro(params, "cenas", CENAS_PADRAO, CENAS_MIN, CENAS_MAX)
+    duracao = _inteiro(params, "duracao_alvo_s", DURACAO_ALVO_PADRAO, 5, 120)
+    personagem = _imagens_do_personagem(params)
+    specs: list[TaskSpec] = []
+    script_inputs: dict[str, Any] = {}
+    script_deps: list[str] = []
+    if source is not None:
+        # Modelar o roteiro de um vídeo que deu certo: a fala é transcrita nesta máquina e
+        # só o texto vai para o roteirista. Fonte "referência" é barrada pelo motor.
+        specs.append(
+            TaskSpec(
+                key="roteiro/transcrever",
+                capability=Cap.TRANSCRIBE,
+                inputs={"video": {"artifact": source.artifact_id}},
+                params=_pick(params, "modelo_whisper"),
+            )
+        )
+        script_inputs["transcricao"] = ref("roteiro/transcrever", "transcricao")
+        script_deps.append("roteiro/transcrever")
+    script_params = {
+        "oferta": oferta,
+        "duracao_alvo_s": duracao,
+        "cenas": cenas,
+        "idioma": str(params.get("idioma") or "pt-BR"),
+        **_pick(params, "publico", "chamada_final", "estilo_visual"),
+    }
+    if personagem:
+        script_params["personagem_fixo"] = True
+    roteiro = ref("roteiro/escrever", "roteiro")
+    specs.append(
+        TaskSpec(
+            key="roteiro/escrever",
+            capability=Cap.SCRIPT,
+            inputs=script_inputs,
+            params=script_params,
+            depends_on=script_deps,
+            gate=bool(params.get("aprovar_roteiro", True)),
+        )
+    )
+    base = int(params.get("semente", 3000))
+    image_params = _pick(params, "estilo_visual", "qualidade", "tamanho")
+    imagens: list[dict[str, str]] = []
+    for n in range(1, cenas + 1):
+        key = f"cena{n}/imagem"
+        inputs: dict[str, Any] = {"roteiro": roteiro}
+        if personagem:
+            inputs["personagem"] = list(personagem)
+        specs.append(
+            TaskSpec(
+                key=key,
+                capability=Cap.IMAGE_GENERATE,
+                inputs=inputs,
+                params={"cena": n, "semente": base + n * 1000} | image_params,
+                depends_on=["roteiro/escrever"],
+                gate=bool(params.get("aprovar_imagens", True)),
+            )
+        )
+        imagens.append(ref(key, "imagem"))
+    specs.append(
+        TaskSpec(
+            key="voz/falar",
+            capability=Cap.SPEECH,
+            # O JSON do roteiro traz "texto" (todas as falas): a voz lê dali, numa chamada só.
+            inputs={"transcricao": roteiro},
+            params={"idioma": script_params["idioma"]}
+            | _pick(params, "voz", "estilo", "estabilidade"),
+            depends_on=["roteiro/escrever"],
+        )
+    )
+    specs.append(
+        TaskSpec(
+            key="final/montar-cenas",
+            capability=Cap.COMPOSE_STILLS,
+            inputs={
+                "imagens": imagens,
+                "audio": ref("voz/falar", "audio"),
+                "transcricao": ref("voz/falar", "transcricao"),
+                "roteiro": roteiro,
+            },
+            params=_pick(
+                params, "largura", "altura", "fps", "transicao", "duracao_transicao",
+                "amplitude_movimento", "semente", "textos_de_tela",
+            ),  # fmt: skip
+            depends_on=[r["task"] for r in imagens] + ["voz/falar", "roteiro/escrever"],
+        )
+    )
+    # O movimento já vem da montagem: o jogo de câmeras do acabamento fica desligado.
+    finishing, _ = _finishing_specs(
+        params | {"cameras": False},
+        "final/montar-cenas",
+        default_on=True,
+        transcricao=ref("voz/falar", "transcricao"),
+    )
+    return specs + finishing
+
+
+_CAMPOS_CRIAR = (
+    Campo("tema", "Tema ou oferta do vídeo", "texto_longo", obrigatorio=True, grupo="Ideia",
+          ajuda="O que o vídeo diz ou vende. Ex.: 3 dicas para gravar melhor com o celular."),
+    Campo("publico", "Para quem é", "texto", grupo="Ideia",
+          ajuda="Ex.: quem está começando a gravar vídeos. Vazio: público geral."),
+    Campo("chamada_final", "Chamada final", "texto", grupo="Ideia",
+          ajuda="O que a pessoa deve fazer no fim. Ex.: siga para mais dicas."),
+    Campo("duracao_alvo_s", "Duração aproximada (segundos)", "numero",
+          padrao=DURACAO_ALVO_PADRAO, grupo="Ideia", ajuda="De 5 a 120."),
+    Campo("cenas", "Número de cenas", "numero", padrao=CENAS_PADRAO, grupo="Ideia",
+          ajuda="De 2 a 8. Cada cena é uma imagem (cerca de US$ 0,06 cada)."),
+    Campo("idioma", "Idioma", "idioma", padrao="pt-BR", grupo="Ideia"),
+    Campo("personagem_id", "Personagem", "personagem", grupo="Personagem e visual",
+          ajuda="A mesma pessoa em todas as cenas. Vazio: as imagens saem só do texto."),
+    Campo("estilo_visual", "Estilo das imagens", "texto", grupo="Personagem e visual",
+          ajuda="Vazio: foto realista de celular, vertical. Em inglês rende melhor."),
+    Campo("provedor_roteiro", "Quem escreve o roteiro", "provedor", capacidade=Cap.SCRIPT,
+          obrigatorio=True, grupo="Personagem e visual"),
+    Campo("provedor_imagem", "Quem desenha as cenas", "provedor",
+          capacidade=Cap.IMAGE_GENERATE, obrigatorio=True, grupo="Personagem e visual"),
+    Campo("provedor_voz", "Quem fala", "provedor", capacidade=Cap.SPEECH, obrigatorio=True,
+          grupo="Voz"),
+    Campo("voz", "Voz", "texto", grupo="Voz",
+          ajuda="ElevenLabs: id da voz. Gemini: Kore, Puck... Vazio: a voz padrão."),
+    Campo("aprovar_roteiro", "Quero ler e aprovar o roteiro antes das imagens", "sim_nao",
+          padrao=True, grupo="Aprovações"),
+    Campo("aprovar_imagens", "Quero aprovar as imagens antes da montagem", "sim_nao",
+          padrao=True, grupo="Aprovações"),
+    Campo("legendas", "Legendas", "sim_nao", padrao=True, grupo=_ACABAMENTO,
+          ajuda="Com os tempos da própria voz (não transcreve de novo)."),
+    Campo("textos_de_tela", "Textos de tela", "sim_nao", padrao=True, grupo=_ACABAMENTO,
+          ajuda="Título curto de cada cena no alto do vídeo."),
+    Campo("som", "Acabamento de som", "sim_nao", padrao=True, grupo=_ACABAMENTO,
+          ajuda="Volume no padrão das redes. Grátis."),
+)  # fmt: skip
+
+
+register(
+    Recipe(
+        id="criar",
+        title="Criar vídeo do zero",
+        description=(
+            "Escreve o roteiro (do zero ou modelando a estrutura de um vídeo seu que deu "
+            "certo), gera uma imagem por cena com o mesmo personagem, narra com voz de IA e "
+            "monta com movimento de câmera, legendas e som. É um vídeo de imagens geradas por "
+            "IA com movimento de câmera (não é vídeo com movimento gerado por IA). PAGO: "
+            "escolha quem escreve, quem desenha e quem fala."
+        ),
+        plan=_plan_criar,
+        campos=_CAMPOS_CRIAR,
+        params_help={
+            "tema": "o que o vídeo diz ou vende (obrigatório; 'oferta' também vale)",
+            "publico": "para quem é o vídeo",
+            "chamada_final": "o que a pessoa deve fazer no fim",
+            "duracao_alvo_s": f"duração aproximada em segundos (padrão: {DURACAO_ALVO_PADRAO})",
+            "cenas": f"número de cenas, de {CENAS_MIN} a {CENAS_MAX} (padrão: {CENAS_PADRAO})",
+            "idioma": "idioma do roteiro e da voz (padrão: pt-BR)",
+            "referencia_artifact": "imagem do personagem (id do artefato)",
+            "ficha": "imagens do personagem por papel; usa o rosto-mestre (preenchido pela API)",
+            "estilo_visual": "estilo das imagens (padrão: foto realista de celular, 9:16)",
+            "qualidade": "qualidade da imagem no provedor (OpenAI: low, medium, high...)",
+            "voz": "id da voz no provedor de voz",
+            "estilo": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "aprovar_roteiro": "para depois do roteiro até alguém aprovar (padrão: sim)",
+            "aprovar_imagens": "para depois das imagens até alguém aprovar (padrão: sim)",
+            "largura": "largura do vídeo (padrão: 1080)",
+            "altura": "altura do vídeo (padrão: 1920)",
+            "fps": "quadros por segundo (padrão: 30)",
+            "transicao": "fusao (padrão) ou corte entre as cenas",
+            "duracao_transicao": "duração da fusão, em segundos (padrão: 0.25)",
+            "amplitude_movimento": "quanto a câmera aproxima/desliza, de 0 a 0.3 (padrão: 0.10)",
+            "semente": "muda a ordem dos movimentos e a semente das imagens",
+            "textos_de_tela": "queima o texto de tela de cada cena no alto (padrão: sim)",
+            "modelo_whisper": "com fonte: precisão da transcrição (tiny, base, small)",
+            **{k: _FINISHING_HELP[k] for k in ("estilo_legenda", "cor_destaque", "efeitos",
+                                                "trilha", "volume_trilha", "trilha_descricao")},
+            "legendas": "legendas com os tempos da voz (padrão: sim)",
+            "som": "acabamento de som (padrão: sim)",
         },
         precisa_de_fonte=False,
     )

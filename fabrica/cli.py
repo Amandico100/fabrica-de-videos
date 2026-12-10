@@ -612,6 +612,235 @@ def traduzir(
         _print_summary(session, session.get(Job, job_id))
 
 
+@app.command("dublar")
+def dublar(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    para: Annotated[str, typer.Option("--para", help="Idioma da dublagem, ex.: en, es")],
+    traduzir_por: Annotated[
+        str | None, typer.Option(help="Quem traduz (pago): openai-traducao ou claude-traducao")
+    ] = None,
+    voz_por: Annotated[
+        str | None, typer.Option(help="Quem fala (pago): elevenlabs-voz ou gemini-voz")
+    ] = None,
+    voz: Annotated[
+        str | None, typer.Option(help="Id da voz no provedor (vazio = voz padrão do provedor)")
+    ] = None,
+    manter_som_original: Annotated[
+        bool,
+        typer.Option(
+            "--manter-som-original/--sem-som-original",
+            help="Mistura o som original bem baixo por baixo (a voz original vaza junto)",
+        ),
+    ] = False,
+    tom: Annotated[str | None, typer.Option(help="Tom da tradução (opcional)")] = None,
+    legendas: Annotated[
+        bool, typer.Option("--legendas/--sem-legendas", help="Legenda no idioma novo")
+    ] = True,
+    estilo: Annotated[str, typer.Option(help="Legenda: bloco ou destaque")] = "destaque",
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Volume de rede social no fim")
+    ] = True,
+    efeitos: _Efeitos = "nenhum",
+    modelo: Annotated[str, typer.Option(help="Transcrição: tiny, base ou small")] = "small",
+    idioma: Annotated[
+        str | None, typer.Option(help="Idioma da fala original (ex.: pt); vazio = detecta")
+    ] = None,
+) -> None:
+    """Dubla o vídeo em outro idioma, sem sincronia de boca (PAGO: --traduzir-por e --voz-por)."""
+    faltam = []
+    if not traduzir_por:
+        faltam.append(f"quem traduz com --traduzir-por (opções: {_opcoes(Cap.TRANSLATE)})")
+    if not voz_por:
+        faltam.append(f"quem fala com --voz-por (opções: {_opcoes(Cap.SPEECH)})")
+    if faltam:
+        _fail("a dublagem usa IA paga: escolha " + " e ".join(faltam))
+    params: dict = {
+        "idioma_destino": para,
+        "legendas": legendas,
+        "estilo": estilo,
+        "som": som,
+        "efeitos": efeitos,
+        "modelo_whisper": modelo,
+        "manter_som_original": manter_som_original,
+    }
+    for name, value in (("tom", tom), ("idioma", idioma), ("voz", voz)):
+        if value:
+            params[name] = value
+    overrides = {Cap.TRANSLATE: traduzir_por, Cap.SPEECH: voz_por}
+    with session_scope() as session:
+        try:
+            catalog.choose(Cap.TRANSLATE, traduzir_por)
+            catalog.choose(Cap.SPEECH, voz_por)
+            source = services.get_source(session, fonte)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id="dublar",
+                params=params,
+                provider_overrides=overrides,
+            )
+        except (
+            services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError
+        ) as exc:  # fmt: skip
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+        _say("  Atenção: dublagem SEM sincronia de boca (a boca segue o idioma original).")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+def _mostrar_criar(session, job: Job) -> None:
+    """Roteiro e imagens de um trabalho `criar` (para ler/aprovar pela linha de comando)."""
+    tasks = {t.key: t for t in job.tasks}
+    escrever = tasks.get("roteiro/escrever")
+    good = escrever.last_good_attempt if escrever else None
+    if good and good.outputs.get("roteiro"):
+        path = artifacts.local_path(session.get(Artifact, good.outputs["roteiro"]))
+        roteiro = json.loads(path.read_text(encoding="utf-8"))
+        _say(f"  Roteiro ({roteiro.get('base')}, ~{roteiro.get('duracao_total_s')} s): {path}")
+        for cena in roteiro.get("cenas") or []:
+            tela = f"  [tela: {cena['texto_de_tela']}]" if cena.get("texto_de_tela") else ""
+            _say(f"    {cena['numero']}. {cena['fala']}{tela}")
+            _say(f"       imagem: {cena['descricao_visual']}")
+    for key in sorted(k for k in tasks if k.endswith("/imagem")):
+        good = tasks[key].last_good_attempt
+        if good and good.outputs.get("imagem"):
+            path = artifacts.local_path(session.get(Artifact, good.outputs["imagem"]))
+            _say(f"  {key:<16} {path}")
+    if engine.waiting_approval(job):
+        _say(f"  AGUARDANDO VOCÊ: confira acima e aprove com  fabrica aprovar {job.id}")
+        _say(f'    ou peça correção: fabrica refazer {job.id} <etapa> --nota "..."')
+    _say("  Tipo de vídeo: imagens geradas por IA com movimento de câmera feito na montagem "
+         "(não é vídeo com movimento gerado por IA).")  # fmt: skip
+
+
+@app.command("criar")
+def criar(
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    tema: Annotated[str, typer.Option(help="O que o vídeo diz ou vende")],
+    roteiro_por: Annotated[
+        str | None, typer.Option(help="Quem escreve (PAGO): openai-roteiro ou claude-roteiro")
+    ] = None,
+    imagem_por: Annotated[
+        str | None, typer.Option(help="Quem desenha (PAGO): openai-imagem, gemini-imagem...")
+    ] = None,
+    voz_por: Annotated[
+        str | None, typer.Option(help="Quem fala (PAGO): elevenlabs-voz ou gemini-voz")
+    ] = None,
+    fonte: Annotated[
+        str | None, typer.Option(help="Vídeo seu (src_...) cujo roteiro serve de modelo")
+    ] = None,
+    personagem: Annotated[
+        str | None, typer.Option(help="Personagem (chr_...): usa o rosto-mestre da ficha")
+    ] = None,
+    referencia: Annotated[
+        Path | None,
+        typer.Option(exists=True, dir_okay=False, help="Imagem do personagem (sem ficha)"),
+    ] = None,
+    cenas: Annotated[int, typer.Option(help="Número de cenas, de 2 a 8")] = 4,
+    duracao: Annotated[int, typer.Option(help="Duração aproximada em segundos")] = 20,
+    publico: Annotated[str | None, typer.Option(help="Para quem é o vídeo")] = None,
+    chamada_final: Annotated[str | None, typer.Option(help="Chamada final desejada")] = None,
+    idioma: Annotated[str, typer.Option(help="Idioma do roteiro e da voz")] = "pt-BR",
+    estilo_visual: Annotated[str | None, typer.Option(help="Estilo das imagens")] = None,
+    voz: Annotated[str | None, typer.Option(help="Id da voz no provedor")] = None,
+    aprovar_roteiro: Annotated[
+        bool,
+        typer.Option("--aprovar-roteiro/--sem-aprovar-roteiro",
+                     help="Parar para eu ler o roteiro antes das imagens (padrão: parar)"),
+    ] = True,  # fmt: skip
+    aprovar_imagens: Annotated[
+        bool,
+        typer.Option("--aprovar-imagens/--sem-aprovar-imagens",
+                     help="Parar para eu ver as imagens antes da montagem (padrão: parar)"),
+    ] = True,  # fmt: skip
+    legendas: Annotated[
+        bool, typer.Option("--legendas/--sem-legendas", help="Legendas com os tempos da voz")
+    ] = True,
+    textos_de_tela: Annotated[
+        bool, typer.Option("--textos-de-tela/--sem-textos-de-tela", help="Título de cada cena")
+    ] = True,
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Volume de rede social")
+    ] = True,
+    transicao: Annotated[str, typer.Option(help="fusao ou corte entre as cenas")] = "fusao",
+    trilha: _Trilha = None,
+    trilha_descricao: _TrilhaDescricao = None,
+    musica_por: _MusicaPor = None,
+    semente: Annotated[int | None, typer.Option(help="Semente (movimentos e imagens)")] = None,
+) -> None:
+    """Cria um vídeo novo: roteiro, imagens com o mesmo personagem, voz e montagem (PAGO)."""
+    escolhas = {Cap.SCRIPT: roteiro_por, Cap.IMAGE_GENERATE: imagem_por, Cap.SPEECH: voz_por}
+    nomes = {Cap.SCRIPT: "--roteiro-por", Cap.IMAGE_GENERATE: "--imagem-por",
+             Cap.SPEECH: "--voz-por"}  # fmt: skip
+    faltando = [cap for cap, escolhido in escolhas.items() if not escolhido]
+    if faltando:
+        _fail(
+            "esta receita usa serviços pagos; escolha quem faz cada parte: "
+            + "; ".join(f"{nomes[c]} (opções: {_opcoes(c)})" for c in faltando)
+        )
+    if personagem and referencia:
+        _fail("use --personagem OU --referencia, não os dois")
+    params: dict = {
+        "tema": tema, "cenas": cenas, "duracao_alvo_s": duracao, "idioma": idioma,
+        "aprovar_roteiro": aprovar_roteiro, "aprovar_imagens": aprovar_imagens,
+        "legendas": legendas, "textos_de_tela": textos_de_tela, "som": som,
+        "transicao": transicao,
+    }  # fmt: skip
+    for name, value in (("publico", publico), ("chamada_final", chamada_final),
+                        ("estilo_visual", estilo_visual), ("voz", voz),
+                        ("semente", semente)):  # fmt: skip
+        if value not in (None, ""):
+            params[name] = value
+    if som and trilha:
+        params["trilha"] = str(trilha.resolve())
+    overrides: dict = dict(escolhas)
+    _ai_audio(params, overrides, trilha_descricao, musica_por, False)
+    with session_scope() as session:
+        try:
+            for cap, escolhido in escolhas.items():
+                catalog.choose(cap, escolhido)
+            project = services.get_project(session, projeto)
+            source_id = None
+            if fonte:
+                source = services.get_source(session, fonte)
+                if source.project_id != project.id:
+                    raise services.ServiceError("a fonte é de outro projeto")
+                source_id = source.id
+            if referencia:
+                params["referencia_artifact"] = artifacts.put_file(session, referencia).id
+            if personagem:
+                from fabrica import personagens
+
+                character = personagens.get_character(session, personagem)
+                if character.project_id != project.id:
+                    raise services.ServiceError("o personagem é de outro projeto")
+                params["ficha"] = personagens.ficha_do_personagem(character)
+                params["personagem_id"] = character.id
+            job = engine.create_job(
+                session,
+                project_id=project.id,
+                source_id=source_id,
+                recipe_id="criar",
+                params=params,
+                provider_overrides=overrides,
+            )
+        except (
+            services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError
+        ) as exc:  # fmt: skip
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas ({cenas} cenas).")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        _print_summary(session, job)
+        _mostrar_criar(session, job)
+
+
 @app.command("refazer")
 def refazer(
     trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_...)")],

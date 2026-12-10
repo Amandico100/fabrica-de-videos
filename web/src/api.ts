@@ -115,6 +115,17 @@ export interface Trabalho extends TrabalhoBreve {
   params: Record<string, unknown>;
   tarefas: Tarefa[];
   aguardando: string[];
+  /** Versões irmãs criadas no mesmo pedido (vazio se o trabalho é único). */
+  lote: VersaoLote[];
+}
+
+export interface VersaoLote {
+  id: string;
+  versao: number;
+  estado: Estado;
+  na_fila: boolean;
+  /** Quadros-chave já prontos desta versão. */
+  quadros: string[];
 }
 
 export interface TomadaFonte {
@@ -274,6 +285,77 @@ export interface ItemCatalogo {
   manual?: boolean;
   /** Cobra por uso: só roda com teto de gasto definido. */
   pago: boolean;
+  /** Nome da variável do .env que este modelo exige (null = não precisa de chave). */
+  chave: string | null;
+  /** A chave está preenchida no .env (nunca o valor). */
+  chave_presente: boolean;
+}
+
+/** Um campo do formulário de uma receita (fabrica/recipes.py, Campo). */
+export interface Campo {
+  nome: string;
+  rotulo: string;
+  tipo:
+    | "texto"
+    | "texto_longo"
+    | "numero"
+    | "sim_nao"
+    | "opcao"
+    | "idioma"
+    | "personagem"
+    | "referencias"
+    | "provedor"
+    | string;
+  ajuda: string;
+  padrao: unknown;
+  opcoes: string[];
+  rotulos: string[];
+  obrigatorio: boolean;
+  capacidade: string | null;
+  grupo: string;
+}
+
+export interface Receita {
+  id: string;
+  titulo: string;
+  descricao: string;
+  params: Record<string, string>;
+  precisa_de_fonte: boolean;
+  campos: Campo[];
+}
+
+export interface EtapaEstimada {
+  capacidade: string;
+  modelo_id: string | null;
+  modelo?: string;
+  provedor?: string;
+  tipo_custo?: string;
+  pago: boolean;
+  estimado: boolean;
+  motivo?: string;
+  quantidade: number;
+  usd_cada: number;
+  usd_total: number;
+  chave?: string | null;
+  chave_presente?: boolean;
+}
+
+export interface Estimativa {
+  receita: string;
+  versoes: number;
+  etapas: EtapaEstimada[];
+  por_versao_usd: number;
+  total_usd: number;
+  total_brl: number;
+  gratis: string[];
+  /** Etapas simuladas (custo zero porque não são de verdade). */
+  simulado: string[];
+  nao_estimado: { capacidade: string; modelo?: string | null; motivo: string }[];
+  avisos: string[];
+  teto_usd: number;
+  gasto_usd: number;
+  restante_usd: number;
+  tem_portao: boolean;
 }
 
 export interface ResumoGeral {
@@ -330,7 +412,9 @@ export interface Roteiro {
 }
 
 export interface NovoTrabalho {
-  fonte_id: string;
+  fonte_id?: string | null;
+  /** Slug do projeto (receitas que não precisam de vídeo de origem). */
+  projeto?: string;
   receita?: string;
   modo?: string;
   personagem_id?: string | null;
@@ -405,6 +489,7 @@ export const api = {
   saude: () => pedir<Saude>("/api/saude"),
   resumo: () => pedir<ResumoGeral>("/api/resumo"),
   catalogo: () => pedir<ItemCatalogo[]>("/api/catalogo"),
+  receitas: () => pedir<Receita[]>("/api/receitas"),
 
   projetos: () => pedir<Projeto[]>("/api/projetos"),
   projeto: (slug: string) => pedir<ProjetoCompleto>(`/api/projetos/${enc(slug)}`),
@@ -446,6 +531,8 @@ export const api = {
     ),
   trabalho: (id: string) => pedir<Trabalho>(`/api/trabalhos/${enc(id)}`),
   criarTrabalho: (body: NovoTrabalho) => json<Trabalho>("/api/trabalhos", "POST", body),
+  /** Custo antes de gerar: monta o plano sem gravar nada. */
+  estimar: (body: NovoTrabalho) => json<Estimativa>("/api/trabalhos/estimar", "POST", body),
   continuar: (id: string) => json<Trabalho>(`/api/trabalhos/${enc(id)}/continuar`, "POST", {}),
   // Aprovar tudo de uma vez exige pedido explícito (todas: true).
   aprovar: (id: string, tarefa?: string) =>

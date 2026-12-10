@@ -306,11 +306,16 @@ def trecho_copiado(fala: str, original: str, janela: int = JANELA_COPIA) -> str 
     return None
 
 
-def validar_roteiro(original: str):
+def validar_roteiro(original: str, numero_de_cenas: int | None = None):
     def validar(dados: Any) -> dict[str, Any]:
         cenas = dados["cenas"]
         if not cenas:
             raise ValueError("o roteiro veio sem cenas")
+        if numero_de_cenas and len(cenas) != numero_de_cenas:
+            raise ValueError(
+                f"o roteiro veio com {len(cenas)} cenas; o pedido era exatamente "
+                f"{numero_de_cenas} cenas"
+            )
         limpas = []
         for i, cena in enumerate(cenas, start=1):
             fala = str(cena["fala"]).strip()
@@ -341,6 +346,19 @@ class RoteiroComum(TextoBase):
     capability = Cap.SCRIPT
     max_tokens: int
 
+    def _numero_de_cenas(self, ctx: RunContext) -> int | None:
+        """`cenas`: número exato de cenas exigido (receita `criar`); vazio = livre."""
+        valor = ctx.params.get("cenas")
+        if valor in (None, ""):
+            return None
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError):
+            raise NotCharged(f"'cenas' precisa ser um número inteiro (veio {valor!r})") from None
+        if not 1 <= numero <= 12:
+            raise NotCharged(f"'cenas' precisa estar entre 1 e 12 (veio {numero})")
+        return numero
+
     def _pedido(self, ctx: RunContext) -> dict[str, Any]:
         oferta = str(ctx.params.get("oferta") or "").strip()
         if not oferta:
@@ -353,6 +371,22 @@ class RoteiroComum(TextoBase):
         }
         if ctx.params.get("chamada_final"):
             corpo["chamada_final_desejada"] = str(ctx.params["chamada_final"])
+        numero_de_cenas = self._numero_de_cenas(ctx)
+        if numero_de_cenas:
+            corpo["numero_de_cenas"] = numero_de_cenas
+            corpo["regra_das_cenas"] = (
+                f"exatamente {numero_de_cenas} cenas (vale mais que o número de falas do "
+                "vídeo original); cada cena vira UMA imagem parada com movimento de câmera, "
+                "então a descricao_visual precisa caber numa foto só"
+            )
+        if ctx.params.get("personagem_fixo"):
+            corpo["personagem"] = (
+                "a mesma pessoa aparece em todas as cenas (a aparência vem de uma foto de "
+                "referência): na descricao_visual descreva ação, enquadramento, cenário e "
+                "objetos, mas não o rosto, o cabelo nem a idade dela"
+            )
+        if ctx.params.get("estilo_visual"):
+            corpo["estilo_visual"] = str(ctx.params["estilo_visual"])
         if ctx.note:
             corpo["pedido_do_editor"] = ctx.note[:1000]
         original = ""
@@ -387,7 +421,9 @@ class RoteiroComum(TextoBase):
     def run(self, ctx: RunContext) -> RunResult:
         self._checar(ctx)
         pedido = self._pedido(ctx)
-        dados, custo = self._chamar(ctx, pedido, validar_roteiro(pedido["original"]))
+        dados, custo = self._chamar(
+            ctx, pedido, validar_roteiro(pedido["original"], self._numero_de_cenas(ctx))
+        )
         corpo = pedido["corpo"]
         roteiro = {
             "idioma": corpo["idioma"],

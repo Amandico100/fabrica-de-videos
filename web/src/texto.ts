@@ -45,6 +45,15 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "audio.master": "Acabamento de som",
   "collect.list": "Coleta: listar vídeos de um perfil",
   "collect.download": "Coleta: baixar vídeo de referência",
+  "image.edit": "Edição de imagem",
+  "image.framing": "Medir enquadramento",
+  "audio.speech": "Voz gerada",
+  "audio.music": "Música gerada",
+  "audio.sfx": "Sons de corte gerados",
+  "compose.voice": "Pôr a voz no vídeo",
+  "text.translate": "Tradução",
+  "text.script": "Roteiro",
+  "judge.vision": "Juiz automático",
 };
 
 export function rotuloCapacidade(cap: string): string {
@@ -194,6 +203,57 @@ export function descreverCusto(custo: Record<string, unknown> | undefined): stri
   }
   return partes.filter(Boolean).join(", ");
 }
+
+/** Preço em uma linha curta, para a escolha de modelo. */
+export function precoResumido(custo: Record<string, unknown> | undefined): string {
+  if (!custo) return "—";
+  const tipo = String(custo.tipo ?? "");
+  if (tipo === "cpu-local") return "grátis, nesta máquina";
+  if (tipo === "ficticio") return "fictício (teste)";
+  if (tipo === "cota-gratuita") return "cota gratuita";
+  if (tipo === "externo") return "feito fora da fábrica";
+  if (custo.usd_por_m_tokens_imagem_saida != null) return "pago, pela quantidade de imagem (veja a estimativa)";
+  const precos = Object.entries(custo).filter(
+    ([k, v]) => k.startsWith("usd_por_") && typeof v === "number" && v > 0 && !k.includes("tokens"),
+  ) as [string, number][];
+  if (precos.length === 0) return tipo === "pago" ? "pago por uso" : tipo;
+  const [chave, valor] = precos.sort((a, b) => a[1] - b[1])[0] ?? ["", 0];
+  const unidade = chave
+    .slice("usd_por_".length)
+    .replace(/_(\d+k|\d+p)$/i, "")
+    .replace(/_/g, " ")
+    .replace("segundo cobrado", "segundo")
+    .replace(/^m /, "milhão de ")
+    .replace(/^mil /, "mil ");
+  return `${precos.length > 1 ? "a partir de " : ""}${usd(valor)} por ${unidade}`;
+}
+
+export const ROTULO_RECEITA: Record<string, string> = {
+  modelar: "Refazer vídeo",
+  acabar: "Acabamento",
+  legendar: "Legendas",
+  narrar: "Narração",
+  traduzir: "Legenda traduzida",
+  rostos: "Rostos da personagem",
+  ficha: "Ficha da personagem",
+};
+
+export const IDIOMAS: { valor: string; rotulo: string }[] = [
+  { valor: "pt", rotulo: "Português" },
+  { valor: "en", rotulo: "Inglês" },
+  { valor: "es", rotulo: "Espanhol" },
+  { valor: "fr", rotulo: "Francês" },
+  { valor: "it", rotulo: "Italiano" },
+  { valor: "de", rotulo: "Alemão" },
+];
+
+export const ROTULO_TIPO_REFERENCIA: Record<string, string> = {
+  roupa: "Roupas",
+  cenario: "Cenários",
+  objeto: "Objetos",
+  produto: "Produtos",
+  outro: "Outros",
+};
 
 export function ehSimulado(id: string, provedor?: string): boolean {
   return id.startsWith("simulado") || provedor === "simulado";

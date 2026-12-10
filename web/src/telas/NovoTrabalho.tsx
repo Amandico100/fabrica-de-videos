@@ -1,116 +1,287 @@
-import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type ProjetoCompleto } from "../api";
-import EscolhaModelo, { opcoesDe } from "../EscolhaModelo";
-import { EXPLICA_QUADRO_CHAVE, relogio, rotuloCapacidade } from "../texto";
-import { Aviso, Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
+import {
+  api,
+  type Campo,
+  type Estimativa,
+  type ItemCatalogo,
+  type NovoTrabalho,
+  type Personagem,
+  type ProjetoCompleto,
+  type Receita,
+  type Referencia,
+} from "../api";
+import EscolhaModelo, { opcoesDe, preSelecao } from "../EscolhaModelo";
+import {
+  IDIOMAS,
+  ROTULO_TIPO_REFERENCIA,
+  brl,
+  relogio,
+  rotuloCapacidade,
+  usd,
+} from "../texto";
+import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
 
-const CAP_QUADRO = "image.keyframe";
-const CAP_VIDEO = "video.replace_character";
+// Grupos que começam fechados (opções que quase ninguém mexe).
+const GRUPOS_FECHADOS = new Set(["Detalhes", "Transcrição"]);
+// Campos que a tela da "modelar" desenha do seu jeito (cartões e contador).
+const CAMPOS_ESPECIAIS = new Set(["modo", "versoes"]);
+
+type Valores = Record<string, unknown>;
 
 export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto }) {
+  const receitas = useCarregar(() => api.receitas(), []);
+  const [receitaId, setReceitaId] = useState<string | null>(null);
+
+  if (receitas.erro && !receitas.dados) return <Erro>{receitas.erro}</Erro>;
+  if (!receitas.dados) return <Carregando />;
+  const comFormulario = receitas.dados.filter((r) => r.campos.length > 0);
+  const receita = comFormulario.find((r) => r.id === receitaId);
+
+  if (!receita) {
+    return <EscolhaReceita receitas={comFormulario} projeto={projeto} onEscolher={setReceitaId} />;
+  }
+  return <Formulario key={receita.id} projeto={projeto} receita={receita} onVoltar={() => setReceitaId(null)} />;
+}
+
+// ------------------------------------------------------------------ passo 1
+
+function EscolhaReceita({
+  receitas,
+  projeto,
+  onEscolher,
+}: {
+  receitas: Receita[];
+  projeto: ProjetoCompleto;
+  onEscolher: (id: string) => void;
+}) {
+  const principal = receitas.find((r) => r.id === "modelar");
+  const outras = receitas.filter((r) => r.id !== "modelar");
+  const semVideo = projeto.fontes.length === 0;
+
+  function Cartao({ r, grande }: { r: Receita; grande?: boolean }) {
+    const bloqueado = r.precisa_de_fonte && semVideo;
+    return (
+      <button
+        type="button"
+        disabled={bloqueado}
+        onClick={() => onEscolher(r.id)}
+        className={`group panel flex h-full w-full flex-col items-start gap-2 p-4 text-left transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line ${
+          grande ? "md:flex-row md:items-center md:gap-6 md:p-5" : ""
+        }`}
+      >
+        {grande && <DesenhoAntesDepois />}
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className={`font-display font-semibold leading-tight ${grande ? "text-[1.6rem]" : "text-lg"}`}>
+            {r.titulo}
+          </span>
+          <span className={`text-muted ${grande ? "max-w-[60ch] text-[0.95rem]" : "text-[0.88rem]"}`}>{r.descricao}</span>
+          <span className="mt-1 text-[0.8rem] font-semibold text-accent group-disabled:text-muted">
+            {bloqueado
+              ? "Envie um vídeo de origem primeiro"
+              : r.precisa_de_fonte
+                ? "Parte de um vídeo do projeto"
+                : "Não precisa de vídeo"}
+          </span>
+        </span>
+      </button>
+    );
+  }
+
+  return (
+    <section aria-labelledby="tit-passo1" className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="tit-passo1" className="text-2xl font-semibold">
+          O que você quer fazer?
+        </h2>
+        {semVideo && (
+          <Link className="text-sm text-accent underline" to={`/projeto/${projeto.slug}/fontes/enviar`}>
+            Enviar um vídeo de origem
+          </Link>
+        )}
+      </div>
+      {principal && <Cartao r={principal} grande />}
+      {outras.length > 0 && (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {outras.map((r) => (
+            <li key={r.id}>
+              <Cartao r={r} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Ilustração do cartão principal: o mesmo quadro antes e depois, com a barra no meio. */
+function DesenhoAntesDepois() {
+  return (
+    <svg viewBox="0 0 132 116" aria-hidden="true" className="h-28 w-32 shrink-0">
+      <rect x="1" y="1" width="130" height="114" rx="7" fill="var(--color-stage)" />
+      <clipPath id="metade-direita">
+        <rect x="66" y="1" width="65" height="114" />
+      </clipPath>
+      {/* antes: a pessoa do vídeo */}
+      <circle cx="66" cy="40" r="14" fill="#8b95a7" />
+      <path d="M38 112c2-28 14-44 28-44s26 16 28 44z" fill="#8b95a7" />
+      {/* depois: nosso personagem, roupa nova */}
+      <g clipPath="url(#metade-direita)">
+        <rect x="66" y="1" width="65" height="114" fill="#22314f" />
+        <circle cx="66" cy="40" r="14" fill="#e7c9a9" />
+        <path d="M38 112c2-28 14-44 28-44s26 16 28 44z" fill="var(--color-accent)" />
+      </g>
+      <line x1="66" y1="6" x2="66" y2="110" stroke="#fff" strokeWidth="2" />
+      <circle cx="66" cy="58" r="7" fill="#fff" />
+      <path d="M63 58l-2-2v4zM69 58l2-2v4z" fill="var(--color-stage)" />
+    </svg>
+  );
+}
+
+// ------------------------------------------------------------------ passo 2
+
+function valorInicial(c: Campo): unknown {
+  if (c.tipo === "sim_nao") return Boolean(c.padrao);
+  if (c.tipo === "referencias") return [];
+  if (c.padrao == null) return "";
+  return c.padrao;
+}
+
+function Formulario({
+  projeto,
+  receita,
+  onVoltar,
+}: {
+  projeto: ProjetoCompleto;
+  receita: Receita;
+  onVoltar: () => void;
+}) {
   const navegar = useNavigate();
   const catalogo = useCarregar(() => api.catalogo(), []);
+  const ehModelar = receita.id === "modelar";
 
   const [fonteId, setFonteId] = useState(projeto.fontes.at(-1)?.id ?? "");
-  const [personagemId, setPersonagemId] = useState(projeto.personagens[0]?.id ?? "");
   const [tomadas, setTomadas] = useState<Set<number>>(new Set());
-  const [roupa, setRoupa] = useState("");
-  const [trocarCenario, setTrocarCenario] = useState(false);
-  const [cenario, setCenario] = useState("");
-  const [resolucao, setResolucao] = useState("baixa");
-  const [aprovarQuadro, setAprovarQuadro] = useState(true);
-  const [semente, setSemente] = useState("");
-  const [legendas, setLegendas] = useState(false);
-  const [estiloLegenda, setEstiloLegenda] = useState("destaque");
-  const [cameras, setCameras] = useState(false);
-  const [som, setSom] = useState(false);
-  const [modeloQuadro, setModeloQuadro] = useState("");
-  const [modeloVideo, setModeloVideo] = useState("");
+  const [valores, setValores] = useState<Valores>(() =>
+    Object.fromEntries(receita.campos.map((c) => [c.nome, valorInicial(c)])),
+  );
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 
-  const fonte = useCarregar(() => (fonteId ? api.fonte(fonteId) : Promise.resolve(null)), [fonteId]);
+  const fonte = useCarregar(
+    () => (receita.precisa_de_fonte && fonteId ? api.fonte(fonteId) : Promise.resolve(null)),
+    [fonteId, receita.precisa_de_fonte],
+  );
   const listaTomadas = fonte.dados?.tomadas ?? [];
-
-  // Ao trocar de vídeo, todas as tomadas começam marcadas.
   useEffect(() => {
     setTomadas(new Set((fonte.dados?.tomadas ?? []).map((t) => t.indice)));
   }, [fonte.dados]);
 
-  const opcoesQuadro = useMemo(() => opcoesDe(catalogo.dados ?? [], CAP_QUADRO), [catalogo.dados]);
-  const opcoesVideo = useMemo(() => opcoesDe(catalogo.dados ?? [], CAP_VIDEO), [catalogo.dados]);
-  const campeaoQuadro = opcoesQuadro.find((o) => o.estado === "campeao");
-  const campeaoVideo = opcoesVideo.find((o) => o.estado === "campeao");
-
-  // Se existir campeão, ele vem marcado; senão, nada vem marcado e a escolha é obrigatória.
+  // Pré-seleção dos modelos: o campeão se dá para usar; senão o primeiro candidato utilizável.
   useEffect(() => {
-    if (campeaoQuadro) setModeloQuadro((v) => v || campeaoQuadro.id);
-    if (campeaoVideo) setModeloVideo((v) => v || campeaoVideo.id);
-  }, [campeaoQuadro, campeaoVideo]);
-
-  if (projeto.fontes.length === 0) {
-    return (
-      <Vazio titulo="Falta um vídeo de origem">
-        <Link className="text-accent underline" to={`/projeto/${projeto.slug}/fontes/enviar`}>
-          Envie um vídeo
-        </Link>{" "}
-        para poder modelar.
-      </Vazio>
-    );
-  }
-
-  const comPersonagem = personagemId !== "";
-  const faltaModeloQuadro = comPersonagem && !modeloQuadro;
-  const faltaModeloVideo = !modeloVideo;
-  const faltaTomada = listaTomadas.length > 0 && tomadas.size === 0;
-  const podeEnviar = !!fonteId && !faltaModeloQuadro && !faltaModeloVideo && !faltaTomada && !enviando;
-
-  function alternarTomada(i: number) {
-    setTomadas((atual) => {
-      const novo = new Set(atual);
-      if (novo.has(i)) novo.delete(i);
-      else novo.add(i);
+    if (!catalogo.dados) return;
+    const lista = catalogo.dados;
+    setValores((atual) => {
+      const novo = { ...atual };
+      for (const c of receita.campos) {
+        if (c.tipo === "provedor" && c.capacidade && !novo[c.nome]) {
+          novo[c.nome] = preSelecao(opcoesDe(lista, c.capacidade));
+        }
+      }
       return novo;
     });
-  }
+  }, [catalogo.dados, receita.campos]);
+
+  const definir = (nome: string, valor: unknown) => setValores((v) => ({ ...v, [nome]: valor }));
+
+  const corpo = useMemo<NovoTrabalho>(() => {
+    const params: Record<string, unknown> = {};
+    const provedores: Record<string, string> = {};
+    let personagem_id: string | null = null;
+    for (const c of receita.campos) {
+      const v = valores[c.nome];
+      if (c.tipo === "provedor") {
+        if (c.capacidade && typeof v === "string" && v) provedores[c.capacidade] = v;
+      } else if (c.tipo === "personagem") {
+        if (typeof v === "string" && v) personagem_id = v;
+      } else if (c.tipo === "referencias") {
+        if (Array.isArray(v) && v.length) params[c.nome] = v;
+      } else if (c.tipo === "sim_nao") {
+        params[c.nome] = Boolean(v);
+      } else if (c.tipo === "numero") {
+        const n = typeof v === "number" ? v : Number(String(v ?? "").replace(",", "."));
+        if (String(v ?? "").trim() !== "" && Number.isFinite(n)) params[c.nome] = n;
+      } else if (typeof v === "string" && v.trim()) {
+        params[c.nome] = v.trim();
+      }
+    }
+    if (ehModelar && listaTomadas.length > 0 && tomadas.size > 0 && tomadas.size < listaTomadas.length) {
+      params.tomadas = [...tomadas].sort((a, b) => a - b);
+    }
+    return {
+      receita: receita.id,
+      ...(receita.precisa_de_fonte ? { fonte_id: fonteId } : { projeto: projeto.slug }),
+      personagem_id,
+      params,
+      provedores,
+    };
+  }, [receita, valores, tomadas, listaTomadas.length, ehModelar, fonteId, projeto.slug]);
+
+  // Custo estimado: refeito um instante depois de cada mudança (o plano é montado no servidor).
+  const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
+  const [erroEstimativa, setErroEstimativa] = useState<string | null>(null);
+  const [estimando, setEstimando] = useState(false);
+  const geracao = useRef(0);
+  const chaveCorpo = JSON.stringify(corpo);
+  const faltaFonte = receita.precisa_de_fonte && !fonteId;
+  useEffect(() => {
+    if (faltaFonte) return;
+    const minha = ++geracao.current;
+    setEstimando(true);
+    const h = window.setTimeout(() => {
+      api
+        .estimar(JSON.parse(chaveCorpo) as NovoTrabalho)
+        .then((e) => {
+          if (minha !== geracao.current) return;
+          setEstimativa(e);
+          setErroEstimativa(null);
+        })
+        .catch((e) => {
+          if (minha !== geracao.current) return;
+          setEstimativa(null);
+          setErroEstimativa(mensagem(e));
+        })
+        .finally(() => {
+          if (minha === geracao.current) setEstimando(false);
+        });
+    }, 450);
+    return () => window.clearTimeout(h);
+  }, [chaveCorpo, faltaFonte]);
+
+  // O que falta para poder criar.
+  const semModelo = (estimativa?.nao_estimado ?? []).filter((n) => !n.modelo);
+  const faltaObrigatorio = receita.campos.filter((c) => {
+    if (!c.obrigatorio) return false;
+    const v = valores[c.nome];
+    return Array.isArray(v) ? v.length === 0 : v === "" || v == null;
+  });
+  const faltaTomada = ehModelar && listaTomadas.length > 0 && tomadas.size === 0;
+  const pendencias = [
+    ...(faltaFonte ? ["escolha o vídeo de origem"] : []),
+    ...(faltaTomada ? ["marque pelo menos uma tomada"] : []),
+    ...faltaObrigatorio.map((c) => `preencha "${c.rotulo}"`),
+    ...semModelo.map((n) => `escolha o modelo de ${rotuloCapacidade(n.capacidade).toLowerCase()}`),
+  ];
+  const versoes = Number(valores.versoes ?? 1) || 1;
+  const podeCriar = pendencias.length === 0 && !erroEstimativa && !enviando;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
-    if (!podeEnviar) return;
-    const params: Record<string, unknown> = { resolucao };
-    if (listaTomadas.length > 0 && tomadas.size < listaTomadas.length) {
-      params.tomadas = [...tomadas].sort((a, b) => a - b);
-    }
-    if (comPersonagem) {
-      if (roupa.trim()) params.roupa = roupa.trim();
-      params.aprovar_quadro = aprovarQuadro;
-    }
-    if (trocarCenario) {
-      params.modo = "recriar";
-      if (cenario.trim()) params.cenario = cenario.trim();
-    }
-    if (semente.trim() && Number.isFinite(Number(semente))) params.semente = Number(semente);
-    if (legendas) {
-      params.legendas = true;
-      params.estilo_legenda = estiloLegenda;
-    }
-    if (cameras) params.cameras = true;
-    if (som) params.som = true;
-
-    const provedores: Record<string, string> = { [CAP_VIDEO]: modeloVideo };
-    if (comPersonagem) provedores[CAP_QUADRO] = modeloQuadro;
-
+    if (!podeCriar) return;
     setEnviando(true);
     setErro(null);
     try {
-      const t = await api.criarTrabalho({
-        fonte_id: fonteId,
-        receita: "modelar",
-        personagem_id: comPersonagem ? personagemId : null,
-        params,
-        provedores,
-      });
+      const t = await api.criarTrabalho(corpo);
       navegar(`/trabalho/${t.id}`);
     } catch (err) {
       setErro(mensagem(err));
@@ -118,285 +289,626 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
     }
   }
 
+  if (receita.precisa_de_fonte && projeto.fontes.length === 0) {
+    return (
+      <Vazio titulo="Falta um vídeo de origem">
+        <Link className="text-accent underline" to={`/projeto/${projeto.slug}/fontes/enviar`}>
+          Envie um vídeo
+        </Link>{" "}
+        para começar.
+      </Vazio>
+    );
+  }
+
+  // Campos agrupados na ordem em que aparecem na receita.
+  const grupos: [string, Campo[]][] = [];
+  for (const c of receita.campos) {
+    if (ehModelar && CAMPOS_ESPECIAIS.has(c.nome)) continue;
+    const g = grupos.find(([nome]) => nome === c.grupo);
+    if (g) g[1].push(c);
+    else grupos.push([c.grupo, [c]]);
+  }
+  const campoModo = ehModelar ? receita.campos.find((c) => c.nome === "modo") : undefined;
+  const campoVersoes = ehModelar ? receita.campos.find((c) => c.nome === "versoes") : undefined;
+
   return (
-    <form onSubmit={enviar} className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <form onSubmit={enviar} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="space-y-5">
-        <Secao numero={1} titulo="Vídeo de origem">
-          <label htmlFor="nt-fonte" className="sr-only">
-            Vídeo de origem
-          </label>
-          <select id="nt-fonte" className="input" value={fonteId} onChange={(e) => setFonteId(e.target.value)}>
-            {projeto.fontes.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.titulo} ({f.tomadas_total} tomadas)
-              </option>
-            ))}
-          </select>
-          {fonte.carregando && !fonte.dados && <Carregando texto="Lendo as tomadas…" />}
-          <Erro>{fonte.erro}</Erro>
-          {listaTomadas.length > 0 && (
-            <fieldset className="mt-3">
-              <legend className="mb-1.5 text-sm font-semibold">
-                Quais tomadas modelar{" "}
-                <span className="font-normal text-muted">
-                  ({tomadas.size} de {listaTomadas.length})
-                </span>
-              </legend>
-              <div className="flex flex-wrap gap-1.5">
-                {listaTomadas.map((t) => (
-                  <label
-                    key={t.indice}
-                    className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-[0.82rem] tabular ${
-                      tomadas.has(t.indice) ? "border-accent bg-accent-soft/60" : "border-line"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={tomadas.has(t.indice)}
-                      onChange={() => alternarTomada(t.indice)}
-                      className="accent-[var(--color-accent)]"
-                    />
-                    {t.indice + 1}
-                    <span className="text-muted">
-                      {relogio(t.inicio)}–{relogio(t.fim)}
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {faltaTomada && <p className="field-help text-red-800">Marque pelo menos uma tomada.</p>}
-            </fieldset>
-          )}
-        </Secao>
+        <div>
+          <button type="button" onClick={onVoltar} className="text-sm text-muted hover:text-accent">
+            ‹ Escolher outra coisa
+          </button>
+          <h2 className="text-2xl font-semibold">{receita.titulo}</h2>
+          <p className="max-w-[70ch] text-[0.9rem] text-muted">{receita.descricao}</p>
+        </div>
 
-        <Secao numero={2} titulo="Personagem">
-          <label htmlFor="nt-personagem" className="sr-only">
-            Personagem
-          </label>
-          <select
-            id="nt-personagem"
-            className="input"
-            value={personagemId}
-            onChange={(e) => setPersonagemId(e.target.value)}
-          >
-            {projeto.personagens.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.nome}
-              </option>
-            ))}
-            <option value="">Sem personagem (sem quadro-chave)</option>
-          </select>
-          {projeto.personagens.length === 0 && (
-            <p className="field-help">
-              Nenhum personagem neste projeto.{" "}
-              <Link className="text-accent underline" to={`/projeto/${projeto.slug}/personagens`}>
-                Criar um personagem
-              </Link>
-              .
-            </p>
-          )}
-          {!comPersonagem && (
-            <p className="field-help">
-              Sem personagem, a fábrica pula o quadro-chave e vai direto para o vídeo.
-            </p>
-          )}
-        </Secao>
-
-        <Secao numero={3} titulo="Opções">
-          <div className="space-y-4">
-            {comPersonagem && (
-              <div>
-                <label htmlFor="nt-roupa" className="field-label">
-                  Roupa <span className="font-normal text-muted">(opcional)</span>
-                </label>
-                <input
-                  id="nt-roupa"
-                  className="input"
-                  value={roupa}
-                  onChange={(e) => setRoupa(e.target.value)}
-                  placeholder="Ex.: white chef jacket"
-                />
-                <p className="field-help">Escrever em inglês costuma dar resultado melhor.</p>
-              </div>
-            )}
-            <fieldset>
-              <legend className="field-label">Cenário</legend>
-              <div className="flex flex-wrap gap-4 text-sm">
-                <label className="flex items-center gap-2">
-                  <input type="radio" name="cenario" checked={!trocarCenario} onChange={() => setTrocarCenario(false)} className="accent-[var(--color-accent)]" />
-                  Manter o cenário original
-                </label>
-                <label className="flex items-center gap-2">
-                  <input type="radio" name="cenario" checked={trocarCenario} onChange={() => setTrocarCenario(true)} className="accent-[var(--color-accent)]" />
-                  Trocar por um cenário novo
-                </label>
-              </div>
-              {trocarCenario && (
-                <input
-                  aria-label="Descrição do cenário novo"
-                  className="input mt-2"
-                  value={cenario}
-                  onChange={(e) => setCenario(e.target.value)}
-                  placeholder="Ex.: modern bright kitchen"
-                />
-              )}
-            </fieldset>
-            <div>
-              <label htmlFor="nt-res" className="field-label">
-                Resolução
-              </label>
-              <select id="nt-res" className="input max-w-xs" value={resolucao} onChange={(e) => setResolucao(e.target.value)}>
-                <option value="baixa">Baixa (mais rápido e mais barato)</option>
-                <option value="media">Média</option>
-                <option value="alta">Alta (só nos modelos pagos; custa mais)</option>
-              </select>
-            </div>
-            {comPersonagem && (
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={aprovarQuadro}
-                  onChange={(e) => setAprovarQuadro(e.target.checked)}
-                  className="mt-0.5 accent-[var(--color-accent)]"
-                />
-                <span>
-                  <span className="font-semibold">Quero aprovar cada quadro-chave antes do vídeo</span>
-                  <span className="block text-muted">{EXPLICA_QUADRO_CHAVE}</span>
-                </span>
-              </label>
-            )}
-            <div>
-              <label className="flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={legendas}
-                  onChange={(e) => setLegendas(e.target.checked)}
-                  className="mt-0.5 accent-[var(--color-accent)]"
-                />
-                <span>
-                  <span className="font-semibold">Colocar legendas no vídeo novo</span>
-                  <span className="block text-muted">
-                    A fala é transcrita nesta máquina, de graça, e vira legenda curta na parte de baixo do vídeo.
+        {receita.precisa_de_fonte && (
+          <Secao titulo="Vídeo de origem">
+            <label htmlFor="nt-fonte" className="sr-only">
+              Vídeo de origem
+            </label>
+            <select id="nt-fonte" className="input" value={fonteId} onChange={(e) => setFonteId(e.target.value)}>
+              {projeto.fontes.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.titulo} ({f.tomadas_total} tomadas)
+                </option>
+              ))}
+            </select>
+            {fonte.carregando && !fonte.dados && <p className="field-help">Lendo as tomadas…</p>}
+            <Erro>{fonte.erro}</Erro>
+            {ehModelar && listaTomadas.length > 0 && (
+              <fieldset className="mt-3">
+                <legend className="mb-1.5 text-sm font-semibold">
+                  Quais tomadas refazer{" "}
+                  <span className="font-normal text-muted">
+                    ({tomadas.size} de {listaTomadas.length})
                   </span>
-                </span>
-              </label>
-              {legendas && (
-                <div className="mt-2 pl-6">
-                  <label htmlFor="nt-estilo-legenda" className="field-label">
-                    Estilo da legenda
-                  </label>
-                  <select
-                    id="nt-estilo-legenda"
-                    className="input max-w-xs"
-                    value={estiloLegenda}
-                    onChange={(e) => setEstiloLegenda(e.target.value)}
-                  >
-                    <option value="destaque">Palavra falada em amarelo</option>
-                    <option value="bloco">Tudo em branco</option>
-                  </select>
+                </legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {listaTomadas.map((t) => (
+                    <label
+                      key={t.indice}
+                      className={`flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-[0.82rem] tabular ${
+                        tomadas.has(t.indice) ? "border-accent bg-accent-soft/60" : "border-line"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={tomadas.has(t.indice)}
+                        onChange={() =>
+                          setTomadas((atual) => {
+                            const novo = new Set(atual);
+                            if (novo.has(t.indice)) novo.delete(t.indice);
+                            else novo.add(t.indice);
+                            return novo;
+                          })
+                        }
+                        className="accent-[var(--color-accent)]"
+                      />
+                      {t.indice + 1}
+                      <span className="text-muted">
+                        {relogio(t.inicio)}–{relogio(t.fim)}
+                      </span>
+                    </label>
+                  ))}
                 </div>
+              </fieldset>
+            )}
+          </Secao>
+        )}
+
+        {campoModo && (
+          <ModoCartoes campo={campoModo} valor={String(valores.modo ?? "trocar")} onMudar={(v) => definir("modo", v)} />
+        )}
+
+        {grupos.map(([grupo, campos]) => {
+          const conteudo = (
+            <div className="space-y-4">
+              {campos.map((c) => (
+                <CampoView
+                  key={c.nome}
+                  campo={c}
+                  valor={valores[c.nome]}
+                  onMudar={(v) => definir(c.nome, v)}
+                  projeto={projeto}
+                  catalogo={catalogo.dados ?? []}
+                />
+              ))}
+              {grupo === "O que entra no vídeo novo" && campoVersoes && (
+                <Versoes campo={campoVersoes} valor={versoes} onMudar={(v) => definir("versoes", v)} />
               )}
             </div>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={cameras}
-                onChange={(e) => setCameras(e.target.checked)}
-                className="mt-0.5 accent-[var(--color-accent)]"
-              />
-              <span>
-                <span className="font-semibold">Jogo de câmeras</span>
-                <span className="block text-muted">
-                  Alterna plano aberto e plano fechado no rosto nos fins de frase, como os editores de vídeo curto. Grátis, nesta máquina.
-                </span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={som}
-                onChange={(e) => setSom(e.target.checked)}
-                className="mt-0.5 accent-[var(--color-accent)]"
-              />
-              <span>
-                <span className="font-semibold">Acabamento de som</span>
-                <span className="block text-muted">
-                  Deixa o volume no padrão das redes sociais e põe um efeito sonoro discreto em cada corte de câmera.
-                </span>
-              </span>
-            </label>
-            <details>
-              <summary className="cursor-pointer text-sm font-semibold text-muted">Avançado</summary>
-              <div className="mt-2">
-                <label htmlFor="nt-semente" className="field-label">
-                  Semente <span className="font-normal text-muted">(opcional)</span>
-                </label>
-                <input
-                  id="nt-semente"
-                  className="input max-w-xs"
-                  inputMode="numeric"
-                  value={semente}
-                  onChange={(e) => setSemente(e.target.value.replace(/[^0-9]/g, ""))}
-                />
-                <p className="field-help">O mesmo número repete o mesmo resultado. Vazio = sorteado.</p>
-              </div>
+          );
+          return GRUPOS_FECHADOS.has(grupo) ? (
+            <details key={grupo} className="panel">
+              <summary className="cursor-pointer px-4 py-3 font-display text-lg font-semibold">{grupo}</summary>
+              <div className="border-t border-line p-4">{conteudo}</div>
             </details>
-          </div>
-        </Secao>
+          ) : (
+            <Secao key={grupo} titulo={grupo || "Opções"}>
+              {conteudo}
+            </Secao>
+          );
+        })}
       </div>
 
-      <div className="space-y-5">
-        <Secao numero={4} titulo="Qual modelo usar em cada etapa">
-          <Erro>{catalogo.erro}</Erro>
-          {catalogo.carregando && !catalogo.dados && <Carregando />}
-          {catalogo.dados && (
-            <div className="space-y-5">
-              {(!campeaoVideo || (comPersonagem && !campeaoQuadro)) && (
-                <Aviso>
-                  Ainda não existe um modelo padrão para estas etapas. Escolha um para cada uma.
-                  As opções marcadas como simulação não usam IA: servem só para testar o caminho todo.
-                </Aviso>
-              )}
-              {comPersonagem && (
-                <div>
-                  <h3 className="mb-1 font-semibold">{rotuloCapacidade(CAP_QUADRO)}</h3>
-                  <p className="mb-2 text-[0.82rem] text-muted">{EXPLICA_QUADRO_CHAVE}</p>
-                  <EscolhaModelo nome="modelo-quadro" opcoes={opcoesQuadro} valor={modeloQuadro} onMudar={setModeloQuadro} />
-                </div>
-              )}
-              <div>
-                <h3 className="mb-1 font-semibold">{rotuloCapacidade(CAP_VIDEO)}</h3>
-                <p className="mb-2 text-[0.82rem] text-muted">Gera o vídeo novo de cada tomada, mantendo a atuação do original.</p>
-                <EscolhaModelo nome="modelo-video" opcoes={opcoesVideo} valor={modeloVideo} onMudar={setModeloVideo} />
-              </div>
-            </div>
-          )}
-        </Secao>
-
-        <div className="panel sticky bottom-3 space-y-2 p-4">
+      <aside className="space-y-3 lg:sticky lg:top-16" aria-label="Custo e criação">
+        <PainelCusto estimativa={estimativa} erro={erroEstimativa} estimando={estimando} />
+        <div className="panel space-y-2 p-4">
           <Erro>{erro}</Erro>
-          {(faltaModeloQuadro || faltaModeloVideo) && (
-            <p className="text-sm text-muted">
-              Falta escolher o modelo de{" "}
-              {[faltaModeloQuadro && "quadro-chave", faltaModeloVideo && "vídeo"].filter(Boolean).join(" e de ")}.
-            </p>
+          {pendencias.length > 0 && (
+            <p className="text-sm text-muted">Para criar: {pendencias.join("; ")}.</p>
           )}
-          <button type="submit" className="btn btn-primary w-full py-2.5 text-base" disabled={!podeEnviar}>
-            {enviando ? "Criando…" : "Modelar"}
+          <button type="submit" className="btn btn-primary w-full py-2.5 text-base" disabled={!podeCriar}>
+            {enviando ? "Criando…" : versoes > 1 ? `Criar ${versoes} versões` : "Criar"}
           </button>
         </div>
-      </div>
+      </aside>
     </form>
   );
 }
 
-function Secao({ numero, titulo, children }: { numero: number; titulo: string; children: ReactNode }) {
+// ------------------------------------------------------------------ peças do formulário
+
+function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const id = `sec-${titulo.replace(/\W+/g, "-").toLowerCase()}`;
   return (
-    <section className="panel p-4" aria-labelledby={`sec-${numero}`}>
-      <h2 id={`sec-${numero}`} className="mb-3 flex items-center gap-2 text-lg font-semibold">
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-accent text-[0.8rem] text-white tabular">{numero}</span>
+    <section className="panel p-4" aria-labelledby={id}>
+      <h2 id={id} className="mb-3 text-lg font-semibold">
         {titulo}
       </h2>
       {children}
+    </section>
+  );
+}
+
+const MODOS: Record<string, { titulo: string; texto: string }> = {
+  trocar: {
+    titulo: "Trocar um elemento",
+    texto: "Troca a pessoa, a roupa ou um objeto. Todo o resto do vídeo fica como está.",
+  },
+  movimento: {
+    titulo: "Manter só o movimento",
+    texto: "Guarda o movimento, a pose e a câmera. Refaz o cenário e a roupa pelas referências.",
+  },
+};
+
+function ModoCartoes({ campo, valor, onMudar }: { campo: Campo; valor: string; onMudar: (v: string) => void }) {
+  return (
+    <fieldset className="panel p-4">
+      <legend className="sr-only">{campo.rotulo}</legend>
+      <p aria-hidden="true" className="mb-3 font-display text-lg font-semibold">
+        {campo.rotulo}
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {campo.opcoes.map((op, i) => {
+          const info = MODOS[op] ?? { titulo: campo.rotulos[i] ?? op, texto: "" };
+          const marcado = valor === op;
+          return (
+            <label
+              key={op}
+              className={`flex cursor-pointer items-start gap-3 rounded-md border-2 p-3 ${
+                marcado ? "border-accent bg-accent-soft/50" : "border-line hover:border-line-strong"
+              }`}
+            >
+              <input
+                type="radio"
+                name="modo"
+                value={op}
+                checked={marcado}
+                onChange={() => onMudar(op)}
+                className="sr-only"
+              />
+              <DesenhoModo modo={op} />
+              <span className="min-w-0">
+                <span className="block font-semibold">{info.titulo}</span>
+                <span className="block text-[0.85rem] text-muted">{info.texto}</span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Desenho de cada modo: o que fica (cinza) e o que muda (azul). */
+function DesenhoModo({ modo }: { modo: string }) {
+  const movimento = modo === "movimento";
+  return (
+    <svg viewBox="0 0 48 64" aria-hidden="true" className="h-16 w-12 shrink-0">
+      <rect x="1" y="1" width="46" height="62" rx="4" fill={movimento ? "var(--color-accent)" : "#cfd6e1"} />
+      <circle cx="24" cy="22" r="7" fill={movimento ? "#e7c9a9" : "#8b95a7"} />
+      <path
+        d="M10 62c1-15 7-24 14-24s13 9 14 24z"
+        fill={movimento ? "#1f3876" : "var(--color-accent)"}
+        stroke={movimento ? "#fff" : "none"}
+        strokeDasharray={movimento ? "3 2" : undefined}
+      />
+    </svg>
+  );
+}
+
+function Versoes({ campo, valor, onMudar }: { campo: Campo; valor: number; onMudar: (v: number) => void }) {
+  return (
+    <fieldset>
+      <legend className="field-label">{campo.rotulo}</legend>
+      <div role="radiogroup" aria-label={campo.rotulo} className="inline-flex overflow-hidden rounded-md border border-line-strong">
+        {[1, 2, 3, 4].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={valor === n}
+            onClick={() => onMudar(n)}
+            className={`min-w-11 border-l border-line-strong px-3 py-1.5 font-display text-base tabular first:border-l-0 ${
+              valor === n ? "bg-accent text-white" : "bg-white hover:bg-accent-soft"
+            }`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {campo.ajuda && <p className="field-help">{campo.ajuda}</p>}
+    </fieldset>
+  );
+}
+
+function CampoView({
+  campo,
+  valor,
+  onMudar,
+  projeto,
+  catalogo,
+}: {
+  campo: Campo;
+  valor: unknown;
+  onMudar: (v: unknown) => void;
+  projeto: ProjetoCompleto;
+  catalogo: ItemCatalogo[];
+}) {
+  const id = `campo-${campo.nome}`;
+  const ajuda = campo.ajuda ? <p className="field-help">{campo.ajuda}</p> : null;
+  const rotulo = (
+    <label htmlFor={id} className="field-label">
+      {campo.rotulo}
+      {campo.obrigatorio && <span className="font-normal text-muted"> (obrigatório)</span>}
+    </label>
+  );
+
+  switch (campo.tipo) {
+    case "sim_nao":
+      return (
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            id={id}
+            type="checkbox"
+            checked={Boolean(valor)}
+            onChange={(e) => onMudar(e.target.checked)}
+            className="mt-0.5 accent-[var(--color-accent)]"
+          />
+          <span>
+            <span className="font-semibold">{campo.rotulo}</span>
+            {campo.ajuda && <span className="block text-muted">{campo.ajuda}</span>}
+          </span>
+        </label>
+      );
+    case "texto_longo":
+      return (
+        <div>
+          {rotulo}
+          <textarea id={id} className="input min-h-[4.5rem]" value={String(valor ?? "")} onChange={(e) => onMudar(e.target.value)} />
+          {ajuda}
+        </div>
+      );
+    case "numero":
+      return (
+        <div>
+          {rotulo}
+          <input
+            id={id}
+            className="input max-w-[12rem] tabular"
+            inputMode="decimal"
+            value={String(valor ?? "")}
+            onChange={(e) => onMudar(e.target.value.replace(/[^0-9.,-]/g, ""))}
+          />
+          {ajuda}
+        </div>
+      );
+    case "opcao":
+      return (
+        <div>
+          {rotulo}
+          <select id={id} className="input max-w-md" value={String(valor ?? "")} onChange={(e) => onMudar(e.target.value)}>
+            {campo.opcoes.map((op, i) => (
+              <option key={op} value={op}>
+                {campo.rotulos[i] || op}
+              </option>
+            ))}
+          </select>
+          {ajuda}
+        </div>
+      );
+    case "idioma":
+      return (
+        <div>
+          {rotulo}
+          <select id={id} className="input max-w-xs" value={String(valor ?? "")} onChange={(e) => onMudar(e.target.value)}>
+            <option value="">{campo.obrigatorio ? "Escolha o idioma" : "Descobrir sozinho"}</option>
+            {IDIOMAS.map((i) => (
+              <option key={i.valor} value={i.valor}>
+                {i.rotulo}
+              </option>
+            ))}
+          </select>
+          {ajuda}
+        </div>
+      );
+    case "personagem":
+      return <EscolhaPersonagem campo={campo} valor={String(valor ?? "")} onMudar={onMudar} projeto={projeto} />;
+    case "referencias":
+      return (
+        <EscolhaReferencias
+          campo={campo}
+          valor={Array.isArray(valor) ? (valor as string[]) : []}
+          onMudar={onMudar}
+          slug={projeto.slug}
+        />
+      );
+    case "provedor":
+      return (
+        <fieldset>
+          <legend className="field-label">
+            {campo.rotulo}
+            {campo.capacidade && <span className="font-normal text-muted"> ({rotuloCapacidade(campo.capacidade).toLowerCase()})</span>}
+          </legend>
+          {ajuda && <div className="-mt-0.5 mb-2">{ajuda}</div>}
+          <EscolhaModelo
+            nome={`prov-${campo.nome}`}
+            opcoes={campo.capacidade ? opcoesDe(catalogo, campo.capacidade) : []}
+            valor={String(valor ?? "")}
+            onMudar={onMudar}
+            compacto
+          />
+        </fieldset>
+      );
+    default:
+      return (
+        <div>
+          {rotulo}
+          <input id={id} className="input" value={String(valor ?? "")} onChange={(e) => onMudar(e.target.value)} />
+          {ajuda}
+        </div>
+      );
+  }
+}
+
+function fotoDe(p: Personagem): string | null {
+  const preferida = p.imagens.find((i) => i.papel === "mestre") ?? p.imagens.find((i) => i.papel === "frente");
+  return (preferida ?? p.imagens[0])?.url ?? null;
+}
+
+function EscolhaPersonagem({
+  campo,
+  valor,
+  onMudar,
+  projeto,
+}: {
+  campo: Campo;
+  valor: string;
+  onMudar: (v: string) => void;
+  projeto: ProjetoCompleto;
+}) {
+  const opcoes = [{ id: "", nome: "Sem personagem", foto: null as string | null }].concat(
+    projeto.personagens.map((p) => ({ id: p.id, nome: p.nome, foto: fotoDe(p) })),
+  );
+  return (
+    <fieldset>
+      <legend className="field-label">{campo.rotulo}</legend>
+      <div className="flex flex-wrap gap-2">
+        {opcoes.map((o) => (
+          <label
+            key={o.id || "nenhum"}
+            className={`flex w-28 cursor-pointer flex-col overflow-hidden rounded-md border-2 text-center text-[0.82rem] ${
+              valor === o.id ? "border-accent" : "border-line hover:border-line-strong"
+            }`}
+          >
+            <input type="radio" name={`campo-${campo.nome}`} value={o.id} checked={valor === o.id} onChange={() => onMudar(o.id)} className="sr-only" />
+            <span className="grid aspect-square place-items-center bg-paper">
+              {o.foto ? (
+                <img src={o.foto} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <span className="px-2 text-[0.75rem] text-muted">{o.id ? "sem foto" : "fica a pessoa do vídeo"}</span>
+              )}
+            </span>
+            <span className={`px-1.5 py-1 font-semibold ${valor === o.id ? "bg-accent text-white" : ""}`}>{o.nome}</span>
+          </label>
+        ))}
+      </div>
+      {campo.ajuda && <p className="field-help">{campo.ajuda}</p>}
+      {projeto.personagens.length === 0 && (
+        <p className="field-help">
+          Nenhum personagem neste projeto.{" "}
+          <Link className="text-accent underline" to={`/projeto/${projeto.slug}/personagens`}>
+            Criar um personagem
+          </Link>
+          .
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function EscolhaReferencias({
+  campo,
+  valor,
+  onMudar,
+  slug,
+}: {
+  campo: Campo;
+  valor: string[];
+  onMudar: (v: string[]) => void;
+  slug: string;
+}) {
+  const carga = useCarregar(() => api.referencias(slug), [slug]);
+  const lista: Referencia[] = carga.dados?.referencias ?? [];
+  const tipos = (carga.dados?.tipos ?? []).filter((t) => lista.some((r) => r.tipo === t));
+  const escolhidas = new Set(valor);
+
+  function alternar(id: string) {
+    onMudar(escolhidas.has(id) ? valor.filter((v) => v !== id) : [...valor, id]);
+  }
+
+  return (
+    <fieldset>
+      <legend className="field-label">
+        {campo.rotulo}{" "}
+        <span className="font-normal text-muted">
+          ({escolhidas.size} {escolhidas.size === 1 ? "escolhida" : "escolhidas"})
+        </span>
+      </legend>
+      {campo.ajuda && <p className="-mt-0.5 mb-2 text-[0.82rem] text-muted">{campo.ajuda}</p>}
+      <Erro>{carga.erro}</Erro>
+      {carga.dados && lista.length === 0 && (
+        <p className="rounded-md border border-dashed border-line-strong px-3 py-3 text-sm text-muted">
+          A biblioteca do projeto ainda está vazia.
+        </p>
+      )}
+      <div className="space-y-3">
+        {tipos.map((t) => (
+          <div key={t}>
+            <p className="mb-1 text-[0.8rem] font-semibold text-muted">{ROTULO_TIPO_REFERENCIA[t] ?? t}</p>
+            <ul className="flex flex-wrap gap-2">
+              {lista
+                .filter((r) => r.tipo === t)
+                .map((r) => {
+                  const marcada = escolhidas.has(r.id);
+                  return (
+                    <li key={r.id}>
+                      <button
+                        type="button"
+                        aria-pressed={marcada}
+                        onClick={() => alternar(r.id)}
+                        className={`relative flex w-24 flex-col overflow-hidden rounded-md border-2 text-left text-[0.78rem] ${
+                          marcada ? "border-accent" : "border-line hover:border-line-strong"
+                        }`}
+                      >
+                        <span className="aspect-square w-full bg-paper">
+                          {r.url && <img src={r.url} alt="" className="h-full w-full object-cover" />}
+                        </span>
+                        <span className="truncate px-1.5 py-1 font-medium" title={r.nome}>
+                          {r.nome}
+                        </span>
+                        {marcada && (
+                          <span aria-hidden="true" className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-accent text-[0.7rem] font-bold text-white">
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <Link className="mt-2 inline-block text-[0.85rem] text-accent underline" to={`/projeto/${slug}/referencias`}>
+        Enviar nova referência
+      </Link>
+    </fieldset>
+  );
+}
+
+// ------------------------------------------------------------------ custo
+
+function PainelCusto({
+  estimativa: e,
+  erro,
+  estimando,
+}: {
+  estimativa: Estimativa | null;
+  erro: string | null;
+  estimando: boolean;
+}) {
+  const pagas = (e?.etapas ?? []).filter((x) => x.pago);
+  const gratis = e?.gratis ?? [];
+  return (
+    <section className="panel overflow-hidden" aria-labelledby="tit-custo" aria-busy={estimando}>
+      <div className="flex items-baseline justify-between gap-2 border-b border-line px-4 py-2.5">
+        <h2 id="tit-custo" className="text-lg font-semibold">
+          Custo estimado
+        </h2>
+        {estimando && <span className="text-[0.78rem] text-muted">recalculando…</span>}
+      </div>
+      <div className="space-y-3 px-4 py-3 text-[0.88rem]">
+        {erro && (
+          <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-900">
+            <strong>Não dá para criar assim.</strong> {erro}
+          </div>
+        )}
+        {!e && !erro && <p className="text-muted">Calculando…</p>}
+        {e && (
+          <>
+            <div>
+              <p className="font-display text-[2rem] leading-none tabular" data-testid="custo-total">
+                {e.total_usd > 0
+                  ? `até ${usd(e.total_usd)}`
+                  : pagas.length
+                    ? "não estimado"
+                    : e.simulado.length
+                      ? "US$ 0 (simulação)"
+                      : "Grátis"}
+              </p>
+              {e.total_usd > 0 && <p className="mt-1 text-muted tabular">cerca de {brl(e.total_brl)}</p>}
+              {e.versoes > 1 && e.total_usd > 0 && (
+                <p className="text-muted tabular">
+                  {usd(e.por_versao_usd)} por versão × {e.versoes} versões
+                </p>
+              )}
+            </div>
+            {pagas.length > 0 && (
+              <table className="w-full text-left text-[0.84rem]">
+                <caption className="sr-only">Etapas pagas</caption>
+                <tbody className="divide-y divide-line">
+                  {pagas.map((x) => (
+                    <tr key={`${x.capacidade}-${x.modelo_id}`} className="align-top">
+                      <th scope="row" className="py-1.5 pr-2 font-normal">
+                        <span className="font-semibold">{rotuloCapacidade(x.capacidade)}</span>
+                        <span className="block text-[0.78rem] text-muted">
+                          {x.modelo}, {x.quantidade} {x.quantidade === 1 ? "vez" : "vezes"}
+                        </span>
+                      </th>
+                      <td className="py-1.5 text-right tabular">{x.estimado ? usd(x.usd_total) : "?"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+            {gratis.length > 0 && (
+              <p className="text-muted">
+                <span className="font-semibold text-ink">Sem custo:</span>{" "}
+                {gratis.map((c) => rotuloCapacidade(c).toLowerCase()).join(", ")}.
+              </p>
+            )}
+            {e.simulado.length > 0 && (
+              <p className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-red-900">
+                <span className="font-semibold">Simulação, sem IA:</span>{" "}
+                {e.simulado.map((c) => rotuloCapacidade(c).toLowerCase()).join(", ")}. Não custa nada porque o
+                resultado não é de verdade.
+              </p>
+            )}
+            {e.nao_estimado.length > 0 && (
+              <ul className="space-y-1">
+                {e.nao_estimado.map((n) => (
+                  <li key={n.capacidade} className="rounded bg-paper px-2 py-1.5">
+                    <span className="font-semibold">{rotuloCapacidade(n.capacidade)}:</span>{" "}
+                    {n.modelo ? `não dá para estimar (${n.motivo})` : "falta escolher o modelo."}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {e.avisos.length > 0 && (
+              <ul className="space-y-1.5" aria-label="Avisos">
+                {e.avisos.map((a) => (
+                  <li key={a} className="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-950">
+                    {a}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {e.tem_portao && pagas.length > 0 && (
+              <p className="text-[0.82rem] text-muted">
+                O vídeo só é feito depois que você aprovar o quadro-chave. Se não aprovar, paga só os quadros.
+              </p>
+            )}
+            {pagas.length > 0 && e.teto_usd > 0 && (
+              <p className="border-t border-line pt-2 text-[0.8rem] text-muted tabular">
+                Teto de gasto: restam {usd(e.restante_usd)} de {usd(e.teto_usd)}.
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

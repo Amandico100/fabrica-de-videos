@@ -90,32 +90,71 @@ try {
   await pagina.getByText("1 imagem de referência").waitFor({ timeout: LENTO });
   await foto("personagem-criado");
 
-  // 4. Novo trabalho, com os modelos de simulação
+  // 4. Biblioteca de referências: uma roupa
+  await pagina.getByRole("link", { name: "Referências" }).click();
+  await pagina.getByRole("heading", { name: "Nova referência" }).waitFor();
+  await pagina.locator("#ref-tipo").selectOption("roupa");
+  await pagina.locator("#ref-nome").fill("Jaqueta de teste");
+  await pagina.locator("#ref-img").setInputFiles(imagem);
+  await pagina.getByRole("button", { name: "Guardar referência" }).click();
+  await pagina.getByText("Jaqueta de teste").first().waitFor({ timeout: LENTO });
+
+  // 5. Novo trabalho: passo 1 (o que fazer) e passo 2 (formulário desenhado pela receita)
   await pagina.getByRole("link", { name: "Novo trabalho" }).click();
-  await pagina.locator("#nt-personagem").selectOption({ label: "Pablo" });
-  await pagina.locator('input[name="modelo-quadro"][value="simulado-quadro"]').check();
-  await pagina.locator('input[name="modelo-video"][value="simulado-troca"]').check();
-  await foto("novo-trabalho");
-  await pagina.getByRole("button", { name: "Modelar" }).click();
+  await pagina.getByRole("heading", { name: "O que você quer fazer?" }).waitFor();
+  await foto("passo1-o-que-fazer");
+  await pagina.getByRole("button", { name: /Refazer um vídeo com o meu personagem/ }).click();
+  await pagina.getByRole("heading", { name: "Custo estimado" }).waitFor();
+  await pagina.locator("label", { hasText: "Pablo" }).first().click();
+  await pagina.getByRole("button", { name: /Jaqueta de teste/ }).click();
+  await pagina.locator("#campo-instrucao").fill("trocar o moletom pela roupa da referência");
+  await pagina.locator("label", { hasText: "Manter só o movimento" }).click();
+  await pagina.locator("label", { hasText: "Trocar um elemento" }).click();
+  await pagina.getByRole("radio", { name: "2", exact: true }).click();
+  // modelos pagos aparecem desligados ("Sem chave") nesta instalação de teste
+  if (!(await pagina.locator('input[name="prov-provedor_quadro"][value="openai-quadro"]').isDisabled())) {
+    throw new Error("modelo pago sem chave deveria aparecer desligado");
+  }
+  await pagina.locator('input[name="prov-provedor_quadro"][value="simulado-quadro"]').check();
+  await pagina.locator('input[name="prov-provedor_video"][value="simulado-troca"]').check();
+  await pagina.getByRole("button", { name: "Criar 2 versões" }).waitFor();
+  await pagina.getByText("recalculando…").waitFor({ state: "hidden", timeout: LENTO });
+  await foto("formulario-modelar");
+  await pagina.getByRole("region", { name: "Custo estimado" }).screenshot({ path: join(fotos, "custo-estimado.png") });
+  const custo = await pagina.getByTestId("custo-total").innerText();
+  if (!/simulação/.test(custo)) throw new Error(`simulados deveriam custar zero, veio: ${custo}`);
+  await pagina.getByRole("button", { name: "Criar 2 versões" }).click();
   await pagina.waitForURL(/#\/trabalho\/job_/);
 
-  // 5. Portão: o vídeo só sai depois de aprovar o quadro-chave
+  // 6. Portão: o vídeo só sai depois de aprovar o quadro-chave; as duas versões aparecem
+  await pagina.getByRole("heading", { name: "Versões deste pedido" }).waitFor({ timeout: LENTO });
   const aprovarTodos = pagina.getByRole("button", { name: /Aprovar todos/ });
   await aprovarTodos.waitFor({ timeout: LENTO });
-  await foto("esperando-aprovacao");
+  // comparação antes/depois do quadro: a barra anda pelo teclado
+  const barra = pagina.getByRole("slider", { name: /mover a barra/ }).first();
+  await barra.waitFor({ timeout: LENTO });
+  const antes = Number(await barra.getAttribute("aria-valuenow"));
+  await barra.focus();
+  for (let i = 0; i < 5; i++) await pagina.keyboard.press("ArrowLeft");
+  const depois = Number(await barra.getAttribute("aria-valuenow"));
+  if (!(depois < antes)) throw new Error(`a barra não andou com a seta (${antes} → ${depois})`);
+  await foto("quadro-antes-depois");
   // um quadro pelo botão da tomada, o resto pelo "Aprovar todos" (os quadros chegam aos poucos)
   await pagina.getByRole("button", { name: "Aprovar quadro" }).first().click();
   await aprovarAteFicarPronto();
 
-  // 6. Resultado: selo vermelho de simulado bem visível e player com o vídeo
+  // 7. Resultado: selo vermelho de simulado, e o vídeo com a barra de antes e depois
   await pagina.getByText(/Simula/i).first().waitFor();
-  await pagina.locator("video").first().waitFor();
-  await foto("resultado");
+  await pagina.getByRole("slider", { name: /Vídeo: mover a barra/ }).waitFor();
+  await pagina.getByRole("button", { name: "Tocar" }).click();
+  await pagina.waitForTimeout(1200);
+  await pagina.getByRole("button", { name: "Pausar" }).click();
+  await foto("video-antes-depois");
   const cabecalho = await pagina.locator("main header").first().innerText();
   if (!/simula/i.test(cabecalho)) throw new Error("resultado simulado sem selo de simulação no cabeçalho");
   if (!/primeira/.test(await pagina.locator("body").innerText())) throw new Error("não mostra que é a primeira versão");
 
-  // 7. Pedir uma correção numa tomada: a versão sobe
+  // 8. Pedir uma correção numa tomada: a versão sobe
   await pagina.getByRole("button", { name: "Pedir correção" }).first().click();
   await pagina.getByLabel("O que corrigir").fill("corrija a mão direita");
   await foto("pedindo-correcao");
@@ -124,7 +163,7 @@ try {
   await aprovarAteFicarPronto();
   await foto("versao-2");
 
-  // 8. Telas de acompanhamento
+  // 9. Telas de acompanhamento
   await pagina.getByRole("link", { name: /Preciso de você/ }).click();
   await pagina.getByRole("heading", { name: "Preciso de você" }).waitFor();
   await foto("preciso-de-voce");
