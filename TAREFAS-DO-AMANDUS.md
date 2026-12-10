@@ -28,6 +28,22 @@ Me diga no chat, para cada um: nota de 0 a 10 e o que mais incomoda (boca, rosto
 
 **O que eu medi:** a boca passou no meu critério na Lia e no médico a 30 quadros; reprovou nos outros três. O fundo dos cenários novos se mexe pouco (o modelo anima a pessoa, não o lugar). Custo: R$ 2,9 a 3,1 por minuto de vídeo em 480p; a versão a 30 quadros custa R$ 12,9 e a ampliação soma R$ 3,7 — as duas ainda precisam baratear.
 
+## [ ] Decidir: os vídeos publicados levam o selo "feito com IA" da rede social? (1 minuto)
+- **Para quê:** Instagram, TikTok e YouTube pedem que vídeo realista feito com IA seja marcado como tal na hora de postar. Isso não muda o vídeo (a meta "sem dar para dizer que é IA" continua sendo a régua de qualidade); muda só uma caixinha marcada na publicação. Preciso saber a sua regra para desenhar a etapa de publicação
+- **Custo:** R$ 0
+- **Tempo seu:** 1 minuto
+- **Quando:** antes de a fábrica começar a publicar (não trava nada agora)
+- **Minha recomendação:** marcar o selo da rede em toda publicação (nota 88). Efeito: protege as contas de punição ou queda de alcance por omissão; o vídeo em si não muda. A outra opção, não marcar, deixa as contas expostas a remoção de vídeo e bloqueio quando a rede detectar
+
+Me responda no chat: "marcar" ou "não marcar".
+
+## [ ] Decidir: pôr mais crédito no RunPod para as próximas rodadas? (2 minutos)
+- **Para quê:** cada rodada de teste na placa custa de US$ 1 a 2,50. O saldo é US$ 7,10; depois das rodadas 3 e 4 devem sobrar uns US$ 3. As rodadas seguintes (trecho longo de 30 a 60 s com várias tomadas, e o primeiro vídeo completo) pedem mais
+- **Custo:** US$ 10 a 20 (você escolhe)
+- **Tempo seu:** 2 minutos
+- **Quando:** nos próximos dias; eu aviso quando o saldo chegar perto de US$ 2
+- **Minha recomendação:** depositar US$ 15 (nota 82). Efeito: garante umas 8 a 10 rodadas, sem interrupção. Sem depósito, eu paro os testes pagos quando o saldo chegar a US$ 1 e sigo só no que é grátis (pesquisa, medidores, código da fábrica)
+
 ## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos) — função secundária, sem pressa
 - **Para quê:** você deu nota 4 de 10 ao teste de ontem. Refiz o mesmo trecho com modelo melhor, com as suas fotos como fonte do rosto e com um plano mais fechado. Preciso do seu olho em duas coisas que nenhuma medição decide: **o rosto é você?** e **a boca convence?**
 - **Custo:** R$ 0 (a rodada custou US$ 3,77 do saldo do RunPod e já está paga)
