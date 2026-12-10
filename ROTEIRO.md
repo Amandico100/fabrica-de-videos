@@ -4,6 +4,23 @@ Esta lista aparece no painel em **O que falta**. Quem atualiza é o Claude, ao f
 Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 "Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
 
+## Modelar vídeo de especialista com qualidade (o coração do produto)
+- **Situação:** em andamento
+- **Entrega:** pegar um vídeo de especialista (Dr. Renan, Maiara, Thiago Nigro) e devolver o mesmo vídeo com o nosso personagem, outra roupa, outro cenário e a voz do personagem, sem dar para dizer que é IA, a preço de custo (referência R$ 2 por minuto; 3 a 4 se ficar maravilhoso)
+- **Depende de:** você assistir os vídeos de cada rodada e dar nota (ver "Preciso de você"); o resto eu sigo
+- **Tamanho:** mais 3 a 5 rodadas de teste na placa alugada antes de levar para dentro da fábrica
+- **Documento:** `docs/VISAO-DO-DONO.md`, `docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md`, `R16a` e `R16b`
+
+**Receita que funciona (10/12/2026):** uma imagem-base do personagem novo no cenário novo (US$ 0,14, uma vez por tomada) + modelo aberto Wan-Animate-2 na placa alugada copiando a atuação do vídeo original. 📊 R$ 2,6 a 3,1 por minuto de vídeo em 480p (o Kling dava R$ 24).
+
+**Rodada 1 — médico no escritório:** você deu **nota 6 de 10**, "estamos no caminho". Arquivos em `dados/insumos/prova16/`.
+
+**Rodada 2 — bar de praia, Times Square, Lia no lugar da Maiara (US$ 0,85):** em `dados/insumos/prova17/`. 📊 A boca passou no critério com a Lia e com o médico a 30 quadros por segundo; reprovou nos outros. O cenário novo fica firme, mas o fundo quase não se mexe. Ampliar de 480p para Full HD dá mais nitidez que gerar em 720p e sai mais barato, mas ainda custa caro (R$ 3,7 por minuto a mais).
+
+**Rodada 3 (em andamento, teto US$ 2,50):** botões do modelo para a boca, o concorrente SCAIL-2, a mesma placa na nuvem comunitária (metade do preço), dois corretores de boca guiados pelo áudio e a troca de voz (a fala do Dr. Renan na sua voz). Também entra o medidor de sincronia padrão (SyncNet), que roda de graça na máquina local.
+
+**O que ainda falta para "nível Genjutsu":** boca fiel em qualquer vídeo, fundo com movimento de verdade, voz do personagem, Full HD barato, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
+
 ## Motor da fábrica
 - **Situação:** pronto
 - **Entrega:** trabalhos divididos em tomadas, refazer só um trecho, aprovação do quadro antes do vídeo, registro de custo, tempo e classe de evidência
@@ -32,8 +49,8 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 
 **Troca de corpo inteiro (10/12/2026, tarde):** com o crédito grátis do WaveSpeed, o Wan 2.2 Animate trocou a pessoa toda pela Lia (rosto, cabelo e corpo) mantendo gestos, fala, expressões e o fundo: `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4`. 📊 Custou US$ 0,24 (5 s em 480p), 2 min 12 s de espera; semelhança do rosto com o rosto-mestre 0,69 de média em 8 quadros (mínimo para "mesma pessoa": 0,36; a pessoa original dá 0,27).
 
-## Transformar o seu próprio vídeo
-- **Situação:** em andamento
+## Transformar o seu próprio vídeo (função secundária)
+- **Situação:** a fazer (desceu na fila em 10/12/2026: o principal é modelar vídeos de especialistas; a SPEC-019 foi reprovada e será reescrita)
 - **Entrega:** você grava de qualquer jeito e recebe você mesmo, com a sua voz e os seus gestos, em outro cenário, com outra roupa, cabelo arrumado, objetos novos, luz de cinema, som tratado e som ambiente
 - **Depende de:** você escolher qual rosto "é você" e mandar 3 fotos atuais (as de 2 anos atrás já ajudaram muito); julgamento e construção da SPEC-019
 - **Tamanho:** 3 a 5 dias
