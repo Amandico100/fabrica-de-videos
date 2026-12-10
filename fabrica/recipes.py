@@ -1307,6 +1307,12 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
     # Corpo-mestre: a 1ª pose de corpo aprovada (neste trabalho ou numa versão já aprovada).
     corpo_aqui = completa and ficha.CORPO_MESTRE in papeis
     corpo_aprovado = params.get("corpo_mestre")
+    # Ficha feita fora e importada: cada imagem chega pronta (provedor "arquivo"). O pedido é
+    # o do pacote (poses de corpo com a frase da Image 2, porque quem gerou anexou o corpo
+    # inteiro), e nenhuma pose espera a conferência do corpo-mestre: a imagem já existe.
+    externa = bool(params.get("externa"))
+    if externa and not completa:
+        raise ValueError("a ficha feita fora existe só no nível completa")
     specs: list[TaskSpec] = []
     for i, papel in enumerate(papeis):
         chave = ficha.chave(papel)
@@ -1319,9 +1325,13 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
         deps: list[str] = []
         gen_params: dict[str, Any] = {"papel": papel, "semente": base + i * 1000,
                                       "conferencia": conferencia}  # fmt: skip
+        if externa:
+            gen_params["feita_fora"] = True
         ancora = False
         if pose is not None and pose.ancora_corpo:
-            if corpo_aqui:
+            if externa:
+                ancora = True
+            elif corpo_aqui:
                 inputs["corpo"] = ref(f"{ficha.chave(ficha.CORPO_MESTRE)}/gerar", "imagem")
                 deps = [f"{ficha.chave(ficha.CORPO_MESTRE)}/gerar",
                         f"{ficha.chave(ficha.CORPO_MESTRE)}/conferir"]  # fmt: skip

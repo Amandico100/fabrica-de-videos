@@ -1,6 +1,6 @@
 # SPEC-008 · Juiz automático do quadro-chave
 
-**Estado:** implementada; time vermelho 3 feito em 2026-12-10 (8 achados, consertados com teste; ver "Time vermelho") · limiares não calibrados com o fundador · "seguir sem me esperar" recusado para vídeo pago (`JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO = False`, `fabrica/engine.py`) · reprovada no quarto julgamento (2026-12-10), nota 87, só por texto · **Aberta em:** 2026-12-10 · **Nível:** CRÍTICO (decide o que segue sem o fundador olhar; gasta dinheiro a cada tentativa)
+**Estado:** implementada; time vermelho 3 feito em 2026-12-10 (8 achados, consertados com teste; ver "Time vermelho") · limiares não calibrados com o fundador · "seguir sem me esperar" recusado para vídeo pago (`JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO = False`, `fabrica/engine.py`) · **aprovada no sexto julgamento (2026-12-10), nota 91, por juiz novo** (4º: 87; 5º: 89; pareceres em `docs/specs/pareceres/`); aprovar a SPEC não liga o "seguir sem me esperar" com vídeo pago · **Aberta em:** 2026-12-10 · **Nível:** CRÍTICO (decide o que segue sem o fundador olhar; gasta dinheiro a cada tentativa)
 
 Orçamento das provas reais: escrito **até US$ 0,40** (era para o J11); o gasto real das três provas pagas foi 🧮 **US$ 0,4681**, e o orçamento passa a ser esse valor (ver "Orçamento: desvio registrado", na Conferência). Tudo pelo motor, com a trava de gasto valendo. Próxima prova paga desta SPEC: só com teto novo combinado com o fundador antes.
 
@@ -139,7 +139,7 @@ O critério "pedido feito" saiu da lista (não havia referência nem instrução
 
 O PROTOCOLO §2 exige, para CRÍTICO, testes + juiz + **time vermelho** + aviso ao fundador antes de ligar.
 
-Feito em 2026-12-10 por agente independente, só leitura (`docs/specs/pareceres/2026-12-10-time-vermelho-3.md`): 8 achados (V1 a V8), todos consertados com teste em `tests/test_vermelho3.py` (seção "Consertos" no fim do relatório; 44 casos passando, contando os parametrizados). Depois dos consertos, a suíte inteira deu 512 passaram e 1 pulado, no commit `11ee85e`. **O endurecimento da regra do juiz veio depois desse commit** (nota geral do modelo dentro do mínimo; piso por critério de 2 pontos; dois testes novos, `test_v2_a_nota_geral_do_modelo_so_pode_baixar` e `test_criterio_muito_abaixo_do_minimo_reprova_mesmo_com_media_boa`): ele não faz parte do `11ee85e` nem daquela contagem de 512; entrou no commit seguinte, feito com `ruff` e a suíte inteira verdes de novo (o número de testes desse commit está na mensagem dele). Achados que tocam esta SPEC:
+Feito em 2026-12-10 por agente independente, só leitura (`docs/specs/pareceres/2026-12-10-time-vermelho-3.md`): 8 achados (V1 a V8), todos consertados com teste em `tests/test_vermelho3.py` (seção "Consertos" no fim do relatório; 44 casos passando, contando os parametrizados). Depois dos consertos, a suíte inteira deu 512 passaram e 1 pulado, no commit `11ee85e`. **O endurecimento da regra do juiz veio depois desse commit** (nota geral do modelo dentro do mínimo; piso por critério de 2 pontos; dois testes novos, `test_v2_a_nota_geral_do_modelo_so_pode_baixar` e `test_criterio_muito_abaixo_do_minimo_reprova_mesmo_com_media_boa`): ele não faz parte do `11ee85e` nem daquela contagem de 512; entrou no commit `34c6fe2`. Nesse commit, `ruff` passou e a suíte inteira (536 coletados) deu 534 passaram, 1 pulado e **1 falhou** (`test_estimativa_generica_da_ficha_conta_as_refacoes`, defeito dos padrões do projeto, sem relação com o juiz); a falha foi consertada e só os dois arquivos afetados rodaram de novo (30 passaram) — a suíte inteira não foi repetida depois do conserto. Achados que tocam esta SPEC:
 
 - **V1 (alto):** seguir sem humano com juiz simulado ou limiar 0 liberava vídeo pago. Conserto: `engine.motivo_para_nao_seguir_sozinho`, conferido ao criar o trabalho e antes de chamar o vídeo.
 - **V2 (médio):** a nota geral livre do modelo decidia. Conserto: `decidir_parecer`, mínimo entre a média, os críticos "mesma pessoa" e "dentes" e a nota geral do modelo, mais o piso por critério (mínimo − 2), acrescentado no mesmo dia.
@@ -178,3 +178,17 @@ Nota recebida: **87/100**, reprovada sem bloqueador (B1 caiu no fato), com 7 ite
 | 5. Provas decididas pela nota do modelo | Aviso no início da Conferência: todas as provas pagas vieram antes de `decidir_parecer`; nenhuma regra calculada rodou paga. Tabela recalculada (🧮): `job_ced28a89fc61` tentativa 2 daria 7,0 (aprovada no limite), como o parecer diz. **Achado a mais:** pelo 1º conserto (só média e críticos) a tentativa 1 do mesmo trabalho daria 7,2 (aprovada, sem refação); por isso a regra foi endurecida, e pela **regra em vigor** ela é reprovada (6,6, boca abaixo do piso). A tabela da Conferência mostra as duas colunas (5º parecer, item 2) |
 | 6. Orçamento passou do teto escrito | Escrito: o coordenador avisou o fundador no chat antes da 3ª prova (teto de US$ 0,30) e o fundador já tinha liberado o crédito das chaves sob o teto geral de US$ 5; o orçamento da SPEC não foi atualizado antes (desvio de registro). Topo atualizado para o gasto real (US$ 0,4681); próxima prova só com teto novo combinado |
 | 7. Aprovar a SPEC não libera a constante | Escrito no topo, em Riscos e em "Time vermelho": trocar `JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO` para verdadeiro exige calibrar a nota mínima com o fundador e a decisão dele registrada em `TAREFAS-DO-AMANDUS.md` |
+
+## Resposta ao quinto e ao sexto parecer (2026-12-10)
+
+| Pedido | O que foi feito |
+|---|---|
+| 5º, item 1: a nota geral do modelo não é "só para consulta" | Item 6 de "O que entra" e docstring de `JuizComum` corrigidos: a nota geral entra no mínimo e decide quando é a menor |
+| 5º, item 2: "regra nova" era a do primeiro conserto | Tabela da Conferência com as duas colunas (1º conserto, substituído × regra em vigor), recalculadas 🧮: 6,8 reprovada; 6,6 reprovada; 7,0 aprovada no limite |
+| 5º, item 3: suíte de 512 atribuída ao endurecimento | "Time vermelho" separa o `11ee85e` (512 passaram) do endurecimento, que está no `34c6fe2` |
+| 6º, item 1: "suíte inteira verde de novo" dizia mais do que aconteceu | Frase trocada pelo que aconteceu: 534 passaram, 1 pulado, 1 falhou; conserto; só os dois arquivos afetados rodaram de novo |
+| 6º, item 2: cabeçalho com estado velho | Cabeçalho atualizado: aprovada no sexto julgamento, nota 91 |
+| 6º, item 3: faltava esta tabela | Esta tabela |
+| 6º, item 4: dois textos velhos no código | Comentário do veredito em `_texto_comum.py` completado (mínimo entre média, críticos e nota geral; piso por critério) e mensagem do motor trocada de "SPEC-008 em revisão" para "falta calibrar a nota mínima com você" |
+
+**O que continua valendo depois da aprovação:** `JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO = False`. Ligar exige (1) calibrar a nota mínima com o fundador e (2) a regra em vigor rodar ao menos uma vez numa chamada paga, com o resultado anotado aqui.

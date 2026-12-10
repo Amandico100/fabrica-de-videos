@@ -17,7 +17,8 @@ Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo 
 - **Segredos:** só no `.env` local (fora do git). Em arquivo versionado entra apenas o nome da variável. A API informa presença, nunca valor.
 - **Testes nunca publicam** em conta real de rede social.
 - **Evidência honesta:** montagem, simulação, arquivo externo e geração por IA são coisas diferentes e aparecem com rótulos diferentes. Um resultado simulado nunca pode parecer real.
-- Vídeos de terceiros (`VIDEOS EXEMPLOS/`) são régua visual local; não entram no git nem em serviço externo.
+- **Vídeos de terceiros** (`VIDEOS EXEMPLOS/`, tudo que é minerado): nunca entram no git e nunca são publicados como estão. Decisão do dono em 2026-12-10: podem ir para placa alugada e para serviços de geração quando isso melhora a qualidade (só o trecho necessário). No motor a trava continua fechada até a SPEC-017 trazer a chave por projeto; até lá, provas com vídeo de terceiros em serviço de fora não rodam pelo motor.
+- **Vídeo do próprio dono** (`VIDEOS EXEMPLOS/VIDEO TESTE/`): é dele, entra como fonte `proprio` e pode ir a qualquer serviço que ele autorizou; também não entra no git.
 
 ## Régua de qualidade e de custo (pedido do dono em 2026-12-10)
 
@@ -27,6 +28,7 @@ Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo 
 - **Aproveitar o que existe:** preferir estruturas prontas e completas de código aberto e melhorar em cima, em vez de reinventar.
 - **Perguntas e tarefas do dono vão escritas no chat** (com recomendação e nota), além de `TAREFAS-DO-AMANDUS.md`.
 - **GitHub:** repositório privado `Amandico100/fabrica-de-videos`. Enviar (`git push`) depois de cada commit conferido.
+- **Troca de chat:** quem decide a hora é o Claude; antes de trocar, deixar `docs/PASSAGEM-DE-CHAT.md` e `ESTADO.md` prontos e avisar o dono com o texto de abertura do próximo chat.
 
 ## Como o projeto funciona
 

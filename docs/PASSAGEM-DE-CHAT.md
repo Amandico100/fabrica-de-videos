@@ -1,0 +1,136 @@
+# Passagem de chat
+
+Este documento é para o **próximo chat do Claude** que assumir a fábrica de vídeos. Ele substitui o histórico da conversa anterior. Escrito em 2026-12-10 (quinta), à tarde, pelo chat que termina.
+
+Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
+
+## 0. Leia antes de qualquer coisa (nesta ordem, e só isto)
+
+1. `CLAUDE.md` — quem manda, limites que não se negociam, régua de qualidade e de custo, comandos.
+2. `ESTADO.md`, só o bloco **"Retomada rápida"** — o resto é histórico.
+3. Este arquivo.
+4. `docs/PROTOCOLO.md` — como se escreve, julga e constrói uma SPEC; formato do relatório ao dono.
+5. `TAREFAS-DO-AMANDUS.md` (o que espera o dono) e `ROTEIRO.md` (o que falta), por título.
+6. A SPEC da tarefa que você for pegar (seção 6). Não leia as outras SPECs inteiras: procure por número.
+
+A memória do Claude neste projeto (`MEMORY.md`, carregada sozinha) já traz as preferências do dono.
+
+## 1. Quem é o dono e como trabalhar com ele
+
+- **Amandus**, fundador, não é desenvolvedor. Português do Brasil simples, sem jargão. Notícias curtas no chat enquanto trabalha.
+- Você é o líder técnico e dono do código. Decide o que é técnico; pergunta só o que depende dele, com recomendação, nota de 0 a 100 e o efeito de cada opção. Perguntas e tarefas dele vão **escritas no chat** e em `TAREFAS-DO-AMANDUS.md`.
+- **Nunca pare esperando resposta.** Ele pode estar ausente.
+- Ele quer vários agentes trabalhando em paralelo e não quer pausa por medo da cota de 5 horas. Você coordena e confere; agentes Opus constroem, julgam e atacam. Juiz é sempre um agente **novo**, que não escreveu nem julgou antes.
+- **Dinheiro:** avisar no chat antes de cada cobrança, menor teste útil com teto, dizer depois quanto foi. Ele está sem dinheiro para novos depósitos agora: **use só o que já existe** (seção 3). Se um depósito virar o único caminho, avise com antecedência e diga quanto e onde.
+- Régua: nível Higgsfield Genjutsu / Google Flow, "imperceptível que é IA". Meta de custo ≈ R$ 2 por minuto de vídeo (até R$ 3), mas **qualidade primeiro**.
+
+## 2. Acessos e credenciais (só nomes; os valores ficam no `.env`, fora do git)
+
+| Serviço | Variável no `.env` | Para quê | Situação em 2026-12-10 |
+|---|---|---|---|
+| OpenAI | `OPENAI_API_KEY` | imagem (quadro-chave, ficha), juiz por IA, texto | dono pôs US$ 6 em 10/12; a fábrica gastou ≈ US$ 0,23 disso (🧮 pela tabela de preço) |
+| WaveSpeed | `WAVESPEED_API_KEY` | vídeo por chamada (Wan 2.2 Animate) e imagem barata | 📊 saldo **US$ 0,04** — acabou na prática |
+| RunPod | `RUNPOD_API_KEY` | placa de vídeo alugada | 📊 saldo **US$ 13,35**, zero máquinas, zero volumes |
+| Hugging Face | `HF_TOKEN` | Spaces gratuitos (lista permitida) | cota gratuita de GPU pequena; renova por dia |
+| Anthropic, Gemini, ElevenLabs | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY` | texto, juiz, voz, efeitos | vieram do AutoBrokers com autorização só para estas quatro chaves; saldo não reconferido |
+| Modal, Viggle, fal.ai | `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `VIGGLE_API_KEY`, `FAL_KEY` | reservas | linhas existem no `.env`; não usadas |
+| Teto da fábrica | `FABRICA_SPEND_CAP_USD` | trava de gasto acumulado da instalação | vale 5; 📊 a fábrica já registrou **US$ 3,04** → sobram US$ 1,96 antes de travar. Aumentar é decisão consciente: avise o dono no chat |
+| GitHub | credencial do Windows | repositório privado `Amandico100/fabrica-de-videos` | `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 git push -q origin main` |
+
+Regras: presença e ausência, nunca o valor. Nada de chave em arquivo versionado, log ou chat. **AutoBrokers é só leitura** (repositório, Supabase, VPS): nunca editar, nunca abrir os arquivos de credenciais dele.
+
+Consultas gratuitas úteis: saldo do WaveSpeed `GET https://api.wavespeed.ai/api/v3/balance`; RunPod `POST https://api.runpod.io/graphql` com `query { myself { clientBalance currentSpendPerHr pods { id } } }` (cabeçalho `Authorization: Bearer` e um `User-Agent`). **Depois de toda sessão no RunPod, confira que não ficou máquina nem volume.**
+
+## 3. O que está pronto e não deve ser refeito
+
+- Motor, painel, trava de gasto, catálogo, receitas `modelar`, `criar`, `acabar`, `legendar`, `narrar`, `traduzir`, `dublar`, ficha de personagem, juiz do quadro-chave, padrões do projeto (SPEC-016), coleta de referências.
+- **SPECs aprovadas por juiz independente:** 004 (90), 005, 007, 008 (91), 009 (91), 011 (92), 014 (91), 015 (90), 016 (92) e **017 (91, em 10/12, quarto julgamento)**. Construídas: 001, 002, 004 (inclui ficha importada), 005, 007, 014, 015, 016 e partes da 003 e da 008. **Não construídas:** 009 (fila em lote), 011 (revisão e publicação), 017 (kit do projeto). A 018 é rascunho, não julgada.
+- **Entrou neste bloco (10/12, tarde):**
+  - Imagem barata pelo WaveSpeed (`fabrica/providers/wavespeed_imagem.py`, quatro modelos `candidato`; nenhuma imagem gerada ainda, qualidade não vista) e robustez do provedor de vídeo (repetição na consulta, pedido criado uma vez só, id do pedido no erro).
+  - Ficha feita fora e importada: `fabrica personagem pedidos` e `fabrica personagem importar`; pacote da Lia em `dados/fichas-externas/lia/`.
+  - `fabrica modelar --modo-referencia trocar|movimento` e `--instrucao`.
+  - Prova do JoyAI 1.1 na RTX 5090 alugada: `docs/pesquisa/R9-joyai-1.1-na-placa-alugada.md`, scripts em `bancada/placa/`.
+
+## 4. O que foi medido (📊) e o que isso decide
+
+| Prova | Resultado | Onde ver |
+|---|---|---|
+| Troca de corpo inteiro, Wan 2.2 Animate pelo WaveSpeed (`replace`, 480p, Lia) | boa; semelhança SFace 0,69; US$ 0,24 por 5 s (≈ R$ 13,60/min) | `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4` |
+| SCAIL-2 no mesmo clipe | perdeu (refez o fundo, errou expressões) | `dados/insumos/prova12/` |
+| JoyAI 1.1 em placa nossa (RunPod, 5090 a US$ 1,39/h) | barato na geração (1,2 a 2,5 s de placa por s de vídeo → ≈ R$ 0,16 a 0,33/min em lote), **mas qualidade 4/10**: ignora pedidos, expressão fraca, pele de plástico. 41 min de tempo fixo por sessão. Gasto US$ 1,65 | `docs/pesquisa/R9-...md`, `dados/insumos/prova11/` |
+| **Transformar o vídeo do próprio dono (praia)**, modo `movimento` → `mode=animate` do Wan 2.2 Animate | funciona: pessoa, roupa, poltrona, mesa com Dell, praia com barcos, gestos do original e mar em movimento. **Semelhança do rosto fraca para o nível pedido**: quadro-chave 0,54; vídeo 480p média 0,46; 720p média 0,44 (mínimo "mesma pessoa" 0,36; outros quadros dele mesmo dão 0,63 a 0,79; a imagem do ChatGPT que ele mandou dá 0,21) | `dados/insumos/prova13/` (ver seção 5) |
+
+Conclusões que valem até nova medição:
+- Por chamada, nenhum modelo chega a R$ 2/min. A meta só fecha em placa alugada. O candidato de qualidade é o **Wan 2.2 Animate na nossa placa**, ainda **não medido** — é a medição mais importante que falta.
+- No modo `animate`, o enquadramento do vídeo segue o vídeo original (a pessoa fica do tamanho que tinha), não o quadro-chave. Em corpo inteiro o rosto fica com ≈ 85 px em 720p e a identidade escorrega.
+
+## 5. O teste do vídeo do dono (função nova: "transformar o próprio vídeo")
+
+Pedido dele (10/12): pegar o vídeo que ele mesmo gravou (`VIDEOS EXEMPLOS/VIDEO TESTE/VIDEO GRAVADO.mp4`, 69 s, sentado numa sala) e entregar ele mesmo, com a mesma voz e os mesmos gestos, sentado numa poltrona na areia de Canasvieiras, dia de sol, barcos de luxo, colete e gravata, calça preta enrolada até o meio da canela, descalço, cabelo com gel e menos entradas ("não é para mudar a pessoa"), mesinha com notebook Dell prata, enquadramento de cinema, áudio de estúdio e som ambiente. "Não pode parecer IA." Ele pediu para não atropelar: primeiro a estrutura, depois o vídeo.
+
+O que existe:
+- Projeto `teste-do-dono-na-praia` (`prj_b6e3f2508f26`), fonte `src_0924e6b58f89` (trecho 13,42 s a 17,32 s, direitos `proprio`), referências na biblioteca (colete sem o rosto do modelo; poltrona).
+- Trabalhos: `job_d642a3789562` e `job_89b404d77582` (quadros 1 e 2, parados no portão), `job_a116e86ed97e` (quadro 3 aprovado + vídeo 480p, US$ 0,235), `job_9d0251348295` (mesmo quadro entregue como arquivo + vídeo 720p, US$ 0,32).
+- Arquivos para o dono ver, em `dados/insumos/prova13/`: `dono_praia_720_com_som.mp4` (720p, voz tratada e som de mar **sintetizado nesta máquina** — é montagem, não gravação de praia), `dono_praia_720_comparacao.mp4` (antes e depois), `dono_praia_480.mp4`. O quadro-chave aprovado: `dados/saidas/job_a116e86ed97e/quadros/t000_novo.png`.
+- O pedido de imagem que funcionou está em `prompt_completo` do trabalho `job_a116e86ed97e` (texto em inglês; a ordem das imagens: quadro original, recorte do rosto 2×, recorte da expressão, roupa, poltrona).
+
+Gasto do teste: OpenAI ≈ US$ 0,23 (3 quadros, 🧮) + WaveSpeed US$ 0,48 (📊) = **US$ 0,71**.
+
+Avaliação honesta, item por item: colete e gravata ✔ · calça no meio da canela ✔ · descalço na areia ✔ · poltrona da referência ✔ · mesinha com Dell prata ✔ (encosta na borda direita) · praia, sol, barcos ✔ · cabelo com gel e menos entradas ✔ · gestos e fala do original ✔ · mar se mexe ✔ · **mesma pessoa: parcial** (parece um "primo mais novo e mais magro"; quem conhece nota) · enquadramento de cinema: parcial (igual ao original, só a cena mudou) · áudio: tratado com filtros simples, o eco da sala continua · 4 s, não 10 a 15.
+
+O que falta para ficar no nível pedido (ordem sugerida):
+1. **Fotos do rosto dele de perto** (tarefa aberta para ele) e usar como referência no quadro-chave. Hoje a identidade vem de um rosto de 140 px contra a luz.
+2. **Devolver o rosto verdadeiro ao vídeo gerado**: o vídeo original tem o rosto dele fazendo a mesma expressão no mesmo instante. Pesquisar ferramenta aberta de troca/restauração de rosto quadro a quadro com licença que permita uso comercial e medir com o SFace.
+3. **Plano mais fechado** (da cintura para cima) como segunda câmera: rosto maior, identidade melhor. Ele pediu outros ângulos "depois".
+4. **Wan 2.2 Animate na nossa placa** em 720p com 10 a 15 s seguidos (o WaveSpeed acabou).
+5. Áudio: tirar o eco com ferramenta própria (ElevenLabs isolador de voz ou modelo aberto) e som ambiente de verdade (`elevenlabs-efeito` ou banco livre).
+6. Escrever a **SPEC-019 "transformar o próprio vídeo"**: mesma fábrica, receita nova. Ingredientes já provados: fonte `proprio`, recorte automático do melhor rosto, quadro-chave por instrução + referências, modo `movimento`, portão de aprovação, voz original mantida. Falta desenhar: pedido de fotos do rosto, texto-padrão do pedido (hoje a receita só aceita `prompt_completo` para isso), som ambiente, limpeza de voz, câmeras, emenda de trechos de 5 s com o mesmo quadro de cenário.
+
+## 6. Fila, em ordem
+
+1. **Fechar o bloco no git**, se ainda houver algo fora (ver `git status`; nunca `git add -A`: `dados/`, `VIDEOS EXEMPLOS/` e `.env` ficam fora).
+2. **SPEC-019 transformar o próprio vídeo** (escrever → juiz novo → construir). É o que o dono mais quer ver.
+3. **Sessão no RunPod: Wan 2.2 Animate na nossa placa** (480p e 720p; segundos de placa por segundo de vídeo; o trecho do dono em 10 a 15 s e o clipe da Lia). Reaproveitar `bancada/placa/runpod_sessao.py`. Teto sugerido US$ 3, avisado no chat antes. É o que decide a meta de R$ 2/min com qualidade.
+4. **Construir a SPEC-017** (kit do projeto: produto, chamada final, menções, trava de terceiros por projeto), levando os ajustes A1 a A12 do quarto parecer. Ao construir: `FABRICA_TERCEIROS_NIVEL_PADRAO=servicos` no `.env` desta instalação e atualizar o `CLAUDE.md`.
+5. **Produto de demonstração** (pergunta 12: o dono mandou criar nome, nicho e capa realistas e testar se o mockup sai nítido e consistente no vídeo). Custo de uma vez, centavos da OpenAI.
+6. **SPEC-006**: prova com fala em português. O dono liberou qualquer vídeo. O próprio `VIDEO GRAVADO.mp4` serve: o Whisper `small` errou pelo menos 4 trechos em ≈ 150 palavras ("um terno" virou "uma interna"; "atrás de mim tem o mar" virou "atrás de mental mar"). Falta o texto certo conferido por alguém para contar o erro.
+7. Trabalho parado da Lia `job_e88a6a1f3783` (cozinha): **não é mais necessário**; o modo `animate` já foi provado no teste do dono.
+8. Depois: SPEC-009 (fila em lote), SPEC-011 (revisão e publicação), SPEC-018, pesquisa das funções de Higgsfield, Buzzy AI, Google Flow e Runway (o dono quer a arquitetura pronta para ir incluindo; a prioridade é sua).
+
+## 7. O que só o dono faz (está em `TAREFAS-DO-AMANDUS.md`)
+
+Assistir o teste da praia e dizer o que achou · mandar 3 fotos do rosto de perto · assistir a troca de corpo inteiro da Lia · apagar o token antigo do Hugging Face (`VideoFactory`) · confirmar que a recarga automática do RunPod está desligada · dizer se "isso ficou bom" sobre a Lia vale como busca reversa feita.
+
+**Decisões dele em 10/12 (não reabrir):** segue as 13 recomendações; vídeo de terceiros pode ir a placa alugada e a serviços quando melhora a qualidade (nunca no git, nunca publicado como está); eu crio o produto de teste; sem recarga automática; pode usar qualquer vídeo para a prova de português; o rosto da Lia "ficou bom".
+
+## 8. Manhas do ambiente (para não perder tempo)
+
+- Máquina fraca e antivírus lento: cada `python -m uv run` leva dezenas de segundos. Junte passos num script só. Suíte inteira ≈ 25 min, sempre em segundo plano, uma por vez.
+- `cd "/c/Users/amand/Projetos/VÍDEOS EM MASSA"`; `export PATH="/c/Users/amand/tools/ffmpeg/bin:$PATH" PYTHONIOENCODING=utf-8`.
+- Testes: `python -m uv run --extra bancada pytest -p no:cacheprovider -rfE -q`. Estilo: `python -m uv run --extra bancada ruff check fabrica tests`.
+- Passeio sem chaves: subir `fabrica servir --porta <porta>` com as chaves vazias, `FABRICA_DATA_DIR` temporário e `FABRICA_SPEND_CAP_USD=0`; depois `cd web && npm run e2e -- http://127.0.0.1:<porta> <vídeo> <imagem> <pasta>`.
+- `faster_whisper` direto no arquivo de vídeo quebra nesta máquina; use `fabrica.providers.whisper_local._transcrever`.
+- O WaveSpeed cobra a duração arredondada para cima: corte os trechos um pouco abaixo do segundo cheio (3,9 s paga 4).
+- Trabalho sem personagem cadastrado: o script de bancada usa `fabrica.cli._criar_com_padroes` com `referencia_artifact`, `referencias_por_papel` e `prompt_completo` (o comando `fabrica modelar` ainda não aceita `prompt_completo`).
+- Quadro-chave pronto num trabalho novo, sem pagar de novo: provedor `arquivo-quadro` e depois `fabrica refazer <job> t000/quadro-chave --arquivo <png>`.
+- Agentes morrem quando a cota de 5 horas acaba: mande cada um gravar em arquivo e retome com mensagem; confira a árvore antes de relançar.
+
+## 9. Lições deste chat (de quem errou para quem vem depois)
+
+- Reprovou duas vezes com bloqueador → troque a estratégia. A SPEC-017 só passou depois de ser dividida em duas.
+- Juiz que já julgou não julga de novo. Sempre um novo.
+- Frase de "tudo verde" só com a saída do comando na frente. Um juiz pegou "suíte inteira verde" quando só dois arquivos tinham sido rodados de novo.
+- Antes de gastar crédito de vídeo, acerte o quadro-chave: o vídeo herda tudo dele, e imagem custa centavos.
+- Meça a semelhança com o SFace em vez de confiar no olho; e diga ao dono o número com a régua (o que é "mesma pessoa", quanto dá ele contra ele mesmo).
+
+## 10. Texto de abertura (o dono cola isto no chat novo)
+
+```
+Você é o líder técnico da minha fábrica de vídeos (pasta C:\Users\amand\Projetos\VÍDEOS EM MASSA). Eu sou o Amandus, fundador, não sou desenvolvedor: fale comigo em português simples.
+
+Antes de qualquer coisa leia, nesta ordem e só isto: CLAUDE.md, o bloco "Retomada rápida" do ESTADO.md, docs/PASSAGEM-DE-CHAT.md e docs/PROTOCOLO.md. A passagem de chat tem tudo: o que está pronto, o que foi medido, as minhas decisões, os acessos (as chaves estão no .env, nunca mostre os valores), os saldos e a fila.
+
+Confira o estado você mesmo (git log, git status, saldos pela consulta gratuita, zero máquinas no RunPod) e desconfie dos números herdados.
+
+Depois siga a fila da seção 6 da passagem, começando pela função "transformar o meu próprio vídeo" (SPEC-019) e pela medição do Wan 2.2 Animate na nossa placa. Não pare esperando por mim: o que depender de mim vai escrito no chat e em TAREFAS-DO-AMANDUS.md. Avise antes de cada gasto e use só o saldo que já existe.
+```

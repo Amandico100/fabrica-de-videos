@@ -23,6 +23,12 @@ from fabrica.providers.opencv_local import OpencvLocal
 from fabrica.providers.simulado import Simulado
 from fabrica.providers.viggle import ViggleRemake
 from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
+from fabrica.providers.wavespeed_imagem import (
+    WaveSpeedIdentidadeNanoBanana,
+    WaveSpeedIdentidadeSeedream,
+    WaveSpeedQuadroKlein,
+    WaveSpeedQuadroPruna,
+)
 from fabrica.providers.whisper_local import WhisperLocal
 from fabrica.providers.ytdlp import YtDlp
 
@@ -63,6 +69,10 @@ register(FalWan22Animate())
 register(FalH3MaxRecast())
 register(WaveSpeedWan22Animate())
 register(WaveSpeedScail2())
+register(WaveSpeedQuadroKlein())
+register(WaveSpeedQuadroPruna())
+register(WaveSpeedIdentidadeSeedream())
+register(WaveSpeedIdentidadeNanoBanana())
 register(ViggleRemake())
 register(WhisperLocal())
 register(YtDlp())

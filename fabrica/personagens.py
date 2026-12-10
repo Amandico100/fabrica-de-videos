@@ -7,12 +7,29 @@ E, na hora de modelar um vídeo, a ficha resolvida por papel para a receita (que
 
 from __future__ import annotations
 
+import os
+import re
+import shutil
+import time
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from fabrica import catalog, engine, ficha, services
-from fabrica.db import Character, CharacterAsset, Evidence, Job, Source, Status, Task, now
+from fabrica import artifacts, catalog, engine, ficha, services
+from fabrica.db import (
+    Artifact,
+    Character,
+    CharacterAsset,
+    Evidence,
+    Job,
+    Source,
+    Status,
+    Task,
+    new_id,
+    now,
+    session_scope,
+)
 from fabrica.providers.base import Cap
 
 ServiceError = services.ServiceError
@@ -355,8 +372,12 @@ def criar_ficha(
     limiar_angulo: float | None = None,
     juiz_olho: str | None = None,
     juiz: str | None = None,
+    externa: dict[str, Any] | None = None,
 ) -> Job:
     """Trabalho `ficha`: variações da mesma pessoa a partir do mestre, cada uma conferida.
+
+    `externa` (só na completa): a ficha foi feita fora e as imagens chegam prontas
+    (`importar_ficha_externa`); nada é gerado pelo motor.
 
     `tamanho`: minima, padrao ou completa. `grupos` (só na completa): gerar só alguns grupos.
     `papeis` (opcional) troca a lista do tamanho por papéis escolhidos (ex.: refazer só o perfil).
@@ -378,13 +399,17 @@ def criar_ficha(
         "aparencia": bible.get("aparencia", ""),
         "ficha_versao_base": versao_da_ficha(character),
     }
+    if externa is not None:
+        if tamanho != "completa":
+            raise ServiceError("a ficha feita fora existe só no nível completa")
+        # Feita fora: cada imagem chega pronta pelo provedor "arquivo"; refazer sozinho não
+        # muda o arquivo, então a conferência reprovada para logo na primeira (nada é gerado).
+        params["externa"] = dict(externa)
+        params["max_tentativas"] = 1
     if tamanho == "completa":
         params["biblia_pedido"] = {
-            k: bible[k]
-            for k in ("dentes", "roupa_assinatura", "cenario_padrao", "tracos_a_ignorar",
-                      "guarda_roupa")
-            if bible.get(k)
-        }  # fmt: skip
+            k: v for k, v in biblia_do_pedido(character).items() if k != "aparencia"
+        }
         corpo = next(
             (a for a in imagens_ativas(character) if a.role == ficha.CORPO_MESTRE), None
         )
@@ -490,7 +515,12 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
         raise ServiceError(f"o trabalho {job_id} não é uma ficha")
     if job.params.get("personagem_id") != character.id:
         raise ServiceError("essa ficha é de outra personagem")
-    if job.status != Status.DONE:
+    externa = bool(job.params.get("externa"))
+    # Ficha feita fora: imagem reprovada pelo conferente não entra (fica parada no portão;
+    # gerar de novo e importar outra vez). Só "aprovar a melhor mesmo assim" naquela etapa,
+    # ação explícita sua, a traz de volta, marcada como reprovada e aceita por você.
+    recusadas = _recusadas_na_importacao(job) if externa else set()
+    if not _pronta_para_aprovar(job, recusadas):
         raise ServiceError(
             f"a ficha ainda não terminou (estado: {job.status}). Aprove, corrija ou refaça o "
             "que está parado e tente de novo."
@@ -500,7 +530,15 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
         raise ServiceError("essa ficha foi feita com outro rosto-mestre")
     mestre_evidence = (mestre.meta or {}).get("evidencia", Evidence.EXTERNAL)
     by_conferida = {t.confere: t for t in job.tasks if t.confere}
-    geradas = [t for t in job.tasks if t.capability == Cap.IMAGE_EDIT_IDENTITY]
+    geradas = [
+        t for t in job.tasks
+        if t.capability == Cap.IMAGE_EDIT_IDENTITY and t.key not in recusadas
+    ]  # fmt: skip
+    if not geradas:
+        raise ServiceError(
+            "nenhuma imagem desta importação passou na conferência: gere de novo as "
+            "reprovadas, salve com o mesmo nome e importe outra vez"
+        )
     for task in geradas:
         attempt = task.last_good_attempt
         if attempt is None or not attempt.outputs.get("imagem"):
@@ -571,6 +609,7 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
                 origem="ficha",
                 ficha_versao=versao,
                 grupo=task.params.get("grupo"),
+                **({"feita_fora": True, "procedencia": PROCEDENCIA_EXTERNA} if externa else {}),
             ),
         )
         session.add(asset)
@@ -592,3 +631,457 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
     session.flush()
     session.refresh(character)
     return created
+
+
+def _recusadas_na_importacao(job: Job) -> set[str]:
+    """Etapas de imagem (`.../gerar`) cuja conferência reprovou e ninguém aceitou mesmo assim."""
+    recusadas: set[str] = set()
+    for task in job.tasks:
+        last = task.last_attempt if task.confere else None
+        if last is None or task.status != Status.DONE or task.approved or not task.gate:
+            continue
+        veredito = last.veredito or {}
+        if veredito.get("aprovado") is False and veredito.get("medido") is not False:
+            recusadas.add(task.confere)
+    return recusadas
+
+
+def _pronta_para_aprovar(job: Job, recusadas: set[str]) -> bool:
+    if job.status == Status.DONE:
+        return True
+    if not recusadas or job.status not in (Status.DONE, Status.WAITING):
+        return False
+    # Tudo concluído, e o que ainda espera você são só as conferências reprovadas.
+    return all(t.status == Status.DONE for t in job.tasks) and all(
+        t.confere in recusadas for t in engine.waiting_approval(job)
+    )
+
+
+# ------------------------------------------------------------------ ficha feita fora (ChatGPT)
+
+PROCEDENCIA_EXTERNA = "feita fora (ChatGPT) e enviada por você"
+FERRAMENTA_EXTERNA = "ChatGPT"
+# Arquivos do próprio pacote (e lixo do sistema) que a importação ignora sem reclamar.
+_IGNORAR_NA_PASTA = {
+    "leia-me.md", "pedidos.md", ficha.ARQUIVO_MESTRE_EXTERNO, ficha.ARQUIVO_CORPO_EXTERNO,
+    "desktop.ini", "thumbs.db", ".ds_store",
+}  # fmt: skip
+_ASSINATURAS = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")  # PNG, JPG (WEBP: RIFF....WEBP)
+_CONFERENCIA_TEXTO = {
+    ficha.CONF_ROSTO: "automática (semelhança do rosto com o rosto-mestre)",
+    ficha.CONF_ANGULO: "automática (semelhança de ângulo; régua ainda não calibrada)",
+    ficha.CONF_OLHO: "você confere no olho (não há medidor para esta pose)",
+}
+
+
+def biblia_do_pedido(character: Character) -> dict[str, Any]:
+    """O pedaço da bíblia que entra nos pedidos da ficha completa (mesma fonte para o motor e
+    para o pacote externo)."""
+    bible = character.bible or {}
+    escolhidos = {
+        k: bible[k]
+        for k in ("dentes", "roupa_assinatura", "cenario_padrao", "tracos_a_ignorar",
+                  "guarda_roupa")
+        if bible.get(k)
+    }  # fmt: skip
+    return escolhidos | {"aparencia": bible.get("aparencia", "")}
+
+
+def _pasta_padrao(character: Character) -> Path:
+    import unicodedata
+
+    from fabrica.config import get_settings
+
+    texto = unicodedata.normalize("NFKD", character.name or "")
+    texto = "".join(c for c in texto if not unicodedata.combining(c)).lower()
+    nome = re.sub(r"[^a-z0-9]+", "-", texto).strip("-") or character.id
+    return get_settings().data_dir / "fichas-externas" / nome
+
+
+def _copiar_imagem(session: Session, artifact_id: str, destino: Path) -> None:
+    from fabrica.media import ffmpeg
+
+    artifact = session.get(Artifact, artifact_id)
+    if artifact is None:
+        raise ServiceError(f"a imagem {artifact_id} sumiu do depósito")
+    origem = artifacts.local_path(artifact)
+    if origem.suffix.lower() == ".png":
+        shutil.copyfile(origem, destino)
+    else:
+        destino.unlink(missing_ok=True)
+        ffmpeg.to_png(origem, destino)
+
+
+def gerar_pacote_externo(
+    session: Session,
+    character: Character,
+    *,
+    grupos: list[str] | None = None,
+    pasta: Path | None = None,
+    todos: bool = False,
+) -> dict[str, Any]:
+    """Pacote para fazer a ficha completa fora (ChatGPT): LEIA-ME.md, PEDIDOS.md e o
+    rosto-mestre como `00-rosto-mestre.png`. Sem rede, sem custo. Papéis já aprovados na ficha
+    em uso ficam de fora, a não ser com `todos`."""
+    mestre = _mestre(character)
+    if mestre is None:
+        raise ServiceError(
+            "o pacote só sai para personagem com rosto-mestre: gere os rostos e escolha um"
+        )
+    try:
+        papeis = ficha.papeis_do_nivel("completa", grupos)
+    except ValueError as exc:
+        raise ServiceError(str(exc)) from exc
+    aprovados = set(ficha_do_personagem(character))
+    pulados = [] if todos else [p for p in papeis if p in aprovados]
+    pedidos, faltam = ficha.pedidos_externos(
+        biblia_do_pedido(character), [p for p in papeis if p not in pulados]
+    )
+    destino = Path(pasta) if pasta else _pasta_padrao(character)
+    destino.mkdir(parents=True, exist_ok=True)
+    _copiar_imagem(session, mestre.artifact_id, destino / ficha.ARQUIVO_MESTRE_EXTERNO)
+    corpo_no_pacote = any(p["papel"] == ficha.CORPO_MESTRE for p in pedidos)
+    corpo_anexo = ficha.nome_externo(ficha.CORPO_MESTRE)
+    if not corpo_no_pacote and any(p["ancora_corpo"] for p in pedidos):
+        corpo = next((a for a in imagens_ativas(character) if a.role == ficha.CORPO_MESTRE), None)
+        if corpo is not None:
+            _copiar_imagem(session, corpo.artifact_id, destino / ficha.ARQUIVO_CORPO_EXTERNO)
+            corpo_anexo = ficha.ARQUIVO_CORPO_EXTERNO
+    mestre_simulado = (mestre.meta or {}).get("evidencia") == Evidence.SIMULATED
+    (destino / "PEDIDOS.md").write_text(
+        _pedidos_md(character.name, pedidos, corpo_anexo), encoding="utf-8", newline="\n"
+    )
+    (destino / "LEIA-ME.md").write_text(
+        _leia_me(character, pedidos, faltam, pulados, corpo_anexo, mestre_simulado),
+        encoding="utf-8", newline="\n",
+    )  # fmt: skip
+    return {
+        "pasta": str(destino),
+        "pedidos": pedidos,
+        "faltam_na_biblia": faltam,
+        "pulados": pulados,
+        "mestre_simulado": mestre_simulado,
+    }
+
+
+def _anexos(pedido: dict[str, Any], corpo_anexo: str) -> str:
+    anexos = f"`{ficha.ARQUIVO_MESTRE_EXTERNO}`"
+    if pedido["ancora_corpo"]:
+        anexos += f" e `{corpo_anexo}` (o corpo inteiro de frente)"
+    if pedido["sem_pessoa"]:
+        anexos += " (só para o clima: a pessoa NÃO aparece nesta imagem)"
+    return anexos
+
+
+def _pedidos_md(nome: str, pedidos: list[dict[str, Any]], corpo_anexo: str) -> str:
+    linhas = [
+        f"# Pedidos da ficha de {nome}",
+        "",
+        f"{len(pedidos)} pedido(s). Faça na ordem. Antes, leia o LEIA-ME.md.",
+        "",
+    ]
+    for p in pedidos:
+        linhas += [
+            f"## {p['numero']:02d} · {p['rotulo']}",
+            "",
+            f"- Salvar como: `{p['arquivo']}`",
+            f"- Anexar no ChatGPT: {_anexos(p, corpo_anexo)}",
+            f"- Conferência na importação: {_CONFERENCIA_TEXTO[p['conferencia']]}",
+            "",
+            "```text",
+            p["pedido"],
+            "```",
+            "",
+        ]
+    return "\n".join(linhas)
+
+
+def _leia_me(
+    character: Character,
+    pedidos: list[dict[str, Any]],
+    faltam: list[dict[str, str]],
+    pulados: list[str],
+    corpo_anexo: str,
+    mestre_simulado: bool,
+) -> str:
+    corpo = [p["numero"] for p in pedidos if p["ancora_corpo"]]
+    linhas = [
+        f"# Ficha de {character.name}: como fazer no ChatGPT",
+        "",
+        "Esta pasta tem tudo para você criar as imagens da ficha no ChatGPT (no seu plano, sem "
+        "custo extra) e depois trazer para a fábrica. A ficha é feita uma vez por projeto: vale "
+        "caprichar.",
+        "",
+        "## O que tem aqui",
+        "",
+        f"- `{ficha.ARQUIVO_MESTRE_EXTERNO}`: o rosto-mestre. Ele é a régua: toda imagem parte "
+        "dele.",
+        f"- `PEDIDOS.md`: os {len(pedidos)} pedidos, numerados, na ordem certa.",
+        "",
+        "## Passo a passo (repita para cada pedido, na ordem)",
+        "",
+        "1. Abra uma conversa NOVA no ChatGPT (uma por pedido: assim uma imagem não contamina a "
+        "outra).",
+        f"2. Anexe o arquivo `{ficha.ARQUIVO_MESTRE_EXTERNO}` desta pasta.",
+    ]
+    if corpo:
+        linhas.append(
+            f"   - Nos pedidos {corpo[0]:02d} a {corpo[-1]:02d} (corpo), anexe também "
+            f"`{corpo_anexo}`: a imagem de corpo inteiro de frente"
+            + (" que você já salvou nesta pasta" if corpo_anexo != ficha.ARQUIVO_CORPO_EXTERNO
+               else " já aprovada")
+            + ". Assim o corpo não muda de uma pose para outra."
+        )  # fmt: skip
+    linhas += [
+        "3. Copie o texto do pedido (o bloco em inglês, inteiro, sem mudar nada) e cole na "
+        "conversa.",
+        "4. Se a imagem não ficou boa (outra pessoa, mão estranha, dentes esquisitos), peça de "
+        "novo na mesma conversa até ficar bom.",
+        "5. Baixe a imagem e salve NESTA pasta com o NOME EXATO indicado no pedido (ex.: "
+        "`03-perfil_esq.png`). O número e o nome dizem à fábrica qual pose é qual.",
+        "",
+        "## Depois de salvar as imagens",
+        "",
+        "Peça ao Claude para importar, ou rode:",
+        "",
+        f"    fabrica personagem importar {character.id} \"<esta pasta>\"",
+        "",
+        "A fábrica confere cada imagem com rosto contra o rosto-mestre, de graça, nesta máquina. "
+        "Imagem reprovada não entra: gere de novo, salve com o mesmo nome e importe outra vez. "
+        "Mãos, nuca, costas, dentes e cenário não têm medidor: você confere no olho. No fim, "
+        "aprove a ficha como sempre (com as declarações da bíblia). As imagens ficam marcadas "
+        f"como \"{PROCEDENCIA_EXTERNA}\" (evidência externa), nunca como geradas pela fábrica.",
+        "",
+        "Pode importar aos poucos: o que já foi aprovado não precisa ser refeito.",
+    ]
+    if pulados:
+        linhas += ["", "## Já aprovadas (fora deste pacote)", "",
+                   ", ".join(ficha.nome_externo(p) for p in pulados)]  # fmt: skip
+    if faltam:
+        linhas += ["", "## Fora deste pacote porque falta texto na bíblia", ""]
+        linhas += [f"- {f['rotulo']}: {f['motivo']}" for f in faltam]
+    if mestre_simulado:
+        linhas += ["", "ATENÇÃO: o rosto-mestre desta personagem é SIMULADO (de teste). Não "
+                   "use este pacote para a ficha de verdade."]  # fmt: skip
+    return "\n".join(linhas) + "\n"
+
+
+def _nome_visivel(nome: str) -> str:
+    """Nome de arquivo para mostrar: sem caractere de controle, com tamanho limitado."""
+    return "".join(c if c.isprintable() else "?" for c in nome)[:120]
+
+
+def _e_imagem(cabeca: bytes) -> bool:
+    return cabeca.startswith(_ASSINATURAS) or (cabeca[:4] == b"RIFF" and cabeca[8:12] == b"WEBP")
+
+
+def ler_pasta_externa(pasta: Path, preparo: Path) -> dict[str, Any]:
+    """Lê a pasta (só o primeiro nível, sem seguir atalho nem link), casa cada arquivo com a
+    pose pelo nome e confere que é imagem de verdade: a assinatura do arquivo e a leitura
+    completa (regravada como PNG em `preparo`). Não para no primeiro erro.
+
+    Devolve {"casados": {papel: {"nome", "png"}}, "recusados": [{"arquivo", "motivo"}]}.
+    """
+    from fabrica.media import ffmpeg
+
+    pasta = Path(pasta)
+    if pasta.is_symlink() or not pasta.is_dir():
+        raise ServiceError(f"a pasta {pasta} não existe (ou é um atalho): confira o caminho")
+    limite = ficha.EXTERNA_MAX_MB * 1024 * 1024
+    candidatos: dict[str, list[tuple[str, os.DirEntry[str]]]] = {}
+    recusados: list[dict[str, str]] = []
+    with os.scandir(pasta) as itens:
+        entradas = sorted(itens, key=lambda e: e.name)
+    for entrada in entradas:
+        nome = _nome_visivel(entrada.name)
+        if entrada.name.lower() in _IGNORAR_NA_PASTA:
+            continue
+        if entrada.is_symlink() or entrada.is_junction():
+            recusados.append({"arquivo": nome, "motivo": "é um atalho/link: não sigo atalhos. "
+                              "Copie a imagem de verdade para a pasta"})  # fmt: skip
+            continue
+        if entrada.is_dir(follow_symlinks=False):
+            recusados.append({"arquivo": nome, "motivo": "é uma pasta: ponha as imagens direto "
+                              "na pasta do pacote"})  # fmt: skip
+            continue
+        papel = ficha.papel_do_nome(entrada.name)
+        if papel is None or not entrada.is_file(follow_symlinks=False):
+            recusados.append({"arquivo": nome, "motivo": ficha.dica_do_nome(entrada.name)})
+            continue
+        candidatos.setdefault(papel, []).append((nome, entrada))
+    casados: dict[str, dict[str, Any]] = {}
+    preparo.mkdir(parents=True, exist_ok=True)
+    for papel, lista in candidatos.items():
+        if len(lista) > 1:
+            for nome, _ in lista:
+                recusados.append({"arquivo": nome, "motivo": "dois arquivos para a mesma pose: "
+                                  "deixe só um"})  # fmt: skip
+            continue
+        nome, entrada = lista[0]
+        tamanho = entrada.stat(follow_symlinks=False).st_size
+        if tamanho > limite:
+            recusados.append({"arquivo": nome, "motivo": f"maior que {ficha.EXTERNA_MAX_MB} MB: "
+                              "baixe a imagem de novo ou salve em PNG/JPG menor"})  # fmt: skip
+            continue
+        with open(entrada.path, "rb") as arquivo:
+            cabeca = arquivo.read(16)
+        limpo = preparo / f"{ficha.chave(papel)}.png"
+        motivo = "não é uma imagem de verdade (use PNG, JPG ou WEBP): baixe de novo do ChatGPT"
+        if not _e_imagem(cabeca):
+            recusados.append({"arquivo": nome, "motivo": motivo})
+            continue
+        try:
+            ffmpeg.to_png(Path(entrada.path), limpo)
+        except Exception:  # noqa: BLE001 - arquivo corrompido ou disfarçado
+            limpo.unlink(missing_ok=True)
+            recusados.append({"arquivo": nome, "motivo": motivo})
+            continue
+        casados[papel] = {"nome": nome, "png": limpo}
+    return {"casados": casados, "recusados": recusados}
+
+
+def _entregar_arquivo(job_id: str, task_key: str, png: Path, nome: str) -> None:
+    """Grava a imagem feita fora como a tentativa da etapa `.../gerar`, pelo mesmo caminho de
+    guarda do motor (`engine._store_result`): tentativa com provedor `arquivo`, tempo, custo
+    zero com a base escrita, evidência `externo` e procedência registrada. A conferência roda
+    depois, pelo motor, como em qualquer ficha."""
+    from fabrica.db import Attempt
+    from fabrica.providers.base import RunContext, RunResult
+
+    inicio = time.monotonic()
+    with session_scope() as session:
+        job = session.get(Job, job_id)
+        assert job is not None
+        task = next(t for t in job.tasks if t.key == task_key)
+        attempt = Attempt(task_id=task.id, number=len(task.attempts) + 1,
+                          job_version=job.version, provider="arquivo",
+                          model="arquivo externo")  # fmt: skip
+        session.add(attempt)
+        task.status = Status.RUNNING
+        session.flush()
+        prepared = engine._Prepared(
+            attempt_id=attempt.id,
+            task_key=task.key,
+            provider=None,
+            provider_id="arquivo",
+            ctx=RunContext(capability=task.capability, params=dict(task.params), inputs={},
+                           workdir=png.parent),  # fmt: skip
+            input_ids=set(),
+            metered=False,
+            project_id=job.project_id,
+        )
+        task_id = task.id
+    result = RunResult(
+        outputs={"imagem": png},
+        evidence=Evidence.EXTERNAL,
+        model="arquivo externo",
+        cost_usd=0.0,
+        cost_basis={
+            "origem": nome, "declarado": PROCEDENCIA_EXTERNA, "ferramenta": FERRAMENTA_EXTERNA,
+            "tipo": "gratis", "motivo": "feita fora no plano do ChatGPT; a fábrica não pagou nada",
+        },  # fmt: skip
+    )
+    engine._store_result(job_id, task_id, prepared, result, time.monotonic() - inicio)
+
+
+def importar_ficha_externa(
+    character_id: str,
+    pasta: Path,
+    *,
+    conferente: str | None = None,
+    todos: bool = False,
+) -> dict[str, Any]:
+    """Importa a ficha feita fora: casa os arquivos pelo nome, cria o trabalho `ficha` (nível
+    completa, só com as poses presentes), grava cada imagem como tentativa `externo` de custo
+    zero e roda a conferência pelo motor (YuNet+SFace local por padrão). A aprovação continua
+    sendo `aprovar_ficha`. Poses já aprovadas na ficha em uso ficam de fora (a não ser `todos`).
+    """
+    from fabrica.config import get_settings
+
+    preparo = get_settings().work_dir / "importar" / new_id("imp")
+    try:
+        lido = ler_pasta_externa(Path(pasta), preparo)
+        casados, recusados = lido["casados"], lido["recusados"]
+        ordem = [p.papel for p in ficha.POSES_COMPLETA]
+        with session_scope() as session:
+            character = get_character(session, character_id)
+            aprovados = set(ficha_do_personagem(character))
+            pulados = [] if todos else [p for p in ordem if p in casados and p in aprovados]
+            entram = [p for p in ordem if p in casados and p not in pulados]
+            faltam = [p for p in ordem if p not in casados and p not in aprovados]
+            if not entram:
+                partes = [f"{r['arquivo']}: {r['motivo']}" for r in recusados]
+                if pulados:
+                    partes.append("já aprovadas (use --todos para trocar): "
+                                  + ", ".join(ficha.nome_externo(p) for p in pulados))  # fmt: skip
+                raise ServiceError(
+                    "nenhuma imagem da pasta pôde entrar"
+                    + (": " + "; ".join(partes) if partes else ": a pasta não tem imagens do "
+                       "pacote (nomes como 03-perfil_esq.png)")
+                )  # fmt: skip
+            job = criar_ficha(
+                session, character, tamanho="completa", conferente=conferente, papeis=entram,
+                externa={"ferramenta": FERRAMENTA_EXTERNA, "pasta": str(Path(pasta)),
+                         "arquivos": {p: casados[p]["nome"] for p in entram}},
+            )  # fmt: skip
+            job_id = job.id
+            tarefas = {t.params["papel"]: t.key for t in job.tasks
+                       if t.capability == Cap.IMAGE_EDIT_IDENTITY}  # fmt: skip
+        for papel in entram:
+            _entregar_arquivo(job_id, tarefas[papel], casados[papel]["png"], casados[papel]["nome"])
+        engine.run_job(job_id)
+        with session_scope() as session:
+            resumo = resultado_da_importacao(session.get(Job, job_id))
+    finally:
+        shutil.rmtree(preparo, ignore_errors=True)
+    return resumo | {"recusados": recusados, "pulados": pulados, "faltam": faltam,
+                     "pasta": str(Path(pasta))}  # fmt: skip
+
+
+def resultado_da_importacao(job: Job) -> dict[str, Any]:
+    """Por pose: aprovada, reprovada (não entra, com a nota e o que fazer), conferir no olho
+    ou conferência que não rodou."""
+    conferencias = {t.confere: t for t in job.tasks if t.confere}
+    imagens: list[dict[str, Any]] = []
+    for task in job.tasks:
+        if task.capability != Cap.IMAGE_EDIT_IDENTITY:
+            continue
+        papel = task.params["papel"]
+        item: dict[str, Any] = {
+            "papel": papel,
+            "rotulo": ficha.POSES[papel].rotulo,
+            "arquivo": ficha.nome_externo(papel),
+            "tarefa": task.key,
+            "nota": None,
+            "orientacao": "",
+        }
+        conf = conferencias.get(task.key)
+        last = conf.last_attempt if conf is not None else None
+        if conf is None:
+            item["situacao"] = "conferir no olho"
+            item["orientacao"] = "sem medidor para esta pose: olhe e aprove (ou não)"
+        elif last is None or last.status != Status.DONE:
+            item["situacao"] = "conferência não rodou"
+            erro = (last.error if last is not None else "").splitlines()
+            item["orientacao"] = (erro[0] if erro else "") or "tente importar de novo"
+        else:
+            veredito = last.veredito or {}
+            item["nota"] = veredito.get("nota")
+            if veredito.get("aprovado"):
+                item["situacao"] = "aprovada"
+            elif veredito.get("medido") is False:
+                item["situacao"] = "conferir no olho"
+                item["orientacao"] = (veredito.get("motivo") or "o medidor não conseguiu medir "
+                                      "o rosto") + ": olhe e aprove (ou não)"  # fmt: skip
+            else:
+                item["situacao"] = "reprovada"
+                nota = item["nota"]
+                limiar = veredito.get("limiar")
+                medida = (f"nota {nota:.2f}" if isinstance(nota, int | float) else "sem nota") + (
+                    f", abaixo do mínimo {limiar:.2f}" if isinstance(limiar, int | float) else "")
+                item["orientacao"] = (
+                    f"não entra na ficha ({medida}): gere de novo e salve com o mesmo nome "
+                    f"({item['arquivo']}), depois importe outra vez"
+                )
+        imagens.append(item)
+    return {"trabalho": job.id, "estado": job.status, "imagens": imagens}

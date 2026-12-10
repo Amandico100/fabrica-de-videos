@@ -32,6 +32,15 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 
 **Troca de corpo inteiro (10/12/2026, tarde):** com o crédito grátis do WaveSpeed, o Wan 2.2 Animate trocou a pessoa toda pela Lia (rosto, cabelo e corpo) mantendo gestos, fala, expressões e o fundo: `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4`. 📊 Custou US$ 0,24 (5 s em 480p), 2 min 12 s de espera; semelhança do rosto com o rosto-mestre 0,69 de média em 8 quadros (mínimo para "mesma pessoa": 0,36; a pessoa original dá 0,27).
 
+## Transformar o seu próprio vídeo
+- **Situação:** em andamento
+- **Entrega:** você grava de qualquer jeito e recebe você mesmo, com a sua voz e os seus gestos, em outro cenário, com outra roupa, cabelo arrumado, objetos novos, luz de cinema, som tratado e som ambiente
+- **Depende de:** 3 fotos do seu rosto de perto (melhora muito a semelhança); placa alugada para vídeos de 10 a 15 s
+- **Tamanho:** 3 a 5 dias
+- **Documento:** SPEC-019 (a escrever); o que já foi provado está em `docs/PASSAGEM-DE-CHAT.md`, seção 5
+
+É a mesma fábrica com uma receita nova, não outro aplicativo. **Primeira prova (10/12/2026):** 4 segundos do seu vídeo de teste viraram você na praia de colete e gravata, na poltrona, com o Dell na mesinha e barcos ao fundo, com os mesmos gestos: `dados/insumos/prova13/dono_praia_720_comparacao.mp4`. 📊 Custou US$ 0,71 no total (3 imagens e 2 vídeos). Acertou roupa, calça, pés na areia, poltrona, mesa, praia, cabelo e movimento. **Ainda não está no nível que você pediu:** o rosto ficou parecido, mas não idêntico (semelhança 0,44; mínimo 0,36; você contra você mesmo dá 0,63 a 0,79), o eco da sala continua na voz e são só 4 s. Falta: usar fotos suas de perto, devolver o seu rosto verdadeiro ao vídeo gerado, plano mais fechado como segunda câmera, vídeo longo na placa alugada, limpeza de voz e som ambiente de verdade.
+
 ## Escolher o modelo campeão medindo
 - **Situação:** em andamento
 - **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
@@ -41,7 +50,11 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 
 **Primeira comparação lado a lado (10/12/2026):** no mesmo clipe de 5 s em 480p, o **Wan 2.2 Animate ganhou do SCAIL-2**: manteve o fundo e as expressões do original; o SCAIL-2 refez o fundo (trocou os textos), errou expressões e deixou tarjas pretas. Folha: `dados/insumos/prova12/original_wan_scail_folha.jpg`. Os dois custaram US$ 0,24 cada (crédito grátis).
 
-**Custo:** por chamada, nenhum modelo chega à sua meta de R$ 2 por minuto (o Wan no WaveSpeed dá R$ 13,60; os fechados de ponta, R$ 30 a 135). A meta só fecha com modelo aberto em placa alugada: a primeira prova no RunPod (JoyAI 1.1 numa RTX 5090, teto de US$ 3) começou em 10/12/2026. Falta: medir o Wan 2.2 Animate na nossa placa, testar o modo que troca pessoa + roupa + cenário de uma vez, e a rodada de réguas com os fechados (Seedance 2.5, Kling 4.0, Wan 3.0, HappyWan).
+**Custo:** por chamada, nenhum modelo chega à sua meta de R$ 2 por minuto (o Wan no WaveSpeed dá R$ 13,60; os fechados de ponta, R$ 30 a 135). A meta só fecha com modelo aberto em placa alugada.
+
+**Primeira prova na placa alugada (10/12/2026):** o JoyAI 1.1 rodou numa RTX 5090 do RunPod. 📊 Gasto US$ 1,65. A geração é muito barata (de 1,2 a 2,5 segundos de placa por segundo de vídeo; em lote dá cerca de R$ 0,16 a 0,33 por minuto), mas a qualidade ficou em 4 de 10: ignora parte do pedido, expressão fraca, pele de plástico. Não vira caminho de produção. Cada sessão gasta 41 minutos só para ligar e carregar; dá para cair para uns 7 guardando o modelo pronto. Relatório: `docs/pesquisa/R9-joyai-1.1-na-placa-alugada.md`.
+
+**O modo que troca pessoa + roupa + cenário de uma vez funcionou** (no teste do seu vídeo, ver "Transformar o seu próprio vídeo"). Falta: medir o Wan 2.2 Animate na nossa placa (é a conta que decide a meta com qualidade) e a rodada de réguas com os fechados (Seedance 2.5, Kling 4.0, Wan 3.0, HappyWan), que pede uns US$ 4 de crédito no WaveSpeed e fica para quando houver orçamento.
 
 ## Ficha de personagem
 - **Situação:** em andamento
@@ -49,7 +62,7 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 - **Tamanho:** falta gerar a ficha completa da Lia com gerador pago (cerca de US$ 2) e medir em vídeo
 - **Documento:** SPEC-004 (aprovada, 90/100) + seção "Ficha completa (versão 2)"; pesquisa `docs/pesquisa/R8-ficha-consistencia-e-agendamento.md`
 
-Pronto antes: dados do personagem, conferência automática de semelhança, primeira ficha de 5 poses da "Lia" (`dados/insumos/prova5/ficha.jpg`) e a tela "Personagem". **Construído em 10/12/2026 (testado só com simulados):** a ficha completa de 32 imagens em 7 grupos, gerada por grupo com o custo antes; tudo parte do rosto-mestre congelado; descrição dos dentes, roupa assinatura, cenário padrão e voz nos dados do personagem; versão da ficha gravada em cada vídeo; o quadro do vídeo recebe até 4 imagens da ficha (inclusive sorriso e close dos dentes). Regra dos dentes: a abertura da boca vem do vídeo original, os dentes são do personagem. Um time vermelho atacou e os 8 furos achados foram consertados. Falta: gerar de verdade (começo por expressões e dentes), a sua busca reversa do rosto da Lia, calibrar as notas mínimas com o seu olho, e treinar um modelo próprio por personagem (segundo passo, US$ 2 a 6 por treino, aviso antes).
+Pronto antes: dados do personagem, conferência automática de semelhança, primeira ficha de 5 poses da "Lia" (`dados/insumos/prova5/ficha.jpg`) e a tela "Personagem". **Construído em 10/12/2026 (testado só com simulados):** a ficha completa de 32 imagens em 7 grupos, gerada por grupo com o custo antes; tudo parte do rosto-mestre congelado; descrição dos dentes, roupa assinatura, cenário padrão e voz nos dados do personagem; versão da ficha gravada em cada vídeo; o quadro do vídeo recebe até 4 imagens da ficha (inclusive sorriso e close dos dentes). Regra dos dentes: a abertura da boca vem do vídeo original, os dentes são do personagem. Um time vermelho atacou e os 8 furos achados foram consertados. **10/12/2026, tarde:** a ficha também pode ser feita no seu ChatGPT e importada: `fabrica personagem pedidos` monta a pasta com os pedidos prontos e `fabrica personagem importar` confere cada imagem contra o rosto-mestre (pacote da Lia em `dados/fichas-externas/lia/`; falta o botão no painel). Falta: gerar de verdade (começo por expressões e dentes), a sua busca reversa do rosto da Lia, calibrar as notas mínimas com o seu olho, e treinar um modelo próprio por personagem (segundo passo, US$ 2 a 6 por treino, aviso antes).
 
 ## Criar por referência, no estilo Genjutsu
 - **Situação:** em andamento
@@ -111,6 +124,8 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 
 **10/12/2026, depois:** o juiz ganhou um critério só de dentes, e a nota que decide passou a ser calculada pela fábrica (se "mesma pessoa" ou "dentes" ficam abaixo do mínimo, reprova). O laço reprovar-e-refazer rodou pela primeira vez com gerador pago (6,6 reprovado, refeito, 7,4 aprovado). Um time vermelho achou que dava para deixar vídeo pago seguir sem ninguém ver o quadro; consertado: enquanto esta especificação não for aprovada (hoje 78/100), vídeo pago sempre espera uma pessoa.
 
+**10/12/2026, tarde:** a especificação foi aprovada por um juiz novo (91/100, sexto julgamento). Vídeo pago continua esperando uma pessoa até a nota mínima ser calibrada com você.
+
 ## Padrões do projeto
 - **Situação:** pronto
 - **Entrega:** cada projeto guarda personagem, roupa, cenário, voz, legenda, juiz e tetos padrão; todo vídeo usa esses padrões, pode trocar o que quiser, e grava o que usou
@@ -118,7 +133,7 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 
 Construído em 10/12/2026: aba "Padrões" no projeto, "Novo trabalho" mostra de onde vem cada valor, e o teto de gasto por vídeo (o trabalho para e pergunta se você quer aumentar). Falta pouco: a legenda com texto já conhecido e um passo novo no passeio automático do navegador.
 
-**Próximo pedaço — kit do projeto (SPEC-017, em julgamento):** produto do projeto (nome, capa/mockup em vários ângulos), chamada final (CTA) trocada pela sua, remoção das menções do vídeo original (produto, @, preço, cupom), de 1 a 5 cenários padrão em modo fixo ou rodízio, e roupa padrão. O juiz deu 80/100 na primeira leitura e o time vermelho achou 26 pontos; o autor está consertando.
+**Próximo pedaço — kit do projeto (SPEC-017, em julgamento):** produto do projeto (nome, capa/mockup em vários ângulos), chamada final (CTA) trocada pela sua, remoção das menções do vídeo original (produto, @, preço, cupom), de 1 a 5 cenários padrão em modo fixo ou rodízio, e roupa padrão. Foram quatro julgamentos (80, 85, 87 e 91): ela só passou depois de ser dividida em duas entregas. **Aprovada em 10/12/2026 (91/100)**; falta construir. A segunda entrega (voz do projeto relendo o texto trocado, produto dentro do quadro, molde de mockup por IA, rodízio de cenários) é a SPEC-018, ainda rascunho.
 
 ## Produção em lote
 - **Situação:** a fazer

@@ -64,6 +64,15 @@ class WaveSpeedFalso:
         self.pedidos: list[str] = []
         self.corpo: dict = {}
         self.envios: list[dict] = []
+        # Consulta de preço: None = a consulta falha (cai na tabela); número = preço do dia.
+        self.preco: float | None = None
+        self.consultas_de_preco: list[dict] = []
+        # Falhas a devolver na CONSULTA do pedido antes da resposta normal: (status, cabeçalhos)
+        # ou "rede" para a conexão cair.
+        self.falhas_na_consulta: list = []
+        self.criacoes = 0  # quantas vezes o POST que cria (e cobra) o pedido chegou
+        self.saida = "https://cdn.exemplo.invalid/saida.mp4"
+        self.mensagem_de_recusa = "recusado"
 
     def cliente(self) -> httpx.Client:
         return httpx.Client(
@@ -92,18 +101,33 @@ class WaveSpeedFalso:
                     }
                 },
             )
+        if path.endswith("/model/price"):
+            self.consultas_de_preco.append(json.loads(request.content))
+            if self.preco is None:
+                return httpx.Response(500, json={"message": "indisponível"})
+            preco = {"price": self.preco * 1.1, "discounted_price": self.preco}
+            return httpx.Response(200, json={"code": 200, "data": preco})
         if path.endswith("/predictions/pred_1/result"):
+            if self.falhas_na_consulta:
+                falha = self.falhas_na_consulta.pop(0)
+                if falha == "rede":
+                    raise httpx.ConnectError("a rede caiu", request=request)
+                status, cabecalhos = falha
+                return httpx.Response(status, headers=cabecalhos, text="ocupado")
             estado = self.estados.pop(0) if len(self.estados) > 1 else self.estados[0]
             data = {"id": "pred_1", "status": estado, "outputs": [], "error": ""}
             if estado == "completed":
-                data["outputs"] = ["https://cdn.exemplo.invalid/saida.mp4"]
+                data["outputs"] = [self.saida]
             if estado == "failed":
                 data["error"] = "o modelo não achou uma pessoa no vídeo"
             return httpx.Response(200, json={"code": 200, "data": data})
         if request.method == "POST":
             self.corpo = json.loads(request.content)
+            self.criacoes += 1
             if self.status_do_pedido != 200:
-                return httpx.Response(self.status_do_pedido, json={"message": "recusado"})
+                return httpx.Response(
+                    self.status_do_pedido, json={"message": self.mensagem_de_recusa}
+                )
             return httpx.Response(
                 200, json={"code": 200, "data": {"id": "pred_1", "status": "created"}}
             )
@@ -123,6 +147,8 @@ def ws(monkeypatch: pytest.MonkeyPatch, clipe_sintetico: Path) -> WaveSpeedFalso
     monkeypatch.setattr(wavespeed.httpx, "request", falso.enviar_bytes)
     monkeypatch.setattr(wavespeed, "_baixar", _baixar_falso(clipe_sintetico))
     monkeypatch.setattr(wavespeed, "INTERVALO_S", 0.0)
+    falso.esperas = []
+    monkeypatch.setattr(wavespeed, "_dormir", falso.esperas.append)
     return falso
 
 
@@ -192,6 +218,107 @@ def test_wavespeed_na_duvida_a_cobranca_fica(ws, clipe_sintetico, tmp_path):
     with pytest.raises(ProviderError, match="não achou uma pessoa") as erro:
         provedor.run(_ctx(clipe_sintetico, tmp_path))
     assert not isinstance(erro.value, NotCharged)
+
+
+def test_wavespeed_429_5xx_e_queda_na_consulta_nao_derrubam_pedido_pago(
+    ws, clipe_sintetico, tmp_path
+):
+    """Depois do aceite, erro passageiro na CONSULTA espera e tenta de novo, até o prazo."""
+    ws.falhas_na_consulta = [
+        (429, {"Retry-After": "7"}),
+        (503, {}),
+        "rede",
+        (502, {}),
+    ]
+    resultado = get_provider("wavespeed-wan22-animate").run(_ctx(clipe_sintetico, tmp_path))
+    assert resultado.outputs["video"].is_file()
+    assert ws.criacoes == 1  # o POST que cobra saiu uma vez só
+    assert 7 in ws.esperas  # respeitou o Retry-After do 429
+    # espera crescente entre as falhas seguidas (sem Retry-After); o intervalo normal é 0 aqui
+    crescentes = [e for e in ws.esperas if e not in (0, 7)]
+    assert len(crescentes) == 3
+    assert crescentes == sorted(crescentes) and crescentes[-1] > crescentes[0]
+
+
+def test_wavespeed_post_que_cria_o_pedido_nunca_e_repetido(ws, clipe_sintetico, tmp_path):
+    provedor = get_provider("wavespeed-wan22-animate")
+    for status in (500, 503, 429):
+        ws.criacoes, ws.status_do_pedido = 0, status
+        with pytest.raises(ProviderError):
+            provedor.run(_ctx(clipe_sintetico, tmp_path))
+        assert ws.criacoes == 1
+
+
+def test_wavespeed_limite_de_pedidos_ao_mesmo_tempo_nao_cobra(ws, clipe_sintetico, tmp_path):
+    ws.status_do_pedido = 429
+    ws.mensagem_de_recusa = "too many concurrent requests"
+    with pytest.raises(NotCharged, match="tente de novo em instantes"):
+        get_provider("wavespeed-wan22-animate").run(_ctx(clipe_sintetico, tmp_path))
+
+
+def test_wavespeed_prazo_estourado_informa_o_pedido_para_retomar(
+    ws, clipe_sintetico, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(wavespeed, "PRAZO_S", 0)
+    ws.estados = ["processing"]
+    with pytest.raises(ProviderError) as erro:
+        get_provider("wavespeed-wan22-animate").run(_ctx(clipe_sintetico, tmp_path))
+    assert not isinstance(erro.value, NotCharged)
+    assert "pred_1" in str(erro.value) and "retomar" in str(erro.value)
+    # o id e o custo provável vão para o registro da tentativa (o motor grava a base)
+    assert erro.value.custo_parcial_usd == pytest.approx(_cobrados(clipe_sintetico) * 0.04)
+    assert erro.value.base_custo_parcial["pedido_wavespeed"] == "pred_1"
+    # retomar a consulta pelo id, sem mandar o pedido de novo
+    monkeypatch.setattr(wavespeed, "PRAZO_S", 60)
+    ws.estados, criacoes = ["processing", "completed"], ws.criacoes
+    assert wavespeed.retomar("pred_1") == "https://cdn.exemplo.invalid/saida.mp4"
+    assert ws.criacoes == criacoes
+
+
+def test_wavespeed_erro_4xx_na_consulta_depois_do_aceite_nao_vira_nao_cobrado(
+    ws, clipe_sintetico, tmp_path
+):
+    ws.falhas_na_consulta = [(401, {})]
+    with pytest.raises(ProviderError) as erro:
+        get_provider("wavespeed-wan22-animate").run(_ctx(clipe_sintetico, tmp_path))
+    assert not isinstance(erro.value, NotCharged)
+    assert "pred_1" in str(erro.value)
+
+
+def test_wavespeed_preco_vem_da_consulta_do_servico_e_cai_na_tabela(
+    ws, clipe_sintetico, tmp_path
+):
+    provedor = get_provider("wavespeed-wan22-animate")
+    tabela = _cobrados(clipe_sintetico) * 0.04
+    # consulta respondeu (com desconto): vale o preço do serviço, com a fonte registrada
+    ws.preco = 0.15
+    resultado = provedor.run(_ctx(clipe_sintetico, tmp_path))
+    assert resultado.cost_usd == pytest.approx(0.15)
+    assert "model/price" in resultado.cost_basis["fonte_do_preco"]
+    assert resultado.cost_basis["preco_tabela_usd"] == pytest.approx(tabela)
+    consulta = ws.consultas_de_preco[-1]
+    assert consulta["model_id"] == "wavespeed-ai/wan-2.2/animate"
+    assert consulta["inputs"]["video"].endswith("sintetico.mp4")  # a entrada real
+    # a estimativa (antes da chamada) continua pela tabela, nunca abaixo dela
+    assert provedor.estimate_cost(_ctx(clipe_sintetico, tmp_path))[0] == pytest.approx(tabela)
+    # consulta falhou: cai na tabela e diz isso
+    ws.preco = None
+    resultado = provedor.run(_ctx(clipe_sintetico, tmp_path))
+    assert resultado.cost_usd == pytest.approx(tabela)
+    assert "tabela" in resultado.cost_basis["fonte_do_preco"]
+    # preço do dia ACIMA da tabela (o teto foi conferido pela tabela): recusa sem pedir
+    ws.preco, ws.criacoes = tabela + 0.5, 0
+    with pytest.raises(NotCharged, match="acima da nossa tabela"):
+        provedor.run(_ctx(clipe_sintetico, tmp_path))
+    assert ws.criacoes == 0
+
+
+def test_wavespeed_chave_nao_aparece_no_erro(ws, clipe_sintetico, tmp_path):
+    ws.status_do_pedido = 400
+    ws.mensagem_de_recusa = "chave chave-ws-secreta inválida para este modelo"
+    with pytest.raises(NotCharged) as erro:
+        get_provider("wavespeed-wan22-animate").run(_ctx(clipe_sintetico, tmp_path))
+    assert "chave-ws-secreta" not in str(erro.value) and "***" in str(erro.value)
 
 
 def test_sem_teto_ou_sem_chave_nada_sai_da_maquina(monkeypatch):

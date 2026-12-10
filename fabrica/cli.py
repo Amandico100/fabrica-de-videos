@@ -458,11 +458,35 @@ def modelar(
         ),
     ] = False,
     sem_padroes: _SemPadroes = False,
+    modo_referencia: Annotated[
+        str | None,
+        typer.Option(
+            "--modo-referencia",
+            help="trocar (troca só o que você pedir) ou movimento (mantém só o movimento e "
+            "refaz a cena pelas referências)",
+        ),
+    ] = None,
+    instrucao: Annotated[
+        str | None,
+        typer.Option(help="O que muda, numa frase (ex.: 'trocar o moletom pela jaqueta')"),
+    ] = None,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte.
 
     Opção não dada = padrão do projeto (SPEC-016); --sem-padroes usa os da fábrica."""
+    from fabrica.recipes import MODOS_REFERENCIA
+
     params: dict = {}
+    # Mesma regra da API e da receita: só os dois modos; frase vazia não entra.
+    if modo_referencia is not None:
+        if modo_referencia not in MODOS_REFERENCIA:
+            _fail(
+                f"modo '{modo_referencia}' não existe: use 'trocar' (troca só o que você "
+                "pedir) ou 'movimento' (mantém só o movimento e refaz a cena)"
+            )
+        params["modo"] = modo_referencia
+    if instrucao and instrucao.strip():
+        params["instrucao"] = instrucao.strip()
     # Só entra o que foi dado aqui: o resto vem dos padrões do projeto (ou da fábrica).
     for name, value in (("legendas", legendas), ("cameras", cameras), ("som", som),
                         ("estilo_legenda", estilo_legenda), ("zoom", zoom),
@@ -1717,6 +1741,94 @@ def personagem_ficha(
     _run(job_id, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, job_id))
+
+
+@personagem_app.command("pedidos")
+def personagem_pedidos(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    nivel: Annotated[str, typer.Option(help="Só completa (a ficha feita fora)")] = "completa",
+    grupos: Annotated[
+        str | None,
+        typer.Option(help="Só estes grupos: giro,expressoes,dentes,corpo,maos,roupa,cenario"),
+    ] = None,
+    pasta: Annotated[
+        Path | None,
+        typer.Option(file_okay=False, help="Onde salvar (padrão: dados/fichas-externas/<nome>)"),
+    ] = None,
+    todos: Annotated[
+        bool, typer.Option("--todos", help="Incluir também as poses já aprovadas na ficha")
+    ] = False,
+) -> None:
+    """Pacote para fazer a ficha completa fora (ChatGPT): LEIA-ME, pedidos numerados e o
+    rosto-mestre. Sem rede, sem custo. Depois: fabrica personagem importar."""
+    from fabrica import personagens
+
+    if nivel != "completa":
+        _fail("o pacote para fazer fora existe só para a ficha completa (use --nivel completa)")
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            pacote = personagens.gerar_pacote_externo(
+                session, character, grupos=_lista_virgula(grupos), pasta=pasta, todos=todos
+            )
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say(f"Pacote pronto em {pacote['pasta']}: {len(pacote['pedidos'])} pedido(s).")
+    _say("  Abra o LEIA-ME.md e siga os pedidos do PEDIDOS.md na ordem.")
+    if pacote["pulados"]:
+        _say(f"  Já aprovadas, fora do pacote (use --todos para refazer): "
+             f"{', '.join(pacote['pulados'])}")  # fmt: skip
+    for falta in pacote["faltam_na_biblia"]:
+        _say(f"  Fora do pacote: {falta['rotulo']} — {falta['motivo']}")
+    if pacote["mestre_simulado"]:
+        _say("  ATENÇÃO: o rosto-mestre é SIMULADO (de teste); não use para a ficha de verdade.")
+
+
+@personagem_app.command("importar")
+def personagem_importar(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    pasta: Annotated[Path, typer.Argument(file_okay=False, help="Pasta com as imagens")],
+    provedor_conferente: Annotated[
+        str | None,
+        typer.Option(help="Conferente de semelhança (padrão: YuNet+SFace local, grátis)"),
+    ] = None,
+    todos: Annotated[
+        bool, typer.Option("--todos", help="Importar também as poses já aprovadas na ficha")
+    ] = False,
+) -> None:
+    """Importa a ficha feita fora (ChatGPT): casa cada imagem pelo nome, confere contra o
+    rosto-mestre e deixa pronta para aprovar. Custo zero; evidência "externo"."""
+    from fabrica import ficha, personagens
+
+    try:
+        resultado = personagens.importar_ficha_externa(
+            personagem, pasta, conferente=provedor_conferente, todos=todos
+        )
+    except (services.ServiceError, locks.Busy) as exc:
+        _fail(str(exc))
+    imagens = resultado["imagens"]
+    _say(f"Trabalho {resultado['trabalho']}: {len(imagens)} imagem(ns) importada(s) "
+         f"(feitas fora, evidência \"externo\", custo zero). Estado: {resultado['estado']}.")
+    for item in imagens:
+        nota = "" if item["nota"] is None else f"nota {item['nota']:.2f}"
+        linha = f"  {item['arquivo']:<40} {item['situacao']:<22} {nota:<10}"
+        _say(linha + (f" {item['orientacao']}" if item["orientacao"] else ""))
+    if resultado["recusados"]:
+        _say("Recusados (não entraram):")
+        for r in resultado["recusados"]:
+            _say(f"  {r['arquivo']} — {r['motivo']}")
+    if resultado["pulados"]:
+        _say("Já aprovadas na ficha, não importadas (use --todos para trocar): "
+             + ", ".join(resultado["pulados"]))  # fmt: skip
+    if resultado["faltam"]:
+        total = len(ficha.POSES_COMPLETA)
+        _say(f"Faltam {len(resultado['faltam'])} de {total} pose(s): "
+             + ", ".join(ficha.nome_externo(p) for p in resultado["faltam"]))  # fmt: skip
+    job_id = resultado["trabalho"]
+    if any(i["situacao"] == "conferir no olho" for i in imagens):
+        _say(f"Olhe as marcadas \"conferir no olho\" no painel e aprove (ou: fabrica aprovar "
+             f"{job_id}).")  # fmt: skip
+    _say(f"Para gravar na ficha: fabrica personagem aprovar-ficha {personagem} {job_id}")
 
 
 @personagem_app.command("aprovar-ficha")

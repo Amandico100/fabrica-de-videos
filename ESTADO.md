@@ -1,6 +1,33 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), 09:40**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), 13:40**.
+
+## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
+
+**Troca de chat:** o chat de 2026-12-10 preparou a passagem em `docs/PASSAGEM-DE-CHAT.md` (estado, acessos, decisões do dono, fila e o texto de abertura). Quem chega lê aquele arquivo logo depois deste bloco.
+
+**Régua do dono:** qualidade nível Higgsfield Genjutsu / Google Flow, "imperceptível que é IA"; centavos que mudam muito a qualidade valem; meta ≈ R$ 2 por minuto de vídeo (até R$ 3). Perguntas e tarefas dele vão ESCRITAS NO CHAT, além de `TAREFAS-DO-AMANDUS.md`. Nunca parar o projeto. Sem depósitos novos agora: usar só o saldo que existe.
+
+**Onde o código está:** `main` no GitHub privado `Amandico100/fabrica-de-videos` (confira com `git log -1` e `git status`; push: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 git push -q origin main`).
+
+**Contas e saldos (📊 lidos em 2026-12-10, 13:30):** WaveSpeed **US$ 0,04** (o crédito grátis acabou); RunPod **US$ 13,35**, zero máquinas e zero volumes; OpenAI: o dono pôs US$ 6 em 10/12 e a fábrica gastou ≈ US$ 0,23 disso (🧮); Hugging Face: cota gratuita pequena, renova por dia. Teto da fábrica `FABRICA_SPEND_CAP_USD=5`, com **US$ 3,04 já registrados** (sobram US$ 1,96 antes de travar; aumentar é decisão consciente, avisada no chat).
+
+**O que foi provado (📊):**
+- **Troca de corpo inteiro** (Wan 2.2 Animate pelo WaveSpeed, `replace`, 480p, Lia): `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4`; semelhança SFace 0,69; US$ 0,24 por 5 s. O SCAIL-2 perdeu no mesmo clipe.
+- **JoyAI 1.1 na nossa placa** (RunPod, RTX 5090): geração muito barata (≈ R$ 0,16 a 0,33 por minuto em lote), mas qualidade 4/10 e 41 min de tempo fixo por sessão. Não vira caminho de produção. Relatório: `docs/pesquisa/R9-joyai-1.1-na-placa-alugada.md`. Gasto US$ 1,65.
+- **Transformar o vídeo do próprio dono** (ele na praia, de colete, na poltrona, com o Dell): o modo `movimento` (`mode=animate`) funciona de ponta a ponta pelo motor; cena, roupa, objetos e gestos certos; **semelhança do rosto ainda fraca** (quadro-chave 0,54; vídeo 0,44 a 0,46; mínimo 0,36; ele contra ele mesmo 0,63 a 0,79). Arquivos em `dados/insumos/prova13/`. Gasto US$ 0,71. Detalhes e o que falta: seção 5 da passagem.
+- Por chamada, nada chega à meta de custo (`docs/pesquisa/R10-catalogo-wavespeed-e-reguas.md`). A meta só fecha em placa alugada; **o Wan 2.2 Animate na nossa placa ainda não foi medido**.
+
+**SPECs:** aprovadas 004, 005, 007, 008 (91), 009, 011, 014, 015, 016 e **017 (91, quarto julgamento, 10/12)**. Não construídas: 009, 011, 017. A 018 é rascunho. A 019 (transformar o próprio vídeo) ainda não foi escrita.
+
+**Próximos passos, em ordem (fila completa na seção 6 da passagem):**
+1. SPEC-019 "transformar o próprio vídeo" (escrever, julgar, construir).
+2. Sessão no RunPod: Wan 2.2 Animate na nossa placa, 480p e 720p, com o trecho do dono em 10 a 15 s (teto sugerido US$ 3, avisar antes).
+3. Construir a SPEC-017 com os ajustes A1 a A12 do quarto parecer.
+4. Produto de demonstração (pergunta 12) e prova de mockup no vídeo.
+5. SPEC-006: prova com fala em português (o vídeo do dono serve).
+
+**Decisões do dono em 2026-12-10 (não reabrir):** segue as 13 recomendações; vídeo de terceiros pode ir a placa alugada e a serviços quando melhora a qualidade (nunca no git, nunca publicado como está; a trava do motor só abre quando a SPEC-017 for construída); o Claude cria o produto de teste; sem recarga automática; qualquer vídeo serve para a prova de português; o Claude decide a hora de trocar de chat.
 
 ## Onde estamos
 

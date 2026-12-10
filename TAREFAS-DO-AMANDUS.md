@@ -7,7 +7,31 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026):** US$ 15 no RunPod (10 seus + 5 de bônus), US$ 1 de crédito grátis no WaveSpeed, e o teto da fábrica nas chaves de IA (US$ 5). Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (10/12/2026, 13:30):** RunPod US$ 13,35 · OpenAI: os US$ 6 que você pôs, menos ≈ US$ 0,23 usados · WaveSpeed US$ 0,04 (o crédito grátis acabou). Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+
+## [ ] Assistir o teste do seu vídeo na praia e dizer o que achou (3 minutos)
+- **Para quê:** é a primeira prova da função nova "transformar o meu próprio vídeo". Preciso do seu olho em um ponto: **o rosto é você?**
+- **Custo:** R$ 0 (o teste custou US$ 0,71 e já está pago)
+- **Tempo seu:** 3 minutos
+- **Quando:** hoje, se puder
+- **Minha recomendação:** fazer (nota 95)
+
+1. Abra `dados/insumos/prova13/dono_praia_720_comparacao.mp4` (o seu vídeo de um lado, a praia do outro) e `dados/insumos/prova13/dono_praia_720_com_som.mp4` (720p, com a voz tratada e som de mar ao fundo; o som de mar foi feito nesta máquina, não é gravação de praia).
+2. Abra também o quadro que eu aprovei: `dados/saidas/job_a116e86ed97e/quadros/t000_novo.png`.
+3. São só 4 segundos: gastei o que restava do crédito grátis do WaveSpeed. O vídeo mais longo sai na placa alugada do RunPod.
+4. Me diga no chat: o rosto é você? o cabelo ficou como queria? a roupa, a poltrona, a mesa, a praia? o que tem cara de IA?
+
+**O que eu já vi:** roupa, calça, pés na areia, poltrona, Dell, praia, barcos, cabelo e gestos saíram certos. O rosto ficou parecido, mas não idêntico: mais novo e mais magro. Pela medição, a semelhança deu 0,44 (o mínimo para "mesma pessoa" é 0,36; você contra você mesmo dá de 0,63 a 0,79; a imagem do ChatGPT que você mandou dá 0,21).
+
+## [ ] Mandar 3 fotos do seu rosto de perto (2 minutos)
+- **Para quê:** é o que mais melhora a semelhança. No vídeo gravado, o seu rosto é pequeno e está contra a luz da janela; com fotos de perto a fábrica tem de onde copiar você de verdade
+- **Custo:** R$ 0
+- **Tempo seu:** 2 minutos
+- **Quando:** quando puder; o projeto segue sem isso
+- **Minha recomendação:** fazer (nota 90)
+
+1. Tire 3 fotos com o celular, de frente para uma janela (luz no rosto, não atrás): uma de frente séria, uma de frente sorrindo, uma meio de lado.
+2. Salve na pasta `VIDEOS EXEMPLOS/VIDEO TESTE/` com qualquer nome e me avise no chat.
 
 ## [ ] Assistir a primeira troca de corpo inteiro e dizer o que achou (3 minutos)
 - **Para quê:** é a primeira vez que a fábrica troca a pessoa toda (rosto, cabelo e corpo) mantendo gestos, fala e fundo. A sua opinião calibra a régua: está no caminho do nível Higgsfield ou falta o quê?
@@ -21,6 +45,7 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 3. Me diga no chat: o rosto convence? os dentes? o cabelo? o que tem cara de IA?
 
 ## [ ] RunPod: conferir que a recarga automática está desligada (1 minuto)
+- **Nota de 10/12/2026:** você disse que não quer recarga automática. Falta só você olhar na tela se o botão está mesmo desligado.
 - **Para quê:** é a trava de fora. Se a fábrica errar a conta, o saldo pré-pago acaba e tudo para; com recarga automática ligada, não para
 - **Custo:** R$ 0
 - **Tempo seu:** 1 minuto
@@ -30,7 +55,8 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 1. Abra https://www.runpod.io/console/user/billing.
 2. Veja se **Auto-Pay** (recarga automática) está **desligado**. Se estiver ligado, desligue.
 
-## [ ] URGENTE: a conta da OpenAI ficou sem crédito (conferir o AutoBrokers e decidir a recarga)
+## [x] URGENTE: a conta da OpenAI ficou sem crédito (conferir o AutoBrokers e decidir a recarga)
+- **Feito em 10/12/2026:** você pôs US$ 6. Eu uso com cuidado e aviso cada gasto.
 - **Para quê:** em 10/12/2026, por volta das 12h, a OpenAI passou a responder "You have no credits remaining" para a chave que veio do documento de credenciais do AutoBrokers. **Se o AutoBrokers usa essa mesma conta, ele também está sem crédito agora.** Sem crédito, a fábrica não gera imagem, ficha, quadro-chave nem nota do juiz por IA (o resto continua: cortes, legendas, som, vídeo pelo Hugging Face)
 - **Custo:** o valor da recarga que você escolher (mínimo da OpenAI: US$ 5)
 - **Tempo seu:** 5 minutos
@@ -70,7 +96,8 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 
 Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
 
-## [ ] Responder as perguntas em aberto (padrões, lote, postagem, ficha, produto, vídeo de terceiros)
+## [x] Responder as perguntas em aberto (padrões, lote, postagem, ficha, produto, vídeo de terceiros)
+- **Respondido em 10/12/2026:** você segue as 13 recomendações. Na 12, eu crio um produto de teste realista. Na 13, vídeo de outras pessoas pode ir à placa alugada e a serviços de geração quando melhora a qualidade (nunca entra no git e nunca é publicado como está).
 - **Para quê:** são as escolhas de negócio que só você pode fazer. Enquanto você não responde, eu construo com a minha recomendação e tudo fica trocável depois — menos a 13, que eu não mudo sem você
 - **Custo:** R$ 0
 - **Tempo seu:** 5 minutos
@@ -96,6 +123,7 @@ Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, ent
 **Números para você ter em mente (10/12/2026):** a troca de corpo inteiro pelo WaveSpeed custa US$ 0,04 por segundo em 480p (📊 medido: US$ 0,24 por um clipe de 5 s), ou cerca de R$ 13,60 por minuto. A sua meta de R$ 2 por minuto só fecha com modelo aberto em placa alugada; é o que estou medindo no RunPod.
 
 ## [ ] Fazer a busca reversa do rosto da Lia (personagem de demonstração)
+- **Nota de 10/12/2026:** você disse "isso ficou bom" sobre a Lia. Entendi como aprovação do rosto. A busca reversa (passos 2 e 3 abaixo) continua sendo sua; se já fez, me diga "busca feita, pode aprovar".
 - **Para quê:** liberar a primeira ficha de personagem feita por IA de verdade. Sem essa caixa marcada a fábrica não aprova a ficha (é regra da SPEC-004, para nenhuma personagem parecer alguém real por acaso)
 - **Custo:** R$ 0
 - **Tempo seu:** 3 minutos
@@ -230,7 +258,8 @@ A chave atual só tem permissão para voz. No site do ElevenLabs: **Developers �
 2. Crie uma chave de API e copie. Se pedir cartão, **não cadastre** e me avise.
 3. No `.env`, cole depois de `VIGGLE_API_KEY=`. Salve e me avise.
 
-## [ ] Gravar 2 clipes seus de 10 a 15 segundos, falando em português
+## [x] Gravar 2 clipes seus de 10 a 15 segundos, falando em português
+- **Resolvido em 10/12/2026:** você liberou usar qualquer vídeo; o seu vídeo de teste (69 s falando) serve para a prova da legenda.
 - **Para quê:** material 100% seu para testar casos difíceis sem risco de direito autoral. O juiz independente (10/12/2026) apontou que ainda não existe nenhuma prova com **fala humana em português**: é o que falta para fechar a transcrição, as legendas e a dublagem (SPEC-005 e SPEC-006)
 - **Custo:** R$ 0
 - **Tempo seu:** 10 minutos

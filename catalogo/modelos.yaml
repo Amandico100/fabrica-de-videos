@@ -557,3 +557,52 @@ entradas:
     licenca: LGPL/GPL (ffmpeg + libass)
     observacao: "Monta o vídeo vertical a partir das imagens das cenas: cada cena dura o tempo em que a narração fala dela, com movimento de câmera lento (aproximar, afastar, deslizar; sem tremor) e fusão curta. Queima o texto de tela no terço de cima. É montagem: o movimento não é gerado por IA."
     custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  # ---- Imagem por referência no WaveSpeed (pago por uso; WAVESPEED_API_KEY + teto no .env) ----
+  # Mesmas entradas e parâmetros do openai-quadro / openai-identidade (trocáveis). Esquema
+  # conferido em GET /api/v3/models e preço em POST /api/v3/model/price (gratuitos) em
+  # 2026-12-10, com imagem sintética; nenhuma imagem gerada ainda (qualidade NÃO vista).
+
+  - id: wavespeed-quadro-klein
+    capacidade: image.keyframe
+    provedor: wavespeed-quadro-klein
+    modelo: FLUX.2 [klein] 9B Edit no WaveSpeed (wavespeed-ai/flux-2-klein-9b/edit)
+    estado: candidato
+    licenca: modelo da Black Forest Labs; pesos do 9B sob licença FLUX não comercial (a conferir; o 4B é Apache-2.0); uso pela API sob os termos do WaveSpeed · serviço pago
+    fonte: https://wavespeed.ai/models/wavespeed-ai/flux-2-klein-9b/edit
+    observacao: "Quadro-chave de centavos (R10). Aceita até 3 imagens: quadro original + 1 do personagem + recorte da expressão; ficha com mais imagens fica só com a principal (as cortadas vão para o registro). Com roupa ou cenário em imagem passa do limite: use o wavespeed-quadro-pruna. Saída com lado maior de 1536 px na proporção do quadro."
+    limites: {max_imagens: 3, max_personagens: 1}
+    custo: {tipo: pago, usd_por_imagem: 0.016, nota: "igual com 1 ou 3 referências e em qualquer tamanho; consulta de preço em 2026-12-10"}
+
+  - id: wavespeed-quadro-pruna
+    capacidade: image.keyframe
+    provedor: wavespeed-quadro-pruna
+    modelo: Pruna P-Image Edit no WaveSpeed (pruna-ai/p-image/edit)
+    estado: candidato
+    licenca: modelo fechado (Pruna AI) · serviço pago
+    fonte: https://wavespeed.ai/models/pruna-ai/p-image/edit
+    observacao: "O quadro-chave mais barato (R10). Até 5 imagens: quadro original + até 2 do personagem + expressão + 1 referência (roupa, cenário ou objeto). Proporção escolhida entre 1:1, 16:9, 9:16, 4:3, 3:4, 3:2 e 2:3; se não bater com o quadro, recorta no centro e escala."
+    limites: {max_imagens: 5, max_personagens: 2}
+    custo: {tipo: pago, usd_por_imagem: 0.010, nota: "igual com 1 ou 5 referências; consulta de preço em 2026-12-10"}
+
+  - id: wavespeed-identidade-seedream
+    capacidade: image.edit_identity
+    provedor: wavespeed-identidade-seedream
+    modelo: Seedream 5.5 Edit no WaveSpeed (bytedance/seedream-v5.5/edit)
+    estado: candidato
+    licenca: modelo fechado (ByteDance) · serviço pago
+    fonte: https://wavespeed.ai/models/bytedance/seedream-v5.5/edit
+    observacao: "Ficha de personagem (custo de uma vez por projeto): a mesma pessoa do rosto-mestre em outro ângulo ou corpo. 1k (padrão), 1.5k, 2k ou 3k; até 10 imagens. Manda o rosto-mestre para o WaveSpeed."
+    limites: {max_imagens: 10}
+    custo: {tipo: pago, usd_base_1k: 0.020, usd_base_2k: 0.035, usd_base_3k: 0.079, usd_por_imagem_de_entrada: 0.008, nota: "preço cheio = base + 0,008 por imagem (1k com 1 imagem: 0,028); desconto do dia de 5%; consulta de preço em 2026-12-10"}
+
+  - id: wavespeed-identidade-nanobanana
+    capacidade: image.edit_identity
+    provedor: wavespeed-identidade-nanobanana
+    modelo: Nano Banana 3 Edit no WaveSpeed (google/nano-banana-3/edit)
+    estado: candidato
+    licenca: modelo fechado (Google) · serviço pago
+    fonte: https://wavespeed.ai/models/google/nano-banana-3/edit
+    observacao: "Ficha de personagem, opção mais cara: até 14 imagens, 1k (padrão), 2k ou 4k. Manda o rosto-mestre para o WaveSpeed."
+    limites: {max_imagens: 14}
+    custo: {tipo: pago, usd_base_1k: 0.050, usd_base_2k: 0.070, usd_base_4k: 0.140, usd_por_imagem_de_entrada: 0.005, nota: "preço cheio = base + 0,005 por imagem (1k com 1 imagem: 0,055); desconto do dia de 10%; consulta de preço em 2026-12-10"}

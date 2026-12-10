@@ -824,7 +824,8 @@ class JuizComum(TextoBase):
         }
         result = self._resultado({"parecer": out}, custo, extra)
         # Veredito para o laço "conferir e refazer" do motor (SPEC-004/008). Quem aprova é o
-        # código (nota calculada dos critérios ≥ limiar), nunca o modelo.
+        # código (`decidir_parecer`: mínimo entre média, críticos e nota geral do modelo, mais o
+        # piso por critério), nunca o modelo sozinho.
         result.veredito = {
             "aprovado": parecer["aprovado"],
             "nota": parecer["nota"],

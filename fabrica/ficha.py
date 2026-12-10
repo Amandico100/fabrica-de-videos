@@ -350,6 +350,96 @@ def pedido_completo(papel: str, biblia: dict[str, Any] | None, *, ancora_corpo: 
     return " ".join(frases)
 
 
+# ------------------------------------------------------------------ ficha feita fora (ChatGPT)
+
+# Pacote de pedidos para gerar a ficha completa fora da fábrica e importar depois. O número
+# de cada arquivo é FIXO (a posição da pose em POSES_COMPLETA), então o nome não muda quando
+# o pacote pula grupos ou papéis já aprovados, e o corpo-mestre (18) vem antes das poses que
+# ancoram nele (19 a 23).
+ARQUIVO_MESTRE_EXTERNO = "00-rosto-mestre.png"
+ARQUIVO_CORPO_EXTERNO = "00-corpo-mestre.png"  # corpo-mestre já aprovado, quando há
+EXTERNA_EXTENSOES = (".png", ".jpg", ".jpeg", ".webp")
+EXTERNA_MAX_MB = 25
+_NOME_EXTERNO = re.compile(r"(\d{2})-([a-z0-9_]+(?:-[a-z0-9_]+)?)")
+
+
+def numero_externo(papel: str) -> int:
+    return [p.papel for p in POSES_COMPLETA].index(papel) + 1
+
+
+def nome_externo(papel: str, extensao: str = ".png") -> str:
+    """Nome do arquivo a salvar para a pose: `03-perfil_esq.png`. O ':' dos papéis com
+    prefixo vira '-' (o Windows não aceita ':'); a volta é única (`papel_do_nome`)."""
+    return f"{numero_externo(papel):02d}-{chave(papel)}{extensao}"
+
+
+def _partes_do_nome(nome: str) -> tuple[int, str] | None:
+    """(número, papel) de um nome de arquivo no formato do pacote, sem conferir o número."""
+    baixo = nome.lower()
+    extensao = next((e for e in EXTERNA_EXTENSOES if baixo.endswith(e)), None)
+    if extensao is None:
+        return None
+    achado = _NOME_EXTERNO.fullmatch(baixo[: -len(extensao)])
+    if achado is None:
+        return None
+    papel = achado.group(2).replace("-", ":", 1)
+    if papel not in POSES:
+        return None
+    return int(achado.group(1)), papel
+
+
+def papel_do_nome(nome: str) -> str | None:
+    """Papel de um arquivo do pacote (`03-perfil_esq.png` → `perfil_esq`); None se o nome não
+    é exatamente um dos do pacote (número e pose certos, extensão de imagem)."""
+    partes = _partes_do_nome(nome)
+    if partes is None or partes[0] != numero_externo(partes[1]):
+        return None
+    return partes[1]
+
+
+def dica_do_nome(nome: str) -> str:
+    """Por que o nome não casou, dizendo o que fazer."""
+    partes = _partes_do_nome(nome)
+    if partes is not None:
+        return f"número errado no nome: o certo é {nome_externo(partes[1])}"
+    return (
+        "nome não reconhecido: salve com o nome exato que está no PEDIDOS.md "
+        "(ex.: 03-perfil_esq.png)"
+    )
+
+
+def pedidos_externos(
+    biblia: dict[str, Any] | None, papeis: list[str]
+) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """Pedidos do pacote externo, na ordem do pacote: ([pedido], [papel sem pedido + motivo]).
+
+    O texto é EXATAMENTE `pedido_completo` (mesma fonte da ficha gerada pelo motor). As poses
+    que ancoram no corpo-mestre saem com a frase da Image 2: quem gera anexa o corpo inteiro.
+    """
+    pedidos: list[dict[str, Any]] = []
+    faltam: list[dict[str, str]] = []
+    for pose in POSES_COMPLETA:
+        if pose.papel not in papeis:
+            continue
+        try:
+            texto = pedido_completo(pose.papel, biblia, ancora_corpo=pose.ancora_corpo)
+        except ValueError as exc:
+            faltam.append({"papel": pose.papel, "rotulo": pose.rotulo, "motivo": str(exc)})
+            continue
+        pedidos.append({
+            "numero": numero_externo(pose.papel),
+            "papel": pose.papel,
+            "rotulo": pose.rotulo,
+            "grupo": pose.grupo,
+            "arquivo": nome_externo(pose.papel),
+            "conferencia": pose.conferencia,
+            "ancora_corpo": pose.ancora_corpo,
+            "sem_pessoa": pose.sem_pessoa,
+            "pedido": texto,
+        })  # fmt: skip
+    return pedidos, faltam
+
+
 def pedido(papel: str, aparencia: str) -> str:
     """Pedido de imagem para um papel da ficha, mantendo a mesma pessoa da referência."""
     if papel.startswith("expressao:"):

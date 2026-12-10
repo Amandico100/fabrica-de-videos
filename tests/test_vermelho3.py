@@ -130,14 +130,14 @@ def test_v1_juiz_simulado_e_limiar_zero_nao_liberam_video_pago(api, clipe_sintet
         # juiz de teste (não olha a imagem) + vídeo pago
         ({"juiz": "ia", "aprovar_sozinho": True}, SIMULADOS | dict([PAGO]),
          "juiz escolhido é de teste"),
-        # juiz "de verdade", nota padrão, vídeo pago: a SPEC-008 ainda não foi aprovada
+        # juiz "de verdade", nota padrão, vídeo pago: nota mínima ainda não calibrada
         ({"juiz": "ia", "aprovar_sozinho": True},
-         SIMULADOS | dict([PAGO]) | {Cap.JUDGE: "v3-juiz-real"}, "SPEC-008"),
+         SIMULADOS | dict([PAGO]) | {Cap.JUDGE: "v3-juiz-real"}, "falta calibrar a nota mínima"),
         # só o rosto (não olha a qualidade) + vídeo pago
         ({"juiz": "rosto", "aprovar_sozinho": True}, SIMULADOS | dict([PAGO]), "juiz 'rosto'"),
         # portão desligado por "aprovar o quadro = não" com juiz: mesma regra
         ({"juiz": "ia", "aprovar_quadro": False},
-         SIMULADOS | dict([PAGO]) | {Cap.JUDGE: "v3-juiz-real"}, "SPEC-008"),
+         SIMULADOS | dict([PAGO]) | {Cap.JUDGE: "v3-juiz-real"}, "falta calibrar a nota mínima"),
         # nota mínima abaixo do padrão, mesmo com tudo de teste
         ({"juiz": "ia", "aprovar_sozinho": True, "limiar_ia": 6.9}, SIMULADOS, "nota mínima"),
         # limiar_rosto = 0 explícito: vale como pedido e é recusado para seguir sozinho
@@ -201,7 +201,8 @@ def test_v1_trocar_o_video_para_pago_depois_de_criar_e_barrado_na_hora_de_chamar
     assert engine.run_job(job_id) == Status.FAILED
     with session_scope() as session:
         video = next(t for t in session.get(Job, job_id).tasks if t.key == "t000/transformar")
-        assert video.status == Status.FAILED and "SPEC-008" in video.last_attempt.error
+        assert video.status == Status.FAILED
+        assert "falta calibrar a nota mínima" in video.last_attempt.error
     assert VideoPagoFalso.chamadas == 0
 
 

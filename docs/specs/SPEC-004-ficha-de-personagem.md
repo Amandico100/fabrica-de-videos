@@ -266,3 +266,51 @@ Por quê: o dono quer a mesma influenciadora do vídeo 1 ao 500, com vários ân
 - **Identidade a partir de vídeo curto** (jeito, gestos; HeyGen/Kling/Sora no R8): não feito.
 - Limiar de ângulo e o do D3 sem calibrar; canário de regressão por versão de modelo (R8 item 3.4) não existe.
 - Imagem enviada pelo painel para um papel (`adicionar_imagem`) ainda não cria versão nova da ficha.
+
+## Ficha feita fora e importada (2026-12-10)
+
+Por quê: o dono quer a ficha "triplo A", feita uma vez por projeto, e sugeriu gerar as imagens no plano de assinatura do ChatGPT (sem custo extra; a API da OpenAI estava sem saldo) e importar. Esta seção descreve só o que o código faz hoje.
+
+### Resultado para o fundador
+
+1. `fabrica personagem pedidos <chr_id> [--nivel completa] [--grupos giro,corpo] [--pasta <destino>] [--todos]` cria uma pasta (padrão `dados/fichas-externas/<nome>/`) com `LEIA-ME.md` (passo a passo em português simples), `PEDIDOS.md` (pedidos numerados, cada um com nome do arquivo a salvar, o que anexar, como será conferido e o texto em inglês) e o rosto-mestre como `00-rosto-mestre.png`. Sem rede, sem custo. Poses já aprovadas na ficha em uso ficam de fora (`--todos` inclui). Pose cujo pedido precisa de um campo vazio da bíblia (cenário, roupa assinatura) fica de fora com o motivo escrito.
+2. `fabrica personagem importar <chr_id> <pasta> [--provedor-conferente ...] [--todos]` casa cada arquivo com a pose pelo nome, recusa com motivo o que não casar ou não for imagem (sem parar no primeiro erro), lista o que falta, confere cada imagem com rosto contra o rosto-mestre pelo motor e deixa o trabalho `ficha` pronto para o passo que já existia: `fabrica personagem aprovar-ficha` (declarações da bíblia, versão nova).
+3. `fabrica modelar ... --modo-referencia trocar|movimento --instrucao "o que muda"` (antes só pela API).
+
+### Decisões
+
+| # | Decisão | Alternativa | Nota |
+|---|---|---|---|
+| E1 | O texto de cada pedido é `ficha.pedido_completo` (mesma fonte do motor); a bíblia do pedido sai de `personagens.biblia_do_pedido`, usada também por `criar_ficha` | Pedidos reescritos "para o ChatGPT" | 95 (uma verdade só; a alternativa, 60) |
+| E2 | Número FIXO por pose = posição em `POSES_COMPLETA` (01 a 31; 00 = rosto-mestre). O corpo-mestre (18) vem antes das poses que ancoram nele (19 a 23). Nome `NN-<papel>.png`, ':' vira '-'; a volta é única (`ficha.papel_do_nome`); maiúsculas e extensão .jpg/.jpeg/.webp também casam | Numerar pela ordem do pacote | 90 (o nome não muda quando o pacote pula grupos; a alternativa, 55) |
+| E3 | Poses de corpo saem com a frase da "Image 2" e o LEIA-ME manda anexar `18-corpo_inteiro.png` (ou `00-corpo-mestre.png`, cópia do corpo já aprovado) | Só o rosto-mestre | 85 |
+| E4 | Importar cria um trabalho `ficha` normal (completa, só as poses presentes, `params.externa`, `max_tentativas = 1`) e grava cada imagem como a tentativa da etapa `.../gerar` por `engine._store_result`: provedor `arquivo`, modelo "arquivo externo", tempo, custo 0 com a base escrita, evidência `externo`, procedência registrada. A conferência roda pelo motor (`run_job`) | Rodar o provedor `arquivo` pelo motor (`refazer --arquivo`, rota `entregar`) | 75. **Divergência do pedido:** o provedor `arquivo` só atende `image.keyframe` no catálogo e no código (`arquivo.py` não aceita `image.edit_identity`), e `catalogo/modelos.yaml` estava bloqueado (outro agente). Próximo passo: entrada `arquivo-ficha` (`image.edit_identity`, provedor `arquivo`) no catálogo + a capacidade em `arquivo.py`; aí `_entregar_arquivo` passa a usar o motor sem mudar o resultado |
+| E5 | Reprovada pelo conferente NÃO entra: com 1 tentativa, ela para no portão; `aprovar_ficha` (só em trabalho `externa`) ignora essas etapas e aceita o trabalho "aguardando" só por elas. A orientação diz "gere de novo e salve com o mesmo nome". "Aprovar a melhor mesmo assim" naquela etapa (ação explícita) a traz de volta, marcada como reprovada e aceita | Recusar a importação inteira | 85 |
+| E6 | Imagem aprovada leva `evidencia` = pior entre `externo` e a do mestre, `procedencia` = "feita fora (ChatGPT) e enviada por você", `feita_fora: true`, provedor `arquivo` | Rotular como `generativo` | 100 (regra de evidência honesta) |
+| E7 | Segurança da pasta: só o 1º nível; atalho/link/junção, subpasta, nome fora do formato, dois arquivos para a mesma pose, arquivo > 25 MB, assinatura que não é PNG/JPG/WEBP e arquivo que o ffmpeg não lê são recusados com motivo; a imagem é regravada como PNG antes de entrar | Confiar na extensão | 95 |
+| E8 | Só nível completa | Também mínima/padrão | 80 (a régua do dono é a completa) |
+| E9 | `--modo-referencia` aceita só `trocar` e `movimento` (nomes antigos ficam só para trabalhos já criados); `--instrucao` vazia não entra | Aceitar os nomes antigos | 85 |
+
+### Aceite
+
+| # | Critério | Teste (`tests/test_ficha_externa.py`) |
+|---|---|---|
+| X1 | Nomes de arquivo únicos e reversíveis para os 31 papéis; número errado, extensão perigosa e caminho não casam; dica com o nome certo | `test_nomes_de_arquivo_reversiveis_para_os_31_papeis` |
+| X2 | Pacote pela linha de comando: 31 pedidos com o MESMO texto de `pedido_completo`, numerados, corpo-mestre antes das poses que ancoram nele (e pedindo o anexo dele), rosto-mestre copiado, LEIA-ME; filtro por grupo | `test_pacote_tem_os_mesmos_pedidos_da_ficha_na_ordem_certa` |
+| X3 | Pacote lista o que falta na bíblia e pula o já aprovado (`todos` inclui) | `test_pacote_avisa_o_que_falta_na_biblia_e_pula_o_ja_aprovado` |
+| X4 | Importação grava `externo` (nunca `generativo`), provedor `arquivo`, custo 0 em todas as tentativas, sem refação; pedido da etapa = do pacote; conferência pelo motor com o conferente pedido; reprovada não entra, com nota e orientação; a ficha importada é aprovada como v1 e a reimportação da reprovada vira v2 | `test_importacao_grava_externo_sem_custo_e_reprovada_nao_entra` |
+| X5 | Arquivo que não é imagem (mesmo com extensão .png ou cabeçalho falso), nome desconhecido, número errado, `.lnk` e subpasta são listados com motivo; arquivos do pacote ignorados; "Faltam N" | `test_importacao_recusa_o_que_nao_e_imagem_e_lista_o_que_sobrou` |
+| X6 | Nenhuma imagem válida (GIF disfarçado, arquivo grande demais) ou pasta inexistente: erro claro e nenhum trabalho criado | `test_importacao_sem_nenhuma_imagem_valida_nao_cria_trabalho` |
+| X7 | Link na pasta não é seguido (pulado se o Windows não deixa criar link) | `test_link_na_pasta_nao_e_seguido` |
+| X8 | Conferente simulado não julga rosto-mestre de verdade (regra existente vale na importação) | `test_conferente_simulado_nao_julga_rosto_mestre_de_verdade` |
+| X9 | `modelar --modo-referencia movimento --instrucao` chega em `params["modo"]`/`params["instrucao"]`; modo inválido recusado | `test_modelar_cli_passa_modo_de_referencia_e_instrucao` |
+
+Prova real: pacote da Lia (`chr_05007785aa28`) gerado em `dados/fichas-externas/lia/` com 28 pedidos (o grupo cenário ficou de fora: a bíblia não tem `cenario_padrao`).
+
+### O que fica de fora
+
+- Botão no painel ("Baixar pacote" e "Importar pasta"): próximo passo; `web/` não foi tocado. A API também não tem rota ainda.
+- Provedor `arquivo` para `image.edit_identity` no catálogo (ver E4).
+- Se alguém usar "refazer" numa etapa `.../gerar` de um trabalho importado, o motor gera com o campeão de `image.edit_identity` (pode ser pago). A refação automática não acontece (`max_tentativas = 1`).
+- Trabalho importado com reprovada continua "aguardando" no painel depois de aprovado.
+- Nenhuma importação real feita ainda (falta o dono gerar as imagens no ChatGPT).

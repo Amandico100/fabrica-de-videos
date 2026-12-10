@@ -245,7 +245,7 @@ def motivo_para_nao_seguir_sozinho(tasks: dict[str, Task], video: Task) -> str |
     if video_pago and not JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO:
         return (
             f"o modelo de vídeo escolhido ({entry_video.id}) é pago, e o juiz automático ainda "
-            "não foi aprovado para liberar gasto sozinho (SPEC-008 em revisão). "
+            "não foi liberado para gastar sozinho (falta calibrar a nota mínima com você). "
             f"{_DESLIGUE_O_SOZINHO} Ou escolha um modelo de vídeo grátis."
         )
     return None
