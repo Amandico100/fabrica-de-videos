@@ -4,7 +4,7 @@ copiando o fluxo oficial `video_wan_animate2_distilled.json` (sem pré-processo:
 lcm, BasicScheduler simple, shift 5, cfg 1, nó WanAnimate2Cache opcional).
 
 Grava out/<nome>.json, out/<nome>.done e o vídeo em out/<nome>.mp4 (o orquestrador espera por esses nomes).
-O peso do v2 é baixado em segundo plano no fim do setup.sh; este cliente espera o V2_PESO_OK (até 12 min).
+Se o peso ainda estiver baixando, espera o arquivo-aviso --esperar-flag (até 15 min).
 """
 
 import argparse
@@ -29,7 +29,7 @@ POSE2 = "Reference video of a man sitting in an armchair, talking to the camera 
 def grafo(a):
     g = {
         "11": {"class_type": "FabricaCarregarVideo", "inputs": {"caminho": str(W / a.guia), "max_quadros": a.quadros}},
-        "30": {"class_type": "UNETLoader", "inputs": {"unet_name": MODELO2, "weight_dtype": "default"}},
+        "30": {"class_type": "UNETLoader", "inputs": {"unet_name": a.unet, "weight_dtype": "default"}},
         "4": {"class_type": "CLIPLoader", "inputs": {"clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "type": "wan", "device": "default"}},
         "33": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["4", 0], "text": a.positivo + (" " * a.variante)}},
         "34": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["4", 0], "text": a.texto_pose}},
@@ -46,9 +46,9 @@ def grafo(a):
                "inputs": {"positive": ["33", 0], "negative": ["6", 0], "vae": ["7", 0], "width": a.w, "height": a.h,
                           "length": a.quadros, "batch_size": 1, "reference_image": ["35", 0], "pose_video": ["36", 0],
                           "clip_vision_output": ["10", 0], "positive_pose": ["34", 0],
-                          "clip_vision_output_pose": ["38", 0], "video_frame_offset": 0, "pose_strength": 1.0,
+                          "clip_vision_output_pose": ["38", 0], "video_frame_offset": 0, "pose_strength": a.pose_strength,
                           "pose_start_percent": 0.0, "pose_end_percent": 1.0, "reference_image_strength": 1.0}},
-        "40": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": "lcm"}},
+        "40": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": a.sampler}},
     }
     base = ["30", 0]
     if a.janelas:  # como no fluxo oficial: janelas de 21 latentes, sobreposição 8, "standard_static" (o cache exige estático)
@@ -64,7 +64,7 @@ def grafo(a):
     g["32"] = {"class_type": "ModelSamplingSD3", "inputs": {"model": base, "shift": 5.0}}
     g["41"] = {"class_type": "BasicScheduler", "inputs": {"model": base, "scheduler": "simple", "steps": a.passos, "denoise": 1.0}}
     g["42"] = {"class_type": "SamplerCustom",
-               "inputs": {"model": ["32", 0], "add_noise": True, "noise_seed": a.seed, "cfg": 1.0,
+               "inputs": {"model": ["32", 0], "add_noise": True, "noise_seed": a.seed, "cfg": a.cfg,
                           "positive": ["39", 0], "negative": ["39", 1], "sampler": ["40", 0], "sigmas": ["41", 0],
                           "latent_image": ["39", 2]}}
     g["43"] = {"class_type": "TrimVideoLatent", "inputs": {"samples": ["42", 0], "trim_amount": ["39", 3]}}
@@ -85,6 +85,11 @@ def main():
     ap.add_argument("--cache", default="cpu", choices=["cpu", "gpu", "nao"])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--variante", type=int, default=0)
+    ap.add_argument("--pose-strength", type=float, default=1.0, help="força do vídeo-guia no WanAnimate2ToVideo")
+    ap.add_argument("--unet", default=MODELO2, help="peso do modelo (base: wan_animate_2_int8_convrot.safetensors)")
+    ap.add_argument("--cfg", type=float, default=1.0)
+    ap.add_argument("--sampler", default="lcm")
+    ap.add_argument("--esperar-flag", default="V2_PESO_OK", help="arquivo em /root/prova que avisa que o peso chegou")
     ap.add_argument("--janelas", action="store_true", help="janelas de contexto (vídeo maior que 81 quadros)")
     ap.add_argument("--fps", type=int, default=16, help="qps gravado no mp4 (o do vídeo-guia)")
     ap.add_argument("--texto", default="", help="arquivo com o texto do personagem/cenário")
@@ -93,25 +98,21 @@ def main():
     a.positivo = (W / a.texto).read_text(encoding="utf-8").strip() if a.texto else POSITIVO2
     a.texto_pose = (W / a.texto_pose).read_text(encoding="utf-8").strip() if a.texto_pose else POSE2
     a.saida = str(W / "out" / f"{a.nome}.mp4")
-    met = {"nome": a.nome, "modelo": "Wan-Animate-2 distill int8 convrot (Comfy-Org)",
+    met = {"nome": a.nome, "modelo": f"Wan-Animate-2 {'base' if 'distill' not in a.unet else 'distill'} int8 convrot (Comfy-Org)",
            "args": vars(a), "fluxo": "video_wan_animate2_distilled (nativo), sem pré-processo"}
-    # o peso é baixado em paralelo pelo anexo; espera até 12 min
-    t_esp = time.time()
-    while time.time() - t_esp < 12 * 60:
-        if Path("/root/prova/V2_PESO_OK").exists():
-            break
-        dl = Path("/root/prova/dl_v2.log")
-        if dl.exists() and "dl_v2_rc=" in dl.read_text(errors="replace"):
-            time.sleep(15)  # rc chegou; o mv e o V2_PESO_OK vêm logo depois, se deu certo
+    flag = Path("/root/prova") / a.esperar_flag
+    t_esp = time.time()  # o peso pode estar baixando em segundo plano; espera até 15 min
+    while time.time() - t_esp < 15 * 60 and not flag.exists():
+        if Path(f"/root/prova/{a.esperar_flag}.falhou").exists():
             break
         time.sleep(10)
     met["espera_peso_s"] = round(time.time() - t_esp, 1)
     logc = W / "comfy.log"
     pos_log = logc.stat().st_size if logc.exists() else 0
     t0 = time.time()
-    if not Path("/root/prova/V2_PESO_OK").exists():
+    if not flag.exists():
         met["status"] = "falha"
-        met["erro"] = "peso do Wan-Animate-2 não terminou de baixar"
+        met["erro"] = f"peso não chegou ({a.esperar_flag})"
     else:
         try:
             r = req("/prompt", {"prompt": grafo(a), "client_id": "fabrica"})
