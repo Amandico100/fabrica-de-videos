@@ -9,6 +9,17 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora (10/12/2026, fim da tarde):** RunPod US$ 9,59 (gastei US$ 3,77 hoje na rodada de modelos de ponta) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
+## [ ] Responder 3 perguntas de alinhamento sobre preço e produto (3 minutos)
+- **Para quê:** você corrigiu o rumo em 10/12 à noite: o vídeo precisa custar R$ 2,50 a 3 por minuto, com código aberto. Já mudei o caminho (modelos abertos na placa alugada; Kling e Seedance ficam só como régua). Estas três respostas afinam o desenho. Enquanto você não responde, sigo com a minha recomendação em cada uma
+- **Custo:** R$ 0
+- **Tempo seu:** 3 minutos
+- **Quando:** quando puder
+- **Minha recomendação:** responder (nota 90)
+
+1. **A imagem-base do personagem pode custar centavos pagos, uma vez só?** Ela é feita uma vez por personagem/cenário (uns R$ 0,80) e reaproveitada em todos os vídeos dele; não entra na conta por minuto. *Recomendo: sim (nota 90).* Efeito do "sim": rosto mais fiel desde já. Efeito do "não": uso editor de imagem aberto (Qwen/FLUX), que vou testar de qualquer jeito, com risco de rosto menos parecido.
+2. **O cliente da fábrica vai gravar de perto (da cintura para cima, de frente para a luz), como nos seus vídeos de exemplo?** *Recomendo: sim, como regra do produto (nota 92).* Efeito do "sim": boca e rosto saem muito melhores e mais baratos. Efeito do "não" (aceitar qualquer gravação): preciso de etapas extras de conserto, que encarecem e nem sempre salvam.
+3. **Gerar em resolução menor e ampliar para Full HD no fim serve?** É o truque que mais derruba o custo (gera-se um quarto dos pontos). *Recomendo: sim (nota 85).* Efeito do "sim": cabe na meta de preço. Efeito do "não" (gerar direto em Full HD): custa umas 3 a 4 vezes mais placa.
+
 ## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos)
 - **Para quê:** você deu nota 4 de 10 ao teste de ontem. Refiz o mesmo trecho com modelo melhor, com as suas fotos como fonte do rosto e com um plano mais fechado. Preciso do seu olho em duas coisas que nenhuma medição decide: **o rosto é você?** e **a boca convence?**
 - **Custo:** R$ 0 (a rodada custou US$ 3,77 do saldo do RunPod e já está paga)

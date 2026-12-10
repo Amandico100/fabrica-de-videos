@@ -43,6 +43,8 @@ Imagens-base (Nano Banana Pro, US$ 0,14 cada) 📊: A (rosto puxado do vídeo bo
 - 💭 O limite é o vídeo de entrada: a boca original é um borrão, então nem o modelo consegue copiá-la direito nem o medidor tem um original confiável para comparar. Tentei medir a boca contra o **som** da voz: não serve (o próprio original dá correlação ~0) 📊.
 - **Conclusão honesta:** a sincronia melhorou muito e no plano fechado convence a olho, mas **não está certificada**. O conserto definitivo tem duas partes: (a) gravar com o rosto maior e de frente para a luz (regra de gravação); (b) um **passe de boca guiado pelo áudio** (LatentSync, InfiniteTalk V2V ou sync lipsync) sobre o vídeo gerado — é o próximo teste.
 
+> **⚠️ Revisão de 2026-12-10, noite (correção do dono).** As decisões abaixo foram tomadas com "qualidade primeiro" e aceitavam R$ 24 por minuto no Kling. O dono reprovou: o produto precisa custar **R$ 2,50 a 3 por minuto, com código aberto**. Fica valendo: **Kling, Seedance e Pruna são réguas de comparação, não campeões de produção.** O que continua de pé desta rodada é a *receita* (identidade por fotos nítidas, imagem-base, plano mais fechado, dois planos, voz original, medidores de boca e de identidade) e a regra de gravação. O passo de vídeo passa a ser disputado por modelos de pesos abertos em placa alugada (prova 15 e R14).
+
 ## 5. Decisões que saem desta rodada
 
 | Decisão | Nota | Alternativa descartada |

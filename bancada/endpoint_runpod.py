@@ -10,6 +10,7 @@ o arquivo é enviado (envio gratuito do WaveSpeed, guardado por 7 dias) e trocad
 Regras desta bancada:
 - A chave vem do .env (RUNPOD_API_KEY, WAVESPEED_API_KEY) e nunca é mostrada.
 - Sem --previsto e --teto o script não roda; se o previsto passa do teto, recusa.
+- Confere o saldo antes: saldo menor que o teto, não envia arquivo nem cria pedido.
 - Cada chamada fica registrada em chamadas.jsonl na pasta de saída, com o custo que o RunPod
   devolveu.
 - O pedido é criado UMA vez; se a espera cair, retome com --retomar <id> (não cria outro e
@@ -30,6 +31,7 @@ import httpx
 
 RAIZ = Path(__file__).resolve().parents[1]
 RUNPOD = "https://api.runpod.ai/v2"
+RUNPOD_CONTA = "https://api.runpod.io/v2"
 WAVESPEED = "https://api.wavespeed.ai/api/v3"
 VALIDADE_ENVIO_S = 6 * 24 * 3600
 
@@ -115,6 +117,14 @@ def _esperar(cliente: httpx.Client, endpoint: str, job_id: str, prazo_s: float) 
     )
 
 
+def _saldo(cliente: httpx.Client) -> float:
+    """Saldo da conta pela consulta gratuita; falha fechada (sem saldo lido, não pede)."""
+    resposta = cliente.get(f"{RUNPOD_CONTA}/billing/balance")
+    if resposta.status_code >= 400:
+        raise SystemExit(f"Não consegui ler o saldo do RunPod ({resposta.status_code}).")
+    return float(resposta.json()["balanceAmount"])
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--endpoint", required=True)
@@ -145,6 +155,13 @@ def main() -> int:
                 raise SystemExit("Informe --entrada, --previsto e --teto (regra de gasto).")
             if args.previsto > args.teto:
                 raise SystemExit(f"Previsto US$ {args.previsto} passa do teto US$ {args.teto}.")
+            saldo = _saldo(cliente)
+            print(f"saldo antes: US$ {saldo:.4f}", flush=True)
+            if saldo < args.teto:
+                raise SystemExit(
+                    f"Saldo do RunPod (US$ {saldo:.2f}) menor que o teto desta chamada "
+                    f"(US$ {args.teto}). Nada foi enviado nem pedido."
+                )
             entrada = json.loads(Path(args.entrada).read_text(encoding="utf-8"))
             entrada = _trocar_arquivos(
                 entrada, env.get("WAVESPEED_API_KEY", ""), saida.parent / "envios.json"
