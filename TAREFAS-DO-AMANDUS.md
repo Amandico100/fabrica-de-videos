@@ -7,7 +7,28 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026, noite):** RunPod US$ 7,10 (hoje à noite: US$ 1,05 nas provas da rodada 1, US$ 0,56 em 4 imagens-base e US$ 0,85 na rodada 2) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (10/12/2026, noite):** RunPod US$ 5,96 (hoje à noite: US$ 1,05 nas provas da rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2 e US$ 1,14 na rodada 3) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+
+## [ ] Ouvir a sua voz na fala do Dr. Renan e ver os 3 vídeos da rodada 3 (5 minutos)
+- **Para quê:** a troca de voz funcionou nas medidas (semelhança com a sua voz 0,81 a 0,85; duração idêntica à original), mas ruído, sotaque e "cara de robô" só o seu ouvido pega. E preciso da sua opinião sobre a boca a 24 quadros por segundo
+- **Custo:** R$ 0 (a rodada custou US$ 1,14 do saldo e já está paga)
+- **Tempo seu:** 5 minutos
+- **Quando:** quando puder
+- **Minha recomendação:** fazer (nota 96)
+
+Arquivos em `dados/insumos/prova18/`:
+
+1. `b/renan30_voz_dono_seedvc.wav` — 30 segundos da fala do Dr. Renan na sua voz. Parece você? Tem chiado, sotaque estranho, trecho robótico?
+2. `b/medico_voz_dono_final.mp4` — vídeo completo: personagem novo, cenário novo, sua voz e corretor de boca.
+3. `a/medico_24qps_lado.mp4` — o médico a 24 quadros por segundo (original à esquerda). A boca convence mais que a de ontem?
+4. `a/medico_bar_scail2_lado.mp4` — o modelo concorrente no bar de praia.
+
+## [ ] Decidir: abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
+- **Para quê:** a boca só fica fiel gerando 24 quadros por segundo, e isso custa R$ 5 por minuto de vídeo na placa do RunPod que conseguimos alugar (a opção barata do RunPod não tinha placa em nenhuma das 3 tentativas). No Vast.ai as placas mais rápidas (RTX 5090 e 4090) custam cerca de metade: a estimativa é R$ 2,5 por minuto, e R$ 1,3 a 1,7 com os ajustes de velocidade. Relatório: `docs/pesquisa/R18-placa-barata-e-confiavel.md`
+- **Custo:** cerca de US$ 5 de depósito (o mínimo exato aparece na hora do cadastro)
+- **Tempo seu:** 5 minutos: criar a conta em vast.ai, depositar e colar a chave de API no arquivo `.env` com o nome `VAST_API_KEY`
+- **Quando:** nos próximos dias; enquanto isso eu meço a velocidade dessas placas no próprio RunPod, com o saldo que já existe
+- **Minha recomendação:** fazer (nota 80). Efeito: abre o caminho mais provável para chegar perto dos R$ 2 por minuto com boca fiel. Sem a conta, fico restrito ao RunPod: boca fiel a R$ 4 a 5 por minuto, ou boca mediana a R$ 2,6
 
 ## [ ] Assistir os 5 vídeos da rodada 2 e dar nota (5 minutos)
 - **Para quê:** você deu nota 6 ao médico no escritório e pediu boca mais fiel, cenário com vida, outros personagens e custo menor. A rodada 2 testou isso com o modelo aberto na placa alugada. Você pediu para avaliarmos juntos antes de mudar qualquer coisa: preciso do seu olho
@@ -38,7 +59,7 @@ Me diga no chat, para cada um: nota de 0 a 10 e o que mais incomoda (boca, rosto
 Me responda no chat: "marcar" ou "não marcar".
 
 ## [ ] Decidir: pôr mais crédito no RunPod para as próximas rodadas? (2 minutos)
-- **Para quê:** cada rodada de teste na placa custa de US$ 1 a 2,50. O saldo é US$ 7,10; depois das rodadas 3 e 4 devem sobrar uns US$ 3. As rodadas seguintes (trecho longo de 30 a 60 s com várias tomadas, e o primeiro vídeo completo) pedem mais
+- **Para quê:** cada rodada de teste na placa custa de US$ 1 a 2,50. O saldo é US$ 5,96 depois da rodada 3; depois da rodada 4 devem sobrar uns US$ 4. As rodadas seguintes (trecho longo de 30 a 60 s com várias tomadas, e o primeiro vídeo completo) pedem mais
 - **Custo:** US$ 10 a 20 (você escolhe)
 - **Tempo seu:** 2 minutos
 - **Quando:** nos próximos dias; eu aviso quando o saldo chegar perto de US$ 2
