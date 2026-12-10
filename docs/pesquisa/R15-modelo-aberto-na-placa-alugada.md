@@ -98,3 +98,34 @@ O que a rodada ensinou:
 Gasto 📊: 73 min de placa = US$ 0,84; saldo 7,952 → 7,101 (variação 0,85). Zero máquinas e zero volumes, conferido pela API.
 
 Nota do dono para a rodada 1: 6 em 10, "estamos no caminho". Rodada 2 enviada a ele para avaliação; nenhuma mudança no motor antes dessa avaliação.
+
+## 7. Medidor de sincronia padrão (SyncNet) na máquina local — 2026-12-10, noite
+
+`bancada/medir_sincronia.py` (nosso) usa o SyncNet original (`joonson/syncnet_python`, MIT; código e pesos em `dados/ferramentas/`, fora do git). Roda em CPU, de graça: 40 a 90 s por vídeo de 5 s, mais cerca de 70 s para abrir o processo. Dá o atraso em quadros (a 25 qps), LSE-C (confiança; maior é melhor) e LSE-D (distância; menor é melhor). Como os nossos originais ficam abaixo dos 7 a 8 dos artigos, **a medida honesta é a diferença contra o original do mesmo trecho**.
+
+| Vídeo | Atraso (quadros / ms) | 📊 LSE-C | 📊 LSE-D | Diferença de LSE-C contra o original |
+|---|---|---|---|---|
+| Dr. Renan, **original** | +1 / 40 | 6,43 | 8,14 | — |
+| médico, Wan-Animate-2, 480p, 10 passos (rodada 1) | −1 / −40 | 4,13 | 10,49 | −2,30 |
+| médico, Wan 2.2 Animate, 480p (rodada 1) | +1 / 40 | 5,07 | 9,47 | −1,36 |
+| médico, Wan-Animate-2, 480p, 4 passos, 16 qps | 0 | 4,14 | 10,21 | −2,29 |
+| **médico, 30 qps de verdade (153 quadros)** | +2 / 80 | **6,59** | **8,33** | **+0,16** |
+| médico no bar | 0 | 3,56 | 10,69 | −2,87 |
+| médico na Times Square | +1 / 40 | 3,87 | 10,17 | −2,56 |
+| médico ampliado para 1080p | 0 | 4,05 | 10,28 | −2,38 |
+| médico em 720p, 16 qps | +3 / 120 | 5,40 | 8,98 | −1,03 |
+| Maiara, **original** | 0 | 5,30 | 7,53 | — |
+| Lia no lugar da Maiara, 16 qps | −2 / −80 | 3,23 | 9,96 | −2,07 |
+| dono na praia, **original** (plano médio) | 0 | 2,84 | 8,29 | — |
+| Kling Motion Control, plano médio | 0 | 1,78 | 10,30 | −1,06 |
+| Kling + LatentSync | 0 | 4,07 | 8,44 | +1,23 |
+
+Leituras:
+
+1. **A boca depende de quadros de verdade por segundo.** A 16 qps todo vídeo gerado perde 2 a 3 pontos; a 30 qps empata com o original. A fala tem movimentos de boca mais rápidos do que 16 quadros por segundo conseguem mostrar. A resolução ajuda menos (720p: −1,03).
+2. **A ampliação não muda a boca** (4,05 contra 4,14): confirma que a boca se resolve na geração ou num corretor, não no ampliador.
+3. **A Lia não está aprovada.** O medidor caseiro aprovou (o queixo abre e fecha no ritmo), mas o SyncNet mostra queda de 2,07: o formato da boca não bate com o som. Os dois medidores andam juntos; nenhum sozinho aprova.
+4. **O atraso fica em ±3 quadros em todos**: o defeito é boca fraca, não boca adiantada ou atrasada.
+5. **Armadilha confirmada:** o LatentSync passa do original (+1,23) borrando a boca. O SyncNet premia quem foi treinado com ele e não vê borrão. Serve como alerta automático, não como aprovação final.
+
+Regra proposta para a fábrica (alerta automático): atraso de no máximo ±2 quadros e LSE-C de pelo menos o do original menos 1,0; junto com o medidor caseiro (ritmo ≥ 0,70) e com o olho humano.
