@@ -381,7 +381,9 @@ def modelar(
         bool,
         typer.Option(
             "--aprovar-sozinho/--esperar-por-mim",
-            help="Com juiz: quadro aprovado pelo juiz segue sem esperar (padrão: esperar)",
+            help="Com juiz: quadro aprovado pelo juiz segue sem esperar (padrão: esperar). "
+            "A nota mínima ainda não foi calibrada com você: use só para teste até lá. "
+            "Recusado com modelo de vídeo pago até o juiz ser aprovado",
         ),
     ] = False,
 ) -> None:
@@ -874,8 +876,7 @@ def criar(
                 character = personagens.get_character(session, personagem)
                 if character.project_id != project.id:
                     raise services.ServiceError("o personagem é de outro projeto")
-                params["ficha"] = personagens.ficha_do_personagem(character)
-                params["personagem_id"] = character.id
+                params |= personagens.params_do_personagem(character)
             job = engine.create_job(
                 session,
                 project_id=project.id,
@@ -1282,12 +1283,18 @@ def _ler_json(arquivo: Path) -> dict:
 
 
 def _mostrar_personagem(character) -> None:
-    _say(f"Personagem {character.id}: {character.name}")
-    for asset in sorted(character.assets, key=lambda a: a.role):
+    from fabrica import personagens
+
+    resumo = personagens.resumo_da_ficha(character)
+    progresso = resumo["progresso"]
+    _say(f"Personagem {character.id}: {character.name} · ficha versão {resumo['versao']} · "
+         f"completa: {progresso['feitas']} de {progresso['total']}")  # fmt: skip
+    for asset in sorted(personagens.imagens_ativas(character), key=lambda a: a.role):
         meta = asset.meta or {}
         nota = meta.get("nota_semelhanca")
         nota_txt = "régua" if asset.role == "mestre" else (
-            "sem nota" if nota is None else f"nota {nota:.3f}"
+            "conferir no olho" if meta.get("conferido_por") == "olho"
+            else "sem nota" if nota is None else f"nota {nota:.3f}"
         )
         _say(f"  {asset.role:<22} {nota_txt:<11} {meta.get('estado', '-'):<9} "
              f"{meta.get('evidencia', '-'):<10} {asset.artifact_id}")  # fmt: skip
@@ -1382,10 +1389,54 @@ def personagem_mestre(
         _mostrar_personagem(character)
 
 
+def _lista_virgula(texto: str | None) -> list[str] | None:
+    return [p.strip() for p in texto.split(",") if p.strip()] if texto else None
+
+
+def _mostrar_custo_da_ficha(criar) -> None:
+    """Custo ANTES de gerar, pelo mesmo cálculo do painel (nada fica gravado): mínimo (uma
+    tentativa por imagem) e pior caso (todas refeitas até o limite), por grupo na completa."""
+    from fabrica import api
+
+    with session_scope() as session:
+        try:
+            job = criar(session)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        session.flush()
+        itens = [api._estimar_tarefa(session, t) for t in job.tasks]
+        repete = {t.confere: t.max_tentativas for t in job.tasks if t.confere}
+
+        def vezes(t) -> int:
+            return repete.get(t.key) or (t.max_tentativas if t.confere else 1)
+
+        minimo = sum(i.get("usd", 0.0) for i in itens if i["estimado"])
+        maximo = sum(i.get("usd", 0.0) * vezes(t) for t, i in zip(job.tasks, itens, strict=True)
+                     if i["estimado"])  # fmt: skip
+        grupos = api._custo_por_grupo(job.tasks, itens, vezes)
+        simulado = any(i.get("tipo_custo") == "ficticio" for i in itens)
+        session.rollback()
+    for g in grupos:
+        _say(f"  {g['rotulo']:<18} {g['imagens']:>2} imagem(ns)  US$ {g['minimo_usd']:.2f} "
+             f"(até US$ {g['ate_usd']:.2f} se todas forem refeitas)")  # fmt: skip
+    aviso = ""
+    if simulado:
+        aviso = (" Simulação: não custa nada de verdade." if maximo == 0
+                 else " Atenção: parte das etapas é simulação (de teste).")  # fmt: skip
+    _say(f"Custo estimado: US$ {minimo:.2f} (até US$ {maximo:.2f} no pior caso).{aviso}")
+
+
 @personagem_app.command("ficha")
 def personagem_ficha(
     personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
-    tamanho: Annotated[str, typer.Option(help="minima (6 imagens) ou padrao (20)")] = "minima",
+    tamanho: Annotated[
+        str, typer.Option("--nivel", "--tamanho",
+                          help="minima (6 imagens), padrao (20) ou completa (32, em grupos)")
+    ] = "minima",  # fmt: skip
+    grupos: Annotated[
+        str | None,
+        typer.Option(help="Só na completa: giro,expressoes,dentes,corpo,maos,roupa,cenario"),
+    ] = None,
     provedor: Annotated[
         str | None, typer.Option(help="Gerador de variações (id do catálogo; ex.: simulado)")
     ] = None,
@@ -1393,22 +1444,44 @@ def personagem_ficha(
         str | None, typer.Option(help="Conferente de semelhança (padrão: YuNet+SFace local)")
     ] = None,
     limiar: Annotated[float | None, typer.Option(help="Nota mínima de semelhança")] = None,
+    limiar_angulo: Annotated[
+        float | None,
+        typer.Option(help="Nota mínima em perfil, de cima e de baixo (padrão 0,30, não calibrado)"),
+    ] = None,
+    juiz: Annotated[
+        str | None,
+        typer.Option(help="Juiz por IA (judge.vision, PAGO) nas imagens sem medidor local"),
+    ] = None,
     papeis: Annotated[
         str | None, typer.Option(help="Só estes papéis, separados por vírgula")
     ] = None,
     semente: Annotated[int | None, typer.Option(help="Semente inicial")] = None,
+    so_estimar: Annotated[
+        bool, typer.Option("--so-estimar", help="Só mostra o custo por grupo; não gera nada")
+    ] = False,
 ) -> None:
-    """Gera a ficha a partir do mestre; cada imagem com rosto é conferida e refeita se preciso."""
+    """Gera a ficha a partir do mestre; cada imagem com rosto é conferida e refeita se preciso.
+
+    Mostra o custo estimado (por grupo, na completa) ANTES de gerar. Depois de uma ficha
+    aprovada, o trabalho é o rascunho da versão seguinte.
+    """
     from fabrica import personagens
 
+    def criar(session):
+        character = personagens.get_character(session, personagem)
+        return personagens.criar_ficha(
+            session, character, tamanho=tamanho, provedor=provedor, conferente=conferente,
+            limiar=limiar, semente=semente, papeis=_lista_virgula(papeis),
+            grupos=_lista_virgula(grupos), limiar_angulo=limiar_angulo,
+            juiz_olho="ia" if juiz else None, juiz=juiz,
+        )  # fmt: skip
+
+    _mostrar_custo_da_ficha(criar)
+    if so_estimar:
+        return
     with session_scope() as session:
         try:
-            character = personagens.get_character(session, personagem)
-            job_id = personagens.criar_ficha(
-                session, character, tamanho=tamanho, provedor=provedor, conferente=conferente,
-                limiar=limiar, semente=semente,
-                papeis=[p.strip() for p in papeis.split(",") if p.strip()] if papeis else None,
-            ).id  # fmt: skip
+            job_id = criar(session).id
         except services.ServiceError as exc:
             _fail(str(exc))
     _say(f"Trabalho {job_id}: ficha {tamanho}.")

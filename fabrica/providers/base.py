@@ -99,6 +99,18 @@ def seed_for(ctx: RunContext, default: int) -> int:
     return base + max(ctx.attempt - 1, 0) + note_offset(ctx.note)
 
 
+def limiar_pedido(ctx: RunContext, padrao: float) -> float:
+    """Limiar da conferência: o pedido, senão o do catálogo, senão `padrao`.
+
+    Um valor explícito (inclusive 0) vale como veio; só "vazio" (ausente, None, "") cai no
+    seguinte. Antes, `or` tratava 0 como vazio e o limiar pedido sumia sem aviso.
+    """
+    for valor in (ctx.params.get("limiar"), ctx.entry.get("limiar")):
+        if valor not in (None, ""):
+            return float(valor)
+    return float(padrao)
+
+
 class Provider(Protocol):
     """Provedor pago declara `metered = True` e `estimate_cost(ctx) -> (usd, base)`.
 

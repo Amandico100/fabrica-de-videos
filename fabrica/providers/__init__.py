@@ -10,7 +10,12 @@ from fabrica.providers.fal_ai import FalH3MaxRecast, FalWan22Animate
 from fabrica.providers.ffmpeg_local import FfmpegLocal
 from fabrica.providers.gemini_audio import GeminiMusica, GeminiVoz
 from fabrica.providers.gemini_imagem import GeminiEdicao, GeminiImagem, GeminiQuadro
-from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
+from fabrica.providers.hf_spaces import (
+    HfFluxKleinKeyframe,
+    HfJoyAIVideoEdit,
+    HfWan22Animate,
+    HfZImage,
+)
 from fabrica.providers.openai_identidade import OpenAIIdentidade
 from fabrica.providers.openai_imagem import OpenAIEdicao, OpenAIImagem, OpenAIQuadro
 from fabrica.providers.openai_texto import OpenAIJuiz, OpenAIRoteiro, OpenAITraducao
@@ -52,6 +57,7 @@ register(Simulado())
 register(Arquivo())
 register(HfFluxKleinKeyframe())
 register(HfWan22Animate())
+register(HfJoyAIVideoEdit())
 register(HfZImage())
 register(FalWan22Animate())
 register(FalH3MaxRecast())

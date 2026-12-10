@@ -10,7 +10,14 @@ import hashlib
 
 from fabrica.db import Evidence
 from fabrica.media import ffmpeg
-from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult, seed_for
+from fabrica.providers.base import (
+    Cap,
+    ProviderError,
+    RunContext,
+    RunResult,
+    limiar_pedido,
+    seed_for,
+)
 
 
 def _hue(note: str) -> int:
@@ -79,7 +86,7 @@ class Simulado:
             ctx.one("imagem").read_bytes() + ctx.one("mestre").read_bytes()
         ).hexdigest()
         nota = round(int(digest[:8], 16) / 0xFFFFFFFF, 3)
-        limiar = float(ctx.params.get("limiar") or ctx.entry.get("limiar") or 0.363)
+        limiar = limiar_pedido(ctx, 0.363)
         aprovado = nota >= limiar
         motivo = "parecida o bastante" if aprovado else "reprovada pelo conferente: nota baixa"
         return RunResult(

@@ -127,10 +127,110 @@ def create_job(
             )
         )
     session.flush()
+    tasks = {t.key: t for t in session.scalars(select(Task).where(Task.job_id == job.id))}
+    for task in tasks.values():
+        motivo = motivo_para_nao_seguir_sozinho(tasks, task)
+        if motivo:
+            raise EngineError(motivo)
     return job
 
 
 MIN_TENTATIVAS, MAX_TENTATIVAS = 1, 5
+
+
+# ---------------------------------------------------------------- juiz que libera sozinho
+
+# A SPEC-008 (juiz automático) ainda NÃO está aprovada: veja a seção "Conferência" de
+# docs/specs/SPEC-008-juiz-automatico.md e o time vermelho 3 (V1). Enquanto isto for False,
+# o juiz nunca libera sozinho uma etapa de vídeo PAGA: o fundador aprova o quadro antes.
+JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO = False
+# Etapas de vídeo que o juiz do quadro-chave libera (a GPU cara vem aqui).
+_ETAPAS_DE_VIDEO = frozenset({Cap.REPLACE_CHARACTER})
+_DESLIGUE_O_SOZINHO = (
+    "Desmarque 'Seguir sem me esperar' (e deixe 'aprovar o quadro' ligado): você aprova o "
+    "quadro já vendo a nota do juiz."
+)
+
+
+def _entrada_ou_nada(task: Task) -> catalog.Entry | None:
+    try:
+        return catalog.choose(task.capability, task.provider_override)
+    except catalog.CatalogError:
+        return None
+
+
+def _de_teste(entry: catalog.Entry) -> bool:
+    """Provedor de bancada ou simulado: não olha nem faz nada de verdade."""
+    return entry.state == "bancada" or entry.provider == "simulado"
+
+
+def _limiar_abaixo_do_padrao(conferencia: Task, entry: catalog.Entry | None) -> str | None:
+    from fabrica.media import rosto
+    from fabrica.recipes import LIMIAR_IA_PADRAO
+
+    params = conferencia.params or {}
+    if params.get("limiar") is None:
+        return None  # sem limiar pedido: vale o padrão da fábrica
+    limiar = float(params["limiar"])
+    if conferencia.capability == Cap.JUDGE and limiar < LIMIAR_IA_PADRAO:
+        return f"juiz IA com nota mínima {limiar:g} (o padrão da fábrica é {LIMIAR_IA_PADRAO:g})"
+    if conferencia.capability == Cap.FACE_SIMILARITY:
+        padrao = float((entry.raw.get("limiar") if entry else None) or rosto.LIMIAR_PADRAO)
+        if limiar < padrao:
+            return f"juiz rosto com nota mínima {limiar:g} (o padrão da fábrica é {padrao:g})"
+    return None
+
+
+def motivo_para_nao_seguir_sozinho(tasks: dict[str, Task], video: Task) -> str | None:
+    """Por que esta etapa de vídeo NÃO pode rodar liberada só pelo juiz (None = pode).
+
+    Vale ao criar o trabalho e de novo antes de chamar o provedor (refazer pode trocar o
+    modelo). Só entra em jogo quando nenhum humano aprova o quadro: conferência sem portão
+    ("aprovar sozinho" ou "aprovar o quadro" desligado com juiz) e quadro-chave sem portão.
+    """
+    if video.capability not in _ETAPAS_DE_VIDEO:
+        return None
+    conferencias = [tasks[d] for d in video.depends_on if d in tasks and tasks[d].confere]
+    if not conferencias:
+        return None
+    conferidas = [tasks[c.confere] for c in conferencias if c.confere in tasks]
+    if any(t.gate or t.approved for t in conferencias + conferidas):
+        return None  # um humano aprova (ou já aprovou) o quadro antes do vídeo
+    entry_video = _entrada_ou_nada(video)
+    if entry_video is None:
+        return (
+            "para seguir sem você olhar o quadro, escolha antes o modelo do vídeo (a fábrica "
+            f"precisa saber se ele é pago). {_DESLIGUE_O_SOZINHO}"
+        )
+    video_pago = bool(getattr(get_provider(entry_video.provider), "metered", False))
+    entradas = {c.key: _entrada_ou_nada(c) for c in conferencias}
+    baixos = [m for c in conferencias if (m := _limiar_abaixo_do_padrao(c, entradas[c.key]))]
+    if baixos:
+        return (
+            f"nota mínima abaixo do padrão para seguir sem você: {'; '.join(baixos)}. Volte a "
+            f"nota mínima para o padrão ou mantenha o portão. {_DESLIGUE_O_SOZINHO}"
+        )
+    juizes_de_teste = [c.key for c in conferencias if entradas[c.key] is None
+                       or _de_teste(entradas[c.key])]  # fmt: skip
+    if juizes_de_teste and (video_pago or not _de_teste(entry_video)):
+        return (
+            "o juiz escolhido é de teste (simulado): ele não olha a imagem de verdade, então só "
+            "pode liberar sozinho um vídeo também de teste. Escolha um juiz de verdade ou um "
+            f"modelo de vídeo de teste. {_DESLIGUE_O_SOZINHO}"
+        )
+    if video_pago and not any(c.capability == Cap.JUDGE for c in conferencias):
+        return (
+            "o juiz 'rosto' só compara o rosto com o rosto-mestre e não olha a qualidade do "
+            "quadro: sozinho, ele não libera um vídeo pago. Use 'rosto+ia' ou um modelo de "
+            f"vídeo grátis. {_DESLIGUE_O_SOZINHO}"
+        )
+    if video_pago and not JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO:
+        return (
+            f"o modelo de vídeo escolhido ({entry_video.id}) é pago, e o juiz automático ainda "
+            "não foi aprovado para liberar gasto sozinho (SPEC-008 em revisão). "
+            f"{_DESLIGUE_O_SOZINHO} Ou escolha um modelo de vídeo grátis."
+        )
+    return None
 
 
 # ---------------------------------------------------------------- executar
@@ -338,6 +438,9 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
         tasks = {t.key: t for t in job.tasks}
         entry = catalog.choose(task.capability, task.provider_override)
         provider = get_provider(entry.provider)
+        # De novo na hora de chamar: refazer pode ter trocado o modelo do vídeo ou do juiz.
+        if motivo := motivo_para_nao_seguir_sozinho(tasks, task):
+            raise EngineError(motivo)
         third_party = job.source is not None and job.source.rights == Rights.REFERENCE
         if third_party and getattr(provider, "externo", False):
             # Vídeo de terceiros é régua local: não sai desta máquina para serviço nenhum.
@@ -347,6 +450,12 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
                 "fonte própria, licenciada ou sintética, ou um modelo que rode nesta máquina."
             )
         inputs, input_ids = _resolve_inputs(session, tasks, task.inputs)
+        # Arquivo direto de OUTRO projeto não entra nem em etapa local: o resultado nasceria
+        # "deste projeto" e poderia sair depois para fora (time vermelho 3, V3: lavagem).
+        for artifact_id in sorted(_artifact_inputs(task)):
+            motivo = procedencia.motivo_de_outro_projeto(session, artifact_id, job.project_id)
+            if motivo:
+                raise EngineError(f"{task.key}: {motivo}")
         if getattr(provider, "externo", False):
             # Vale para QUALQUER chamador (API, linha de comando, MCP): cada arquivo que vai
             # sair desta máquina precisa ser deste projeto e não descender de vídeo de

@@ -243,6 +243,22 @@ def evidencia_de_origem(session: Session, artifact_id: str) -> str:
     return rotulos[artifact_id]
 
 
+def motivo_de_outro_projeto(session: Session, artifact_id: str, project_id: str) -> str | None:
+    """Arquivo que SÓ pertence a outros projetos não entra em etapa nenhuma deste, nem local.
+
+    Fecha a "lavagem" (time vermelho 3, V3): uma etapa local que recebesse a imagem de outro
+    projeto gravaria o resultado como "deste projeto", e ele poderia sair depois para um
+    serviço de fora. Procedência desconhecida não é barrada aqui (só no envio para fora).
+    """
+    donos = projetos(origens(session, artifact_id, com_referencia=False))
+    if donos and project_id not in donos:
+        return (
+            f"o arquivo {artifact_id} é de outro projeto e não entra neste trabalho. Envie a "
+            "imagem para a biblioteca deste projeto ou escolha um personagem deste projeto."
+        )
+    return None
+
+
 def motivo_para_nao_enviar(session: Session, artifact_id: str, project_id: str) -> str | None:
     """Por que este arquivo NÃO pode ir para um serviço de fora num trabalho deste projeto.
 

@@ -8,11 +8,11 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, com ffmpeg em CPU.
 
 Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som" no painel) e recebo o vídeo com cara de editado: a câmera alterna entre o plano aberto e um plano fechado no rosto nos fins de frase, a legenda fica por cima sem ser aproximada junto, o volume fica no padrão das redes (−14 LUFS) e cada corte tem um "whoosh" ou "pop" discreto. Grátis, e o vídeo não sai do computador.
 
-**Cortes e frases:** na prova com fala humana, 9 de 28 cortes caíram no meio da frase, porque o corte seguia os pedaços do transcritor. **Desde 2026-12-10 o corte prefere fim de frase, depois vírgula, depois pausa**; replanejando a mesma transcrição com a regra nova dá 3 de 23 cortes no meio da frase (🧮 calculado: o vídeo da prova **não** foi refeito nem olhado com a regra nova). **O que NÃO funciona hoje:** frase com mais de 5 s sem vírgula ainda leva corte no meio (cada plano dura no máximo 5 s); o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha (o abaixamento da trilha sob a voz só foi medido com tons sintéticos); o rosto ficar a 40% do recorte não tem teste próprio; efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
+**Cortes e frases:** na prova com fala humana, 9 de 28 cortes caíram no meio da frase, porque o corte seguia os pedaços do transcritor. **Desde 2026-12-10 o corte prefere fim de frase, depois vírgula, depois pausa**; refazendo só a etapa de câmeras da mesma prova com a regra nova, **3 de 23 cortes caem no meio da frase** (📊 contado no `planos` real da etapa refeita, 1 vídeo; o vídeo refeito não foi assistido). **O que NÃO funciona hoje:** frase com mais de 5 s sem vírgula ainda leva corte no meio (cada plano dura no máximo 5 s); o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha (o abaixamento da trilha sob a voz só foi medido com tons sintéticos); efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
 
 ## O que entra
 
-1. **Jogo de câmeras** (`compose.multicam`, provedor `ffmpeg`, rótulo `montagem`). Cortes nos fins de frase e pausas ≥ 0,25 s da transcrição; sem transcrição, partes iguais de ~3 s. Plano de 1,5 s a 5 s, começa sempre no aberto, alterna aberto/fechado, mesma semente → mesmos cortes. `zoom` 1,0–1,6 (padrão 1,25); `movimento` `corte` (padrão) ou `suave` (aproxima de 1,0× ao zoom dentro do plano fechado). Rosto achado pelo detector Haar frontal que vem dentro do `opencv-python-headless` (mediana de 8 quadros); sem rosto ou sem o pacote, usa `foco` (padrão x=0,5, y=0,38). O rosto fica a 40% da altura do recorte; o recorte nunca sai do quadro. Mesma resolução, fps e duração; áudio copiado sem recodificar. Saídas: `video` e `planos` (JSON).
+1. **Jogo de câmeras** (`compose.multicam`, provedor `ffmpeg`, rótulo `montagem`). Cortes pela transcrição, por ordem de preferência: **fim de frase** (. ! ? …) > **vírgula** (e ; : —) > **pausa** ≥ 0,25 s entre palavras > **emenda** de dois pedaços do transcritor sem pontuação nem pausa (só como último recurso). Dentro da janela de cada plano vale o ponto mais forte; entre pontos iguais, o mais perto de um alvo sorteado de 2 a 3,5 s. Se não houver ponto nenhum na janela e o resto do vídeo não couber num plano, o **teto de 5 s força um corte no meio da fala** (no alvo sorteado). Sem transcrição, partes iguais de ~3 s. Plano de 1,5 s a 5 s, começa sempre no aberto, alterna aberto/fechado, mesma semente → mesmos cortes. `zoom` 1,0–1,6 (padrão 1,25); `movimento` `corte` (padrão) ou `suave` (aproxima de 1,0× ao zoom dentro do plano fechado). Rosto achado pelo detector Haar frontal que vem dentro do `opencv-python-headless` (mediana de 8 quadros); sem rosto ou sem o pacote, usa `foco` (padrão x=0,5, y=0,38). O rosto fica a 40% da altura do recorte; o recorte nunca sai do quadro. Mesma resolução, fps e duração; áudio copiado sem recodificar. Saídas: `video` e `planos` (JSON).
 2. **Acabamento de som** (`audio.master`, provedor `ffmpeg`, rótulo `montagem`). `loudnorm` em duas passadas (mede a mistura pronta, normaliza em modo linear) para −14 LUFS, pico −1 dBTP. Efeitos nos cortes (`efeitos`: `nenhum`, `sutil` padrão, `marcado`): whoosh quando a câmera fecha, pop quando abre, gerados pelo próprio ffmpeg (ruído rosa com varredura de filtro; seno com queda de tom) numa pasta de cache em `dados/trabalho/_cache/efeitos-sonoros`. `trilha` opcional (arquivo do fundador) com `volume_trilha` (padrão 0,12), repetida/cortada na duração, fade no fim e abaixada pela voz (`sidechaincompress`). Imagem em cópia direta. Sem faixa de áudio: copia e registra o motivo.
 3. **Cadeia de acabamento** única nas receitas: `final/transcrever` → `final/cameras` → `final/legendar` → `final/som`, cada elo ligado por `cameras`, `legendas`, `som`. Receita nova `acabar` (os três ligados por padrão). `legendar` virou atalho da cadeia só com legendas. `modelar` sem os parâmetros novos tem o mesmo plano de antes.
 4. **Saída final** = último elo pronto (`engine.summarize().delivered`); a exportação chama esse vídeo de `video.mp4` e o montado cru de `video-sem-acabamento.mp4`. O painel mostra o entregue em "Só o novo".
@@ -27,7 +27,7 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 - Mais de um rosto / escolher quem fala; vídeo horizontal com duas pessoas.
 - Biblioteca de efeitos e músicas; escolha de efeito por cena.
 - Ajuste fino da legenda ao plano fechado (ela fica igual nos dois planos).
-- **Não funciona hoje, com todas as letras:** cortar só em fim de frase (hoje ~1/3 cai no meio); seguir o rosto; efeitos por IA (`efeitos_ia`: chave sem permissão) e música por IA (`trilha_descricao`: Gemini sem crédito); conferência de ouvido dos efeitos e da trilha.
+- **Não funciona hoje, com todas as letras:** cortar só em fim de frase (na prova com fala humana, refeita só a etapa de câmeras com a regra nova: 3 de 23 cortes no meio da frase, 📊; o vídeo refeito não foi assistido); seguir o rosto; efeitos por IA (`efeitos_ia`: chave sem permissão) e música por IA (`trilha_descricao`: Gemini sem crédito); conferência de ouvido dos efeitos e da trilha.
 
 ## Aceite
 
@@ -41,7 +41,7 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 | F6 | Receita `acabar` termina pelo motor; entregue = `final/som`; `modelar` sem parâmetros novos = 12 etapas | teste automático |
 | F7 | Prova real com pessoa de verdade: rosto achado, plano fechado sem cortar a cabeça | quadros conferidos a olho |
 | F8 | Trilha abaixada pela voz (`sidechaincompress`): com voz, o volume da trilha cai | teste automático |
-| F9 | Rosto a 40% da altura do recorte no plano fechado | teste automático (a fazer: hoje só a constante existe) |
+| F9 | Rosto a 40% da altura do recorte no plano fechado (±1 px, quando o recorte não encosta na borda) | teste automático |
 | F10 | Vídeo de 60 s com câmeras, legendas e som: tempo total nesta máquina registrado | 📊 relógio |
 | F11 | Cortes em fim de frase: pelo menos 80% dos cortes caem depois de ponto final, vírgula ou pausa ≥ 0,25 s | 📊 conferência pela transcrição |
 
@@ -56,14 +56,14 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 
 ## Conferência
 
-Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se aplica: custo zero) · 💭 **estimado**. **Parcial** = cumprido só com voz sintética, só com simulado ou só em parte.
+Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (conta sobre dados gravados, sem rodar a etapa de novo) · 💭 **estimado**. **Parcial** = cumprido só com voz sintética, só com simulado ou só em parte.
 
 | Item | Situação | Resultado |
 |---|---|---|
 | F1–F6 | 📊 testes automáticos (`tests/test_cameras_e_som.py`, 54 casos em 2026-12-10) | verdes em 2026-12-10 |
 | F7 no geral | **parcial** (era só voz sintética; agora há prova com pessoa real, ainda com ressalvas) | 1ª prova (abaixo): clipe **mudo** com voz sintética posta por cima. 2ª prova (2026-12-10, abaixo): pessoa de verdade falando, rosto achado e plano fechado sem cortar a cabeça. Fica parcial só por ser vídeo de 480×854 e de uma pessoa parada |
 | F8 trilha abaixada pela voz | **cumprido por teste com tons sintéticos; ninguém ouviu** | 📊 `tests/test_defeitos_abertos.py::test_trilha_cai_10_db_com_voz_baixa_ou_alta_e_volta_sem_voz`: desde 2026-12-10 o abaixamento não depende do volume da voz (a voz entra na chave do compressor levada a −16 LUFS). Medido: com voz a −30 LUFS a trilha caía 0,1 dB e agora cai 18 dB; com voz a −16 LUFS caía 9,7 dB e agora cai 18 dB; a trilha volta nos trechos sem voz e o volume final fica em −14,0 LUFS. Falta alguém ouvir com música de verdade |
-| F9 rosto a 40% do recorte | **sem teste** | a constante existe no código; nenhum teste confere a posição |
+| F9 rosto a 40% do recorte | **cumprido por teste** | 📊 `tests/test_parecer3.py::test_f9_rosto_fica_a_40_por_cento_da_altura_do_recorte` (9 casos: 1080×1920, 720×1280 e 480×854 com zoom 1,1, 1,25 e 1,6; foco y=0,45): o rosto cai a 40% da altura do recorte ±1 px, pela função `cameras.recorte` que o plano fechado `corte` usa. `test_f9_rosto_perto_da_borda_o_recorte_nao_sai_do_quadro`: perto da borda o recorte encosta nela e o rosto sai dos 40% (esperado). O movimento `suave` usa a mesma constante numa expressão do ffmpeg, sem teste próprio |
 | F7 rosto | 📊 Mixkit 42323 (licenciado), 13 s, 720×1280 | achado em 8 de 8 quadros, x=0,505, y=0,287; 4,0 s para detectar |
 | F7 planos | 📊 | 4 planos pela fala (1,75 / 4,08 / 4,17 / 3,01 s) |
 | F7 enquadramento | 📊 olhado em quadros PNG | fechado 1,25× com rosto inteiro e topo do cabelo no quadro; legenda sem zoom; `suave` aproxima de 1,0× a 1,25× |
@@ -74,7 +74,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 | 2ª prova: rosto | 📊 `cost_basis.foco` | achado em **4 de 8 quadros** (os outros 4 caíram nas montagens de memes, sem rosto); foco x=0,541, y=0,384 |
 | 2ª prova: planos | 📊 | 29 planos pela fala (1,5 a 4,4 s), 28 cortes |
 | 2ª prova: cortes × frases | 📊 conferido pela transcrição (palavra antes do corte) | **11 em fim de frase** (ponto final), **7 em vírgula**, 1 em pausa sem pontuação, **9 no meio da frase** sem pausa (ex.: "the Blender social media account \| has started"). Causa: o corte segue o fim de cada pedaço do Whisper, que às vezes quebra no meio da frase. Com a regra daquele dia: F11 não cumprido (19 de 28 = 68%) |
-| F11 com a regra nova (2026-12-10) | 🧮 calculado: `planejar_planos` rodado de novo sobre a transcrição gravada da 2ª prova (`art_7a3fb58b9a7df447`), sementes 0, 1 e 2; conferido também pelo juiz independente | 23 cortes: **11 em fim de frase, 8 em vírgula, 1 em pausa, 3 em emenda no meio da frase** = 20 de 23 (87%), acima dos 80%. **Cumprido por cálculo; falta refazer o vídeo e olhar.** Teste: `test_cortes_caem_em_fim_de_frase_e_nunca_na_emenda_do_meio_da_frase` (6 sementes, fala sintética pontuada) |
+| F11 com a regra nova (2026-12-10) | 📊 **etapa refeita**: a etapa `final/cameras` do `job_1c49945e27c3` rodou de novo com o código de hoje (provedor `ffmpeg`, mesmos parâmetros: zoom 1,25, `corte`, **semente 0**, a mesma do trabalho original, que não tinha semente e usa o padrão 0), sobre o mesmo vídeo e a transcrição gravada (`art_7a3fb58b9a7df447`), numa pasta de rascunho fora do banco (o trabalho não foi alterado; tudo local, nada saiu da máquina). Cortes contados no `planos.json` real pela palavra antes e depois de cada corte. 23,4 s de CPU para a etapa | 24 planos (1,84 a 4,51 s), **23 cortes: 11 em fim de frase, 8 em vírgula, 1 em pausa ≥ 0,25 s, 3 no meio da frase** ("campaign \| with", "people \| that", "Blender \| with", todos sem pausa) = **20 de 23 (87%)**, acima dos 80%. **Cumprido em 1 vídeo (amostra pequena), contado no plano real; o vídeo refeito não foi assistido.** Bate com o cálculo anterior (🧮, mesmos 23 cortes). Teste: `test_cortes_caem_em_fim_de_frase_e_nunca_na_emenda_do_meio_da_frase` (6 sementes, fala sintética pontuada) |
 | 2ª prova: enquadramento | 📊 olhado em 3 quadros (6,5 s aberto; 9,0 s e 45,0 s fechados) | fechado 1,25× com o rosto inteiro, topo do cabelo dentro do quadro, sem cortar a cabeça; no plano aberto das montagens não há rosto (esperado). A legenda do próprio vídeo original, queimada, é ampliada junto no plano fechado |
 | 2ª prova: volume | 📊 `loudnorm` + conferência à parte com `ebur128` | −23,1 → **−14,2 LUFS** (ebur128 independente: −14,1 LUFS, LRA 3,3 LU); 28 efeitos colocados |
 | 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **~109 s de relógio** pelo banco (início da 1ª tentativa ao fim da última; 107,7 s somando as etapas). F10 **parcial**: medido num vídeo de 77 s em 480×854; em 1080×1920 não medido |
@@ -108,3 +108,17 @@ Nota: **76/100**. Pontos levantados e o que foi feito:
 | Contagem de testes desatualizada | 54 casos em 2026-12-10 |
 
 Aguarda novo julgamento.
+
+## Resposta ao terceiro parecer (2026-12-10)
+
+Nota recebida: **80/100**, sem bloqueador.
+
+| Item do parecer | O que foi feito |
+|---|---|
+| 1. "O que fica de fora" ainda dizia "~1/3 cai no meio" | Reescrito com o número de hoje (3 de 23, 📊 na etapa refeita) e a ressalva de que o vídeo refeito não foi assistido |
+| 2. Rótulo de F11 e semente | Legenda do 🧮 corrigida ("conta sobre dados gravados"). F11 agora é 📊: etapa refeita de verdade com **semente 0**, a mesma do `job_1c49945e27c3` (o trabalho não tinha semente; vale o padrão 0) |
+| 3. F9 sem teste | Testes novos `tests/test_parecer3.py::test_f9_rosto_fica_a_40_por_cento_da_altura_do_recorte` (9 casos) e `test_f9_rosto_perto_da_borda_o_recorte_nao_sai_do_quadro`. F9 marcado cumprido (movimento `suave` sem teste próprio, dito na Conferência) |
+| 4. Prova grátis: refazer `final/cameras` do `job_1c49945e27c3` e contar no `planos` real | **Feito**: etapa rodada de novo pelo provedor `ffmpeg` com o código de hoje, numa pasta de rascunho (o banco só foi lido; o trabalho não mudou). 23 cortes, 20 em ponto bom (87%), 3 no meio da frase. Vídeo refeito não assistido |
+| 5. F10 em 1080×1920 com 60 s | **Aberto**: não rodado nesta revisão (fica para o coordenador; é grátis e local, mas pesado nesta máquina). F10 segue parcial (77 s em 480×854) |
+| 6. "O que entra" item 1 com a regra antiga | Reescrito: ordem fim de frase > vírgula > pausa > emenda, e o teto de 5 s que força corte no meio |
+| 7. Ouvir whoosh/pop e a trilha | **Aberto, depende do fundador.** Não achei tarefa específica em `TAREFAS-DO-AMANDUS.md` (a de "ver e ouvir" é sobre voz e rosto); registrar fica com o coordenador (este construtor não edita esse arquivo) |

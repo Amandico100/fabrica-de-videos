@@ -202,7 +202,9 @@ def test_correcao_do_juiz_aponta_para_o_recorte(oa, tmp_path):  # noqa: F811
     (tmp_path / "w").mkdir()
     get_provider("openai-quadro").run(ctx)
     prompt = _multipart(oa.ultimo)[0]["prompt"]
-    assert "fix it by copying them exactly from Image 3" in prompt
+    assert "eye openness and eyebrows exactly from Image 3" in prompt
+    # na refação os dentes continuam sendo do personagem (prova de 2026-12-10: voltava o espaço)
+    assert "the teeth themselves are never copied from Image 3" in prompt
     assert prompt.index("fix it by copying") < prompt.index("Correction requested: Defeitos")
 
 

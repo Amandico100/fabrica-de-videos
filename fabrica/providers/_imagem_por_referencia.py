@@ -52,8 +52,9 @@ EXPRESSAO_PROMPT = (
     "framing either: the head keeps the size and position it has in Image 1."
 )
 EXPRESSAO_CORRECAO = (
-    "If the correction below mentions the mouth, teeth, eyes, eyebrows or expression, fix it "
-    "by copying them exactly from {expressao}."
+    "If the correction below mentions the mouth, eyes, eyebrows or expression, fix it by "
+    "copying the mouth opening, eye openness and eyebrows exactly from {expressao}; the teeth "
+    "themselves are never copied from {expressao} (see the teeth rule below)."
 )
 # Dentes: a ABERTURA da boca vem do original; os dentes em si são do personagem. Sem isto o
 # gerador copiava o espaço entre os dentes da pessoa do vídeo original (prova7, 2026-12-10).
@@ -295,7 +296,10 @@ class Quadro(_Referencias):
         pedido = self._novo_pedido(ctx)
         quadro = ctx.one("quadro")
         pedido.imagem("quadro", "ORIGINAL VIDEO FRAME (keep pose, framing and light)", quadro)
-        for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
+        # Ficha com várias imagens (até 4: ângulo, mestre, dentes, corpo) chega em
+        # "personagens"; "personagem" é a principal, para quem aceita uma só.
+        imagens_personagem = ctx.inputs.get("personagens") or ctx.inputs.get("personagem")
+        for path in lista(imagens_personagem):  # type: ignore[arg-type]
             pedido.imagem(
                 "personagem", "CHARACTER reference (use this face and hair only)", path
             )

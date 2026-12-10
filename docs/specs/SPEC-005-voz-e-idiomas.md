@@ -1,6 +1,6 @@
 # SPEC-005 · Voz e idiomas: narrar, traduzir e dublar
 
-**Estado:** implementada (dublar sem sincronia de boca) · **Aberta em:** 2026-12-09 · **Nível:** PAGO (centavos por vídeo; teto da prova: US$ 0,15)
+**Estado:** implementada (dublar sem sincronia de boca); V6 **parcial** (prova real só com voz sintética, falta fala humana); V7 cumprido por teste automático em 2026-12-10 · **Aberta em:** 2026-12-09 · **Nível:** PAGO (centavos por vídeo; teto da prova: US$ 0,15)
 
 ## Resultado para o fundador
 
@@ -51,7 +51,7 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 | V4 | Receita de ponta a ponta com transcritor, tradutor e voz falsos: plano certo, uma transcrição, uma chamada de voz, áudio final = dublagem, legenda no idioma novo nos tempos finais, vídeo só cresce quando congela | teste automático |
 | V5 | Sem tradutor/voz escolhidos: erro claro com as opções (motor e linha de comando); planos de `narrar`, `traduzir`, `acabar` iguais | teste automático |
 | V6 | Prova real paga pelo motor, ≤ US$ 0,15: fala certa e inteira (whisper no resultado × tradução), tempos por frase, legenda bate com a fala | medido |
-| V7 | **(a fazer)** Falha depois da tradução: se uma etapa local (encaixe, voz no vídeo, legenda, som) falhar, o que já foi cobrado (tradução e voz) fica registrado, aparece no painel e **não é cobrado de novo** ao "Tentar de novo" (a tentativa reaproveita as saídas pagas) | teste automático + conferência no histórico de tentativas |
+| V7 | Falha depois da tradução: se uma etapa local (ex.: o encaixe) falhar, o que já foi cobrado (tradução e voz) fica registrado e **não é cobrado de novo** ao "Tentar de novo" (só a etapa que falhou volta para a fila; as saídas pagas são reaproveitadas) | teste automático (contagem de chamadas e custo antes × depois) |
 | V8 | Tempo nesta máquina: etapas locais em **no máximo 60 s para 20 s de vídeo**, separado em etapas locais e chamadas pagas, registrado por tentativa | 📊 durações das tentativas no banco |
 
 ## Riscos
@@ -68,7 +68,7 @@ Legenda: 📊 **medido** (um instrumento mediu: tempo, duração, palavras, volu
 
 | Item | Situação | Resultado |
 |---|---|---|
-| V1–V3, V5 | 📊 `tests/test_dublar.py` (14 testes) + `tests/test_voz_e_musica.py` | verdes em 2026-12-10 |
+| V1–V3, V5 | 📊 `tests/test_dublar.py` (**15 testes**, contados em 2026-12-10) + `tests/test_voz_e_musica.py` | última rodada verde registrada: 2026-12-10, antes do terceiro parecer (os dois arquivos não mudaram nesta revisão e não foram rodados de novo por ela) |
 | V4 | **cumprido com serviços falsos** | o plano de ponta a ponta com falsos está testado; o caso "a fala cabe e o vídeo **não** cresce" ganhou teste próprio em 2026-12-10 (`tests/test_dublar.py::test_dublar_de_ponta_a_ponta_com_fala_que_cabe_nao_aumenta_o_video`). Falta repetir com serviço pago de verdade |
 | V6 no geral | **parcial** | a fonte da prova foi **voz sintética do Windows** ("Maria", pt-BR), não fala humana; a voz nova é uma voz pronta do ElevenLabs (outra pessoa) |
 | V3 achado | 📊 | o `amix` sozinho jogava fora o silêncio inicial (tudo saía 0,3 s adiantado); corrigido com base de silêncio desde o zero e teste de regressão |
@@ -80,8 +80,8 @@ Legenda: 📊 **medido** (um instrumento mediu: tempo, duração, palavras, volu
 | V6 custo da tradução | 🧮 calculado pelo uso que a OpenAI informou × preço por token | inglês US$ 0,0016 (a estimativa antes de rodar dizia 0,0068); espanhol US$ 0,0017 |
 | V6 custo da voz | 💭 **estimado pela tabela de preço; conferir no extrato** (o ElevenLabs não devolve o valor cobrado; contamos os caracteres × preço de tabela) | inglês US$ 0,0136 (170 caracteres); espanhol US$ 0,0148 (185 caracteres) |
 | V6 custo total | 🧮 + 💭 | **US$ 0,0317** registrado (não é o extrato) |
-| V7 falha depois da tradução | **a fazer** | — |
-| V8 tempo nesta máquina | 📊 durações das tentativas no banco (`dados/fabrica.db`) | `job_c5db9181f418`, 1ª passada: etapas locais **29,0 s** (transcrever 17,0 · encaixar 0,2 · voz no vídeo 2,6 · legenda 4,1 · som 5,1) + chamadas pagas 5,6 s; 35,6 s de relógio para 19,7 s de vídeo. `job_b7e2a49038da`: locais 46,9 s (legenda 10,7 e som 14,0 nessa rodada) + pagas 5,4 s; 71,5 s de relógio. Ou seja, **~30 a 47 s de etapas locais para 20 s de vídeo**; varia com a carga da máquina. Critério com meta ainda não definido |
+| V7 falha depois da tradução | **cumprido por teste automático** (serviços falsos, sem rede) | 📊 `tests/test_parecer3.py::test_v7_dublar_encaixe_falha_e_tentar_de_novo_nao_paga_traducao_nem_voz`: o encaixe falha na 1ª vez; depois de "Tentar de novo" (`retry_failed` + `run_job`) o trabalho conclui com **1** transcrição, **1** chamada de tradução e **1** de voz, custo total igual antes e depois, e só `voz/encaixar` ganha 2ª tentativa. O histórico de tentativas é o que o painel mostra; a tela em si não foi conferida por este teste |
+| V8 tempo nesta máquina | 📊 durações das tentativas no banco (`dados/fabrica.db`) | `job_c5db9181f418`, 1ª passada: etapas locais **29,0 s** (transcrever 17,0 · encaixar 0,2 · voz no vídeo 2,6 · legenda 4,1 · som 5,1) + chamadas pagas 5,6 s; 35,6 s de relógio para 19,7 s de vídeo. `job_b7e2a49038da`: locais 46,9 s (legenda 10,7 e som 14,0 nessa rodada) + pagas 5,4 s; 71,5 s de relógio. Ou seja, **~30 a 47 s de etapas locais para 20 s de vídeo**; varia com a carga da máquina (amostra: 2 rodadas) |
 | V8 contra a meta (etapas locais ≤ 60 s para 20 s de vídeo) | 📊 | **cumprido** nas duas provas: 29,0 s e 46,9 s |
 | Voz soa natural ao ouvido | não medido | quem testou não ouve áudio; o dono precisa ouvir |
 
@@ -113,3 +113,15 @@ Nota: **88/100**. Pontos levantados e o que foi feito:
 | Custo do Resultado misturava duas bases | Reescrito: US$ 0,015 a 0,017 registrados, tradução 🧮 e voz 💭 |
 
 Aguarda novo julgamento.
+
+## Resposta ao terceiro parecer (2026-12-10)
+
+Nota recebida: **87/100**, sem bloqueador.
+
+| Item do parecer | O que foi feito |
+|---|---|
+| 1. V8 com a frase velha "Critério com meta ainda não definido" | Apagada; a linha diz a amostra (2 rodadas) e a seguinte mostra a meta cumprida |
+| 2. `test_dublar.py` tinha 15 testes, não 14 | Corrigido para 15, com a data da última rodada verde registrada (2026-12-10) |
+| 3. V7 sem teste | Teste novo `tests/test_parecer3.py::test_v7_dublar_encaixe_falha_e_tentar_de_novo_nao_paga_traducao_nem_voz` (encaixe falha uma vez; tradução e voz com 1 chamada cada; custo igual antes e depois). V7 reescrito com o que o teste prova e marcado cumprido |
+| 4. Cabeçalho "implementada" com aceite aberto | Cabeçalho diz: V6 parcial (só voz sintética), V7 cumprido por teste |
+| 5. V6 com fala humana depende do fundador; "tarefa não existe" | **A tarefa já existe** em `TAREFAS-DO-AMANDUS.md` ("Gravar 2 clipes seus de 10 a 15 segundos, falando em português", cita SPEC-005 e SPEC-006 e pede a frase de autorização "pode usar minha voz e imagem nos testes"). V6 segue **aberto, depende do fundador** gravar os clipes |

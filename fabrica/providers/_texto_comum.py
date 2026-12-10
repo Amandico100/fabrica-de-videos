@@ -515,6 +515,8 @@ AVISO_QUADRO_CHAVE = (
     "quem deve aparecer no lugar da pessoa do original. As REFERÊNCIAS mostram a roupa, o "
     "cenário ou o objeto pedidos. O que já é assim no ORIGINAL (texto espelhado ou ilegível "
     "no fundo, cenário, luz, mão cortada pela borda) NÃO é defeito do QUADRO NOVO. "
+    "Cabelo, traços do rosto e corpo são os do PERSONAGEM: cabelo diferente do ORIGINAL não "
+    "é defeito, e não peça para imitar o cabelo ou a silhueta do ORIGINAL. "
     "Os DENTES são a exceção: a abertura da boca copia o ORIGINAL, mas os dentes em si devem "
     "ser os do PERSONAGEM, bonitos e naturais; dente torto, separado ou igual ao da pessoa do "
     "ORIGINAL é defeito. "
@@ -605,10 +607,38 @@ def validar_parecer(criterios: list[str]):
     return validar
 
 
+# Critérios com piso próprio: abaixo do limiar, reprova mesmo com a média alta.
+PREFIXOS_CRITICOS = ("mesma pessoa", "dentes")
+
+
+def _critico(criterio: str) -> bool:
+    return criterio.strip().lower().startswith(PREFIXOS_CRITICOS)
+
+
+def decidir_parecer(por_criterio: list[dict[str, Any]], limiar: float) -> dict[str, Any]:
+    """Nota que decide, calculada pelo CÓDIGO a partir das notas por critério (time vermelho
+    3, V2): a menor entre a média dos critérios e as notas dos critérios críticos ("mesma
+    pessoa" e "dentes"). A nota geral livre do modelo não entra na decisão."""
+    notas = [float(c["nota"]) for c in por_criterio]
+    if not notas:
+        raise ValueError("o parecer veio sem nota por critério")
+    media = round(sum(notas) / len(notas), 1)
+    criticos = [c for c in por_criterio if _critico(c["criterio"])]
+    nota = round(min([media, *(float(c["nota"]) for c in criticos)]), 1)
+    reprovados = [
+        f"'{c['criterio'].split('(')[0].strip()}' com nota {float(c['nota']):g} (mínimo {limiar:g})"
+        for c in criticos
+        if float(c["nota"]) < limiar
+    ]
+    return {"nota": nota, "media_criterios": media, "aprovado": nota >= limiar,
+            "criterios_reprovados": reprovados}  # fmt: skip
+
+
 class JuizComum(TextoBase):
     """Juiz automático: olha quadros (e referências) e dá parecer com nota e motivo.
 
-    A aprovação é decidida aqui, pelo código (nota ≥ limiar), não pelo modelo.
+    A aprovação é decidida aqui, pelo código, com a nota calculada das notas por critério
+    (`decidir_parecer`); a nota geral do modelo fica gravada só para consulta.
     """
 
     capability = Cap.JUDGE
@@ -744,11 +774,20 @@ class JuizComum(TextoBase):
                 reduzidas[path] = reduzir_imagem(path, ctx.workdir / "enviadas" / f"{i:02d}.jpg")
         pedido = self._pedido(ctx, reduzidas)
         dados, custo = self._chamar(ctx, pedido, validar_parecer(pedido["criterios"]))
+        decisao = decidir_parecer(dados["por_criterio"], pedido["limiar"])
+        motivo = dados["motivo"]
+        if decisao["criterios_reprovados"]:
+            motivo = (
+                f"reprovado por critério: {'; '.join(decisao['criterios_reprovados'])}. {motivo}"
+            )
         parecer = {
-            "aprovado": dados["nota"] >= pedido["limiar"],
-            "nota": dados["nota"],
+            "aprovado": decisao["aprovado"],
+            "nota": decisao["nota"],
+            "nota_modelo": dados["nota"],
+            "media_criterios": decisao["media_criterios"],
+            "criterios_reprovados": decisao["criterios_reprovados"],
             "limiar": pedido["limiar"],
-            "motivo": dados["motivo"],
+            "motivo": motivo,
             "por_criterio": dados["por_criterio"],
             "defeitos": dados["defeitos"],
             "imagens": pedido["imagens"],
@@ -762,10 +801,12 @@ class JuizComum(TextoBase):
         }
         result = self._resultado({"parecer": out}, custo, extra)
         # Veredito para o laço "conferir e refazer" do motor (SPEC-004/008). Quem aprova é o
-        # código (nota ≥ limiar), nunca o modelo.
+        # código (nota calculada dos critérios ≥ limiar), nunca o modelo.
         result.veredito = {
             "aprovado": parecer["aprovado"],
             "nota": parecer["nota"],
+            "nota_modelo": parecer["nota_modelo"],
+            "criterios_reprovados": parecer["criterios_reprovados"],
             "limiar": parecer["limiar"],
             "motivo": parecer["motivo"],
             "defeitos": parecer["defeitos"][:10],

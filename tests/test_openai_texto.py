@@ -402,7 +402,8 @@ def test_juiz_reduz_imagens_e_devolve_parecer_com_limiar(oa, tmp_path):
     parecer = json.loads(resultado.outputs["parecer"].read_text(encoding="utf-8"))
     assert parecer["aprovado"] is False and parecer["nota"] == 6.5 and parecer["limiar"] == 7
     assert set(parecer) == {"aprovado", "nota", "limiar", "motivo", "por_criterio", "defeitos",
-                            "imagens", "referencias"}  # fmt: skip
+                            "imagens", "referencias", "nota_modelo", "media_criterios",
+                            "criterios_reprovados"}  # fmt: skip
     assert parecer["por_criterio"][0]["criterio"] == _texto_comum.CRITERIOS_PADRAO[0]
     # limiar menor aprova a mesma nota (decisão do código, não do modelo)
     oa.respostas = [_resposta(_parecer(6.5, 5))]

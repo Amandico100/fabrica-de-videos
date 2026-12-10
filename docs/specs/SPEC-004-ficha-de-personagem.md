@@ -208,3 +208,61 @@ Critérios, com o que foi provado de verdade:
 | D6 | Não feito (precisa de modelo de vídeo) |
 
 Tela "Personagem" no painel (passo 7): pronta, conferida com simulados pelo passeio no navegador (`web/e2e/fluxo.mjs`, passo 3b). A telinha de rótulo do D3 ainda não existe.
+
+## Ficha completa (versão 2), 2026-12-10
+
+Por quê: o dono quer a mesma influenciadora do vídeo 1 ao 500, com vários ângulos, corpo inteiro e dentes bonitos e naturais. Na prova de 2026-12-10 os dentes do quadro-chave copiaram o espaço entre os dentes da atriz do vídeo original. Pesquisa: [R8](../pesquisa/R8-ficha-consistencia-e-agendamento.md). Esta seção descreve **só o que o código faz hoje**. Legenda: 📊 medido · 🧮 calculado · 💭 estimado/não calibrado.
+
+### O que o código faz
+
+1. **Bíblia com campos novos, todos opcionais** (`ficha._erros_campos_v2`): `dentes` (texto até 600 letras; vazio = padrão `DENTES_PADRAO`), `tracos_a_ignorar` (lista de textos), `roupa_assinatura` (texto; vazio = 1º item do `guarda_roupa`), `cenario_padrao` (texto), `voz` (`provedor`, `modelo`, `voz_id`, `ajustes` {nome: número/texto/sim-não}, `amostra`; o formato antigo `tom/bordoes/velocidade` continua aceito). A voz só é guardada e validada; nenhum serviço é chamado. Personagem antiga sem esses campos continua válida.
+2. **Ficha em níveis** (`ficha.papeis_do_nivel`). `minima` e `padrao`: as mesmas listas de antes, com os mesmos pedidos. `completa`: 31 poses + o rosto-mestre = **32**, em 7 grupos (`ficha.POSES_COMPLETA`): `giro` 7 (3/4 esq., 3/4 dir., perfil esq., perfil dir., de cima, de baixo, nuca), `expressoes` 9 (sorriso fechado, sorriso com dentes de frente, sorriso com dentes 3/4, riso, falando "A", falando "O", surpresa, séria, olhos fechados), `dentes` 1 (close da boca), `corpo` 6 (inteiro de frente, 3/4, perfil, costas; meio corpo; sentada), `maos` 3, `roupa` 2 (roupa assinatura), `cenario` 3 (cenário padrão vazio). Cada pose tem chave estável (o papel), grupo, rótulo em português, pedido em inglês (fundo cinza-claro, luz difusa, roupa neutra igual em todas menos as da roupa assinatura) e tipo de conferência. Toda pose de boca aberta leva no pedido a descrição `dentes` da bíblia ou o padrão; `tracos_a_ignorar` entra como "Never add these traits". Roupa ou cenário pedidos sem texto na bíblia: erro que diz qual campo escrever.
+3. **Âncoras** (`recipes._plan_ficha`). Toda imagem tem como entrada `referencia` = o rosto-mestre congelado; nenhuma é gerada a partir de outro resultado. **Única exceção declarada:** as 5 poses do grupo `corpo` depois do `corpo_inteiro` recebem também `corpo` = o corpo inteiro de frente (o "corpo-mestre"): o do mesmo trabalho, só depois de ele passar pela conferência (`depends_on` inclui `corpo_inteiro/conferir`), ou o já aprovado numa versão anterior (`corpo_mestre`). Sem nenhum, a pose usa só o mestre e grava `motivo_ancora`. O `openai-identidade` manda o corpo-mestre como 2ª imagem de personagem.
+4. **Conferência honesta por tipo** (`ficha.conferencia_de`). `rosto` (frente e 3/4, expressões, meio corpo, corpo de frente/3/4, sentada, roupa): YuNet+SFace local com o limiar do conferente (0,363, 💭 até o D3). `angulo` (perfil esq./dir., de cima, de baixo, corpo de perfil e o `perfil` antigo da mínima): o mesmo medidor com **limiar próprio 0,30, 💭 não calibrado**, configurável por `limiar_angulo` (o `limiar` geral vale para ângulo só se for o único informado); a etapa grava `limiar_calibrado: false`. `olho` (nuca, costas, mãos, close de dentes, cenário): **não há medidor local**; a imagem para num portão e, ao aprovar a ficha, fica `conferido_por: "olho"`, `estado: "manual"`, sem nota. Gancho do juiz por IA (`juiz_olho = "ia"` + modelo de `judge.vision`): acrescenta uma etapa `conferir-ia` com critérios próprios por tipo (dentes, mãos, cenário, costas), e o portão passa para ela; **desligado por padrão**, e ligar sem escolher o modelo dá erro antes de gastar.
+5. **Gerar por grupo, com custo antes.** CLI: `fabrica personagem ficha <id> --nivel completa --grupos expressoes,dentes [--so-estimar]`; API: `POST /api/personagens/{id}/ficha` e `/ficha/estimar` com `tamanho: "completa"` e `grupos`; painel: caixas por grupo com o custo de cada uma. A estimativa usa o mesmo cálculo de antes (`_estimar_tarefa`), devolve `por_grupo` com mínimo (1 tentativa) e pior caso (cada imagem medida refeita até 3 vezes; as de "olho" não têm refação automática). Tudo roda pela trava de gasto do motor.
+6. **Versão da ficha** (`personagens.aprovar_ficha`). Cada aprovação cria a versão seguinte (1, 2, 3…), gravada na bíblia (`ficha_versao`, `ficha_aprovada.versao`, histórico `ficha_versoes` com trabalho, papéis e tentativas usadas). Imagem de papel refeito **não é apagada**: fica com `substituida_na_versao = N`, fora de uso; os papéis não tocados seguem na versão nova. Trabalho criado depois de uma aprovação é o rascunho da versão seguinte (`ficha_versao_base`); a versão anterior continua em uso até a nova ser aprovada. Aprovar de novo o mesmo trabalho sem nada mudado é recusado. Salvar a bíblia pelo painel nunca apaga nem troca essas chaves. Todo trabalho que usa o personagem (`modelar` e `criar`, pela API e pela linha de comando) grava `ficha_versao` nos parâmetros; `ficha_versao` e `dentes` vindos do cliente da API são recusados (como `ficha`).
+7. **Uso da ficha no quadro-chave da `modelar`** (`ficha.referencias_do_quadro`). Até `referencias_personagem` imagens (padrão 4, de 1 a 8): o ângulo mais próximo do enquadramento medido (continua sendo a imagem principal, para provedor de uma imagem só), o rosto-mestre sempre, o sorriso com dentes de frente e o close de dentes quando existirem, o corpo inteiro quando a tomada é de corpo. Na ficha completa o perfil é o do lado certo (`perfil_esq/dir`); na mínima, o resultado é igual ao de antes. As imagens vão em `personagens` e o provedor de quadro (OpenAI e Gemini) passou a lê-las (antes só a principal era enviada). A API recusa antes de gastar se passar do limite do provedor (`max_personagens` do Gemini: 4). `dentes` da bíblia vai em `params["dentes"]` do quadro-chave. O juiz `conferir-ia` recebe o sorriso com dentes e o close de dentes como PERSONAGEM, mesmo se o corte de imagens do quadro os deixou de fora.
+8. **Painel** (`Personagem.tsx`): progresso "N de 32" por grupo, versão em uso, quantas imagens foram conferidas pelo medidor × "para conferir no olho" (e pelo juiz por IA, se houver), caixas de grupo com custo antes de gerar, rótulo "Rascunho da versão N+1", "Aprovar de novo como versão N+1", e os campos novos da bíblia. Imagem sem medidor mostra "sem medidor: conferir no olho", nunca uma nota.
+
+### Números
+
+- 🧮 Custo estimado com `openai-identidade` (864×1536, medium; tabela de tokens do provedor, que **erra para cima**: na prova5 a estimativa era US$ 0,061 por imagem e o medido 📊 US$ 0,039):
+
+| Grupo | Imagens | Mínimo (1 tentativa) | Pior caso (refações) |
+|---|---|---|---|
+| giro | 7 | US$ 0,43 | US$ 1,16 |
+| expressões | 9 | US$ 0,55 | US$ 1,65 |
+| dentes | 1 | US$ 0,06 | US$ 0,06 |
+| corpo | 6 (5 com corpo-mestre: 2 imagens de entrada) | US$ 0,45 | US$ 1,19 |
+| mãos | 3 | US$ 0,18 | US$ 0,18 |
+| roupa | 2 | US$ 0,12 | US$ 0,37 |
+| cenário | 3 | US$ 0,18 | US$ 0,18 |
+| **ficha completa** | **31 + mestre** | **US$ 1,97** | **US$ 4,79** |
+
+  Pelo custo medido da prova5 (📊 US$ 0,039 por imagem), a completa sem refações ficaria 💭 perto de US$ 1,2–1,4.
+- 💭 Limiar de ângulo 0,30: não calibrado (o único dado é o perfil da prova5, 📊 0,576 com SFace).
+- **Nenhuma ficha completa foi gerada com gerador pago ainda.** Tudo acima foi testado com provedores simulados e conferentes falsos.
+
+### Aceite (cada critério com o teste que cobre)
+
+| # | Critério | Teste |
+|---|---|---|
+| V1 | Bíblia aceita os campos novos, recusa formato errado com erro por campo; personagem antiga continua válida | `tests/test_ficha_completa.py::test_biblia_aceita_campos_novos_e_recusa_formato_errado` |
+| V2 | Salvar a bíblia não apaga nem troca a versão da ficha | `test_salvar_biblia_nao_apaga_a_versao_da_ficha` |
+| V3 | Completa = 32 imagens em 7 grupos (7/9/1/6/3/2/3); mínima igual a antes; grupo inválido recusado | `test_ficha_completa_tem_32_imagens_em_7_grupos` |
+| V4 | Toda imagem parte do mestre congelado; só as poses de corpo depois da 1ª usam o corpo-mestre, depois da conferência dele | `test_toda_imagem_parte_do_mestre_congelado_e_so_o_corpo_ancora_no_corpo_mestre` |
+| V5 | Conferência por tipo: rosto com o limiar do conferente; ângulo com 0,30 não calibrado e configurável; sem medidor = portão, nenhuma nota inventada; juiz IA desligado por padrão | `test_conferencia_honesta_por_tipo_de_pose`, `test_gancho_do_juiz_ia_nas_imagens_sem_medidor` |
+| V6 | Dentes da bíblia (ou o padrão) em toda pose de boca aberta e só nelas; roupa e cenário da bíblia; erro claro se faltarem | `test_pedido_leva_os_dentes_so_com_boca_aberta_e_usa_a_biblia` |
+| V7 | Quadro-chave com até 4 imagens (ângulo, mestre, dentes, corpo); juiz recebe os dentes; `dentes` no quadro-chave; mínima igual a antes | `test_quadro_chave_recebe_ate_4_imagens_com_mestre_e_dentes`, `test_modelar_passa_dentes_e_imagens_da_ficha_ao_quadro_e_ao_juiz`, `tests/test_ficha.py::test_receita_modelar_escolhe_por_tomada_sem_abrir_banco` |
+| V8 | Provedores enviam de fato as várias imagens (quadro: lista `personagens`; ficha: mestre + corpo-mestre) | `test_provedores_mandam_as_varias_imagens_da_ficha` |
+| V9 | Versão: aprovar cria v1, v2…; rascunho não mexe na aprovada; a substituída fica guardada; aprovar sem mudança é recusado; "olho" nunca aparece como medido | `test_versao_da_ficha_congela_e_rascunho_nao_mexe_na_aprovada` |
+| V10 | Trabalhos gravam `ficha_versao` e `dentes`; o cliente não consegue mandá-los | `test_trabalhos_que_usam_o_personagem_gravam_a_versao_da_ficha` |
+| V11 | Custo por grupo antes de gerar (mínimo e pior caso), sem gravar nada; juiz IA sem modelo dá erro antes | `test_estimativa_por_grupo_antes_de_gerar` |
+
+### Lacunas abertas
+
+- **LoRA por personagem** (segundo trilho do R8, ~US$ 2–6 por treino na fal): não feito; só depois de uma ficha completa congelada e aprovada, e com aviso de gasto.
+- **Juiz só de boca com refação local** (recorte da boca comparado com o close de dentes, perguntas sim/não, refazer só a região da boca): não feito. Hoje há o critério de dentes no juiz do quadro-chave inteiro e o gancho do juiz IA para o close de dentes da ficha.
+- **Identidade a partir de vídeo curto** (jeito, gestos; HeyGen/Kling/Sora no R8): não feito.
+- Limiar de ângulo e o do D3 sem calibrar; canário de regressão por versão de modelo (R8 item 3.4) não existe.
+- Imagem enviada pelo painel para um papel (`adicionar_imagem`) ainda não cria versão nova da ficha.

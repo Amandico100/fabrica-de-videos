@@ -74,8 +74,19 @@ entradas:
     estado: candidato
     licenca: Apache-2.0
     fonte: https://huggingface.co/spaces/alexnasa/Wan2.2-Animate-ZEROGPU
-    observacao: 2–20 s por chamada; 360x640 (baixa) ou 480x832 (média). Exige HF_TOKEN.
+    observacao: "2–20 s por chamada; 360x640 (baixa) ou 480x832 (média). Medido em 2026-12-10 (job_0ed37645a3d7): neste Space a troca é só do rosto (máscara retangular); cabelo, roupa e cenário ficam os do original. Space de terceiro (alexnasa): por padrão vai SEM o HF_TOKEN (cota anônima); para usar a sua cota, crie um token do tipo Read só para isso e acrescente o Space em FABRICA_HF_SPACES_COM_TOKEN."
     limites: {min_s: 2, max_s: 20}
+    custo: {tipo: cota-gratuita, usd_por_segundo: 0}
+
+  - id: hf-joyai-video-edit
+    capacidade: video.replace_character
+    provedor: hf-joyai-video-edit
+    modelo: JoyAI-Video-Edit (JD.com), edição por instrução + imagem de referência (RV2V)
+    estado: candidato
+    licenca: Apache-2.0 — conferida no cartão do modelo jdopensource/JoyAI-Video-Edit e no cartão do Space em 2026-12-10
+    fonte: https://huggingface.co/spaces/hugging-apps/jdopensource-joyai-video-edit
+    observacao: "Troca personagem inteiro, roupa e cenário usando o quadro-chave aprovado como referência. Tomada de até 4 s; acima disso é recusada (reimporte com tomadas de até 4 s ou use outro provedor); 720x1248 a 24 qps. ~41 s de placa para 4 s. Este Space usa os pesos 0804 (iniciais), não os 1.1. A licença e o modelo valem para o Space acima; outro Space em FABRICA_HF_JOYAI_SPACE é de quem o publicou e só recebe o HF_TOKEN se estiver em FABRICA_HF_SPACES_COM_TOKEN (o Space usado e se foi com token ficam gravados em cada tentativa)."
+    limites: {min_s: 0.5, max_s: 4}
     custo: {tipo: cota-gratuita, usd_por_segundo: 0}
 
   - id: hf-z-image-turbo

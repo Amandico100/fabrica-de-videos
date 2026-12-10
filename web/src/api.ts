@@ -234,7 +234,39 @@ export interface ImagemPersonagem {
   nota_semelhanca?: number | null;
   estado?: string | null;
   evidencia?: string | null;
+  /** Como foi conferida: "medidor" (nota local), "juiz_ia" ou "olho" (sem medidor). */
+  conferido_por?: string | null;
+  /** Versão da ficha em que a imagem entrou. */
+  ficha_versao?: number | null;
   meta?: Record<string, unknown>;
+}
+
+export interface PoseFicha {
+  papel: string;
+  rotulo: string;
+  feita: boolean;
+  /** "rosto" e "angulo" têm medidor local; "olho" só o fundador confere. */
+  conferencia: "rosto" | "angulo" | "olho";
+}
+
+export interface FichaInfo {
+  /** Versão da ficha aprovada em uso (0 = nenhuma). */
+  versao: number;
+  historico: { versao: number; data: string; trabalho: string; papeis: string[] }[];
+  progresso: {
+    feitas: number;
+    total: number;
+    grupos: { grupo: string; rotulo: string; feitas: number; total: number; poses: PoseFicha[] }[];
+  };
+  // medidor/juiz_ia: só nota de verdade e aprovada; simulada: nota de teste; reprovada_aceita:
+  // reprovada pelo conferente e aceita pelo fundador mesmo assim.
+  conferencia: {
+    medidor: number;
+    juiz_ia: number;
+    olho: number;
+    simulada?: number;
+    reprovada_aceita?: number;
+  };
 }
 
 export interface Personagem {
@@ -243,9 +275,21 @@ export interface Personagem {
   nome: string;
   /** Bíblia escrita (SPEC-004); null em personagem antigo sem bíblia. */
   ficha: Biblia | null;
+  /** Só as imagens em uso (da versão aprovada). */
   imagens: ImagemPersonagem[];
+  /** Imagens substituídas por uma versão mais nova da ficha (guardadas, fora de uso). */
+  imagens_anteriores?: ImagemPersonagem[];
+  ficha_info?: FichaInfo;
   /** Só em GET /api/personagens/{id}: trabalhos de rostos e de ficha, o mais novo primeiro. */
   trabalhos?: TrabalhoBreve[];
+}
+
+export interface VozPersonagem {
+  provedor?: string;
+  modelo?: string;
+  voz_id?: string;
+  ajustes?: Record<string, number | string | boolean>;
+  amostra?: string;
 }
 
 /** Bíblia da personagem (fabrica/ficha.py). */
@@ -258,7 +302,14 @@ export interface Biblia {
   guarda_roupa?: { nome: string; descricao: string }[];
   nao_e_pessoa_real?: { declarado: boolean; data: string };
   busca_reversa?: { feita: boolean; data: string };
-  ficha_aprovada?: { data: string; trabalho: string };
+  ficha_aprovada?: { data: string; trabalho: string; versao?: number };
+  /** Ficha completa (versão 2): todos opcionais. */
+  dentes?: string;
+  tracos_a_ignorar?: string[];
+  roupa_assinatura?: string;
+  cenario_padrao?: string;
+  voz?: VozPersonagem;
+  ficha_versao?: number;
   [campo: string]: unknown;
 }
 
@@ -402,6 +453,16 @@ export interface Estimativa {
   total_tipo?: "ate" | "a_partir_de";
   /** Faixa aproximada do que ficou fora da conta, já multiplicada pelas versões. */
   aproximado_fora_da_conta_usd?: { usd_min: number; usd_max: number; rotulo?: string } | null;
+  /** Ficha completa: custo de cada grupo (mínimo e pior caso, com refações). */
+  por_grupo?: CustoGrupo[];
+}
+
+export interface CustoGrupo {
+  grupo: string;
+  rotulo: string;
+  imagens: number;
+  minimo_usd: number;
+  ate_usd: number;
 }
 
 export interface ResumoGeral {
@@ -475,9 +536,11 @@ export interface PedidoRostos {
 }
 
 export interface PedidoFicha {
-  tamanho?: "minima" | "padrao";
+  tamanho?: "minima" | "padrao" | "completa";
   provedor?: string;
   papeis?: string[];
+  /** Só na completa: giro, expressoes, dentes, corpo, maos, roupa, cenario. */
+  grupos?: string[];
 }
 
 // ------------------------------------------------------------------ transporte

@@ -94,6 +94,7 @@ def test_plano_com_referencias_instrucao_e_modo(api: TestClient, clipe_sintetico
     assert chave.params["modo"] == "movimento"
     # o modo segue para a etapa de vídeo (os provedores de vídeo podem ignorar)
     assert tarefas["t000/transformar"].params["modo"] == "movimento"
+    assert tarefas["t000/transformar"].params["instrucao"] == chave.params["instrucao"]
     assert criado.json()["params"]["referencias_por_papel"]["roupa"]
 
 
@@ -118,7 +119,8 @@ def test_sem_os_parametros_novos_o_plano_fica_igual(api: TestClient, clipe_sinte
     assert set(chave.params) == {"roupa", "referencias", "enquadramento"}
     assert chave.params["referencias"] == ["mestre"]
     assert set(tarefas["t000/transformar"].inputs) == {"video", "quadro", "personagem"}
-    assert tarefas["t000/transformar"].params == {}
+    # a roupa escrita segue também para o vídeo (quem edita por instrução usa; os outros não)
+    assert tarefas["t000/transformar"].params == {"roupa": "white shirt"}
 
     # sem personagem e sem nada novo: nenhum quadro-chave, como sempre foi
     sem = api.post("/api/trabalhos", json={

@@ -34,8 +34,22 @@ def _carregar(modelo: str) -> Any:
             from faster_whisper import WhisperModel
         except ImportError as exc:
             raise ProviderError(INSTALAR) from exc
-        _CACHE[modelo] = WhisperModel(modelo, device="cpu", compute_type="int8")
+        try:
+            _CACHE[modelo] = WhisperModel(modelo, device="cpu", compute_type="int8")
+        except Exception as exc:  # noqa: BLE001 - sem internet no 1º uso, cache quebrado...
+            raise ProviderError(sem_modelo(modelo, exc)) from exc
     return _CACHE[modelo]
+
+
+def sem_modelo(modelo: str, exc: BaseException) -> str:
+    """Mensagem em português quando o modelo de transcrição não carrega (SPEC-006, E10)."""
+    detalhe = f"{type(exc).__name__}: {str(exc)[:200]}"
+    return (
+        f"não consegui carregar o modelo de transcrição '{modelo}'. Na primeira transcrição a "
+        "fábrica baixa esse modelo do Hugging Face (o 'small' tem algumas centenas de MB) e "
+        "precisa de internet: conecte e use 'Tentar de novo', ou escolha modelo_whisper=tiny, "
+        f"que é menor. Detalhe técnico: {detalhe}"
+    )
 
 
 def _audio_16k(path: Path) -> Any:

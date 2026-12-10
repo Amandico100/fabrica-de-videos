@@ -15,6 +15,7 @@ import {
   type Tentativa,
   type Trabalho,
   type Veredito,
+  type VozPersonagem,
 } from "../api";
 import EscolhaModelo, { opcoesDe, utilizavel } from "../EscolhaModelo";
 import { data, usd } from "../texto";
@@ -23,28 +24,71 @@ import { PainelCusto } from "./NovoTrabalho";
 
 // ------------------------------------------------------------------ papéis e rótulos
 
-const ORDEM_PAPEIS = ["mestre", "frente", "tres_quartos_esq", "tres_quartos_dir", "perfil", "meio_corpo", "corpo_inteiro", "maos"];
 const ROTULO_PAPEL: Record<string, string> = {
   mestre: "Rosto-mestre",
   frente: "Frente",
   tres_quartos_esq: "3/4 esquerda",
   tres_quartos_dir: "3/4 direita",
   perfil: "Perfil",
+  perfil_esq: "Perfil esquerdo",
+  perfil_dir: "Perfil direito",
+  de_cima: "De cima",
+  de_baixo: "De baixo",
+  nuca: "Nuca",
+  "expressao:sorriso_fechado": "Sorriso fechado",
+  "expressao:sorriso_dentes": "Sorriso com dentes (frente)",
+  "expressao:sorriso_dentes_tres_quartos": "Sorriso com dentes (3/4)",
+  "expressao:riso": "Riso",
+  "expressao:falando_a": "Falando “A”",
+  "expressao:falando_o": "Falando “O”",
+  "expressao:surpresa": "Surpresa",
+  "expressao:seria": "Séria",
+  "expressao:olhos_fechados": "Olhos fechados",
+  dentes: "Close dos dentes",
+  corpo_inteiro: "Corpo inteiro (frente)",
+  corpo_tres_quartos: "Corpo inteiro (3/4)",
+  corpo_perfil: "Corpo inteiro (perfil)",
+  corpo_costas: "Corpo inteiro (costas)",
   meio_corpo: "Meio corpo",
-  corpo_inteiro: "Corpo inteiro",
+  sentado: "Sentada",
   maos: "Mãos",
+  maos_dorso: "Mãos (dorso)",
+  maos_palma: "Mãos (palma)",
+  maos_objeto: "Mãos segurando objeto",
+  "roupa:assinatura_meio_corpo": "Roupa assinatura (meio corpo)",
+  "roupa:assinatura_corpo_inteiro": "Roupa assinatura (corpo inteiro)",
+  "cenario:frente": "Cenário (de frente)",
+  "cenario:esquerda": "Cenário (lado esquerdo)",
+  "cenario:direita": "Cenário (lado direito)",
 };
+const ORDEM_PAPEIS = Object.keys(ROTULO_PAPEL);
+
+/** Grupos da ficha completa, na ordem da tela. */
+const GRUPOS_FICHA: { grupo: string; rotulo: string; texto: string }[] = [
+  { grupo: "giro", rotulo: "Giro do rosto", texto: "3/4 dos dois lados, perfis, de cima, de baixo e nuca." },
+  { grupo: "expressoes", rotulo: "Expressões", texto: "Sorrisos (com e sem dentes), riso, falando A e O, surpresa, séria, olhos fechados." },
+  { grupo: "dentes", rotulo: "Dentes", texto: "Close da boca sorrindo: a régua dos dentes nos vídeos." },
+  { grupo: "corpo", rotulo: "Corpo", texto: "Corpo inteiro de frente, 3/4, perfil e costas; meio corpo; sentada." },
+  { grupo: "maos", rotulo: "Mãos", texto: "Dorso, palma e segurando um objeto." },
+  { grupo: "roupa", rotulo: "Roupa assinatura", texto: "Meio corpo e corpo inteiro com a roupa da bíblia." },
+  { grupo: "cenario", rotulo: "Cenário padrão", texto: "O cenário da bíblia, vazio, de 3 ângulos." },
+];
+
+/** Papéis sem medidor local: só o olho (ou o juiz por IA, se ligado) confere. */
+const SEM_MEDIDOR = new Set(["maos", "nuca", "dentes", "corpo_costas", "maos_dorso", "maos_palma", "maos_objeto", "cenario:frente", "cenario:esquerda", "cenario:direita"]);
 
 export function rotuloPapel(papel: string): string {
+  if (ROTULO_PAPEL[papel]) return ROTULO_PAPEL[papel];
   if (papel.startsWith("expressao:")) return `Expressão: ${papel.slice(10)}`;
   if (papel.startsWith("roupa:")) return `Roupa: ${papel.slice(6)}`;
-  return ROTULO_PAPEL[papel] ?? papel;
+  if (papel.startsWith("cenario:")) return `Cenário: ${papel.slice(8)}`;
+  return papel;
 }
 
 /** Papel a partir da chave da etapa ("perfil/gerar", "expressao-sorriso/gerar"). */
 function papelDaChave(chave: string): string {
   const pedaco = chave.split("/")[0] ?? chave;
-  for (const prefixo of ["expressao", "roupa"]) {
+  for (const prefixo of ["expressao", "roupa", "cenario"]) {
     if (pedaco.startsWith(`${prefixo}-`)) return `${prefixo}:${pedaco.slice(prefixo.length + 1)}`;
   }
   return pedaco;
@@ -136,7 +180,7 @@ export default function PersonagemTela() {
           {mestre && <SeloOrigem evidencia={mestre.evidencia} />}
           {biblia.ficha_aprovada && (
             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[0.8rem] font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-300">
-              Ficha aprovada em {data(biblia.ficha_aprovada.data)}
+              Ficha aprovada em {data(biblia.ficha_aprovada.data)} · versão {c.ficha_info?.versao ?? 1}
             </span>
           )}
         </div>
@@ -251,6 +295,21 @@ export function FormBiblia({
   const [nunca, setNunca] = useState((inicial.nunca_muda ?? []).join("\n"));
   const [pode, setPode] = useState((inicial.pode_mudar ?? []).join("\n"));
   const [naoReal, setNaoReal] = useState(!!inicial.nao_e_pessoa_real?.declarado);
+  // Ficha completa (versão 2): todos opcionais.
+  const [dentes, setDentes] = useState(inicial.dentes ?? "");
+  const [roupa, setRoupa] = useState(inicial.roupa_assinatura ?? "");
+  const [cenario, setCenario] = useState(inicial.cenario_padrao ?? "");
+  const [ignorar, setIgnorar] = useState((inicial.tracos_a_ignorar ?? []).join("\n"));
+  const vozIni = inicial.voz ?? {};
+  const [vozProvedor, setVozProvedor] = useState(vozIni.provedor ?? "");
+  const [vozModelo, setVozModelo] = useState(vozIni.modelo ?? "");
+  const [vozId, setVozId] = useState(vozIni.voz_id ?? "");
+  const [vozAmostra, setVozAmostra] = useState(vozIni.amostra ?? "");
+  const [vozAjustes, setVozAjustes] = useState(
+    Object.entries(vozIni.ajustes ?? {})
+      .map(([k, v]) => `${k}=${v}`)
+      .join("\n"),
+  );
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -268,6 +327,37 @@ export function FormBiblia({
     else delete b.profissao_declarada;
     if (naoReal) b.nao_e_pessoa_real = inicial.nao_e_pessoa_real?.declarado ? inicial.nao_e_pessoa_real : { declarado: true, data: hoje() };
     else delete b.nao_e_pessoa_real;
+    const texto = (campo: "dentes" | "roupa_assinatura" | "cenario_padrao", valor: string) => {
+      if (valor.trim()) b[campo] = valor.trim();
+      else delete b[campo];
+    };
+    texto("dentes", dentes);
+    texto("roupa_assinatura", roupa);
+    texto("cenario_padrao", cenario);
+    if (linhas(ignorar).length) b.tracos_a_ignorar = linhas(ignorar);
+    else delete b.tracos_a_ignorar;
+    const voz: VozPersonagem = { ...(inicial.voz ?? {}) };
+    for (const [campo, valor] of [
+      ["provedor", vozProvedor],
+      ["modelo", vozModelo],
+      ["voz_id", vozId],
+      ["amostra", vozAmostra],
+    ] as const) {
+      if (valor.trim()) voz[campo] = valor.trim();
+      else delete voz[campo];
+    }
+    const ajustes: Record<string, number | string | boolean> = {};
+    for (const linha of linhas(vozAjustes)) {
+      const [nomeAjuste, ...resto] = linha.split("=");
+      const valor = resto.join("=").trim();
+      if (!nomeAjuste?.trim() || !valor) continue;
+      const n = Number(valor.replace(",", "."));
+      ajustes[nomeAjuste.trim()] = Number.isFinite(n) ? n : valor === "sim" ? true : valor === "não" ? false : valor;
+    }
+    if (Object.keys(ajustes).length) voz.ajustes = ajustes;
+    else delete voz.ajustes;
+    if (Object.keys(voz).length) b.voz = voz;
+    else delete b.voz;
     try {
       await onEnviar(b);
     } catch (err) {
@@ -397,6 +487,104 @@ export function FormBiblia({
           {campoErro("pode_mudar")}
         </div>
       </div>
+      <details className="rounded-md border border-line" open={!!(inicial.dentes || inicial.roupa_assinatura || inicial.cenario_padrao)}>
+        <summary className="cursor-pointer px-3 py-2 font-semibold">
+          Dentes, roupa, cenário e voz <span className="font-normal text-muted">(opcional; usado na ficha completa)</span>
+        </summary>
+        <div className="space-y-4 border-t border-line p-3">
+          <div>
+            <label htmlFor="bib-dentes" className="field-label">
+              Dentes
+            </label>
+            <textarea
+              id="bib-dentes"
+              rows={2}
+              className={borda("dentes")}
+              value={dentes}
+              onChange={(e) => setDentes(e.target.value)}
+              aria-describedby={descr("dentes", "ajuda-dentes")}
+              placeholder="Ex.: retos, brancos naturais, sem espaço entre os da frente"
+            />
+            <p id="ajuda-dentes" className="field-help">
+              Vazio: a fábrica pede dentes bonitos e naturais (alinhados, sem espaço entre os da frente). Vai em toda
+              imagem com a boca aberta, para os dentes nunca virem da pessoa do vídeo original.
+            </p>
+            {campoErro("dentes")}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="bib-roupa" className="field-label">
+                Roupa assinatura
+              </label>
+              <input
+                id="bib-roupa"
+                className={borda("roupa_assinatura")}
+                value={roupa}
+                onChange={(e) => setRoupa(e.target.value)}
+                aria-describedby={descr("roupa_assinatura", "ajuda-roupa")}
+                placeholder="Ex.: blazer verde-oliva sobre camiseta branca"
+              />
+              <p id="ajuda-roupa" className="field-help">
+                A roupa que ela mais usa. Em inglês rende melhor.
+              </p>
+              {campoErro("roupa_assinatura")}
+            </div>
+            <div>
+              <label htmlFor="bib-cenario" className="field-label">
+                Cenário padrão
+              </label>
+              <input
+                id="bib-cenario"
+                className={borda("cenario_padrao")}
+                value={cenario}
+                onChange={(e) => setCenario(e.target.value)}
+                aria-describedby={descr("cenario_padrao", "ajuda-cenario")}
+                placeholder="Ex.: home office claro com estante e planta"
+              />
+              <p id="ajuda-cenario" className="field-help">
+                Onde ela costuma gravar. Em inglês rende melhor.
+              </p>
+              {campoErro("cenario_padrao")}
+            </div>
+          </div>
+          <div>
+            <label htmlFor="bib-ignorar" className="field-label">
+              Traços a ignorar
+            </label>
+            <textarea
+              id="bib-ignorar"
+              rows={2}
+              className={borda("tracos_a_ignorar")}
+              value={ignorar}
+              onChange={(e) => setIgnorar(e.target.value)}
+              aria-describedby={descr("tracos_a_ignorar", "ajuda-ignorar")}
+              placeholder={"tatuagem\nóculos"}
+            />
+            <p id="ajuda-ignorar" className="field-help">
+              Um por linha: o que o modelo nunca deve acrescentar nela.
+            </p>
+            {campoErro("tracos_a_ignorar")}
+          </div>
+          <fieldset className="space-y-2">
+            <legend className="field-label">Voz (só fica guardada; nada é chamado agora)</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <input aria-label="Serviço de voz" className="input" value={vozProvedor} onChange={(e) => setVozProvedor(e.target.value)} placeholder="Serviço (ex.: elevenlabs-voz)" />
+              <input aria-label="Modelo de voz" className="input" value={vozModelo} onChange={(e) => setVozModelo(e.target.value)} placeholder="Modelo (ex.: eleven_v4)" />
+              <input aria-label="Id da voz" className="input" value={vozId} onChange={(e) => setVozId(e.target.value)} placeholder="Id da voz" />
+              <input aria-label="Amostra da voz" className="input" value={vozAmostra} onChange={(e) => setVozAmostra(e.target.value)} placeholder="Amostra (arquivo ou id)" />
+            </div>
+            <textarea
+              aria-label="Ajustes da voz"
+              rows={2}
+              className="input"
+              value={vozAjustes}
+              onChange={(e) => setVozAjustes(e.target.value)}
+              placeholder={"estabilidade=0.5\nsemelhanca=0.8"}
+            />
+            {campoErro("voz")}
+          </fieldset>
+        </div>
+      </details>
       <label className="flex items-start gap-2.5 rounded-md border border-line p-3 text-sm">
         <input type="checkbox" checked={naoReal} onChange={(e) => setNaoReal(e.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
         <span>
@@ -455,6 +643,32 @@ function SecaoBiblia({ c, onSalvo }: { c: Personagem; onSalvo: () => Promise<voi
           <>
             <dt className="text-muted">Pode mudar</dt>
             <dd>{b.pode_mudar.join(", ")}</dd>
+          </>
+        )}
+        <dt className="text-muted">Dentes</dt>
+        <dd>{b.dentes || "padrão: bonitos e naturais, sem espaço entre os da frente"}</dd>
+        {b.roupa_assinatura && (
+          <>
+            <dt className="text-muted">Roupa assinatura</dt>
+            <dd>{b.roupa_assinatura}</dd>
+          </>
+        )}
+        {b.cenario_padrao && (
+          <>
+            <dt className="text-muted">Cenário padrão</dt>
+            <dd>{b.cenario_padrao}</dd>
+          </>
+        )}
+        {!!b.tracos_a_ignorar?.length && (
+          <>
+            <dt className="text-muted">Traços a ignorar</dt>
+            <dd>{b.tracos_a_ignorar.join(", ")}</dd>
+          </>
+        )}
+        {b.voz && (b.voz.voz_id || b.voz.provedor) && (
+          <>
+            <dt className="text-muted">Voz</dt>
+            <dd>{[b.voz.provedor, b.voz.modelo, b.voz.voz_id].filter(Boolean).join(" · ")}</dd>
           </>
         )}
         <dt className="text-muted">Não é pessoa real</dt>
@@ -701,7 +915,10 @@ function MestreEscolhido({
 // ------------------------------------------------------------------ ficha
 
 /** Régua de semelhança: a barra é a nota; o risco branco, o limiar do conferente. */
-function Medidor({ v }: { v: Veredito | null | undefined }) {
+function Medidor({ v, olho = false }: { v: Veredito | null | undefined; olho?: boolean }) {
+  if (olho && (!v || v.nota == null)) {
+    return <p className="text-[0.78rem] text-amber-200">sem medidor: conferir no olho</p>;
+  }
   if (!v || v.nota == null) {
     return <p className="text-[0.78rem] text-amber-200">sem nota: revisar a olho</p>;
   }
@@ -734,6 +951,46 @@ function Medidor({ v }: { v: Veredito | null | undefined }) {
 
 const PAPEIS_PADRAO_EXTRA = "12 expressões, mãos e roupa assinatura";
 
+/** Progresso da ficha completa: "12 de 32", por grupo, e o que foi medido × visto no olho. */
+function ProgressoFicha({ c }: { c: Personagem }) {
+  const info = c.ficha_info;
+  if (!info) return null;
+  const { progresso, conferencia } = info;
+  return (
+    <div className="space-y-2 rounded-md border border-line p-3 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <span className="font-semibold">
+          Ficha completa: <span className="tabular">{progresso.feitas}</span> de <span className="tabular">{progresso.total}</span>
+        </span>
+        <span className="text-muted">
+          {info.versao > 0 ? `versão ${info.versao} em uso` : "nenhuma versão aprovada ainda"}
+        </span>
+        <span className="text-muted tabular">
+          {conferencia.medidor} conferida(s) pelo medidor de rosto · {conferencia.olho} para conferir no olho
+          {conferencia.juiz_ia > 0 && ` · ${conferencia.juiz_ia} pelo juiz por IA`}
+          {(conferencia.reprovada_aceita ?? 0) > 0 &&
+            ` · ${conferencia.reprovada_aceita} aceita(s) por você apesar de reprovada(s)`}
+          {(conferencia.simulada ?? 0) > 0 &&
+            ` · ${conferencia.simulada} com nota de teste (simulada, ninguém mediu)`}
+        </span>
+      </div>
+      <ul className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+        {progresso.grupos.map((g) => (
+          <li key={g.grupo} className="flex items-center gap-2">
+            <span className="w-32 shrink-0">{g.rotulo}</span>
+            <span className="relative h-1.5 flex-1 rounded-full bg-line" aria-hidden="true">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-ev-generativo" style={{ width: `${(g.feitas / g.total) * 100}%` }} />
+            </span>
+            <span className="w-10 text-right tabular text-muted">
+              {g.feitas}/{g.total}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function SecaoFicha({
   c,
   trabalho,
@@ -746,21 +1003,37 @@ function SecaoFicha({
   onMudou: () => Promise<void>;
 }) {
   const opcoes = opcoesDe(catalogo, "image.edit_identity");
-  const [tamanho, setTamanho] = useState<"minima" | "padrao">("minima");
+  const [tamanho, setTamanho] = useState<"minima" | "padrao" | "completa">("minima");
+  const [grupos, setGrupos] = useState<string[]>(["giro"]);
   const [provedor, setProvedor] = useState<string | null>(null);
   const escolhido = provedor ?? preSelecaoGratis(opcoes);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const custo = useEstimativa(`${tamanho}|${escolhido}`, () => api.estimarFicha(c.id, { tamanho, provedor: escolhido }), !!escolhido);
+  const completa = tamanho === "completa";
+  const pedido = { tamanho, provedor: escolhido, ...(completa ? { grupos } : {}) };
+  const custo = useEstimativa(
+    `${tamanho}|${escolhido}|${grupos.join(",")}`,
+    () => api.estimarFicha(c.id, pedido),
+    !!escolhido && (!completa || grupos.length > 0),
+  );
+  // Custo de cada grupo (todos), para mostrar ao lado de cada caixa ANTES de escolher.
+  const custoGrupos = useEstimativa(
+    `grupos|${escolhido}`,
+    () => api.estimarFicha(c.id, { tamanho: "completa", provedor: escolhido }),
+    !!escolhido && completa,
+  );
+  const porGrupo = new Map((custoGrupos.e?.por_grupo ?? []).map((g) => [g.grupo, g]));
+  const feitasPorGrupo = new Map((c.ficha_info?.progresso.grupos ?? []).map((g) => [g.grupo, g]));
   const ocupado = andando(trabalho);
   const mestre = c.imagens.find((i) => i.papel === "mestre");
   const aprovadas = c.imagens.filter((i) => i.papel !== "mestre" && i.papel !== "frente");
+  const versao = c.ficha_info?.versao ?? 0;
 
   async function montar() {
     setEnviando(true);
     setErro(null);
     try {
-      await api.gerarFicha(c.id, { tamanho, provedor: escolhido });
+      await api.gerarFicha(c.id, pedido);
       await onMudou();
     } catch (err) {
       setErro(mensagem(err));
@@ -769,28 +1042,42 @@ function SecaoFicha({
     }
   }
 
+  const alternarGrupo = (g: string) => setGrupos((atual) => (atual.includes(g) ? atual.filter((x) => x !== g) : [...atual, g]));
+
   return (
     <div className="space-y-4">
+      <ProgressoFicha c={c} />
       {trabalho && <FichaDoTrabalho c={c} trabalho={trabalho} onMudou={onMudou} />}
-      {!trabalho && aprovadas.length > 0 && mestre && (
-        <MesaDeLuz rotulo="Ficha aprovada" mestreUrl={mestre.url} nome={c.nome}>
-          {aprovadas
-            .sort((a, b) => posicao(a.papel) - posicao(b.papel))
-            .map((i) => (
-              <ItemMesa
-                key={i.id}
-                papel={i.papel}
-                url={i.url}
-                nome={c.nome}
-                evidencia={i.evidencia}
-                veredito={
-                  i.nota_semelhanca != null
-                    ? { aprovado: i.estado !== "reprovada", nota: i.nota_semelhanca, limiar: (i.meta?.limiar as number) ?? null, motivo: "" }
-                    : null
-                }
-              />
-            ))}
-        </MesaDeLuz>
+      {aprovadas.length > 0 && mestre && (
+        <details open={!trabalho} className="rounded-md">
+          <summary className="cursor-pointer py-1 text-sm font-semibold">
+            Ficha em uso{versao > 0 ? ` (versão ${versao})` : ""}: {aprovadas.length + 1} imagens
+          </summary>
+          <MesaDeLuz rotulo="Ficha aprovada" mestreUrl={mestre.url} nome={c.nome}>
+            {aprovadas
+              .sort((a, b) => posicao(a.papel) - posicao(b.papel))
+              .map((i) => (
+                <ItemMesa
+                  key={i.id}
+                  papel={i.papel}
+                  url={i.url}
+                  nome={c.nome}
+                  evidencia={i.evidencia}
+                  olho={i.conferido_por === "olho" || SEM_MEDIDOR.has(i.papel)}
+                  veredito={
+                    i.nota_semelhanca != null
+                      ? { aprovado: i.estado !== "reprovada", nota: i.nota_semelhanca, limiar: (i.meta?.limiar as number) ?? null, motivo: "" }
+                      : null
+                  }
+                  detalhe={
+                    i.meta?.limiar_calibrado === false ? (
+                      <p className="text-[0.72rem] text-slate-400">limiar de ângulo ainda não calibrado</p>
+                    ) : undefined
+                  }
+                />
+              ))}
+          </MesaDeLuz>
+        </details>
       )}
       <details open={!trabalho} className="rounded-md border border-line">
         <summary className="cursor-pointer px-3 py-2 font-semibold">{trabalho ? "Montar outra ficha" : "Montar a ficha"}</summary>
@@ -798,11 +1085,12 @@ function SecaoFicha({
           <div className="space-y-4">
             <fieldset>
               <legend className="field-label">Tamanho</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-3">
                 {(
                   [
                     ["minima", "Mínima", "5 imagens: 3/4 dos dois lados, perfil, meio corpo e corpo inteiro."],
                     ["padrao", "Padrão", `20 imagens: a mínima + ${PAPEIS_PADRAO_EXTRA}.`],
+                    ["completa", "Completa", "32 imagens em 7 grupos, com sorriso e close dos dentes. Gere um grupo de cada vez."],
                   ] as const
                 ).map(([valor, titulo, texto]) => (
                   <label
@@ -820,6 +1108,60 @@ function SecaoFicha({
                 refeita sozinha até 3 vezes se não parecer a mesma pessoa.
               </p>
             </fieldset>
+            {completa && (
+              <fieldset>
+                <legend className="field-label">Grupos para gerar agora</legend>
+                <ul className="space-y-1.5">
+                  {GRUPOS_FICHA.map((g) => {
+                    const preco = porGrupo.get(g.grupo);
+                    const feitas = feitasPorGrupo.get(g.grupo);
+                    return (
+                      <li key={g.grupo}>
+                        <label
+                          className={`flex cursor-pointer items-start gap-2.5 rounded-md border p-2 text-sm ${
+                            grupos.includes(g.grupo) ? "border-accent bg-accent-soft/60" : "border-line hover:border-line-strong"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            name="grupo-ficha"
+                            value={g.grupo}
+                            checked={grupos.includes(g.grupo)}
+                            onChange={() => alternarGrupo(g.grupo)}
+                            className="mt-0.5 accent-[var(--color-accent)]"
+                          />
+                          <span className="flex-1">
+                            <span className="font-semibold">{g.rotulo}</span>
+                            {feitas && (
+                              <span className="ml-2 text-muted tabular">
+                                {feitas.feitas} de {feitas.total} feitas
+                              </span>
+                            )}
+                            <span className="block text-muted">{g.texto}</span>
+                          </span>
+                          <span className="shrink-0 text-right text-[0.82rem] tabular">
+                            {preco ? (
+                              <>
+                                {usd(preco.minimo_usd)}
+                                <span className="block text-muted">até {usd(preco.ate_usd)}</span>
+                              </>
+                            ) : custoGrupos.estimando ? (
+                              <span className="text-muted">calculando…</span>
+                            ) : null}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <p className="field-help">
+                  Toda imagem parte do rosto-mestre (nunca de outra imagem gerada); as poses de corpo também usam o corpo inteiro
+                  de frente aprovado. Nuca, costas, mãos, dentes e cenário não têm medidor nesta máquina: você confere no olho.
+                  Roupa e cenário precisam estar escritos na bíblia.
+                  {versao > 0 && ` Depois de aprovar, vira a versão ${versao + 1} da ficha; até lá, a versão ${versao} continua em uso.`}
+                </p>
+              </fieldset>
+            )}
             <fieldset>
               <legend className="field-label">Modelo que faz as variações</legend>
               <EscolhaModelo nome="prov-ficha" opcoes={opcoes} valor={escolhido} onMudar={setProvedor} compacto />
@@ -844,10 +1186,10 @@ function SecaoFicha({
             <button
               type="button"
               className="btn btn-primary w-full py-2.5"
-              disabled={!escolhido || enviando || ocupado || !!custo.erro || custo.estimando}
+              disabled={!escolhido || enviando || ocupado || !!custo.erro || custo.estimando || (completa && !grupos.length)}
               onClick={() => void montar()}
             >
-              {enviando ? "Pedindo…" : ocupado ? "Montando…" : "Montar a ficha"}
+              {enviando ? "Pedindo…" : ocupado ? "Montando…" : completa ? `Gerar ${grupos.length} grupo(s)` : "Montar a ficha"}
             </button>
           </div>
         </div>
@@ -900,6 +1242,7 @@ function ItemMesa({
   detalhe,
   acoes,
   estado,
+  olho = false,
 }: {
   papel: string;
   url: string | null;
@@ -909,6 +1252,8 @@ function ItemMesa({
   detalhe?: ReactNode;
   acoes?: ReactNode;
   estado?: string;
+  /** Sem medidor local: nunca aparece como conferida; diz "conferir no olho". */
+  olho?: boolean;
 }) {
   return (
     <li className="flex flex-col gap-2">
@@ -926,7 +1271,7 @@ function ItemMesa({
       </div>
       <div className="space-y-1">
         <p className="text-[0.85rem] font-semibold text-white">{rotuloPapel(papel)}</p>
-        {url && <Medidor v={veredito} />}
+        {url && <Medidor v={veredito} olho={olho} />}
         {detalhe}
       </div>
       {acoes}
@@ -944,6 +1289,8 @@ function FichaDoTrabalho({ c, trabalho, onMudou }: { c: Personagem; trabalho: Tr
     .sort((a, b) => posicao(papelDaChave(a.chave)) - posicao(papelDaChave(b.chave)));
   const biblia = c.ficha ?? {};
   const aprovadaAqui = biblia.ficha_aprovada?.trabalho === trabalho.id;
+  const versao = c.ficha_info?.versao ?? 0;
+  const aprovadaComo = c.ficha_info?.historico.filter((v) => v.trabalho === trabalho.id).pop()?.versao;
 
   async function agir(chave: string, acao: () => Promise<unknown>) {
     setFazendo(chave);
@@ -961,7 +1308,13 @@ function FichaDoTrabalho({ c, trabalho, onMudou }: { c: Personagem; trabalho: Tr
   return (
     <div className="space-y-3">
       <MesaDeLuz
-        rotulo={aprovadaAqui ? "Ficha aprovada" : "Ficha montada"}
+        rotulo={
+          aprovadaComo != null
+            ? `Ficha aprovada (versão ${aprovadaComo})`
+            : versao > 0
+              ? `Rascunho da versão ${versao + 1}`
+              : "Ficha montada"
+        }
         mestreUrl={mestre?.url ?? null}
         nome={c.nome}
         topo={
@@ -993,6 +1346,20 @@ function FichaDoTrabalho({ c, trabalho, onMudou }: { c: Personagem; trabalho: Tr
       {trabalho.erro && <Erro>{trabalho.erro}</Erro>}
       <Erro>{erro}</Erro>
       {trabalho.estado === "concluido" && !aprovadaAqui && <AprovarFicha c={c} trabalho={trabalho} onMudou={onMudou} />}
+      {trabalho.estado === "concluido" && aprovadaAqui && (
+        <p className="text-sm text-muted">
+          Refez alguma imagem depois de aprovar?{" "}
+          <button
+            type="button"
+            className="text-accent underline disabled:opacity-50"
+            disabled={ocupado}
+            onClick={() => void agir("aprovar-de-novo", () => api.aprovarFicha(c.id, trabalho.id))}
+          >
+            Aprovar de novo como versão {versao + 1}
+          </button>
+          . A versão {versao} continua em uso até lá.
+        </p>
+      )}
     </div>
   );
 }
@@ -1139,6 +1506,7 @@ function ItemFicha({
       detalhe={detalhe}
       acoes={acoes}
       estado={t.estado}
+      olho={SEM_MEDIDOR.has(papel)}
     />
   );
 }

@@ -297,10 +297,19 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     character = params.get("referencia_artifact")
     if ficha_roles:
         character = ficha_roles[ficha.MESTRE]
-    transform_params = {k: params[k] for k in ("modo", "resolucao", "semente") if k in params}
+    # A etapa de vídeo também recebe roupa e cenário escritos: quem edita por instrução
+    # (hf-joyai-video-edit) monta a frase com eles; os demais provedores ignoram.
+    transform_params = {
+        k: params[k] for k in ("modo", "resolucao", "semente", "roupa", "cenario") if k in params
+    }
     keyframe_params = {
         k: params[k] for k in ("roupa", "cenario", "prompt_completo", "semente") if k in params
     }
+    # Dentes da bíblia (vazio: o provedor usa o padrão de dentes bonitos e naturais).
+    if ficha_roles and str(params.get("dentes") or "").strip():
+        keyframe_params["dentes"] = str(params["dentes"]).strip()
+    max_refs = _inteiro(params, "referencias_personagem", ficha.REFS_QUADRO_PADRAO, 1,
+                        ficha.REFS_QUADRO_MAX)  # fmt: skip
     # Criar por referência (SPEC-015): imagens da biblioteca por papel, frase "o que muda" e
     # modo. Sem nada disso, o plano é exatamente o de antes.
     modo = params.get("modo")
@@ -313,6 +322,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     instrucao = str(params.get("instrucao") or "").strip()
     if instrucao:
         keyframe_params["instrucao"] = instrucao
+        transform_params["instrucao"] = instrucao
     if modo in MODOS_REFERENCIA:
         keyframe_params["modo"] = modo
     if variacao := str(params.get("variacao") or "").strip():
@@ -347,7 +357,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
             extra_refs: dict[str, Any] = {}
             if ficha_roles:
                 framing = (shot.meta or {}).get("enquadramento")
-                roles, why = ficha.escolher_referencias(ficha_roles, framing)
+                roles, why = ficha.referencias_do_quadro(ficha_roles, framing, max_refs)
                 shot_character = ficha_roles[roles[0]]
                 shot_keyframe_params["referencias"] = roles
                 if framing and framing.get("tipo"):
@@ -411,10 +421,16 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                 swap_inputs["personagem"] = {"artifact": shot_character}
             swap_deps.append(key_key)
             if juiz is not None:
-                personagem_imgs = (
+                personagem_imgs = list(
                     extra_refs.get("personagens")
                     or ([{"artifact": shot_character}] if shot_character else [])
                 )
+                # O juiz compara os dentes do quadro com os da ficha, mesmo se o corte de
+                # imagens do quadro-chave os deixou de fora.
+                for papel in ficha.PAPEIS_DENTES:
+                    item = {"artifact": ficha_roles[papel]} if papel in ficha_roles else None
+                    if item and item not in personagem_imgs:
+                        personagem_imgs.append(item)
                 conferencias = _conferencias_do_quadro(
                     juiz, prefix=prefix, key_key=key_key, frame_key=frame_key,
                     shot_id=shot.id, mestre=character, personagem=personagem_imgs,
@@ -755,7 +771,9 @@ _CAMPOS_MODELAR = (
           "juiz IA). Esgotou: o quadro para e espera você."),
     Campo("aprovar_sozinho", "Seguir sem me esperar quando o juiz aprovar", "sim_nao",
           padrao=False, grupo="Juiz automático",
-          ajuda="Para fazer muitos vídeos de uma vez. Quadro reprovado sempre para e espera você."),
+          ajuda="Para fazer muitos vídeos de uma vez. Quadro reprovado sempre para e espera você. "
+          "Atenção: a nota mínima ainda não foi calibrada com você; use só para teste até lá. "
+          "Com modelo de vídeo pago, a fábrica recusa até o juiz ser aprovado."),
     Campo("aprovar_quadro", "Quero aprovar cada quadro-chave antes do vídeo", "sim_nao",
           padrao=True, grupo="Detalhes"),
     Campo("resolucao", "Resolução", "opcao", padrao="baixa", grupo="Detalhes",
@@ -849,6 +867,10 @@ register(
             "referencia_artifact": "imagem de referência do personagem (id do artefato)",
             "ficha": "imagens do personagem por papel {papel: id do artefato}; a receita "
             "escolhe por tomada, pelo enquadramento medido (preenchido pela API)",
+            "ficha_versao": "versão da ficha usada (preenchida pela fábrica)",
+            "dentes": "descrição dos dentes da bíblia (preenchida pela fábrica; vazia = padrão)",
+            "referencias_personagem": "quantas imagens da ficha vão no quadro-chave, de 1 a "
+            f"{ficha.REFS_QUADRO_MAX} (padrão: {ficha.REFS_QUADRO_PADRAO})",
             "roupa": "roupa do personagem no quadro-chave (em inglês rende melhor)",
             "cenario": "cenário novo; vazio = mantém o cenário original",
             "modo": "trocar (padrão: troca só o que for pedido) ou movimento (mantém movimento, "
@@ -872,7 +894,10 @@ register(
             "limiar_ia": "nota mínima do juiz ia, de 0 a 10 (padrão: 7)",
             "max_tentativas": "tentativas automáticas por quadro com juiz, de 1 a 5 (padrão: 3)",
             "aprovar_sozinho": "com juiz: quadro aprovado pelo juiz segue sem parar no portão "
-            "(padrão: não); reprovado sempre para",
+            "(padrão: não); reprovado sempre para. A nota mínima ainda não foi calibrada com o "
+            "fundador: use só para teste até lá. Recusado com modelo de vídeo pago (SPEC-008 "
+            "ainda não aprovada), com juiz de teste e vídeo de verdade, ou com nota mínima "
+            "abaixo do padrão",
             **_FINISHING_HELP,
             "legendas": "transcreve o vídeo novo e queima legendas nele (padrão: não)",
             "cameras": "jogo de câmeras no vídeo novo (padrão: não)",
@@ -1260,43 +1285,147 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
             "a ficha só roda para personagem com rosto-mestre: gere rostos e escolha um primeiro"
         )
     tamanho = str(params.get("tamanho", "minima"))
-    papeis = list(params.get("papeis") or ficha.TAMANHOS.get(tamanho, []))
+    completa = tamanho == "completa"
+    if params.get("papeis"):
+        papeis = list(params["papeis"])
+    else:
+        papeis = ficha.papeis_do_nivel(tamanho, params.get("grupos"))
     if not papeis:
-        raise ValueError(f"tamanho de ficha '{tamanho}' não existe (use minima ou padrao)")
+        raise ValueError(
+            f"tamanho de ficha '{tamanho}' não existe (use minima, padrao ou completa)"
+        )
     invalidos = [p for p in papeis if not ficha.papel_valido(p) or p == ficha.MESTRE]
     if invalidos:
         raise ValueError(f"papéis inválidos para a ficha: {invalidos}")
     aparencia = str(params.get("aparencia") or "")
+    biblia = dict(params.get("biblia_pedido") or {}) | {"aparencia": aparencia}
     base = int(params.get("semente", 2000))
     tries = _inteiro(params, "max_tentativas", 3, 1, 5)
+    juiz_olho = str(params.get("juiz_olho") or "nenhum")
+    if juiz_olho not in ("nenhum", "ia"):
+        raise ValueError("juiz das imagens sem medidor: use 'nenhum' (você confere) ou 'ia'")
+    # Corpo-mestre: a 1ª pose de corpo aprovada (neste trabalho ou numa versão já aprovada).
+    corpo_aqui = completa and ficha.CORPO_MESTRE in papeis
+    corpo_aprovado = params.get("corpo_mestre")
     specs: list[TaskSpec] = []
     for i, papel in enumerate(papeis):
-        gen_key = f"{ficha.chave(papel)}/gerar"
+        chave = ficha.chave(papel)
+        gen_key = f"{chave}/gerar"
+        conferencia = ficha.conferencia_de(papel)
+        pose = ficha.POSES.get(papel) if completa else None
+        # Âncora: SEMPRE o rosto-mestre congelado, nunca um resultado anterior qualquer. Única
+        # exceção declarada: poses de corpo depois da 1ª também recebem o corpo-mestre.
+        inputs: dict[str, Any] = {"referencia": {"artifact": mestre}}
+        deps: list[str] = []
+        gen_params: dict[str, Any] = {"papel": papel, "semente": base + i * 1000,
+                                      "conferencia": conferencia}  # fmt: skip
+        ancora = False
+        if pose is not None and pose.ancora_corpo:
+            if corpo_aqui:
+                inputs["corpo"] = ref(f"{ficha.chave(ficha.CORPO_MESTRE)}/gerar", "imagem")
+                deps = [f"{ficha.chave(ficha.CORPO_MESTRE)}/gerar",
+                        f"{ficha.chave(ficha.CORPO_MESTRE)}/conferir"]  # fmt: skip
+                ancora = True
+            elif corpo_aprovado:
+                inputs["corpo"] = {"artifact": str(corpo_aprovado)}
+                ancora = True
+            else:
+                gen_params["motivo_ancora"] = (
+                    "sem corpo inteiro de frente aprovado: usei só o rosto-mestre"
+                )
+        if pose is not None:
+            gen_params["grupo"] = pose.grupo
+            gen_params["prompt"] = ficha.pedido_completo(papel, biblia, ancora_corpo=ancora)
+        else:
+            gen_params["prompt"] = ficha.pedido(papel, aparencia)
+        sem_medidor = conferencia == ficha.CONF_OLHO
         specs.append(
             TaskSpec(
                 key=gen_key,
                 capability=Cap.IMAGE_EDIT_IDENTITY,
-                inputs={"referencia": {"artifact": mestre}},
-                params={"papel": papel, "prompt": ficha.pedido(papel, aparencia),
-                        "semente": base + i * 1000},  # fmt: skip
-                # Sem rosto visível não há nota: o fundador revisa a imagem.
-                gate=papel in ficha.SEM_ROSTO,
+                inputs=inputs,
+                params=gen_params,
+                depends_on=deps,
+                # Sem medidor local não há nota: o fundador revisa a imagem (ou o juiz por IA,
+                # se ligado, olha antes e o portão passa para ele).
+                gate=sem_medidor and juiz_olho == "nenhum",
             )
         )
-        if papel in ficha.SEM_ROSTO:
+        if sem_medidor:
+            if juiz_olho == "ia":
+                specs.append(_juiz_da_ficha(papel, chave, gen_key, mestre, params, tries))
             continue
+        conf_params: dict[str, Any] = {"papel": papel, "conferencia": conferencia}
+        if conferencia == ficha.CONF_ANGULO:
+            # Limiar próprio de ângulo (💭 não calibrado); o `limiar` geral vale se for o
+            # único informado.
+            limiar = params.get("limiar_angulo")
+            if limiar in (None, ""):
+                limiar = params.get("limiar")
+            if limiar in (None, ""):
+                limiar = ficha.LIMIAR_ANGULO_PADRAO
+            conf_params |= {"limiar": float(limiar), "limiar_calibrado": False}
+        else:
+            conf_params |= _pick(params, "limiar")
         specs.append(
             TaskSpec(
-                key=f"{ficha.chave(papel)}/conferir",
+                key=f"{chave}/conferir",
                 capability=Cap.FACE_SIMILARITY,
                 inputs={"imagem": ref(gen_key, "imagem"), "mestre": {"artifact": mestre}},
-                params={"papel": papel} | _pick(params, "limiar"),
+                params=conf_params,
                 depends_on=[gen_key],
                 confere=gen_key,
                 max_tentativas=tries,
             )
         )
     return specs
+
+
+# Critérios do juiz por IA para as imagens SEM medidor local (gancho; desligado por padrão).
+CRITERIOS_FICHA_OLHO = {
+    "dentes": (
+        "dentes naturais e bonitos: alinhados, sem espaço entre os da frente, bordas retas, cor "
+        "natural (nem branco chapado)",
+        "boca e lábios coerentes com o PERSONAGEM (formato, cor da pele ao redor)",
+        "defeitos de imagem (dentes a mais, dentes fundidos, borrões)",
+    ),
+    "maos": (
+        "mãos com cinco dedos cada, forma e proporção naturais, sem dedos fundidos",
+        "tom de pele igual ao do PERSONAGEM",
+        "defeitos de imagem (borrões, membros a mais, texto)",
+    ),
+    "cenario": (
+        "nenhuma pessoa nem parte de corpo na imagem",
+        "cenário igual ao descrito, realista, sem texto nem marca d'água",
+        "defeitos de imagem (objetos deformados, perspectiva errada)",
+    ),
+    "costas": (
+        "mesma pessoa do PERSONAGEM vista de trás (cabelo, tom de pele, corpo)",
+        "nenhum rosto visível; pose de costas natural",
+        "defeitos de imagem (membros a mais, roupa deformada)",
+    ),
+}
+
+
+def _juiz_da_ficha(
+    papel: str, chave: str, gen_key: str, mestre: str, params: dict[str, Any], tries: int
+) -> TaskSpec:
+    pose = ficha.POSES.get(papel)
+    grupo = pose.grupo if pose else ("maos" if papel == "maos" else "")
+    tipo = grupo if grupo in CRITERIOS_FICHA_OLHO else "costas"
+    limiar = _numero(params, "limiar_ia", 0.0, 10.0)
+    return TaskSpec(
+        key=f"{chave}/conferir-ia",
+        capability=Cap.JUDGE,
+        inputs={"personagem": [{"artifact": mestre}], "imagens": [ref(gen_key, "imagem")]},
+        params={"juiz": "ia", "tarefa": "ficha", "papel": papel, "devolver_motivo": True,
+                "criterios": list(CRITERIOS_FICHA_OLHO[tipo]), "portao_humano": True,
+                "limiar": LIMIAR_IA_PADRAO if limiar is None else limiar},  # fmt: skip
+        depends_on=[gen_key],
+        confere=gen_key,
+        max_tentativas=tries,
+        gate=True,  # o juiz olha primeiro; o fundador aprova já vendo a nota
+    )
 
 
 register(
@@ -1329,8 +1458,17 @@ register(
         plan=_plan_ficha,
         params_help={
             "ficha": "imagens já existentes {papel: id do artefato}; precisa do mestre",
-            "tamanho": "minima (6 imagens, padrão) ou padrao (20)",
+            "tamanho": "minima (6 imagens, padrão), padrao (20) ou completa (32, em grupos)",
+            "grupos": "só na completa: giro, expressoes, dentes, corpo, maos, roupa, cenario",
+            "biblia_pedido": "campos da bíblia que entram no pedido (dentes, roupa assinatura, "
+            "cenário padrão, traços a ignorar); preenchido pela fábrica",
+            "corpo_mestre": "corpo inteiro de frente já aprovado (âncora das outras poses de "
+            "corpo); preenchido pela fábrica",
             "limiar": "nota mínima de semelhança (padrão: o do conferente)",
+            "limiar_angulo": "nota mínima de semelhança em perfil, de cima e de baixo (padrão "
+            f"{ficha.LIMIAR_ANGULO_PADRAO}, não calibrado)",
+            "juiz_olho": "imagens sem medidor local (nuca, costas, mãos, dentes, cenário): "
+            "nenhum (padrão: você confere no olho) ou ia (judge.vision, pago)",
             "max_tentativas": "tentativas automáticas por imagem, de 1 a 5 (padrão: 3)",
         },
         precisa_de_fonte=False,

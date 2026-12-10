@@ -24,30 +24,28 @@ Conferido por teste automático da API e por um navegador de verdade clicando o 
 - **Documento:** SPEC-001, revisão independente
 
 ## Primeiro vídeo transformado de verdade
-- **Situação:** esperando você
+- **Situação:** pronto
 - **Entrega:** o mesmo clipe com outra pessoa, gerado por IA dentro da fábrica, com som e duração do original
-- **Depende de:** token gratuito do Hugging Face (tarefa 1 em "Preciso de você")
-- **Tamanho:** 1 a 2 horas depois do token
 - **Documento:** SPEC-001, itens A7 a A9
 
-O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo", aprovar o quadro e assistir.
+Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/job_0ed37645a3d7/v0/comparacao.mp4` (folha de quadros em `dados/insumos/prova8/primeiro_video.jpg`). Movimento, mãos e boca acompanham o original. **Limite descoberto:** o modelo gratuito usado (Wan 2.2 Animate numa cópia pública) troca só o rosto; roupa e cenário ficam os do original. No mesmo dia o JoyAI (também grátis) trocou roupa e cenário mantendo o movimento, mas não trocou a pessoa (`dados/insumos/prova9/joyai_folha.jpg`). Juntar os dois em sequência está criado e parado: a cota gratuita do dia acabou.
 
 ## Escolher o modelo campeão medindo
 - **Situação:** esperando você
 - **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
-- **Depende de:** três contas gratuitas (WaveSpeed, Modal e Viggle, em "Preciso de você"). Os seus US$ 10 só entram no fim, no RunPod, quando eu avisar
+- **Depende de:** conta gratuita do WaveSpeed (Wan de corpo inteiro por chamada) e os US$ 10 no RunPod (JoyAI 1.1 em placa alugada), em "Preciso de você"
 - **Tamanho:** 3 a 4 dias
-- **Documento:** SPEC-003 (reescrita para o orçamento de US$ 10)
+- **Documento:** SPEC-003 e a pesquisa `docs/pesquisa/R7-modelos-de-video-dez-2026.md`
 
-É aqui que o custo por minuto deixa de ser estimativa (R$ 1 a R$ 19) e vira número medido. Já prontos e testados sem internet: os provedores do WaveSpeed e do Viggle e a trava que impede vídeo de terceiros de sair desta máquina.
+Pesquisa conferida em 10/12/2026: o candidato aberto mais completo é o **JoyAI Video Edit 1.1** (troca pessoa, roupa, objeto e cenário, feito para vídeo longo; só roda em placa alugada). O **Wan 2.2 Animate** segue como campeão por chamada (US$ 0,04 por segundo no WaveSpeed). Wan Animate 2 e MAGI-2 não servem para trocar dentro da cena; "Happy Magic" não existe (os parecidos são fechados). A cota gratuita do Hugging Face rende uns 3 clipes de 5 segundos por dia: serve para provar o caminho, não para medir.
 
 ## Ficha de personagem
 - **Situação:** em andamento
-- **Entrega:** a mesma pessoa de frente, de lado e de corpo inteiro, com nota de semelhança em cada imagem; cada tomada usa a imagem que combina com o enquadramento
-- **Tamanho:** falta cerca de 1 dia (calibrar a nota com o seu olho e medir em vídeo)
-- **Documento:** SPEC-004 (aprovada por juiz independente, 90/100)
+- **Entrega:** a mesma pessoa do vídeo 1 ao 500: 32 imagens (giro do rosto, expressões, dentes, corpo, mãos, roupa assinatura, cenário padrão), versão numerada e congelada
+- **Tamanho:** falta gerar a ficha completa da Lia com gerador pago (cerca de US$ 2) e medir em vídeo
+- **Documento:** SPEC-004 (aprovada, 90/100) + seção "Ficha completa (versão 2)"; pesquisa `docs/pesquisa/R8-ficha-consistencia-e-agendamento.md`
 
-Pronto e testado: os dados do personagem (com as regras de não ser pessoa real, maior de 21 anos e sem título profissional), a conferência automática de semelhança que manda refazer sozinha a imagem ruim e para em você se não resolver, e o medidor de rosto local. **Primeira ficha de verdade feita (10/12/2026):** a personagem de demonstração "Lia", 4 rostos gerados por IA, 1 escolhido, e as 5 imagens da ficha mínima, todas aprovadas pelo conferente na primeira tentativa (notas de 0,58 no perfil a 0,89 no meio corpo), por US$ 0,31. Veja `dados/insumos/prova5/ficha.jpg`. **A tela "Personagem" no painel está pronta**: criar do zero, gerar rostos, escolher o rosto-mestre, montar e aprovar a ficha, com o custo antes. Falta: você fazer a busca reversa do rosto da Lia (ver "Preciso de você"), calibrar o limiar da nota com o seu olho (D3) e medir a ficha em vídeo (D6, precisa de modelo de vídeo).
+Pronto antes: dados do personagem, conferência automática de semelhança, primeira ficha de 5 poses da "Lia" (`dados/insumos/prova5/ficha.jpg`) e a tela "Personagem". **Construído em 10/12/2026 (testado só com simulados):** a ficha completa de 32 imagens em 7 grupos, gerada por grupo com o custo antes; tudo parte do rosto-mestre congelado; descrição dos dentes, roupa assinatura, cenário padrão e voz nos dados do personagem; versão da ficha gravada em cada vídeo; o quadro do vídeo recebe até 4 imagens da ficha (inclusive sorriso e close dos dentes). Regra dos dentes: a abertura da boca vem do vídeo original, os dentes são do personagem. Um time vermelho atacou e os 8 furos achados foram consertados. Falta: gerar de verdade (começo por expressões e dentes), a sua busca reversa do rosto da Lia, calibrar as notas mínimas com o seu olho, e treinar um modelo próprio por personagem (segundo passo, US$ 2 a 6 por treino, aviso antes).
 
 ## Criar por referência, no estilo Genjutsu
 - **Situação:** em andamento
@@ -107,12 +105,24 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 
 **Pronto para o quadro-chave (10/12/2026):** em "Novo trabalho" há a seção "Juiz automático". Você escolhe quem confere cada quadro antes de você: ninguém, o **rosto** (grátis, nesta máquina: confere se é o rosto do personagem), a **IA** (pago, centavos: um modelo olha o quadro original, o personagem e o quadro novo e dá nota de 0 a 10) ou os dois. Quadro reprovado é refeito sozinho, com o motivo escrito ("boca fechada; corrija"), até o limite de tentativas; se não resolver, para e espera você. O quadro chega até você com nota e motivo; ligando "seguir sem me esperar quando o juiz aprovar", o aprovado segue direto (é o que vai permitir lote). O custo antes de criar mostra o pior caso (todas as tentativas usadas). Falta: o juiz no vídeo pronto (precisa de modelo de vídeo), calibrar a nota mínima com o seu olho e uma prova com mais tomadas.
 
+**10/12/2026, depois:** o juiz ganhou um critério só de dentes, e a nota que decide passou a ser calculada pela fábrica (se "mesma pessoa" ou "dentes" ficam abaixo do mínimo, reprova). O laço reprovar-e-refazer rodou pela primeira vez com gerador pago (6,6 reprovado, refeito, 7,4 aprovado). Um time vermelho achou que dava para deixar vídeo pago seguir sem ninguém ver o quadro; consertado: enquanto esta especificação não for aprovada (hoje 78/100), vídeo pago sempre espera uma pessoa.
+
+## Padrões do projeto
+- **Situação:** a fazer
+- **Entrega:** cada projeto guarda personagem, roupa, cenário, voz, legenda, juiz e tetos padrão; todo vídeo usa esses padrões, pode trocar o que quiser, e grava o que usou
+- **Tamanho:** 2 a 3 dias
+- **Documento:** SPEC-016 (aprovada por juiz independente, 92/100, em 10/12/2026)
+
+É o que garante "sempre as configurações do projeto": cenário padrão trocável por vídeo, e o vídeo 500 comparável com o 1. Traz também o teto de gasto por vídeo.
+
 ## Produção em lote
 - **Situação:** a fazer
-- **Entrega:** fila com placas alugadas só enquanto há trabalho, teto de gasto por dia, degraus de 10, 30 e 200 vídeos por dia
-- **Depende de:** modelo campeão e juiz automático
+- **Entrega:** fila com teto de gasto por dia e por lote, estimativa antes de começar, pausa e retomada, degraus de 10, 30 e 200 vídeos por dia
+- **Depende de:** padrões do projeto (abaixo), modelo campeão e juiz automático
 - **Tamanho:** 4 a 5 dias
-- **Documento:** SPEC-009 (a escrever)
+- **Documento:** SPEC-009 (aprovada por juiz independente, 91/100, em 10/12/2026)
+
+Conta do juiz (estimativa, nada medido): vídeo de 2 minutos refeito com personagem custa US$ 5,76 a 11,52 por chamada; 30 por dia ≈ US$ 70 a 100 por dia com placa alugada; 200 por dia ≈ US$ 460 a 650 por dia com placa alugada. Mede-se no primeiro lote de verdade.
 
 ## Coleta de vídeos de referência
 - **Situação:** pronto
@@ -123,10 +133,12 @@ No projeto, aba "Mineração": cole o endereço de um perfil, veja quais vídeos
 
 ## Revisão em lote e publicação
 - **Situação:** a fazer
-- **Entrega:** aprovar muitos vídeos de uma vez e publicar com selo de IA
+- **Entrega:** aprovar muitos vídeos rápido e publicar com selo de IA, com agenda por conta (a cada X minutos ou horas, horários fixos, próximo horário livre), janela do dia e limite por rede
 - **Depende de:** produção em lote
-- **Tamanho:** 3 dias
-- **Documento:** SPEC-011 (a escrever)
+- **Tamanho:** 3 a 4 dias
+- **Documento:** SPEC-011 (aprovada por juiz independente, 92/100, em 10/12/2026)
+
+Nada é publicado sem aprovação humana registrada; os testes só usam o modo ensaio. O começo sem API é uma pasta pronta com a agenda, para postar à mão.
 
 ## Fábrica como conector
 - **Situação:** a fazer

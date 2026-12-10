@@ -17,7 +17,7 @@ from typing import Any
 
 from fabrica.db import Evidence
 from fabrica.media import enquadramento, rosto
-from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
+from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult, limiar_pedido
 
 
 class OpencvLocal:
@@ -74,7 +74,7 @@ class OpencvLocal:
             raise ProviderError(
                 f"o rosto-mestre não serve de régua ({medida['motivo']}); escolha outro mestre"
             )
-        limiar = float(ctx.params.get("limiar") or ctx.entry.get("limiar") or rosto.LIMIAR_PADRAO)
+        limiar = limiar_pedido(ctx, rosto.LIMIAR_PADRAO)
         if medida["medido"]:
             aprovado = medida["nota"] >= limiar
             motivo = (

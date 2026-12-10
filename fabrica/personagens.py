@@ -29,10 +29,27 @@ def _mestre(character: Character) -> CharacterAsset | None:
     return next((a for a in character.assets if a.role == ficha.MESTRE), None)
 
 
+def ativa(asset: CharacterAsset) -> bool:
+    """Imagem em uso. A substituída por uma versão nova da ficha fica guardada, fora de uso."""
+    return not (asset.meta or {}).get("substituida_na_versao")
+
+
+def imagens_ativas(character: Character) -> list[CharacterAsset]:
+    return [a for a in character.assets if ativa(a)]
+
+
+def versao_da_ficha(character: Character) -> int:
+    """Número da ficha aprovada em uso (0 = nenhuma). Ficha aprovada antes das versões = 1."""
+    bible = character.bible or {}
+    if isinstance(bible.get("ficha_versao"), int):
+        return bible["ficha_versao"]
+    return 1 if bible.get("ficha_aprovada") else 0
+
+
 def ficha_do_personagem(character: Character) -> dict[str, str]:
     """Imagens por papel {papel: id do artefato}. Personagem antigo: `frente` vale como mestre."""
     roles: dict[str, str] = {}
-    for asset in character.assets:
+    for asset in imagens_ativas(character):
         if ficha.papel_valido(asset.role) and asset.role not in roles:
             roles[asset.role] = asset.artifact_id
     if ficha.MESTRE not in roles:
@@ -42,27 +59,84 @@ def ficha_do_personagem(character: Character) -> dict[str, str]:
     return roles
 
 
+def params_do_personagem(character: Character) -> dict[str, Any]:
+    """O que todo trabalho que usa o personagem recebe: a ficha por papel, a versão da ficha
+    em uso (fica gravada no trabalho) e a descrição dos dentes da bíblia (vazia = padrão)."""
+    params: dict[str, Any] = {
+        "ficha": ficha_do_personagem(character),
+        "personagem_id": character.id,
+        "ficha_versao": versao_da_ficha(character),
+    }
+    dentes = str((character.bible or {}).get("dentes") or "").strip()
+    if dentes:
+        params["dentes"] = dentes
+    return params
+
+
 def params_para_modelar(session: Session, character: Character, source: Source) -> dict[str, Any]:
     """Parâmetros da `modelar` para um personagem: a ficha por papel. Antes, mede o
     enquadramento das tomadas de fonte antiga (a receita só lê o que já está gravado)."""
     if character.project_id != source.project_id:
         raise ServiceError("o personagem é de outro projeto")
-    roles = ficha_do_personagem(character)
-    if ficha.MESTRE not in roles:
+    params = params_do_personagem(character)
+    if ficha.MESTRE not in params["ficha"]:
         raise ServiceError("o personagem ainda não tem imagem de referência")
     services.ensure_framing(session, source)
-    return {"ficha": roles, "personagem_id": character.id}
+    return params
+
+
+def resumo_da_ficha(character: Character) -> dict[str, Any]:
+    """Para o painel: versão, histórico, progresso da completa ("12 de 32") e quantas imagens
+    foram conferidas por medidor × as que só o olho confere.
+
+    "medidor" e "juiz_ia" contam só nota de verdade e APROVADA (time vermelho 3, V7). Nota de
+    conferente simulado vai para "simulada"; imagem reprovada que o fundador aceitou mesmo
+    assim vai para "reprovada_aceita".
+    """
+    ativos = imagens_ativas(character)
+    papeis = {a.role for a in ativos}
+    if ficha.MESTRE not in papeis and ficha.LEGADO_FRENTE in papeis:
+        papeis.add(ficha.MESTRE)
+    por_conferencia = {"medidor": 0, "juiz_ia": 0, "olho": 0, "simulada": 0,
+                       "reprovada_aceita": 0}  # fmt: skip
+    for asset in ativos:
+        if asset.role in (ficha.MESTRE, ficha.LEGADO_FRENTE):
+            continue
+        meta = asset.meta or {}
+        quem = meta.get("conferido_por") or (
+            "medidor" if meta.get("nota_semelhanca") is not None else "olho"
+        )
+        if quem in ("medidor", "juiz_ia"):
+            if meta.get("nota_simulada"):
+                quem = "simulada"
+            elif meta.get("estado") == "reprovada" or meta.get("aceita_pelo_fundador"):
+                quem = "reprovada_aceita"
+        por_conferencia[quem] = por_conferencia.get(quem, 0) + 1
+    bible = character.bible or {}
+    return {
+        "versao": versao_da_ficha(character),
+        "historico": list(bible.get("ficha_versoes") or []),
+        "progresso": ficha.progresso(papeis),
+        "conferencia": por_conferencia,
+    }
 
 
 # ------------------------------------------------------------------ bíblia
 
 
 def salvar_biblia(session: Session, character: Character, bible: dict[str, Any]) -> Character:
-    """Grava a bíblia (formato da SPEC-004). Recusa idade < 21 e título regulamentado."""
+    """Grava a bíblia (formato da SPEC-004). Recusa idade < 21 e título regulamentado.
+
+    A versão da ficha (`ficha_aprovada`, `ficha_versao`, `ficha_versoes`) é da fábrica: o que
+    vier do painel nessas chaves é ignorado e o valor gravado continua.
+    """
     errors = ficha.validar_biblia(bible)
     if errors:
         raise ServiceError("bíblia recusada: " + "; ".join(errors))
-    character.bible = dict(bible)
+    atual = character.bible or {}
+    nova = {k: v for k, v in bible.items() if k not in ficha.CHAVES_DO_SERVIDOR}
+    nova |= {k: atual[k] for k in ficha.CHAVES_DO_SERVIDOR if k in atual}
+    character.bible = nova
     session.flush()
     return character
 
@@ -210,26 +284,62 @@ def criar_ficha(
     semente: int | None = None,
     limiar: float | None = None,
     papeis: list[str] | None = None,
+    grupos: list[str] | None = None,
+    limiar_angulo: float | None = None,
+    juiz_olho: str | None = None,
+    juiz: str | None = None,
 ) -> Job:
     """Trabalho `ficha`: variações da mesma pessoa a partir do mestre, cada uma conferida.
 
+    `tamanho`: minima, padrao ou completa. `grupos` (só na completa): gerar só alguns grupos.
     `papeis` (opcional) troca a lista do tamanho por papéis escolhidos (ex.: refazer só o perfil).
+    `juiz_olho` = "ia" liga o juiz por IA (`juiz` = id do catálogo de judge.vision) nas imagens
+    sem medidor local; por padrão desligado (o fundador confere no olho).
+    Depois de uma ficha aprovada, o trabalho é o rascunho da versão seguinte: a aprovada
+    continua em uso até esta ser aprovada.
     """
     mestre = _mestre(character)
     if mestre is None:
         raise ServiceError(
             "a ficha só roda para personagem com rosto-mestre: gere os rostos e escolha um"
         )
+    bible = character.bible or {}
     params: dict[str, Any] = {
         "personagem_id": character.id,
         "ficha": {ficha.MESTRE: mestre.artifact_id},
         "tamanho": tamanho,
-        "aparencia": (character.bible or {}).get("aparencia", ""),
+        "aparencia": bible.get("aparencia", ""),
+        "ficha_versao_base": versao_da_ficha(character),
     }
+    if tamanho == "completa":
+        params["biblia_pedido"] = {
+            k: bible[k]
+            for k in ("dentes", "roupa_assinatura", "cenario_padrao", "tracos_a_ignorar",
+                      "guarda_roupa")
+            if bible.get(k)
+        }  # fmt: skip
+        corpo = next(
+            (a for a in imagens_ativas(character) if a.role == ficha.CORPO_MESTRE), None
+        )
+        if corpo is not None:
+            params["corpo_mestre"] = corpo.artifact_id
+    if grupos:
+        params["grupos"] = list(grupos)
     if semente is not None:
         params["semente"] = semente
     if limiar is not None:
         params["limiar"] = limiar
+    if limiar_angulo is not None:
+        params["limiar_angulo"] = limiar_angulo
+    if juiz_olho and juiz_olho != "nenhum":
+        if juiz_olho != "ia":
+            raise ServiceError("juiz das imagens sem medidor: use 'nenhum' ou 'ia'")
+        if not juiz:
+            raise ServiceError(
+                "o juiz por IA das imagens sem medidor precisa de um modelo: escolha um de "
+                "judge.vision (é pago, centavos por imagem) ou deixe o juiz desligado"
+            )
+        params["juiz_olho"] = juiz_olho
     mestre_simulado = (mestre.meta or {}).get("evidencia") == Evidence.SIMULATED
     if conferente is None and mestre_simulado:
         # Mestre de teste é um retângulo, não um rosto: o medidor de verdade não tem régua.
@@ -252,11 +362,47 @@ def criar_ficha(
             recipe_id="ficha",
             params=params,
             provider_overrides=_overrides(
-                {Cap.IMAGE_EDIT_IDENTITY: provedor, Cap.FACE_SIMILARITY: conferente}
+                {Cap.IMAGE_EDIT_IDENTITY: provedor, Cap.FACE_SIMILARITY: conferente,
+                 Cap.JUDGE: juiz}  # fmt: skip
             ),
         )
     except (engine.EngineError, catalog.CatalogError, ValueError) as exc:
         raise ServiceError(str(exc)) from exc
+
+
+def _conferir_base_do_rascunho(job: Job, historico: list[dict[str, Any]], papeis: set[str]):
+    """Rascunho feito sobre uma versão antiga não desfaz o que outra aprovação já trocou
+    (time vermelho 3, V6). Versões seguintes do MESMO trabalho (refazer uma imagem e aprovar
+    de novo) continuam valendo."""
+    base = job.params.get("ficha_versao_base")
+    if base is None:
+        return  # trabalho antigo, de antes de existir a versão-base
+    depois = [
+        v for v in historico
+        if int(v.get("versao") or 0) > int(base) and v.get("trabalho") != job.id
+        and papeis & set(v.get("papeis") or [])
+    ]  # fmt: skip
+    if depois:
+        ultima = max(int(v.get("versao") or 0) for v in depois)
+        trocados = sorted(papeis & {p for v in depois for p in v.get("papeis") or []})
+        raise ServiceError(
+            f"esta ficha foi feita sobre a versão {base}, e a versão {ultima} (de outro "
+            f"trabalho) já trocou {', '.join(trocados)}. Aprovar agora desfaria essa troca. "
+            "Gere esses papéis de novo a partir da versão em uso."
+        )
+
+
+def _conferir_corpo_mestre(character: Character, job: Job) -> None:
+    """A âncora de corpo do trabalho precisa ser um corpo-mestre DESTE personagem (V3)."""
+    corpo = job.params.get("corpo_mestre")
+    if not corpo:
+        return
+    proprios = {a.artifact_id for a in character.assets if a.role == ficha.CORPO_MESTRE}
+    if str(corpo) not in proprios:
+        raise ServiceError(
+            "o corpo usado como âncora nesta ficha não é um corpo-mestre deste personagem. "
+            "Gere a ficha de novo pela tela do personagem."
+        )
 
 
 def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[CharacterAsset]:
@@ -264,6 +410,10 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
 
     Exige as duas declarações da bíblia (não é pessoa real; busca reversa feita). Antes
     disso nada entra na ficha do personagem.
+
+    Cada aprovação cria a versão seguinte da ficha (1, 2, 3...), que fica congelada: as
+    imagens de papéis refeitos não são apagadas, ficam guardadas como "substituída na versão
+    N"; os papéis que este trabalho não tocou seguem iguais na versão nova.
     """
     errors = ficha.validar_biblia(character.bible or {}, para_aprovar=True)
     if errors:
@@ -283,16 +433,31 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
         raise ServiceError("essa ficha foi feita com outro rosto-mestre")
     mestre_evidence = (mestre.meta or {}).get("evidencia", Evidence.EXTERNAL)
     by_conferida = {t.confere: t for t in job.tasks if t.confere}
-    created: list[CharacterAsset] = []
-    for task in job.tasks:
-        if task.capability != Cap.IMAGE_EDIT_IDENTITY:
-            continue
+    geradas = [t for t in job.tasks if t.capability == Cap.IMAGE_EDIT_IDENTITY]
+    for task in geradas:
         attempt = task.last_good_attempt
         if attempt is None or not attempt.outputs.get("imagem"):
             raise ServiceError(f"{task.key} não tem imagem pronta")
+    usadas = {t.params["papel"]: t.last_good_attempt.id for t in geradas}  # type: ignore[union-attr]
+    historico = list((character.bible or {}).get("ficha_versoes") or [])
+    _conferir_base_do_rascunho(job, historico, set(usadas))
+    _conferir_corpo_mestre(character, job)
+    for anterior in historico:
+        if anterior.get("trabalho") == job.id and anterior.get("tentativas") == usadas:
+            raise ServiceError(
+                f"este trabalho já foi aprovado como versão {anterior.get('versao')} da ficha e "
+                "nada mudou desde então. Refaça uma imagem ou gere outro grupo para criar a "
+                "versão seguinte."
+            )
+    versao = versao_da_ficha(character) + 1
+    created: list[CharacterAsset] = []
+    for task in geradas:
+        attempt = task.last_good_attempt
+        assert attempt is not None
         role = task.params["papel"]
         verdict = attempt.veredito or {}
         accepted_anyway = False
+        tipo_conferencia = task.params.get("conferencia") or ficha.conferencia_de(role)
         # Quem deu a nota também conta para o rótulo: nota de conferente simulado é inventada,
         # então a imagem fica "simulado" (nunca "aprovada por IA de verdade").
         conferencia = by_conferida.get(task.key)
@@ -302,16 +467,21 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
         rotulos = {attempt.evidence, mestre_evidence}
         if nota_simulada:
             rotulos.add(Evidence.SIMULATED)
-        if task.key not in by_conferida:
-            state = "manual"  # sem rosto visível: revisada pelo fundador, sem nota
-        elif verdict.get("aprovado"):
-            state = "aprovada"
-        elif verdict.get("medido") is False:
-            state = "manual"  # o medidor não conseguiu medir; o fundador aprovou olhando
+        if conferencia is None:
+            # Sem medidor local (nuca, costas, mãos, dentes, cenário): revisada pelo fundador.
+            state, conferido_por = "manual", "olho"
         else:
-            state, accepted_anyway = "reprovada", True
-        for old in [a for a in character.assets if a.role == role]:
-            session.delete(old)
+            conferido_por = "juiz_ia" if conferencia.capability == Cap.JUDGE else "medidor"
+            if verdict.get("aprovado"):
+                state = "aprovada"
+            elif verdict.get("medido") is False:
+                # O medidor não conseguiu medir; o fundador aprovou olhando.
+                state, conferido_por = "manual", "olho"
+            else:
+                state, accepted_anyway = "reprovada", True
+        # A versão anterior não é apagada: fica guardada, fora de uso.
+        for old in [a for a in character.assets if a.role == role and ativa(a)]:
+            old.meta = {**(old.meta or {}), "substituida_na_versao": versao}
         asset = CharacterAsset(
             character_id=character.id,
             role=role,
@@ -319,21 +489,38 @@ def aprovar_ficha(session: Session, character: Character, job_id: str) -> list[C
             meta=_meta_de(
                 task,
                 attempt,
-                nota_semelhanca=verdict.get("nota"),
+                nota_semelhanca=verdict.get("nota") if conferido_por == "medidor" else None,
+                nota_juiz=verdict.get("nota") if conferido_por == "juiz_ia" else None,
                 limiar=verdict.get("limiar"),
+                # Limiar de perfil/de cima/de baixo ainda não calibrado (💭).
+                limiar_calibrado=tipo_conferencia != ficha.CONF_ANGULO,
+                conferencia=tipo_conferencia,
+                conferido_por=conferido_por,
                 estado=state,
                 aceita_pelo_fundador=accepted_anyway,
                 # Vale o pior rótulo: ficha feita de mestre simulado é simulada.
                 evidencia=engine._worst(rotulos),
                 nota_simulada=nota_simulada,
                 origem="ficha",
+                ficha_versao=versao,
+                grupo=task.params.get("grupo"),
             ),
         )
         session.add(asset)
         created.append(asset)
+    data = now().isoformat()
+    historico.append({
+        "versao": versao,
+        "data": data,
+        "trabalho": job.id,
+        "papeis": sorted(usadas),
+        "tentativas": usadas,
+    })  # fmt: skip
     character.bible = {
         **(character.bible or {}),
-        "ficha_aprovada": {"data": now().isoformat(), "trabalho": job.id},
+        "ficha_aprovada": {"data": data, "trabalho": job.id, "versao": versao},
+        "ficha_versao": versao,
+        "ficha_versoes": historico,
     }
     session.flush()
     session.refresh(character)

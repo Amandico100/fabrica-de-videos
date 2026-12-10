@@ -1,6 +1,6 @@
 # SPEC-007 · Roteiro e "criar do zero"
 
-**Estado:** implementada · **Aberta em:** 2026-12-09 · **Nível:** PAGO (roteiro, imagens e voz por serviços de fora)
+**Estado:** implementada; Z3 **parcial** (pedido real de imagem só com `openai-imagem`); Z10 cumprido por teste automático em 2026-12-10; teto por vídeo (antigo Z9) **saiu desta SPEC** e passou para a SPEC-009 (hoje só existe o teto geral); prova paga com portões e com fonte **aberta** · **Aberta em:** 2026-12-09 · **Nível:** PAGO (roteiro, imagens e voz por serviços de fora)
 
 Orçamento da prova real: **até US$ 0,60** (teto geral do `.env`: US$ 5).
 
@@ -33,6 +33,7 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 - **Modelar roteiro de vídeo de terceiros**: fonte marcada como `referencia` é barrada pelo motor em qualquer etapa que manda dados para fora (o texto da transcrição iria para o roteirista). Para liberar com segurança seria preciso resumir a estrutura **nesta máquina** (ex.: só tempos, número de falas e função de cada trecho — gancho, prova, chamada — sem nenhuma frase do original) e mandar só esse resumo; isso pede um modelo de texto local e uma regra nova no motor para dizer que "estrutura" não é "conteúdo".
 - Personagem com várias imagens por cena (só o rosto-mestre vai como referência).
 - Escolha de voz/estilo por cena; trilha gerada (Gemini sem crédito hoje).
+- **Teto de custo por vídeo** (antigo Z9 desta SPEC): passou para a **SPEC-009 (fila em lote com teto)**, onde faz sentido junto com muitos vídeos de uma vez; lá ele é conferido na mesma trava do teto geral (`gastos.autorizar`), com o valor por vídeo vindo dos padrões do projeto (SPEC-016). **Hoje só existe o teto geral** (`FABRICA_SPEND_CAP_USD`, conferido antes de cada chamada paga por `gastos.autorizar`); nenhum trabalho tem teto próprio.
 - **Não funciona hoje, com todas as letras:** `gemini-imagem` e `claude-roteiro` nunca rodaram com chamada real; nenhum teto de custo por vídeo além do teto geral; a marca de origem C2PA das imagens da OpenAI some na montagem; a fábrica não marca o selo de IA na rede (é o fundador quem marca ao publicar).
 
 ## Aceite
@@ -47,8 +48,8 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 | Z6 | Portões de roteiro e de imagens param e continuam; nada gasto em imagem antes de aprovar o roteiro; **regra nova: nada gasto em voz antes de aprovar as imagens** (a voz passa a depender da aprovação das imagens) — corrigido em 2026-12-10 | teste automático |
 | Z7 | Sem escolher provedor → erro claro com as opções (motor e linha de comando); roteiro com nº de cenas errado → erro claro | teste automático |
 | Z8 | Prova real paga: mesma pessoa nas cenas, cena combina com a fala, legenda e texto de tela legíveis sem sobrepor, custo dentro do teto | quadros olhados + transcrição do áudio final |
-| Z9 | **(a fazer)** Teto de custo por vídeo, padrão **US$ 0,50** para até 5 cenas (a prova de 3 cenas custou US$ 0,14): o trabalho recusa começar se a estimativa passar do teto do vídeo, e para se o gasto registrado passar; tempo total registrado | teste automático + 📊 tempo de relógio do trabalho |
-| Z10 | **(a fazer)** Se a montagem (ou legenda/som) falhar, "Tentar de novo" refaz só as etapas locais: roteiro, imagens e voz já pagos **não são cobrados de novo** | teste automático |
+| Z9 | **Saiu do aceite desta SPEC (2026-12-10):** o teto de custo por vídeo passou para a SPEC-009 (fila em lote com teto). Aqui vale só o teto geral, que já é testado no núcleo | — |
+| Z10 | Se a montagem falhar, "Tentar de novo" refaz só a etapa que falhou: roteiro, imagens e voz já pagos **não são cobrados de novo** | teste automático (contagem de chamadas e custo antes × depois) |
 
 ## Riscos
 
@@ -56,6 +57,7 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 - **Texto inventado na imagem**: o pedido proíbe texto, mas modelos de imagem às vezes escrevem; o fundador vê no portão.
 - **Roteiro com promessa indevida**: as regras do roteirista proíbem "garantido", depoimento inventado e número sem fonte; o portão de roteiro é a segunda trava.
 - **Imagem 864×1536 ampliada** para 1080×1920 e aproximada até 10%: fica um pouco mais macia que uma foto nativa em 1080p (dá para pedir `tamanho=2K`, custa mais).
+- **Estimativa de custo muito acima do real**: na prova paga, o roteiro foi estimado em US$ 0,3622 e custou 0,0127 (🧮, ~28× acima); as imagens, 0,0611 contra ~0,0358 cada. Como o motor reserva a estimativa antes de cada chamada, um teto geral curto pode **recusar um trabalho que caberia** ("teto curto") sem precisar. Risco conhecido; a estimativa do roteiro não foi recalibrada.
 - **Máquina fraca**: a montagem com `perspective` em 1080×1920 leva da ordem de um minuto para 20 s de vídeo.
 - **Pessoa fotorrealista gerada por IA falando:** publicar com o selo de IA da rede. As imagens da OpenAI saem com C2PA, mas a montagem com ffmpeg apaga essa marca. O rosto-mestre não pode ser foto de pessoa real sem autorização dela. (O painel mostra o aviso antes de criar e junto do vídeo.)
 
@@ -68,8 +70,8 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso infor
 | Z1, Z2, Z4, Z5, Z7 | 📊 testes automáticos (`tests/test_criar.py`, 10 testes) | verdes em 2026-12-10; imagem/texto existentes (`test_openai_imagem`, `test_gemini_imagem`, `test_openai_texto`, `test_claude_texto`) seguem verdes |
 | Z3 | **parcial** | o pedido real (pago) de imagem por cena só foi exercitado com `openai-imagem`; com `gemini-imagem` na cena há teste com serviço falso desde 2026-12-10 (`tests/test_revisao_nucleo.py::test_cena_da_criar_com_gemini_imagem_monta_o_pedido_certo`), mas nenhuma chamada de verdade (conta sem crédito) |
 | Z6 | **cumprido com serviços falsos** | portão do roteiro segura as imagens; desde 2026-12-10 a voz só roda depois de as imagens serem aprovadas (`test_criar_voz_paga_so_depois_de_aprovar_as_imagens`), e o "aprovar todas" não aprova o roteiro (`test_aprovar_todos_nao_aprova_o_roteiro_da_criar`). A prova paga de 2026-12-10 foi feita ANTES dessa correção, com a ordem antiga |
-| Z9 teto por vídeo | **a fazer** | só existe o teto geral (`FABRICA_SPEND_CAP_USD`) |
-| Z10 montagem falhou | **parcial** | pelo código, `engine.retry_failed` só recoloca na fila as etapas que falharam: o que já foi pago e concluído não roda de novo. Falta o teste específico da `criar` provando isso |
+| Z9 teto por vídeo | **fora desta SPEC** (vai para a SPEC-009) | hoje só existe o teto geral (`FABRICA_SPEND_CAP_USD`) |
+| Z10 montagem falhou | **cumprido por teste automático** (serviços pagos falsos, sem rede) | 📊 `tests/test_parecer3.py::test_z10_criar_montagem_falha_e_tentar_de_novo_nao_paga_roteiro_imagens_nem_voz`: `final/montar-cenas` falha na 1ª vez; depois de "Tentar de novo" (`retry_failed` + `run_job`) o trabalho conclui com **1** chamada de roteiro, **2** de imagem (uma por cena) e **1** de voz, custo registrado igual antes e depois (US$ 0,08 nos falsos), e só a montagem ganha 2ª tentativa. Testado com legenda e som desligados; falha na legenda ou no som segue a mesma regra do motor (`retry_failed` recoloca só o que falhou), mas não tem teste próprio |
 | Refazer uma imagem não paga a voz de novo (correção de 2026-12-10) | teste automático (`tests/test_revisao_nucleo2.py::test_refazer_uma_imagem_da_criar_nao_paga_a_voz_de_novo`) | a voz espera a aprovação das imagens mas lê só o roteiro: refazer uma imagem refaz a montagem, não a voz. Refazer o roteiro refaz voz e imagens (`test_refazer_o_roteiro_da_criar_refaz_a_voz_e_as_imagens`). Achado da segunda revisão independente; antes, a voz era cobrada de novo sem aviso |
 | Z8 trabalho | 📊 `job_07d2a0bfdac3` (projeto bancada, 3 cenas, personagem sintético `pablo_base_0.png`, sem portões) | concluído na 1ª tentativa, 8/8 etapas |
 | Z8 vídeo | 📊 ffprobe | 1080×1920, 30 qps, 19,83 s, com áudio |
@@ -113,3 +115,15 @@ Nota: **83/100**. Pontos levantados e o que foi feito:
 | Caminho "com fonte" nunca pago de verdade | Dito no Resultado |
 
 Aguarda novo julgamento.
+
+## Resposta ao terceiro parecer (2026-12-10)
+
+Nota recebida: **84/100**, sem bloqueador.
+
+| Item do parecer | O que foi feito |
+|---|---|
+| 1. Z9 (teto por vídeo) é aceite e não existe | Saída (b), de texto: Z9 saiu do aceite e foi para a **SPEC-009** (fila em lote com teto), dito em "O que fica de fora". Escrito com todas as letras que **hoje só existe o teto geral**. Nada foi implementado |
+| 2. Z10 sem teste | Teste novo `tests/test_parecer3.py::test_z10_criar_montagem_falha_e_tentar_de_novo_nao_paga_roteiro_imagens_nem_voz` (montagem falha uma vez; roteiro, imagens e voz com 1 chamada cada por cena; custo igual). Z10 marcado cumprido |
+| 3. Prova paga com portões ligados e com fonte própria (teto ≤ US$ 0,20) | **Aberto: prova paga a fazer pelo coordenador**, com aviso ao fundador antes (regra de dinheiro). Nenhuma chamada paga foi feita nesta revisão |
+| 4. Estimativa do roteiro 28× acima do real | Escrito em Riscos como risco conhecido (pode recusar trabalho por "teto curto" sem precisar) |
+| 5. Cabeçalho "implementada" sem as pendências | Cabeçalho lista: Z3 parcial, Z10 cumprido por teste, Z9 movido para a SPEC-009, prova paga aberta |

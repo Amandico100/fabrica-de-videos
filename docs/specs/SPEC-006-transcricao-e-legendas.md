@@ -8,7 +8,7 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, em CPU.
 
 Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em qualquer vídeo meu) e recebo o vídeo com legenda curta, 1 a 3 palavras por vez, na parte de baixo da tela, a cerca de 73% da altura da tela (regra de mercado para ficar fora dos botões do Reels/TikTok; 💭 não medida em cada aplicativo). No estilo "destaque" a palavra falada fica amarela. Não custa nada e o áudio não sai do computador.
 
-**O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, desde 2026-12-10 a fábrica percebe e põe a nossa numa faixa que não encosta na antiga, mas **o vídeo continua com duas legendas visíveis** (a opção de cobrir a antiga funciona, porém deixa uma tarja aparente); o primeiro uso precisa de internet e baixa ~480 MB; a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
+**O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, desde 2026-12-10 a fábrica percebe e põe a nossa numa faixa que não encosta na antiga, mas **o vídeo continua com duas legendas visíveis** (a opção de cobrir a antiga funciona, porém deixa uma tarja aparente); o primeiro uso precisa de internet e baixa ~480 MB (sem internet, desde 2026-12-10 a etapa para com uma mensagem em português dizendo isso); a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
 
 ## O que entra
 
@@ -40,13 +40,13 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 | E1 | Blocos de no máximo 3 palavras / 20 caracteres, na ordem e sem sobreposição | teste automático |
 | E2 | ASS seguro: `{`, `\`, quebra de linha neutralizados; acentos mantidos | teste automático |
 | E3 | Legenda queimada mantém duração (±0,1 s), resolução, fps e áudio, e muda a faixa da legenda | teste com ffmpeg no clipe sintético |
-| E4 | Sem fala / sem áudio não quebra | teste automático |
+| E4 | Vídeo **sem áudio** não quebra: transcrição vazia, sem chamar o modelo, motivo registrado ("vídeo sem áudio"); transcrição vazia na legenda copia o vídeo e registra "sem fala" | teste automático |
 | E5 | Receita `legendar` termina pelo motor e o resumo diz `generativo` | teste automático |
 | E6 | `modelar` com legendas e simulado continua `simulado`; sem legendas, plano igual ao de antes (12 etapas no clipe de teste) | teste automático |
 | E7 | Prova real: fala em português, transcrita e legendada nesta máquina | tempo medido, quadro conferido a olho |
-| E8 | Acerto em fala humana: **no máximo 3 palavras erradas a cada 100**, contra uma referência escrita por pessoa | 📊 comparação palavra a palavra |
+| E8 | Acerto em fala humana: **no máximo 3 palavras erradas a cada 100**, contra uma referência escrita por pessoa. **Atenção:** a única medição até hoje (2,6/100, inglês) usou como régua a legenda queimada pelo autor, de origem desconhecida e lida por IA — isso **não** é "referência escrita por pessoa", então o critério **não está cumprido** | 📊 comparação palavra a palavra |
 | E9 | Tempo de transcrição registrado por minuto de vídeo (meta nesta máquina: até 60 s por minuto no `small`) | 📊 `cost_basis.segundos_de_processamento` ÷ duração |
-| E10 | Primeiro uso: precisa de internet e baixa ~480 MB (modelo `small`); sem internet, erro em português dizendo isso | teste automático (a fazer: hoje sai o erro da biblioteca) |
+| E10 | Primeiro uso: precisa de internet e baixa ~480 MB (modelo `small`); sem internet, erro em português dizendo isso e o que fazer | teste automático |
 | E11 | **(a fazer)** Acerto em fala humana em **português**: no máximo 3 palavras erradas a cada 100, contra transcrição feita por uma pessoa (o modelo `small` costuma errar mais em português do que em inglês) | 📊 comparação palavra a palavra |
 
 ## Riscos
@@ -55,7 +55,8 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 - **Erro de transcrição em gíria e nome próprio.** Sem revisão manual nesta parte; vira legenda errada.
 - **Fonte.** Depende das fontes do Windows; em outra máquina cai para Arial/DejaVu.
 - **Legenda dupla.** Vídeo que já vem com legenda queimada: um detector local de texto (PP-OCRv3 do opencv_zoo, Apache-2.0, 2,4 MB baixados uma vez; sem o modelo ele diz "não sei" e nada muda) acha a faixa da legenda antiga; `legenda_posicao=auto` (padrão) põe a nossa numa faixa que não encosta nela nem no rosto; `legenda_existente=cobrir` desfoca a antiga com uma tarja (só quando a faixa é baixa; a tarja aparece). Continuam duas legendas na tela se a antiga for mantida: para um vídeo limpo, desligar `legendas` ou usar um original sem legenda. Legenda antiga alinhada à esquerda pode escapar do detector.
-- **Primeiro uso baixa o modelo** do Hugging Face (~480 MB no `small`); sem internet na primeira vez, a etapa falha com o erro da biblioteca.
+- **Primeiro uso baixa o modelo** do Hugging Face (~480 MB no `small`); sem internet na primeira vez, a etapa falha com a mensagem "não consegui carregar o modelo de transcrição … precisa de internet: conecte e use 'Tentar de novo', ou escolha modelo_whisper=tiny" (o erro original da biblioteca vai no fim, como detalhe técnico). Qualquer falha ao carregar o modelo (não só falta de internet) cai nessa mesma mensagem.
+- **Vídeo com áudio mas sem fala** (só música, ruído ou silêncio gravado): nunca foi passado pelo Whisper de verdade; o Whisper pode "ouvir" palavras que não existem e gerar legenda fantasma. Lacuna declarada (era parte do E4).
 
 ## Conferência
 
@@ -63,8 +64,8 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 
 | Item | Situação | Resultado |
 |---|---|---|
-| E1–E3, E5, E6 | 📊 testes automáticos (`tests/test_acabamento.py`, 15 testes) | verdes em 2026-12-09 |
-| E4 | **parcial** | só testado com transcrição **vazia injetada** no teste; um vídeo real sem fala (só música ou silêncio) não foi passado pelo Whisper |
+| E1–E3, E5, E6 | 📊 testes automáticos (`tests/test_acabamento.py`, 15 testes) | verdes em **2026-12-10** (rodada depois da mudança em `whisper_local.py` desta revisão: 15 de 15) |
+| E4 (critério reescrito em 2026-12-10: "sem áudio") | **cumprido por teste** | 📊 `tests/test_acabamento.py::test_video_sem_audio_da_transcricao_vazia_sem_chamar_o_modelo` (vídeo mudo de verdade: transcrição vazia, modelo não chamado, motivo "vídeo sem áudio") e `test_transcricao_vazia_copia_o_video_e_registra_o_motivo`. "Áudio sem fala" passou para Riscos como lacuna: não foi passado pelo Whisper |
 | E7 | **parcial** | em português, só com voz sintética do Windows (abaixo). Com fala humana: feito em inglês (prova de 2026-12-10, abaixo) — falta fala humana em português |
 | E7 tempo de transcrição (voz sintética) | 📊 | `small` int8: **12,7 s para 19,7 s de fala** (voz sintética "Maria" do Windows, pt-BR), modelo já baixado. A primeira tentativa (download anônimo do modelo incluído) levou 429 s e falhou no achado abaixo; o tempo só do download não foi separado |
 | E7 texto | 📊 | 32 palavras, idioma `pt`, sem erro de palavra; "quarenta" virou "40" |
@@ -77,7 +78,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 | E7 legenda legível (fala humana) | 📊 olhado em 3 quadros (6,5 s, 9,0 s, 45,0 s) | legível, palavra falada em amarelo, não é ampliada no plano fechado. **Defeito:** o original já tinha legenda queimada (branca, embaixo) e a nossa ficou logo acima dela — **legenda dupla** |
 | Legenda dupla (correção de 2026-12-10) | 📊 detector conferido em 19 vídeos locais (12 com texto queimado, dos quais só 4 com legenda de terceiros e 8 com legendas nossas — amostra otimista; 7 sem legenda, 3 deles com texto no cenário): 19 de 19 certos, 2,5 a 6 s por vídeo. Conferido a olho em 3 quadros da etapa de legenda refeita sobre a saída do `job_1c49945e27c3` (o trabalho inteiro não foi refeito) | legenda antiga achada em 9 de 10 quadros; a nova foi para a faixa 0,605–0,682 da altura, cerca de uma linha acima da antiga, sem encostar, fora do rosto e legível. Num quadro de gravação de tela a legenda fica sobre texto do fundo (legível pelo contorno). Com `cobrir`, a antiga fica ilegível mas aparecem duas tarjas. Vídeo sem legenda: posição igual à de antes. Testes em `tests/test_defeitos_abertos.py` |
 | E7 legendagem (fala humana) | 📊 | 14,8 s para 77,2 s de vídeo 480×854 |
-| E10 primeiro uso sem internet | não medido | hoje sai o erro da biblioteca, não uma mensagem nossa |
+| E10 primeiro uso sem internet | **cumprido por teste** (falha simulada, sem rede) | 📊 `tests/test_parecer3.py::test_e10_sem_internet_no_primeiro_uso_vira_erro_em_portugues`: a biblioteca levanta erro de conexão ao baixar; sai `ProviderError` em português ("precisa de internet", "conecte", "Tentar de novo", "modelo_whisper=tiny") com o detalhe técnico no fim, e nada quebrado fica guardado no cache. Código: `fabrica/providers/whisper_local.py` (`_carregar` e `sem_modelo`). Não foi provado desligando a internet de verdade |
 | E11 fala humana em português | **a fazer** | nenhuma prova com gente falando português até hoje (só voz sintética em português e gente falando inglês) |
 | Faixa segura em cada app (Reels, TikTok, Shorts) | não medido; 73% é regra de mercado (💭) | — |
 
@@ -110,3 +111,15 @@ Nota: **84/100**. Pontos levantados e o que foi feito:
 | "Fora da área dos botões" dito como fato | Trocado por "a cerca de 73% da altura (regra de mercado, não medida em cada aplicativo)" |
 
 Aguarda novo julgamento.
+
+## Resposta ao terceiro parecer (2026-12-10)
+
+Nota recebida: **85/100**, sem bloqueador.
+
+| Item do parecer | O que foi feito |
+|---|---|
+| 1. E10 sem tratamento (erro cru da biblioteca, em inglês) | Código: `whisper_local._carregar` envolve o carregamento do modelo e levanta `ProviderError` em português dizendo que o 1º uso baixa o modelo, precisa de internet, e o que fazer (conectar e "Tentar de novo", ou `modelo_whisper=tiny`). Teste novo `tests/test_parecer3.py::test_e10_sem_internet_no_primeiro_uso_vira_erro_em_portugues`. E10 marcado cumprido por teste (falha simulada) |
+| 2. Data da rodada de E1–E3, E5, E6 desatualizada | `tests/test_acabamento.py` rodado de novo em 2026-12-10, depois da mudança no `whisper_local.py`: 15 de 15 verdes. Data atualizada na Conferência |
+| 3. E4 parcial | Escolhida a saída de texto: E4 passa a ser "sem áudio" (já testado em `test_video_sem_audio_da_transcricao_vazia_sem_chamar_o_modelo`); "áudio sem fala pelo Whisper de verdade" entrou em Riscos como lacuna. Motivo: o teste com Whisper de verdade baixaria o modelo `tiny` na primeira rodada (rede) e deixaria a suíte mais lenta nesta máquina |
+| 4. E7, E8 e E11 dependem de fala humana em português; "tarefa não existe" | **A tarefa já existe** em `TAREFAS-DO-AMANDUS.md` ("Gravar 2 clipes seus de 10 a 15 segundos, falando em português", cita SPEC-005 e SPEC-006 e pede a autorização de uso). Seguem **abertos, dependem do fundador** |
+| 5. E8: dizer no próprio critério que a régua usada não serve | Escrito no critério E8 do Aceite: a régua (legenda do autor, lida por IA) não é "referência escrita por pessoa"; o 2,6/100 **não** cumpre o E8 |

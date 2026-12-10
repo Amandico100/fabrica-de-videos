@@ -81,6 +81,16 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("ELEVENLABS_API_KEY", "FABRICA_ELEVENLABS_API_KEY"),
     )
+    # Space do JoyAI-Video-Edit (hf-joyai-video-edit). Trocável porque estes Spaces públicos
+    # quebram sem aviso; o Space usado fica gravado em cada tentativa.
+    hf_joyai_space: str = "hugging-apps/jdopensource-joyai-video-edit"
+    # Spaces que podem receber o HF_TOKEN (lista separada por vírgula). O código de um Space é
+    # de quem o publicou e pode ler o token; fora desta lista, a chamada vai SEM token
+    # (anônima). Padrão: só Spaces de organizações oficiais já usados (time vermelho 3, V5).
+    hf_spaces_com_token: str = (
+        "black-forest-labs/FLUX.2-klein-4B,Tongyi-MAI/Z-Image-Turbo,"
+        "hugging-apps/jdopensource-joyai-video-edit"
+    )
     # Tomada maior que isto é dividida na importação (limite dos modelos de vídeo).
     max_shot_seconds: float = 10.0
     # Maior arquivo aceito pelo painel, em megabytes.
@@ -115,6 +125,11 @@ class Settings(BaseSettings):
     def secrets_present(self) -> dict[str, bool]:
         """Quais chaves estão preenchidas. Só presença: o valor nunca sai daqui."""
         return {name: bool(self.secret(name)) for name in SECRET_FIELDS}
+
+    def space_recebe_token(self, space: str) -> bool:
+        """O Space está na lista FABRICA_HF_SPACES_COM_TOKEN (sem diferença de maiúsculas)."""
+        lista = {s.strip().lower() for s in self.hf_spaces_com_token.split(",") if s.strip()}
+        return space.strip().lower() in lista
 
     @property
     def db_url(self) -> str:

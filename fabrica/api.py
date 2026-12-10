@@ -381,26 +381,35 @@ def _source(source: Source, *, shots: bool = False) -> dict[str, Any]:
     return data
 
 
+def _character_image(a: Any) -> dict[str, Any]:
+    return {
+        "id": a.id,
+        "papel": a.role,
+        "artefato_id": a.artifact_id,
+        "url": _artifact_url(a.artifact_id),
+        # Proveniência (SPEC-004): nota de semelhança (nula no mestre), estado, rótulo.
+        "nota_semelhanca": (a.meta or {}).get("nota_semelhanca"),
+        "estado": (a.meta or {}).get("estado"),
+        "evidencia": (a.meta or {}).get("evidencia"),
+        # Ficha v2: como foi conferida (medidor, juiz_ia ou olho) e em que versão entrou.
+        "conferido_por": (a.meta or {}).get("conferido_por"),
+        "ficha_versao": (a.meta or {}).get("ficha_versao"),
+        "meta": a.meta or {},
+    }
+
+
 def _character(character: Character) -> dict[str, Any]:
+    # Só as imagens em uso; as substituídas por uma versão nova ficam guardadas à parte.
     return {
         "id": character.id,
         "projeto_id": character.project_id,
         "nome": character.name,
         "ficha": character.bible,
-        "imagens": [
-            {
-                "id": a.id,
-                "papel": a.role,
-                "artefato_id": a.artifact_id,
-                "url": _artifact_url(a.artifact_id),
-                # Proveniência (SPEC-004): nota de semelhança (nula no mestre), estado, rótulo.
-                "nota_semelhanca": (a.meta or {}).get("nota_semelhanca"),
-                "estado": (a.meta or {}).get("estado"),
-                "evidencia": (a.meta or {}).get("evidencia"),
-                "meta": a.meta or {},
-            }
-            for a in character.assets
-        ],  # fmt: skip
+        "imagens": [_character_image(a) for a in personagens.imagens_ativas(character)],
+        "imagens_anteriores": [
+            _character_image(a) for a in character.assets if not personagens.ativa(a)
+        ],
+        "ficha_info": personagens.resumo_da_ficha(character),
     }
 
 
@@ -587,7 +596,7 @@ _CHAVE_POR_PREFIXO = {
     "wavespeed-": "wavespeed_api_key",
     "viggle-": "viggle_api_key",
 }
-_CHAVE_POR_PROVEDOR = {"hf-wan22-animate": "hf_token"}
+_CHAVE_POR_PROVEDOR = {"hf-wan22-animate": "hf_token", "hf-joyai-video-edit": "hf_token"}
 
 
 def chave_necessaria(provider_id: str) -> str | None:
@@ -735,6 +744,20 @@ class NovaFicha(BaseModel):
     limiar: float | None = None
     papeis: list[str] | None = None
     iniciar: bool = True
+    # Ficha completa (versão 2): grupos a gerar, limiar de perfil/de cima/de baixo (💭) e o
+    # juiz por IA das imagens sem medidor local (desligado por padrão).
+    grupos: list[str] | None = None
+    limiar_angulo: float | None = None
+    juiz_olho: str | None = None
+    juiz: str | None = None  # judge.vision
+
+    def criar(self, session: Session, character: Character) -> Job:
+        return personagens.criar_ficha(
+            session, character, tamanho=self.tamanho, provedor=self.provedor,
+            conferente=self.conferente, semente=self.semente, limiar=self.limiar,
+            papeis=self.papeis, grupos=self.grupos, limiar_angulo=self.limiar_angulo,
+            juiz_olho=self.juiz_olho, juiz=self.juiz,
+        )  # fmt: skip
 
 
 class AprovarFicha(BaseModel):
@@ -845,14 +868,7 @@ def escolher_mestre(character_id: str, body: EscolherMestre) -> dict[str, Any]:
 
 @app.post("/api/personagens/{character_id}/ficha", status_code=201)
 def gerar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
-    return _character_job(
-        character_id,
-        lambda s, c: personagens.criar_ficha(
-            s, c, tamanho=body.tamanho, provedor=body.provedor, conferente=body.conferente,
-            semente=body.semente, limiar=body.limiar, papeis=body.papeis,
-        ),  # fmt: skip
-        body.iniciar,
-    )
+    return _character_job(character_id, body.criar, body.iniciar)
 
 
 def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, Any]:
@@ -866,16 +882,24 @@ def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, An
             raise HTTPException(400, str(exc)) from exc
         session.flush()
         tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
-        # Refação automática (conferente reprovou) repete a etapa conferida: pior caso.
+        # Refação automática (conferente reprovou) repete a etapa conferida: pior caso. Um
+        # conferente pago (juiz por IA) também roda de novo a cada refação.
         repete = {t.confere: t.max_tentativas for t in job.tasks if t.confere}
+
+        def vezes(t: Task) -> int:
+            return repete.get(t.key) or (t.max_tentativas if t.confere else 1)
+
         maximo = sum(
-            item.get("usd", 0.0) * repete.get(t.key, 1)
+            item.get("usd", 0.0) * vezes(t)
             for t, item in zip(job.tasks, tarefas, strict=True)
             if item["estimado"]
         )
+        por_grupo = _custo_por_grupo(job.tasks, tarefas, vezes)
         gasto = gastos.gasto_pago_usd(session, metered_ids())
         session.rollback()
     resultado = _resumir_estimativa(receita, tarefas, gasto, rights="", versoes=1)
+    if por_grupo:
+        resultado["por_grupo"] = por_grupo
     resultado["minimo_usd"] = resultado["total_usd"]
     if maximo > resultado["total_usd"] + 1e-9:
         # "até": se todas as imagens forem refeitas até o limite de tentativas.
@@ -891,6 +915,33 @@ def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, An
     return resultado
 
 
+def _custo_por_grupo(tasks: list[Task], tarefas: list[dict[str, Any]], vezes) -> list[dict]:
+    """Ficha completa: custo de cada grupo (giro, expressões...), mínimo e pior caso."""
+    from fabrica import ficha
+
+    grupo_do_papel = {
+        t.params["papel"]: t.params["grupo"] for t in tasks
+        if t.capability == Cap.IMAGE_EDIT_IDENTITY and t.params.get("grupo")
+    }  # fmt: skip
+    grupos: dict[str, dict[str, Any]] = {}
+    for t, item in zip(tasks, tarefas, strict=True):
+        grupo = grupo_do_papel.get(t.params.get("papel"))
+        if not grupo:
+            continue
+        g = grupos.setdefault(grupo, {"grupo": grupo, "rotulo": ficha.ROTULO_GRUPO[grupo],
+                                      "imagens": 0, "minimo_usd": 0.0, "ate_usd": 0.0})  # fmt: skip
+        if t.capability == Cap.IMAGE_EDIT_IDENTITY:
+            g["imagens"] += 1
+        usd = float(item.get("usd", 0.0)) if item["estimado"] else 0.0
+        g["minimo_usd"] += usd
+        g["ate_usd"] += usd * vezes(t)
+    ordem = {g: i for i, g in enumerate(ficha.GRUPOS)}
+    return [
+        g | {"minimo_usd": round(g["minimo_usd"], 4), "ate_usd": round(g["ate_usd"], 4)}
+        for g in sorted(grupos.values(), key=lambda g: ordem[g["grupo"]])
+    ]
+
+
 @app.post("/api/personagens/{character_id}/rostos/estimar")
 def estimar_rostos(character_id: str, body: NovosRostos) -> dict[str, Any]:
     return _estimar_personagem(
@@ -904,14 +955,7 @@ def estimar_rostos(character_id: str, body: NovosRostos) -> dict[str, Any]:
 
 @app.post("/api/personagens/{character_id}/ficha/estimar")
 def estimar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
-    return _estimar_personagem(
-        character_id,
-        lambda s, c: personagens.criar_ficha(
-            s, c, tamanho=body.tamanho, provedor=body.provedor, conferente=body.conferente,
-            semente=body.semente, limiar=body.limiar, papeis=body.papeis,
-        ),  # fmt: skip
-        "ficha",
-    )
+    return _estimar_personagem(character_id, body.criar, "ficha")
 
 
 @app.post("/api/personagens/{character_id}/ficha/aprovar")
@@ -1036,7 +1080,13 @@ MAX_VERSOES = 4
 LIMITE_IMAGENS_PADRAO = 14
 _PAPEIS_IMAGEM = ("quadro", "personagem", *referencias.TIPOS)
 # Parâmetros com id de artefato que só o servidor preenche (achado 1 da revisão).
-_PARAMS_SO_DO_SERVIDOR = frozenset({"ficha", "referencia_artifact", "referencias_por_papel"})
+# Também os campos internos do plano da ficha (time vermelho 3, V3): âncora de corpo, bíblia
+# já validada, versão-base do rascunho e o personagem dono do trabalho.
+_PARAMS_SO_DO_SERVIDOR = frozenset({"ficha", "referencia_artifact", "referencias_por_papel",
+                                    "ficha_versao", "dentes", "corpo_mestre", "biblia_pedido",
+                                    "ficha_versao_base", "personagem_id"})  # fmt: skip
+# Receitas que só nascem pelas rotas do personagem (elas validam bíblia, mestre e corpo).
+_RECEITAS_DO_PERSONAGEM = frozenset({"ficha", "rostos"})
 
 
 def _pedido_do_trabalho(
@@ -1085,10 +1135,7 @@ def _pedido_do_trabalho(
             if source is not None:
                 params |= personagens.params_para_modelar(session, character, source)
             else:
-                params |= {
-                    "ficha": personagens.ficha_do_personagem(character),
-                    "personagem_id": character.id,
-                }
+                params |= personagens.params_do_personagem(character)
         except services.ServiceError as exc:
             raise HTTPException(400, str(exc)) from exc
     ids = params.get("referencias")
@@ -1187,6 +1234,17 @@ def _conferir_imagens_do_quadro(job: Job) -> None:
             for papel, v in task.inputs.items()
             if papel in _PAPEIS_IMAGEM
         }
+        # Ficha com várias imagens: o provedor recebe a lista "personagens" no lugar da única.
+        if isinstance(task.inputs.get("personagens"), list):
+            contagem["personagem"] = len(task.inputs["personagens"])
+        max_personagens = getattr(provider, "max_personagens", None)
+        if max_personagens and contagem.get("personagem", 0) > max_personagens:
+            raise HTTPException(
+                400,
+                f"o quadro-chave teria {contagem['personagem']} imagens do personagem, mas o "
+                f"{entry.raw.get('modelo') or entry.id} aceita até {max_personagens}. Diminua "
+                "'imagens da ficha por quadro' (referencias_personagem).",
+            )
         total = sum(contagem.values())
         limite = int(getattr(provider, "max_total", 0) or LIMITE_IMAGENS_PADRAO)
         sem_personagem = total - contagem.get("personagem", 0)
@@ -1213,6 +1271,13 @@ def _conferir_imagens_do_quadro(job: Job) -> None:
 def criar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
     """Cria o trabalho. Com `params.versoes` > 1, cria um trabalho por versão (mesmo `lote`)
     e devolve o primeiro, com a lista das versões em `lote`."""
+    if body.receita in _RECEITAS_DO_PERSONAGEM:
+        # Só a estimativa genérica aceita estas receitas (não cria nada).
+        raise HTTPException(
+            400,
+            f"a receita '{body.receita}' não é criada por aqui: use a tela do personagem "
+            "(rotas /api/personagens/...), que confere a bíblia, o rosto-mestre e o corpo.",
+        )
     with session_scope() as session:
         project_id, source, params, versoes = _pedido_do_trabalho(session, body)
         job_ids = []

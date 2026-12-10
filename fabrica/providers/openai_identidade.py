@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
+from fabrica.providers._imagem_por_referencia import lista
 from fabrica.providers.base import Cap, RunContext, RunResult
 from fabrica.providers.openai_imagem import OpenAIImagem
 
@@ -24,11 +25,16 @@ class OpenAIIdentidade(OpenAIImagem):
 
     @staticmethod
     def _como_personagem(ctx: RunContext) -> RunContext:
-        """`referencia` (rosto-mestre da ficha) → `personagem` (referência de identidade)."""
+        """`referencia` (rosto-mestre da ficha) → `personagem` (referência de identidade).
+
+        Poses de corpo da ficha completa trazem também `corpo` (o corpo inteiro de frente já
+        aprovado): ele vai como 2ª imagem de personagem, depois do mestre.
+        """
         if "referencia" not in ctx.inputs:
             return ctx
-        inputs = {k: v for k, v in ctx.inputs.items() if k != "referencia"}
-        inputs["personagem"] = ctx.inputs["referencia"]
+        inputs = {k: v for k, v in ctx.inputs.items() if k not in ("referencia", "corpo")}
+        imagens = lista(ctx.inputs["referencia"]) + lista(ctx.inputs.get("corpo"))
+        inputs["personagem"] = imagens if len(imagens) > 1 else imagens[0]
         return replace(ctx, inputs=inputs)
 
     def estimate_cost(self, ctx: RunContext) -> tuple[float, dict[str, Any]]:
