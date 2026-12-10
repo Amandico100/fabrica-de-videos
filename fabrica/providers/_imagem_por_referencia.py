@@ -33,14 +33,18 @@ KEYFRAME_PROMPT = (
     "Replace the person in Image 1 with the person shown in {personagem}: same face, hair, "
     "skin tone and body type. Take ONLY the identity from {personagem}; take the facial "
     "expression, mouth shape (open or closed, mid-speech), eye direction and head tilt from "
-    "Image 1, so the new frame can replace the original frame of the video."
+    "Image 1, so the new frame can replace the original frame of the video. Do not zoom in "
+    "or out and do not reframe: the head has the same size and the same position in the "
+    "frame as in Image 1, and the shoulders and hands stay where they are."
 )
 # Sem personagem (SPEC-015): a pessoa do vídeo fica; muda só o que as referências pedem.
 KEYFRAME_PROMPT_SEM_PERSONAGEM = (
     "Edit Image 1. Image 1 is a frame from a vertical video: keep exactly its framing, camera "
     "angle, pose, hand positions, body proportions and aspect ratio. Keep the SAME person: "
     "same face, hair, skin tone, facial expression, mouth shape (open or closed, mid-speech), "
-    "eye direction and head tilt, so the new frame can replace the original frame of the video."
+    "eye direction and head tilt, so the new frame can replace the original frame of the video. "
+    "Do not zoom in or out and do not reframe: the head has the same size and the same "
+    "position in the frame as in Image 1."
 )
 # Modos da criação por referência (parâmetro `modo` da etapa).
 TROCAR_PROMPT = (
@@ -131,7 +135,10 @@ def prompt_da_cena(ctx: RunContext) -> str:
     return (
         f"Scene {numero} of a short vertical social media video: {descricao}. "
         f"Visual style: {estilo.rstrip('.')}. A single photo, no text, no letters, no captions, "
-        "no logos, no watermark, no borders; natural hands with five fingers."
+        "no logos, no watermark, no borders; natural hands with five fingers. Composition: "
+        "leave clear headroom, with the top of the head below the top fifth of the frame "
+        "(a title is added there later), and keep the lower third free of faces and hands "
+        "(captions go there)."
     )
 
 
