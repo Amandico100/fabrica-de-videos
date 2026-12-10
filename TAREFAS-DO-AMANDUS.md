@@ -7,31 +7,45 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026, 13:30):** RunPod US$ 13,35 · OpenAI: os US$ 6 que você pôs, menos ≈ US$ 0,23 usados · WaveSpeed US$ 0,04 (o crédito grátis acabou). Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (10/12/2026, fim da tarde):** RunPod US$ 9,59 (gastei US$ 3,77 hoje na rodada de modelos de ponta) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Assistir o teste do seu vídeo na praia e dizer o que achou (3 minutos)
-- **Para quê:** é a primeira prova da função nova "transformar o meu próprio vídeo". Preciso do seu olho em um ponto: **o rosto é você?**
-- **Custo:** R$ 0 (o teste custou US$ 0,71 e já está pago)
-- **Tempo seu:** 3 minutos
+## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos)
+- **Para quê:** você deu nota 4 de 10 ao teste de ontem. Refiz o mesmo trecho com modelo melhor, com as suas fotos como fonte do rosto e com um plano mais fechado. Preciso do seu olho em duas coisas que nenhuma medição decide: **o rosto é você?** e **a boca convence?**
+- **Custo:** R$ 0 (a rodada custou US$ 3,77 do saldo do RunPod e já está paga)
+- **Tempo seu:** 5 minutos
 - **Quando:** hoje, se puder
-- **Minha recomendação:** fazer (nota 95)
+- **Minha recomendação:** fazer (nota 98)
 
-1. Abra `dados/insumos/prova13/dono_praia_720_comparacao.mp4` (o seu vídeo de um lado, a praia do outro) e `dados/insumos/prova13/dono_praia_720_com_som.mp4` (720p, com a voz tratada e som de mar ao fundo; o som de mar foi feito nesta máquina, não é gravação de praia).
-2. Abra também o quadro que eu aprovei: `dados/saidas/job_a116e86ed97e/quadros/t000_novo.png`.
-3. São só 4 segundos: gastei o que restava do crédito grátis do WaveSpeed. O vídeo mais longo sai na placa alugada do RunPod.
-4. Me diga no chat: o rosto é você? o cabelo ficou como queria? a roupa, a poltrona, a mesa, a praia? o que tem cara de IA?
+1. Abra `dados/insumos/prova14/dono_praia_v2_duas_cameras_IA_kling.mp4` (5 segundos, duas câmeras, com a sua voz). É o melhor de hoje.
+2. Abra os dois "antes e depois": `dados/insumos/prova14/v2_kling_lado.mp4` (plano aberto) e `dados/insumos/prova14/v4_kling_medio_lado.mp4` (plano fechado).
+3. Abra `dados/insumos/prova14/imagens_base_comparacao.jpg`: da esquerda para a direita, o rosto de ontem, a versão **A** (puxada do seu vídeo: mais magro e mais marcado), a versão **C** (puxada das suas fotos de 2 anos atrás, um pouco mais magro) e uma foto sua real.
+4. Me diga no chat: **A ou C?** (ou "nenhuma: quero mais magro / mais velho / cabelo assim"). A boca convence no plano fechado? De 0 a 10, quanto vale agora?
 
-**O que eu já vi:** roupa, calça, pés na areia, poltrona, Dell, praia, barcos, cabelo e gestos saíram certos. O rosto ficou parecido, mas não idêntico: mais novo e mais magro. Pela medição, a semelhança deu 0,44 (o mínimo para "mesma pessoa" é 0,36; você contra você mesmo dá de 0,63 a 0,79; a imagem do ChatGPT que você mandou dá 0,21).
+**O que eu medi:** semelhança com as suas fotos reais: ontem 0,21 a 0,27 (outra pessoa); hoje 0,30 a 0,40 no Kling e 0,46 a 0,53 no Pruna (mínimo "mesma pessoa" 0,36; foto sua contra foto sua dá 0,55 a 0,62). A boca voltou a se mexer e acompanha a fala na maior parte do trecho, mas ainda **não passou** no meu critério mais rigoroso.
 
-## [ ] Mandar 3 fotos do seu rosto de perto (2 minutos)
-- **Para quê:** é o que mais melhora a semelhança. No vídeo gravado, o seu rosto é pequeno e está contra a luz da janela; com fotos de perto a fábrica tem de onde copiar você de verdade
+## [ ] Mandar 3 fotos ATUAIS do seu rosto (2 minutos)
+- **Para quê:** as fotos de 2 anos atrás já tiraram o rosto de "outra pessoa" para "parecido". Para ficar "sou eu", o modelo precisa ver você como está hoje (mais magro, cabelo diferente). No vídeo gravado o rosto é pequeno e borrado: medi, e ele não serve como fonte
 - **Custo:** R$ 0
 - **Tempo seu:** 2 minutos
-- **Quando:** quando puder; o projeto segue sem isso
-- **Minha recomendação:** fazer (nota 90)
+- **Quando:** quando puder; o projeto segue com as fotos antigas
+- **Minha recomendação:** fazer (nota 92)
 
-1. Tire 3 fotos com o celular, de frente para uma janela (luz no rosto, não atrás): uma de frente séria, uma de frente sorrindo, uma meio de lado.
-2. Salve na pasta `VIDEOS EXEMPLOS/VIDEO TESTE/` com qualquer nome e me avise no chat.
+1. Com o celular, de frente para uma janela (luz no rosto, não atrás): uma de frente séria, uma de frente sorrindo, uma meio de lado. Sem óculos escuros, rosto ocupando boa parte da foto.
+2. Salve na pasta `VIDEOS EXEMPLOS/AVATAR AMANDUS/` com "HOJE" no nome e me avise no chat.
+
+## [ ] Regravar 20 segundos de teste, de perto e de frente para a luz (5 minutos)
+- **Para quê:** é a mudança que mais pesa na boca e no rosto, e só você pode fazer. Medi os vídeos da sua pasta de exemplos: quando a pessoa vira outro personagem e fala, **o rosto ocupa de 16% a 40% da altura da tela**. No seu vídeo de teste ocupa 9,9%, com a janela atrás: a boca vira um borrão que nenhum modelo consegue copiar. Nenhum dos exemplos faz corpo inteiro com fala
+- **Custo:** R$ 0 para gravar; uns US$ 0,70 do saldo do RunPod para eu rodar o teste (aviso antes)
+- **Tempo seu:** 5 minutos
+- **Quando:** quando puder; enquanto isso eu sigo com o vídeo que já tenho
+- **Minha recomendação:** fazer (nota 96)
+
+1. Fique **de frente para a janela** (a luz bate no rosto). Nada de janela atrás da cabeça.
+2. Celular parado, em pé (vertical), na altura dos olhos, a uns 60 a 80 cm: aparece **da cabeça até a cintura**.
+3. Fale por 20 segundos, com gestos, como no vídeo de teste. Pode ser qualquer texto.
+4. Salve em `VIDEOS EXEMPLOS/VIDEO TESTE/` com "PERTO" no nome e me avise no chat.
+
+**O que muda:** com o rosto grande e nítido, o modelo copia a boca de verdade e eu consigo medir a sincronia. O plano de corpo inteiro na praia eu gero a partir desse; o contrário não funciona. Relatório com as medidas: `docs/pesquisa/R11-regua-dos-exemplos.md`.
 
 ## [ ] Assistir a primeira troca de corpo inteiro e dizer o que achou (3 minutos)
 - **Para quê:** é a primeira vez que a fábrica troca a pessoa toda (rosto, cabelo e corpo) mantendo gestos, fala e fundo. A sua opinião calibra a régua: está no caminho do nível Higgsfield ou falta o quê?

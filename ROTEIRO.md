@@ -35,16 +35,18 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 ## Transformar o seu próprio vídeo
 - **Situação:** em andamento
 - **Entrega:** você grava de qualquer jeito e recebe você mesmo, com a sua voz e os seus gestos, em outro cenário, com outra roupa, cabelo arrumado, objetos novos, luz de cinema, som tratado e som ambiente
-- **Depende de:** 3 fotos do seu rosto de perto (melhora muito a semelhança); placa alugada para vídeos de 10 a 15 s
+- **Depende de:** você escolher qual rosto "é você" e mandar 3 fotos atuais (as de 2 anos atrás já ajudaram muito); julgamento e construção da SPEC-019
 - **Tamanho:** 3 a 5 dias
-- **Documento:** SPEC-019 (a escrever); o que já foi provado está em `docs/PASSAGEM-DE-CHAT.md`, seção 5
+- **Documento:** SPEC-019 (em escrita); medições em `docs/pesquisa/R13-rodada-de-reguas-no-video-do-dono.md`
 
 É a mesma fábrica com uma receita nova, não outro aplicativo. **Primeira prova (10/12/2026):** 4 segundos do seu vídeo de teste viraram você na praia de colete e gravata, na poltrona, com o Dell na mesinha e barcos ao fundo, com os mesmos gestos: `dados/insumos/prova13/dono_praia_720_comparacao.mp4`. 📊 Custou US$ 0,71 no total (3 imagens e 2 vídeos). Acertou roupa, calça, pés na areia, poltrona, mesa, praia, cabelo e movimento. **Ainda não está no nível que você pediu:** o rosto ficou parecido, mas não idêntico (semelhança 0,44; mínimo 0,36; você contra você mesmo dá 0,63 a 0,79), o eco da sala continua na voz e são só 4 s. Falta: usar fotos suas de perto, devolver o seu rosto verdadeiro ao vídeo gerado, plano mais fechado como segunda câmera, vídeo longo na placa alugada, limpeza de voz e som ambiente de verdade.
+
+**Salto de qualidade (10/12/2026, fim da tarde):** você deu nota 4 de 10 ao teste acima (rosto de outra pessoa, boca parada, cara de IA). Refiz o mesmo trecho com três mudanças e o resultado mudou de patamar: `dados/insumos/prova14/dono_praia_v2_duas_cameras_IA_kling.mp4` (5 s, duas câmeras com corte, 1080p, sua voz). O que mudou: (1) o rosto agora vem das suas **fotos nítidas**, não do vídeo borrado (semelhança com as fotos subiu de 0,21–0,27 para 0,32–0,42 na imagem-base; mínimo 0,36); (2) o modelo de vídeo passou a ser o **Kling Motion Control**, que copia gesto, cabeça e boca quadro a quadro; (3) um **plano fechado** além do aberto, onde a boca aparece. 📊 Custou US$ 3,77 do saldo do RunPod (sem depósito novo), incluindo um teste caro do Seedance 2.5 que não serviu para este uso. **O que ainda falta:** a boca melhorou muito mas não passou no meu critério mais rigoroso (0,63; mínimo 0,70), porque no seu vídeo original a boca é um borrão; o conserto é um passe de boca guiado pelo som da voz (próximo teste) e gravar com o rosto maior e de frente para a luz. Faltam também: trecho longo, tirar o eco da voz e som de praia de verdade.
 
 ## Escolher o modelo campeão medindo
 - **Situação:** em andamento
 - **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
-- **Depende de:** nada para continuar; a rodada de réguas com os modelos fechados de ponta pede uns US$ 4 de crédito no WaveSpeed (pergunto antes)
+- **Depende de:** nada para continuar (os modelos de ponta do RunPod saem do saldo que já existe)
 - **Tamanho:** 2 a 3 dias
 - **Documento:** SPEC-003 e as pesquisas `docs/pesquisa/R7-modelos-de-video-dez-2026.md` e `R10-catalogo-wavespeed-e-reguas.md`
 
@@ -55,6 +57,8 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 **Primeira prova na placa alugada (10/12/2026):** o JoyAI 1.1 rodou numa RTX 5090 do RunPod. 📊 Gasto US$ 1,65. A geração é muito barata (de 1,2 a 2,5 segundos de placa por segundo de vídeo; em lote dá cerca de R$ 0,16 a 0,33 por minuto), mas a qualidade ficou em 4 de 10: ignora parte do pedido, expressão fraca, pele de plástico. Não vira caminho de produção. Cada sessão gasta 41 minutos só para ligar e carregar; dá para cair para uns 7 guardando o modelo pronto. Relatório: `docs/pesquisa/R9-joyai-1.1-na-placa-alugada.md`.
 
 **O modo que troca pessoa + roupa + cenário de uma vez funcionou** (no teste do seu vídeo, ver "Transformar o seu próprio vídeo"). Falta: medir o Wan 2.2 Animate na nossa placa (é a conta que decide a meta com qualidade) e a rodada de réguas com os fechados (Seedance 2.5, Kling 4.0, Wan 3.0, HappyWan), que pede uns US$ 4 de crédito no WaveSpeed e fica para quando houver orçamento.
+
+**Rodada de réguas feita (10/12/2026, fim da tarde):** descobri que o RunPod vende modelos de ponta por chamada, do mesmo saldo (`docs/pesquisa/R12-endpoints-publicos-do-runpod.md`). No seu trecho de 5 s: **Kling Motion Control** US$ 0,35, copia a atuação à risca (campeão provisório); **Pruna Video Edit** US$ 0,23, a melhor semelhança de rosto (0,46 a 0,53) mas só 480p (candidato barato); **Seedance 2.5** US$ 2,42, muito realista mas refaz a voz e inventa gestos (fica para criar vídeo do zero). Tabela completa no R13. Faltam: Kling 3.0, Wan 3.0 e HappyWan (só no WaveSpeed, pedem depósito) e o caminho barato em placa alugada, agora comparado contra esta régua.
 
 ## Ficha de personagem
 - **Situação:** em andamento
@@ -125,6 +129,8 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 **10/12/2026, depois:** o juiz ganhou um critério só de dentes, e a nota que decide passou a ser calculada pela fábrica (se "mesma pessoa" ou "dentes" ficam abaixo do mínimo, reprova). O laço reprovar-e-refazer rodou pela primeira vez com gerador pago (6,6 reprovado, refeito, 7,4 aprovado). Um time vermelho achou que dava para deixar vídeo pago seguir sem ninguém ver o quadro; consertado: enquanto esta especificação não for aprovada (hoje 78/100), vídeo pago sempre espera uma pessoa.
 
 **10/12/2026, tarde:** a especificação foi aprovada por um juiz novo (91/100, sexto julgamento). Vídeo pago continua esperando uma pessoa até a nota mínima ser calibrada com você.
+
+**Medidor de boca (10/12/2026, fim da tarde):** existe agora um medidor de sincronia labial (`bancada/medir_boca.py`): compara a boca do vídeo gerado com a do original, quadro a quadro, e diz "boca acompanha" ou "boca parada ou fora de sincronia". No vídeo de ontem ele acusa o defeito que você viu (boca abrindo 33% do original, 0,3 s atrasada). Ainda é ferramenta de bancada; entra como trava do motor na SPEC-019. Limite: com rosto menor que ~70 pontos de largura a medida não é confiável.
 
 ## Padrões do projeto
 - **Situação:** pronto

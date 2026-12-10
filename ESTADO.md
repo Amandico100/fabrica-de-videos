@@ -4,30 +4,31 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
 
-**Troca de chat:** o chat de 2026-12-10 preparou a passagem em `docs/PASSAGEM-DE-CHAT.md` (estado, acessos, decisões do dono, fila e o texto de abertura). Quem chega lê aquele arquivo logo depois deste bloco.
+**Onde paramos (2026-12-10, fim da tarde):** o dono assistiu ao teste da praia de ontem e deu **nota 4 de 10** (rosto de outra pessoa, boca parada, cara de IA). Resposta: uma rodada de réguas no mesmo trecho, com modelos de ponta pagos **pelo saldo do RunPod**, que deu o salto. Relatório completo: `docs/pesquisa/R13-rodada-de-reguas-no-video-do-dono.md`. Arquivos: `dados/insumos/prova14/`.
 
-**Régua do dono:** qualidade nível Higgsfield Genjutsu / Google Flow, "imperceptível que é IA"; centavos que mudam muito a qualidade valem; meta ≈ R$ 2 por minuto de vídeo (até R$ 3). Perguntas e tarefas dele vão ESCRITAS NO CHAT, além de `TAREFAS-DO-AMANDUS.md`. Nunca parar o projeto. Sem depósitos novos agora: usar só o saldo que existe.
+**Régua do dono:** qualidade nível Higgsfield Genjutsu / Google Flow, "imperceptível que é IA"; primeiro vídeos excelentes, depois baixar o custo; meta ≈ R$ 2 por minuto (não obrigatória). Perguntas e tarefas dele vão ESCRITAS NO CHAT, além de `TAREFAS-DO-AMANDUS.md`. Nunca parar o projeto. Sem depósitos novos agora.
 
-**Onde o código está:** `main` no GitHub privado `Amandico100/fabrica-de-videos` (confira com `git log -1` e `git status`; push: `GCM_INTERACTIVE=never GIT_TERMINAL_PROMPT=0 git push -q origin main`).
+**Os três achados que mudam o projeto (📊, R12 e R13):**
+1. **O RunPod tem "endpoints públicos"**: modelos de ponta cobrados por chamada do mesmo saldo (Kling Motion Control, Seedance 2.5, Pruna Video Edit, Nano Banana Pro, Veo 3.1, Sora 2). Sem ligar máquina. Lista e preços: `docs/pesquisa/R12-endpoints-publicos-do-runpod.md`. Script: `bancada/endpoint_runpod.py`.
+2. **Identidade vem de fotos nítidas, nunca do vídeo.** O rosto do vídeo gravado contra as fotos reais do dono dá só 0,28 a 0,34 (mínimo 0,36). As 22 fotos de `VIDEOS EXEMPLOS/AVATAR AMANDUS/` servem. Imagem-base escolhida: `dados/insumos/prova14/quadro_c.png` (Nano Banana Pro; 0,32 a 0,42 contra as fotos).
+3. **Campeão provisório de "transformar o próprio vídeo": imagem-base por fotos + Kling v2.6 Motion Control, em dois planos (aberto e fechado).** US$ 0,35 por trecho de 5 s (R$ 24/min, 12× a meta — aceito pela regra "qualidade primeiro"). O Seedance 2.5 com referências refaz a voz e inventa gestos (US$ 2,42 por 5 s): fica para "criar do zero". O Pruna Video Edit é o candidato barato (melhor identidade, 0,46 a 0,53, mas 480p).
 
-**Contas e saldos (📊 lidos em 2026-12-10, 13:30):** WaveSpeed **US$ 0,04** (o crédito grátis acabou); RunPod **US$ 13,35**, zero máquinas e zero volumes; OpenAI: o dono pôs US$ 6 em 10/12 e a fábrica gastou ≈ US$ 0,23 disso (🧮); Hugging Face: cota gratuita pequena, renova por dia. Teto da fábrica `FABRICA_SPEND_CAP_USD=5`, com **US$ 3,04 já registrados** (sobram US$ 1,96 antes de travar; aumentar é decisão consciente, avisada no chat).
+**O melhor vídeo de hoje:** `dados/insumos/prova14/dono_praia_v2_duas_cameras_IA_kling.mp4` (5 s, duas câmeras, 1080p, voz original). Antes e depois: `v2_kling_lado.mp4` e `v4_kling_medio_lado.mp4`.
 
-**O que foi provado (📊):**
-- **Troca de corpo inteiro** (Wan 2.2 Animate pelo WaveSpeed, `replace`, 480p, Lia): `dados/saidas/job_ced28a89fc61/v2/comparacao.mp4`; semelhança SFace 0,69; US$ 0,24 por 5 s. O SCAIL-2 perdeu no mesmo clipe.
-- **JoyAI 1.1 na nossa placa** (RunPod, RTX 5090): geração muito barata (≈ R$ 0,16 a 0,33 por minuto em lote), mas qualidade 4/10 e 41 min de tempo fixo por sessão. Não vira caminho de produção. Relatório: `docs/pesquisa/R9-joyai-1.1-na-placa-alugada.md`. Gasto US$ 1,65.
-- **Transformar o vídeo do próprio dono** (ele na praia, de colete, na poltrona, com o Dell): o modo `movimento` (`mode=animate`) funciona de ponta a ponta pelo motor; cena, roupa, objetos e gestos certos; **semelhança do rosto ainda fraca** (quadro-chave 0,54; vídeo 0,44 a 0,46; mínimo 0,36; ele contra ele mesmo 0,63 a 0,79). Arquivos em `dados/insumos/prova13/`. Gasto US$ 0,71. Detalhes e o que falta: seção 5 da passagem.
-- Por chamada, nada chega à meta de custo (`docs/pesquisa/R10-catalogo-wavespeed-e-reguas.md`). A meta só fecha em placa alugada; **o Wan 2.2 Animate na nossa placa ainda não foi medido**.
+**Sincronia labial (honesto):** existe agora um medidor (`bancada/medir_boca.py`, precisa de `--with mediapipe`). Ontem a boca abria 33% do original; no Kling abre 84% a 112% e acompanha a fala na maior parte do trecho, mas **nenhum vídeo passou no critério rigoroso** (melhor 0,63; mínimo 0,70), porque a boca do vídeo original é um borrão. Conserto definitivo: passe de boca guiado pelo áudio (próximo teste) + regra de gravação.
 
-**SPECs:** aprovadas 004, 005, 007, 008 (91), 009, 011, 014, 015, 016 e **017 (91, quarto julgamento, 10/12)**. Não construídas: 009, 011, 017. A 018 é rascunho. A 019 (transformar o próprio vídeo) ainda não foi escrita.
+**Contas e saldos (📊 2026-12-10, fim da tarde):** RunPod **US$ 9,59** (gastos hoje US$ 3,7668 em endpoints públicos; zero máquinas, zero volumes); WaveSpeed US$ 0,04 (só o envio gratuito de arquivo é usado); OpenAI ≈ US$ 5,77 (🧮). Teto da fábrica `FABRICA_SPEND_CAP_USD=5` com US$ 3,04 registrados **pelo motor**; os US$ 3,77 de hoje foram por script de bancada, fora do motor (registrados em `dados/insumos/prova14/chamadas.jsonl`).
 
-**Próximos passos, em ordem (fila completa na seção 6 da passagem):**
-1. SPEC-019 "transformar o próprio vídeo" (escrever, julgar, construir).
-2. Sessão no RunPod: Wan 2.2 Animate na nossa placa, 480p e 720p, com o trecho do dono em 10 a 15 s (teto sugerido US$ 3, avisar antes).
-3. Construir a SPEC-017 com os ajustes A1 a A12 do quarto parecer.
-4. Produto de demonstração (pergunta 12) e prova de mockup no vídeo.
-5. SPEC-006: prova com fala em português (o vídeo do dono serve).
+**SPECs:** aprovadas 004, 005, 007, 008, 009, 011, 014, 015, 016, 017. Não construídas: 009, 011, 017. **SPEC-019 (transformar o próprio vídeo): em escrita** (`docs/specs/SPEC-019-transformar-o-proprio-video.md`); falta juiz novo + time vermelho (nível CRÍTICO: cria chamadas pagas) e construir.
 
-**Decisões do dono em 2026-12-10 (não reabrir):** segue as 13 recomendações; vídeo de terceiros pode ir a placa alugada e a serviços quando melhora a qualidade (nunca no git, nunca publicado como está; a trava do motor só abre quando a SPEC-017 for construída); o Claude cria o produto de teste; sem recarga automática; qualquer vídeo serve para a prova de português; o Claude decide a hora de trocar de chat.
+**Próximos passos, em ordem:**
+1. SPEC-019: julgar (juiz novo + time vermelho) e construir: provedor `runpod_endpoint`, receita, medidores de boca e de identidade como trava.
+2. Passe de boca guiado pelo áudio sobre o vídeo do Kling (LatentSync ou InfiniteTalk V2V numa placa do RunPod, teto US$ 2; ou WaveSpeed se houver depósito). Vira a SPEC-020.
+3. Trecho longo (10 a 30 s) do vídeo do dono com o Kling, emendando com a mesma imagem-base; limpeza de voz e som ambiente.
+4. Pruna Video Edit com ampliação (caminho barato) e Kling v3.0 (WaveSpeed, precisa de depósito).
+5. Fila antiga: construir a SPEC-017; produto de demonstração; SPEC-006.
+
+**Decisões do dono (não reabrir):** as de 2026-12-10 de manhã (13 recomendações; vídeo de terceiros pode ir a serviços quando melhora a qualidade, nunca no git; sem recarga automática). **Aguardando o dono:** escolher qual imagem-base "é ele" e mandar 3 fotos atuais do rosto (ver `TAREFAS-DO-AMANDUS.md`).
 
 ## Onde estamos
 
