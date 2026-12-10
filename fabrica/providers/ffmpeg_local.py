@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import shutil
 from pathlib import Path
 from typing import Any
 
 from fabrica.db import Evidence
-from fabrica.media import ffmpeg
+from fabrica.media import ffmpeg, legendas
 from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
 
 _LABEL = {
@@ -27,14 +29,53 @@ class FfmpegLocal:
             Cap.CONCAT: self._concat,
             Cap.COMPARE: self._compare,
             Cap.CONFORM: self._conform,
+            Cap.CAPTIONS: self._captions,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
         basis: dict[str, Any] = {}
-        outputs = handler(ctx, basis) if handler == self._conform else handler(ctx)
+        with_basis = (self._conform, self._captions)
+        outputs = handler(ctx, basis) if handler in with_basis else handler(ctx)
         return RunResult(
             outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
         )
+
+    def _captions(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Queima a legenda a partir da transcrição. Sem fala: devolve o vídeo como veio."""
+        video = ctx.one("video")
+        dst = ctx.workdir / "legendado.mp4"
+        try:
+            transcricao = json.loads(ctx.one("transcricao").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise ProviderError(
+                f"não consegui ler a transcrição ({exc}); refaça a etapa de transcrição"
+            ) from exc
+        estilo = str(ctx.params.get("estilo_legenda", "destaque"))
+        cor = str(ctx.params.get("cor_destaque", "amarelo"))
+        basis.update({"tipo": "cpu-local", "estilo_legenda": estilo})
+        if legendas.transcricao_vazia(transcricao):
+            shutil.copy2(video, dst)
+            basis.update(blocos=0, motivo="transcrição vazia (sem fala): vídeo copiado sem legenda")
+            return {"video": dst}
+        info = ffmpeg.probe(video)
+        blocos = legendas.dividir_em_blocos(transcricao)
+        nome_fonte, pasta_fonte = legendas.fonte()
+        try:
+            texto = legendas.montar_ass(
+                blocos,
+                largura=info.width,
+                altura=info.height,
+                estilo=estilo,
+                cor_destaque=cor,
+                nome_fonte=nome_fonte,
+            )
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+        ass = ctx.workdir / "legenda.ass"
+        ass.write_text(texto, encoding="utf-8")
+        ffmpeg.burn_captions(video, ass, dst, fonts_dir=pasta_fonte)
+        basis.update(blocos=len(blocos), fonte=nome_fonte, cor_destaque=cor)
+        return {"video": dst}
 
     def _conform(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
         out, measures = ffmpeg.conform(

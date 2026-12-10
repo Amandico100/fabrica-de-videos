@@ -250,7 +250,8 @@ function Metrica({ rotulo, valor, extra }: { rotulo: string; valor: string; extr
 function Palco({ videos, ativo, estado }: { videos: Trabalho["videos"]; ativo: boolean; estado: string }) {
   const fontes: Record<Modo, string | null | undefined> = {
     comparar: videos.comparar,
-    novo: videos.montar,
+    // O vídeo entregue é o legendado, quando o trabalho pediu legendas.
+    novo: videos.legendar ?? videos.montar,
     original: videos.original,
   };
   const [modo, setModo] = useState<Modo>("comparar");

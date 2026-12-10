@@ -86,7 +86,7 @@ export interface TrabalhoBreve {
   versao: number;
   criado_em: string;
   resumo: ResumoTrabalho;
-  videos: Partial<Record<"original" | "montar" | "comparar", string | null>>;
+  videos: Partial<Record<"original" | "montar" | "legendar" | "comparar", string | null>>;
 }
 
 export interface Trabalho extends TrabalhoBreve {

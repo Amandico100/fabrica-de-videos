@@ -188,16 +188,44 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
             depends_on=[r["task"] for r in parts],
         )
     )
+    novo = "final/montar"
+    if params.get("legendas"):
+        specs += _caption_specs(params, ref("final/montar"), ["final/montar"])
+        novo = "final/legendar"
     specs.append(
         TaskSpec(
             key="final/comparar",
             capability=Cap.COMPARE,
-            inputs={"esquerda": ref("final/original"), "direita": ref("final/montar")},
+            inputs={"esquerda": ref("final/original"), "direita": ref(novo)},
             params={"left_label": "ORIGINAL", "right_label": "FABRICA"},
-            depends_on=["final/original", "final/montar"],
+            depends_on=["final/original", novo],
         )
     )
     return specs
+
+
+def _caption_specs(
+    params: dict[str, Any], video: dict[str, str], deps: list[str]
+) -> list[TaskSpec]:
+    """Transcrever o vídeo e queimar a legenda nele: final/transcrever → final/legendar."""
+    transcribe_params = {k: params[k] for k in ("modelo_whisper", "idioma") if k in params}
+    caption_params = {k: params[k] for k in ("estilo_legenda", "cor_destaque") if k in params}
+    return [
+        TaskSpec(
+            key="final/transcrever",
+            capability=Cap.TRANSCRIBE,
+            inputs={"video": video},
+            params=transcribe_params,
+            depends_on=list(deps),
+        ),
+        TaskSpec(
+            key="final/legendar",
+            capability=Cap.CAPTIONS,
+            inputs={"video": video, "transcricao": ref("final/transcrever", "transcricao")},
+            params=caption_params,
+            depends_on=[*deps, "final/transcrever"],
+        ),
+    ]
 
 
 register(
@@ -218,6 +246,37 @@ register(
             "modo": "substituir (mantém o cenário) ou recriar (cenário novo)",
             "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
             "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
+            "legendas": "transcreve o vídeo novo e queima legendas nele (padrão: não)",
+            "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
+            "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
+            "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
+        },
+    )
+)
+
+
+# ------------------------------------------------------------------ legendar
+
+
+def _plan_legendar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
+    """Legenda um vídeo pronto, sem IA de vídeo: transcrever → legendar."""
+    return _caption_specs(job.params, {"artifact": source.artifact_id}, [])
+
+
+register(
+    Recipe(
+        id="legendar",
+        title="Legendar vídeo",
+        description=(
+            "Transcreve a fala do vídeo nesta máquina e queima legendas curtas, no estilo "
+            "Reels/TikTok. Não usa IA de vídeo e não custa nada."
+        ),
+        plan=_plan_legendar,
+        params_help={
+            "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
+            "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
+            "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
+            "idioma": "código do idioma da fala (ex.: pt); vazio = detecta sozinho",
         },
     )
 )

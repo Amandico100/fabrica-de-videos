@@ -108,6 +108,26 @@ entradas:
     observacao: "Devolve ao clipe gerado a duração, a taxa de quadros e o som do recorte original."
     custo: {tipo: cpu-local, usd_por_segundo: 0}
 
+  # ---- Acabamento local (SPEC-006): roda nesta máquina, em CPU, de graça ----
+
+  - id: whisper-local
+    capacidade: audio.transcribe
+    provedor: whisper-local
+    modelo: Whisper small (faster-whisper, int8, CPU)
+    estado: campeao
+    licenca: MIT (faster-whisper) · MIT (pesos Whisper)
+    fonte: https://github.com/SYSTRAN/faster-whisper
+    observacao: "Transcrição com tempo por palavra. É IA (rótulo generativo), mas não sai desta máquina. Modelos aceitos: tiny, base, small (padrão)."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: ffmpeg-legendas
+    capacidade: compose.captions
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg + libass)
+    observacao: "Queima legenda curta (até 3 palavras) na faixa segura do vídeo vertical. Estilos: bloco ou destaque."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
   # ---- Pagos por uso. Só rodam com FAL_KEY e com teto em FABRICA_SPEND_CAP_USD (.env). ----
 
   - id: fal-wan22-animate

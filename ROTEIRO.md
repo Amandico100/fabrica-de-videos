@@ -58,10 +58,12 @@ Hoje a fábrica guarda uma imagem só por personagem. Basta para uma tomada de f
 - **Documento:** SPEC-005 (a escrever)
 
 ## Análise em camadas do vídeo original
-- **Situação:** a fazer
+- **Situação:** em andamento
 - **Entrega:** transcrição, legenda nova, cartões e textos de tela refeitos no lugar certo
-- **Tamanho:** 2 a 3 dias
-- **Documento:** SPEC-006 (a escrever)
+- **Tamanho:** falta 1 a 2 dias (cartões e textos de tela; corrigir a transcrição à mão)
+- **Documento:** SPEC-006
+
+Já funciona nesta máquina, de graça: a fábrica ouve o vídeo, escreve o que foi falado e queima a legenda com a palavra do momento em destaque. Testado com voz sintética em português; falta testar com fala de gente de verdade.
 
 ## Roteiro novo e chamada final
 - **Situação:** a fazer

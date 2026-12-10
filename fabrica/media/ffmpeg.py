@@ -233,6 +233,32 @@ def filter_video(src: Path, dst: Path, video_filter: str) -> Path:
     return dst
 
 
+def filter_path(path: Path) -> str:
+    """Caminho de arquivo dentro de um filtro (subtitles=...), seguro no Windows.
+
+    Barras viram '/', o dois-pontos da unidade vira '\\:' e o todo vai entre aspas simples
+    (espaços e acentos passam). Uma aspa simples no caminho fecha, escapa e reabre.
+    """
+    text = Path(path).resolve().as_posix().replace(":", "\\:").replace("'", "'\\''")
+    return f"'{text}'"
+
+
+def burn_captions(src: Path, ass: Path, dst: Path, *, fonts_dir: Path | None = None) -> Path:
+    """Queima a legenda ASS no vídeo. Mantém áudio, duração, fps e resolução."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    video_filter = f"subtitles=filename={filter_path(ass)}"
+    if fonts_dir is not None and fonts_dir.is_dir():
+        video_filter += f":fontsdir={filter_path(fonts_dir)}"
+    _ffmpeg(
+        "-i", str(src), "-vf", video_filter,
+        "-map", "0:v", "-map", "0:a?",
+        *_VIDEO_ARGS, *_AUDIO_ARGS,
+        "-movflags", "+faststart",
+        str(dst),
+    )  # fmt: skip
+    return dst
+
+
 def side_by_side(
     left: Path,
     right: Path,

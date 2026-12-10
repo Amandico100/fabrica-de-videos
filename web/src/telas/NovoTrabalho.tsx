@@ -21,6 +21,8 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
   const [resolucao, setResolucao] = useState("baixa");
   const [aprovarQuadro, setAprovarQuadro] = useState(true);
   const [semente, setSemente] = useState("");
+  const [legendas, setLegendas] = useState(false);
+  const [estiloLegenda, setEstiloLegenda] = useState("destaque");
   const [modeloQuadro, setModeloQuadro] = useState("");
   const [modeloVideo, setModeloVideo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -87,6 +89,10 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
       if (cenario.trim()) params.cenario = cenario.trim();
     }
     if (semente.trim() && Number.isFinite(Number(semente))) params.semente = Number(semente);
+    if (legendas) {
+      params.legendas = true;
+      params.estilo_legenda = estiloLegenda;
+    }
 
     const provedores: Record<string, string> = { [CAP_VIDEO]: modeloVideo };
     if (comPersonagem) provedores[CAP_QUADRO] = modeloQuadro;
@@ -254,6 +260,38 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
                 </span>
               </label>
             )}
+            <div>
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={legendas}
+                  onChange={(e) => setLegendas(e.target.checked)}
+                  className="mt-0.5 accent-[var(--color-accent)]"
+                />
+                <span>
+                  <span className="font-semibold">Colocar legendas no vídeo novo</span>
+                  <span className="block text-muted">
+                    A fala é transcrita nesta máquina, de graça, e vira legenda curta na parte de baixo do vídeo.
+                  </span>
+                </span>
+              </label>
+              {legendas && (
+                <div className="mt-2 pl-6">
+                  <label htmlFor="nt-estilo-legenda" className="field-label">
+                    Estilo da legenda
+                  </label>
+                  <select
+                    id="nt-estilo-legenda"
+                    className="input max-w-xs"
+                    value={estiloLegenda}
+                    onChange={(e) => setEstiloLegenda(e.target.value)}
+                  >
+                    <option value="destaque">Palavra falada em amarelo</option>
+                    <option value="bloco">Tudo em branco</option>
+                  </select>
+                </div>
+              )}
+            </div>
             <details>
               <summary className="cursor-pointer text-sm font-semibold text-muted">Avançado</summary>
               <div className="mt-2">

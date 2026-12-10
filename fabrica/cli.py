@@ -60,6 +60,9 @@ def _export(session, job: Job) -> Path:
         "final/comparar": "comparacao.mp4",
         "final/original": "original.mp4",
     }
+    if "final/legendar" in summary.outputs:
+        # O entregue é o legendado; o montado sem legenda fica ao lado, com nome claro.
+        names |= {"final/legendar": "video.mp4", "final/montar": "video-sem-legenda.mp4"}
     for key, artifact_id in summary.outputs.items():
         artifact = session.get(Artifact, artifact_id)
         if artifact is not None and key in names:
@@ -213,9 +216,15 @@ def modelar(
         ),
     ] = True,
     modo: Annotated[str, typer.Option(help="normal ou aaa")] = "normal",
+    legendas: Annotated[
+        bool, typer.Option("--legendas/--sem-legendas", help="Queimar legendas no vídeo novo")
+    ] = False,
+    estilo_legenda: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte."""
     params: dict = {}
+    if legendas:
+        params |= {"legendas": True, "estilo_legenda": estilo_legenda}
     if tomadas:
         params["tomadas"] = [int(x) for x in tomadas.split(",") if x.strip()]
     if ate is not None:
@@ -242,6 +251,41 @@ def modelar(
                 params=params,
                 mode=modo,
                 provider_overrides=overrides,
+            )
+        except (services.ServiceError, engine.EngineError, ValueError) as exc:
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@app.command("legendar")
+def legendar(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    estilo: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
+    cor: Annotated[str, typer.Option(help="Cor da palavra falada (destaque)")] = "amarelo",
+    modelo: Annotated[str, typer.Option(help="Modelo de transcrição: tiny, base ou small")] = (
+        "small"
+    ),
+    idioma: Annotated[
+        str | None, typer.Option(help="Idioma da fala (ex.: pt); vazio = detecta")
+    ] = None,
+) -> None:
+    """Transcreve a fala de um vídeo e queima legendas nele (tudo nesta máquina, grátis)."""
+    params: dict = {"estilo_legenda": estilo, "cor_destaque": cor, "modelo_whisper": modelo}
+    if idioma:
+        params["idioma"] = idioma
+    with session_scope() as session:
+        try:
+            source = services.get_source(session, fonte)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id="legendar",
+                params=params,
             )
         except (services.ServiceError, engine.EngineError, ValueError) as exc:
             _fail(str(exc))

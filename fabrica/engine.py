@@ -675,13 +675,14 @@ def summarize(session: Session, job_id: str) -> JobSummary:
             artifact_id = task.last_good_attempt.outputs.get("video")
             if artifact_id:
                 outputs[task.key] = artifact_id
-                if task.key == "final/montar":
-                    artifact = session.get(Artifact, artifact_id)
-                    assert artifact is not None
-                    output_seconds = float(
-                        artifact.meta.get("duration")
-                        or ffmpeg.probe(artifacts.local_path(artifact)).duration
-                    )
+    # O vídeo entregue: o legendado, se a receita legendou; senão, o montado.
+    delivered = outputs.get("final/legendar") or outputs.get("final/montar")
+    if delivered:
+        artifact = session.get(Artifact, delivered)
+        assert artifact is not None
+        output_seconds = float(
+            artifact.meta.get("duration") or ffmpeg.probe(artifacts.local_path(artifact)).duration
+        )
     # Custo de etapa simulada é fictício: fica à parte e nunca aparece como gasto.
     fake = round(sum(a.cost_usd for a in attempts if a.evidence == Evidence.SIMULATED), 6)
     cost = round(sum(a.cost_usd for a in attempts if a.evidence != Evidence.SIMULATED), 6)

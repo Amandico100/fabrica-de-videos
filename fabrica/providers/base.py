@@ -24,6 +24,8 @@ class Cap:
     CONCAT = "compose.concat"
     COMPARE = "compose.compare"
     CONFORM = "media.conform"
+    TRANSCRIBE = "audio.transcribe"
+    CAPTIONS = "compose.captions"
 
 
 @dataclass

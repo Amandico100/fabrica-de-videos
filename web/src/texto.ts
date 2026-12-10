@@ -39,6 +39,8 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "compose.concat": "Montagem",
   "compose.compare": "Comparação lado a lado",
   "media.conform": "Ajuste de som e duração",
+  "audio.transcribe": "Transcrição",
+  "compose.captions": "Legendas",
 };
 
 export function rotuloCapacidade(cap: string): string {
@@ -87,6 +89,8 @@ export function rotuloEtapa(chave: string): string {
         original: "Original montado",
         montar: "Vídeo novo montado",
         comparar: "Comparação lado a lado",
+        transcrever: "Transcrição",
+        legendar: "Legendas",
       }[nome] ?? nome
     );
   }

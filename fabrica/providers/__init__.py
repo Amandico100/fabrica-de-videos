@@ -10,6 +10,7 @@ from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZ
 from fabrica.providers.simulado import Simulado
 from fabrica.providers.viggle import ViggleRemake
 from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
+from fabrica.providers.whisper_local import WhisperLocal
 
 _REGISTRY: dict[str, Provider] = {}
 
@@ -48,3 +49,4 @@ register(FalH3MaxRecast())
 register(WaveSpeedWan22Animate())
 register(WaveSpeedScail2())
 register(ViggleRemake())
+register(WhisperLocal())

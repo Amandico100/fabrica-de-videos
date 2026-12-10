@@ -40,21 +40,32 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
   Custo R$ 0. Cerca de 75 s de GPU para 5 s de vídeo em 360×640.
 - **Não trava:** conferência do painel no navegador, SPEC-003 em diante.
 
-## Próximos passos, em ordem
+## Fila de construção (o que NÃO depende do fundador), em ordem
 
-1. Depois de mexer no painel, rodar o passeio pelo navegador (instalação separada, só simulados, não toca nos dados reais):
+Pedido dele em 2026-12-09, à noite: executar o máximo, sem parar, cuidando da janela de 5 horas. Como trabalhar: o Fable só coordena e confere; cada pedaço é entregue a **um agente Opus por vez** (`model: opus`), com instrução completa; ao voltar, rodar a suíte inteira uma vez, corrigir, fazer commit e atualizar este arquivo e o `ROTEIRO.md`. Julgamentos de SPEC também em Opus.
 
-   ```bash
-   FABRICA_DATA_DIR=<pasta temporária> python -m uv run --extra bancada fabrica servir --porta 8611   # em segundo plano
-   cd web && npm run e2e -- http://127.0.0.1:8611 <clipe.mp4> <imagem.png> <pasta das fotos>
-   ```
-2. Com `HF_TOKEN`: rodar a prova acima, assistir, registrar defeito/custo/tempo em SPEC-001 (A7, A8, A9).
-3. Com `WAVESPEED_API_KEY` e teto 2: o mesmo clipe de 5 s em `wavespeed-wan22-animate` e `wavespeed-scail2` (US$ 0,20 cada, do crédito grátis). fal.ai fica para verba nova.
-4. Rejulgar a SPEC-001 (juiz novo). Meta 90+.
-5. SPEC-003, na ordem de construção dela: passo 3 (sessão de placa + provedor `comfy` contra ComfyUI falso), passo 4 (avaliações e tela Bancada), passo 5 (aplicativo do Modal). Nada disso precisa de chave. Rejulgar a SPEC antes do passo 3.
-6. SPEC-004: passos 1 a 5 da ordem de construção dela não precisam de chave. Rejulgar a SPEC antes de começar.
-7. SPEC-005 voz e boca · SPEC-006 análise em camadas (a escrever).
-8. Ao fim de cada bloco: atualizar `ROTEIRO.md` e este arquivo.
+| # | Pedaço | Situação |
+|---|---|---|
+| 1 | SPEC-006 transcrição local (Whisper em CPU) + legendas queimadas; receita `legendar`; opção `legendas` na `modelar` | **pronto** (2026-12-09): prova real com voz do Windows, 12,7 s para transcrever 19,7 s, sem erro de palavra. Falta testar com fala de gente de verdade |
+| 2 | Jogo de câmeras digital (cortes com aproximação nos fins de frase, seguindo o rosto) + acabamento de áudio (volume padrão, trilha com abaixamento automático, efeitos sonoros gerados por nós nos cortes) | a fazer |
+| 3 | Coleta e mineração: lista de perfis/endereços → métricas públicas → vídeos fora da curva → baixar como fonte `referencia` (yt-dlp). Só estudo local | a fazer |
+| 4 | SPEC-004 passos 1 a 5 (bíblia, trabalho sem fonte, laço conferir-e-refazer, receitas `rostos`/`ficha` com simulado, detector de rosto local e escolha da referência). Rejulgar a SPEC antes (Opus) | a fazer |
+| 5 | SPEC-003 passos 3 a 5 (sessão de placa, provedor `comfy` contra ComfyUI falso, avaliações + tela Bancada às cegas, aplicativo do Modal). Rejulgar antes (Opus) | a fazer |
+| 6 | Idiomas: receita `dublar` (transcrever → traduzir → voz → sincronizar boca), provedores escritos e testados sem rede (ElevenLabs para voz; tradução por Claude/OpenAI). Roda de verdade só depois do "ok chaves" | a fazer |
+| 7 | Criar do zero: receita `criar` (roteiro → quadros por cena → vídeo por imagem → voz → acabamento), mesmos provedores | a fazer |
+| 8 | Troca de roupa, cenário e objeto por referência (capacidades novas na `modelar`, pelo quadro-chave) | a fazer |
+| 9 | Juiz automático (SPEC-008) usando o laço conferir-e-refazer do item 4 | a fazer |
+| 10 | Fila em lote com teto diário (SPEC-009) | a fazer |
+| 11 | Revisão em lote e publicação com selo de IA (SPEC-011). Testes nunca publicam | a fazer |
+
+O que depende dele está em `TAREFAS-DO-AMANDUS.md`. Assim que chegar `HF_TOKEN`: retomar `job_0ed37645a3d7` (A7/A8/A9 da SPEC-001). Assim que chegar `WAVESPEED_API_KEY` com teto 2: o mesmo clipe de 5 s em `wavespeed-wan22-animate` e `wavespeed-scail2`.
+
+Depois de mexer no painel, rodar o passeio pelo navegador (instalação separada, só simulados):
+
+```bash
+FABRICA_DATA_DIR=<pasta temporária> python -m uv run --extra bancada fabrica servir --porta 8611   # em segundo plano
+cd web && npm run e2e -- http://127.0.0.1:8611 <clipe.mp4> <imagem.png> <pasta das fotos>
+```
 
 ## Achados que mudam o plano
 
