@@ -7,9 +7,28 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026, fim da tarde):** RunPod US$ 9,59 (gastei US$ 3,77 hoje na rodada de modelos de ponta) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (10/12/2026, noite):** RunPod US$ 7,10 (hoje à noite: US$ 1,05 nas provas da rodada 1, US$ 0,56 em 4 imagens-base e US$ 0,85 na rodada 2) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos)
+## [ ] Assistir os 5 vídeos da rodada 2 e dar nota (5 minutos)
+- **Para quê:** você deu nota 6 ao médico no escritório e pediu boca mais fiel, cenário com vida, outros personagens e custo menor. A rodada 2 testou isso com o modelo aberto na placa alugada. Você pediu para avaliarmos juntos antes de mudar qualquer coisa: preciso do seu olho
+- **Custo:** R$ 0 (a rodada custou US$ 0,85 do saldo do RunPod e já está paga)
+- **Tempo seu:** 5 minutos
+- **Quando:** quando puder; enquanto isso eu só pesquiso, não mudo a fábrica
+- **Minha recomendação:** fazer (nota 98)
+
+Os vídeos estão em `dados/insumos/prova17/` (original à esquerda, IA à direita):
+
+1. `medico_bar_v2_480_4p_lado.mp4` — o médico num bar de praia.
+2. `medico_ny_v2_480_4p_lado.mp4` — o médico na Times Square.
+3. `lia_v2_480_4p_lado.mp4` — a Lia no lugar da Maiara.
+4. `medico_v2_480_4p_30qps_lado.mp4` — o médico com a boca a 30 quadros por segundo.
+5. `medico_v2_480_4p_sr1080.mp4` — o médico ampliado para Full HD.
+
+Me diga no chat, para cada um: nota de 0 a 10 e o que mais incomoda (boca, rosto, pele, fundo parado, mãos). E qual dos três cenários você usaria de verdade.
+
+**O que eu medi:** a boca passou no meu critério na Lia e no médico a 30 quadros; reprovou nos outros três. O fundo dos cenários novos se mexe pouco (o modelo anima a pessoa, não o lugar). Custo: R$ 2,9 a 3,1 por minuto de vídeo em 480p; a versão a 30 quadros custa R$ 12,9 e a ampliação soma R$ 3,7 — as duas ainda precisam baratear.
+
+## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos) — função secundária, sem pressa
 - **Para quê:** você deu nota 4 de 10 ao teste de ontem. Refiz o mesmo trecho com modelo melhor, com as suas fotos como fonte do rosto e com um plano mais fechado. Preciso do seu olho em duas coisas que nenhuma medição decide: **o rosto é você?** e **a boca convence?**
 - **Custo:** R$ 0 (a rodada custou US$ 3,77 do saldo do RunPod e já está paga)
 - **Tempo seu:** 5 minutos

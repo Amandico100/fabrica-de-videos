@@ -1,38 +1,43 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), 13:40**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), noite, depois da rodada 2**.
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
 
-**⚠️⚠️ ALINHAMENTO (2026-12-10, noite, segunda mensagem do dono) — leia `docs/VISAO-DO-DONO.md` antes de tudo.** O dono disse que a passagem de chat não trouxe a visão do produto e que este chat trabalhou fora do rumo. O uso principal NÃO é "transformar o próprio vídeo": é **modelar em massa vídeos virais de especialistas** (Dr. Renan, Thiago Nigro, Maiara) trocando personagem, roupa, voz, cenário e chamada final, nível Higgsfield Genjutsu, a preço de custo. Consequências: (1) a prova de qualidade passou a ser num vídeo de especialista: `dados/insumos/prova16/` (5 s do Dr. Renan, imagem-base `base_medico.png` com personagem e cenário novos, modelo aberto na placa alugada); (2) a SPEC-019 (transformar o próprio vídeo) desce na fila; o que sobe é levar a receita `modelar` para o modo "animar a imagem-base com a atuação do vídeo" com modelo aberto em sessão de placa (SPEC-003, passos 3 a 5) e a voz do personagem; (3) não há teto fixo de preço: referência R$ 2 por minuto, 3 a 4 se ficar maravilhoso; o que está fora é preço de plataforma por segundo. Respostas dele às 3 perguntas: imagem-base paga uma vez = sim; regra de gravação = não se aplica (a entrada são vídeos de terceiros); gerar menor e ampliar = decisão minha.
+**1. Leia `docs/VISAO-DO-DONO.md` antes de tudo.** O produto é **modelar em massa vídeos virais de especialistas** (Dr. Renan, Thiago Nigro, Maiara): trocar personagem, roupa, voz, cenário, objeto e chamada final, nível Higgsfield Genjutsu / Google Flow, "sem dar para dizer que é IA", **a preço de custo**. "Transformar o próprio vídeo" e "criar do zero" são funções secundárias. Em 10/12 o dono ficou indignado porque a passagem de chat não trouxe essa visão: não repetir.
 
-**⚠️ CORREÇÃO DE RUMO DO DONO (2026-12-10, noite) — vale mais que tudo abaixo:** o caminho "Kling Motion Control como campeão" foi **reprovado por preço** (R$ 24 por minuto). Palavras dele: "precisamos fazer barato e não caro", "quero código aberto", "precisa custar 2,50, 3 reais o minuto", "senão ninguém vai contratar". A versão Kling fica como **régua de qualidade** (é a melhor até aqui), nunca como produção. **Produção = modelo de pesos abertos em placa alugada por tempo.** Regra gravada no `CLAUDE.md` (seção "Régua de qualidade e de custo"). Em andamento na noite de 10/12: (a) prova `dados/insumos/prova15/`: Wan2.2-Animate-14B aberto, modo animate, 4 a 6 passos, na placa alugada, com a mesma imagem-base e o plano médio (teto US$ 2,00); (b) passe de boca LatentSync 1.6 na placa (teto US$ 1,50); (c) pesquisa `docs/pesquisa/R14-pilha-aberta-e-barata.md`; (d) SPEC-019 no juiz e no time vermelho, **mas o passo de vídeo dela será reescrito** para "placa alugada" antes de construir (o provedor de endpoint pago vira só régua).
+**2. Régua de custo (palavras do dono):** produção = **modelo de pesos abertos em placa alugada por tempo**. Kling, Seedance e Higgsfield são só régua de comparação (Kling deu R$ 24/min: reprovado por preço). Sem teto fixo: referência R$ 2/min; R$ 3 a 4 se ficar maravilhoso; vídeo ruim não vale R$ 1. Centavos pagos valem quando são uma vez por projeto ou personagem (imagem-base, ficha).
 
-**Onde paramos (2026-12-10, fim da tarde):** o dono assistiu ao teste da praia de ontem e deu **nota 4 de 10** (rosto de outra pessoa, boca parada, cara de IA). Resposta: uma rodada de réguas no mesmo trecho, com modelos de ponta pagos **pelo saldo do RunPod**, que deu o salto. Relatório completo: `docs/pesquisa/R13-rodada-de-reguas-no-video-do-dono.md`. Arquivos: `dados/insumos/prova14/`.
+**3. A receita que funciona (📊 R15, `docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md`):**
+1. **Imagem-base**: primeiro quadro da tomada refeito por editor de imagem (Nano Banana Pro Edit, US$ 0,14, uma vez por tomada) com personagem, roupa e cenário novos, mesma pose, sem legenda.
+2. **Wan-Animate-2 destilado** (Alibaba, Apache 2.0, ComfyUI nativo) na placa alugada anima a imagem-base com a atuação do vídeo original. 480×832, 4 passos: 199 a 236 s por 5 s na RTX A6000 de US$ 0,69/h = **R$ 2,6 a 3,1 por minuto**. 6 e 10 passos e cache na placa não melhoram.
+3. Voz original recolocada (troca pela voz do personagem: ainda não feita).
 
-**Régua do dono (corrigida na noite de 10/12):** qualidade nível Higgsfield Genjutsu / Google Flow, "imperceptível que é IA", **custando R$ 2,50 a 3 por minuto, com código aberto**; o preço é obrigatório, não é etapa posterior. Perguntas e tarefas dele vão ESCRITAS NO CHAT, além de `TAREFAS-DO-AMANDUS.md`. Nunca parar o projeto. Sem depósitos novos agora.
+**4. Onde paramos (2026-12-10, noite):** o dono deu **nota 6 de 10** ao médico no escritório (`dados/insumos/prova16/`) e pediu: boca o mais fiel possível, cenário com vida (bar, praia, Times Square), outros personagens, custo menor, "as melhores IAs de código aberto do mundo". A **rodada 2** (`dados/insumos/prova17/`, US$ 0,85) foi enviada a ele: médico no bar, médico na Times Square, Lia no lugar da Maiara, médico a 30 qps, médico ampliado para Full HD. **Ele pediu para avaliar esses vídeos antes de mudar qualquer coisa** e colou uma análise do ChatGPT como sugestão (não é ordem).
 
-**Os três achados que mudam o projeto (📊, R12 e R13):**
-1. **O RunPod tem "endpoints públicos"**: modelos de ponta cobrados por chamada do mesmo saldo (Kling Motion Control, Seedance 2.5, Pruna Video Edit, Nano Banana Pro, Veo 3.1, Sora 2). Sem ligar máquina. Lista e preços: `docs/pesquisa/R12-endpoints-publicos-do-runpod.md`. Script: `bancada/endpoint_runpod.py`.
-2. **Identidade vem de fotos nítidas, nunca do vídeo.** O rosto do vídeo gravado contra as fotos reais do dono dá só 0,28 a 0,34 (mínimo 0,36). As 22 fotos de `VIDEOS EXEMPLOS/AVATAR AMANDUS/` servem. Imagem-base escolhida: `dados/insumos/prova14/quadro_c.png` (Nano Banana Pro; 0,32 a 0,42 contra as fotos).
-3. **Campeão provisório de "transformar o próprio vídeo": imagem-base por fotos + Kling v2.6 Motion Control, em dois planos (aberto e fechado).** US$ 0,35 por trecho de 5 s (R$ 24/min, 12× a meta — aceito pela regra "qualidade primeiro"). O Seedance 2.5 com referências refaz a voz e inventa gestos (US$ 2,42 por 5 s): fica para "criar do zero". O Pruna Video Edit é o candidato barato (melhor identidade, 0,46 a 0,53, mas 480p).
+**5. O que a rodada 2 ensinou (📊):**
+- O modelo **anima a pessoa, não o cenário**: o fundo novo fica firme e segue a câmera, mas quase não se mexe. Texto pedindo movimento não resolve. Caminho a testar: compor o personagem sobre um vídeo de fundo, ou outro modelo.
+- **Boca**: passou no critério com a Lia (rosto de frente e nítido no vídeo-guia) e com o médico a 30 qps; reprovou no médico a 16 qps. Mas 30 qps custa 4,4 vezes mais (R$ 12,9/min).
+- **480p + ampliação (SeedVR2 3B) é melhor que 720p direto** (R$ 6,6 contra R$ 9/min, rosto mais nítido), mas a ampliação custa mais que a geração e exagera rugas.
+- Nenhuma RTX 5090 disponível na hora; a velocidade em placa mais rápida segue sem medida.
+- LatentSync 1.6 (passada de boca pelo áudio): acerta o tempo, borra a boca. Sozinho não serve.
 
-**O melhor vídeo de hoje:** `dados/insumos/prova14/dono_praia_v2_duas_cameras_IA_kling.mp4` (5 s, duas câmeras, 1080p, voz original). Antes e depois: `v2_kling_lado.mp4` e `v4_kling_medio_lado.mp4`.
+**6. Em andamento:** pesquisa `docs/pesquisa/R16a-modelos-de-movimento.md` (SCAIL-2, LTX 2.5, acelerações, placas) e `docs/pesquisa/R16b-boca-medicao-e-voz.md` (passada de boca, medidor SyncNet, troca de voz), para montar a rodada 3 com orçamento. Sem gasto.
 
-**Sincronia labial (honesto):** existe agora um medidor (`bancada/medir_boca.py`, precisa de `--with mediapipe`). Ontem a boca abria 33% do original; no Kling abre 84% a 112% e acompanha a fala na maior parte do trecho, mas **nenhum vídeo passou no critério rigoroso** (melhor 0,63; mínimo 0,70), porque a boca do vídeo original é um borrão. Conserto definitivo: passe de boca guiado pelo áudio (próximo teste) + regra de gravação.
-
-**Contas e saldos (📊 2026-12-10, fim da tarde):** RunPod **US$ 9,59** (gastos hoje US$ 3,7668 em endpoints públicos; zero máquinas, zero volumes); WaveSpeed US$ 0,04 (só o envio gratuito de arquivo é usado); OpenAI ≈ US$ 5,77 (🧮). Teto da fábrica `FABRICA_SPEND_CAP_USD=5` com US$ 3,04 registrados **pelo motor**; os US$ 3,77 de hoje foram por script de bancada, fora do motor (registrados em `dados/insumos/prova14/chamadas.jsonl`).
-
-**SPECs:** aprovadas 004, 005, 007, 008, 009, 011, 014, 015, 016, 017. Não construídas: 009, 011, 017. **SPEC-019 (transformar o próprio vídeo): em escrita** (`docs/specs/SPEC-019-transformar-o-proprio-video.md`); falta juiz novo + time vermelho (nível CRÍTICO: cria chamadas pagas) e construir.
-
-**Próximos passos, em ordem:**
-1. SPEC-019: julgar (juiz novo + time vermelho) e construir: provedor `runpod_endpoint`, receita, medidores de boca e de identidade como trava.
-2. Passe de boca guiado pelo áudio sobre o vídeo do Kling (LatentSync ou InfiniteTalk V2V numa placa do RunPod, teto US$ 2; ou WaveSpeed se houver depósito). Vira a SPEC-020.
-3. Trecho longo (10 a 30 s) do vídeo do dono com o Kling, emendando com a mesma imagem-base; limpeza de voz e som ambiente.
-4. Pruna Video Edit com ampliação (caminho barato) e Kling v3.0 (WaveSpeed, precisa de depósito).
+**7. Próximos passos, em ordem (só depois da avaliação do dono):**
+1. Rodada 3 na placa, com teto avisado antes: o que as pesquisas R16 apontarem para boca, fundo com vida, voz do personagem e custo.
+2. Trecho longo (15 a 30 s, várias tomadas) de um vídeo de especialista.
+3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; Kling fica no catálogo só como régua.
+4. Reescrever a SPEC-019 (reprovada: juiz 79, time vermelho 72; 11 bloqueadores em `docs/specs/pareceres/`) com o passo de vídeo pela sessão de placa; julgar de novo com juiz e time vermelho NOVOS.
 5. Fila antiga: construir a SPEC-017; produto de demonstração; SPEC-006.
 
-**Decisões do dono (não reabrir):** as de 2026-12-10 de manhã (13 recomendações; vídeo de terceiros pode ir a serviços quando melhora a qualidade, nunca no git; sem recarga automática). **Aguardando o dono:** escolher qual imagem-base "é ele" e mandar 3 fotos atuais do rosto (ver `TAREFAS-DO-AMANDUS.md`).
+**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 7,10** (zero máquinas, zero volumes, conferido pela API); WaveSpeed US$ 0,04 (só o envio gratuito de arquivo é usado); OpenAI ≈ US$ 5,77 (🧮). Sem depósitos novos agora. Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
+
+**Ferramentas de bancada:** placa `bancada/placa/runpod_sessao.py` (liga com hora de desligar, apaga, confere zero); provas `bancada/placa/wananimate17_prova.py` e `bancada/placa/latentsync_prova.py`; imagem-base `bancada/endpoint_runpod.py`; medidores `bancada/medir_boca.py` (precisa de `--with mediapipe`) e `bancada/medir_identidade.py`.
+
+**Histórico de 10/12 (resumo):** de manhã o dono deu nota 4 ao teste da praia; a rodada de réguas pagas (R13, `dados/insumos/prova14/`) deu salto com Kling v2.6 Motion Control, depois reprovado por preço. Identidade vem de fotos nítidas, nunca do vídeo. Os endpoints públicos do RunPod (R12) cobram por chamada do mesmo saldo. SPECs aprovadas: 004, 005, 007, 008, 009, 011, 014, 015, 016, 017 (não construídas: 009, 011, 017).
+
+**Decisões do dono (não reabrir):** as de 2026-12-10 (13 recomendações; vídeo de terceiros pode ir a placa alugada e a serviços quando melhora a qualidade, nunca no git; sem recarga automática; imagem-base paga uma vez = sim; gerar menor e ampliar = decisão do Claude). Perguntas e tarefas dele vão ESCRITAS NO CHAT, além de `TAREFAS-DO-AMANDUS.md`. Nunca parar o projeto.
 
 ## Onde estamos
 
