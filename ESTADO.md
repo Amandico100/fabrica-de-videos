@@ -59,16 +59,16 @@ Como trabalhar (atualizado em 2026-12-10, a pedido dele: "pode usar vários suba
 
 Defeito conhecido do quadro pela OpenAI: copiava a expressão da foto de referência em vez da boca do vídeo original; a instrução foi corrigida depois da prova e ainda não foi refeita com chamada real.
 
-**Onda 2 — em andamento (lançada em 2026-12-10; se a sessão cair, confira `git status`: o que não estiver em commit pode estar pela metade; rode a suíte antes de continuar):**
+**Onda 2 — pronta e em commit (`4b12655` + `bd543ee`, 2026-12-10; 285 testes passando, 1 pulado):** SPEC-015 criar por referência (tela "Novo trabalho" nova, `modelar` com `referencias`/`instrucao`/`modo`/`versoes`, `/api/trabalhos/estimar`, barra antes/depois, passeio pelo navegador atualizado), SPEC-005 `dublar`, SPEC-007 `criar`.
 
-| Construtor | O que entrega | Arquivos próprios |
-|---|---|---|
-| Criar por referência | SPEC-015: `modelar` com `referencias`, `instrucao`, `modo`, `versoes`; rota `/api/trabalhos/estimar` (custo antes de gerar); tela "Novo trabalho" refeita, com formulário desenhado a partir de `Recipe.campos`; comparação antes/depois com barra; passeio pelo navegador atualizado; prova paga ≤ US$ 0,30 | dono de `web/`, `api.py`, `_plan_modelar`; `tests/test_criar_por_referencia.py` |
-| Dublar | SPEC-005: receita `dublar` (transcrever → traduzir → falar → encaixar no tempo → legendas → som), sem sincronia de boca; prova paga ≤ US$ 0,15 | `tests/test_dublar.py` |
-| Criar do zero | SPEC-007: receita `criar` (roteiro → imagem por cena com o personagem → narração → montagem com movimento de câmera → acabamento); prova paga ≤ US$ 0,60 | `tests/test_criar.py` |
+Provas reais da onda 2 (gasto medido): `criar` `job_07d2a0bfdac3` US$ 0,14 (`dados/insumos/prova4/cenas.jpg`); `dublar` inglês `job_c5db9181f418` (vídeo em `v1`) e espanhol `job_b7e2a49038da`, US$ 0,03; troca de roupa por referência `job_cefc4a72b120` e `job_e3d36aa5c594`, US$ 0,10 (`dados/insumos/prova3/comparar_roupa.jpg`). **Gasto real acumulado do projeto: US$ 0,38** (teto `FABRICA_SPEND_CAP_USD=5`).
+
+Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instrução do quadro-chave para não aproximar a câmera; composição das cenas da `criar` deixando espaço para título e legenda.
+
+**Em andamento (lançado em 2026-12-10, só leitura):** revisor de código independente ("time vermelho") sobre tudo o que entrou desde `5ca8e4e`, e juiz para as SPECs 005, 006, 007, 010, 014 e 015. Os achados viram a próxima rodada de correções, antes de qualquer pedaço novo.
 
 **Depois da onda 2:**
-1. Revisão independente de tudo o que entrou nesta noite (um revisor de código que não escreveu nada + juiz para as SPECs 005, 006, 007, 010, 014, 015, que nasceram sem julgamento).
+1. Corrigir os achados da revisão independente (acima).
 2. Juiz automático na produção (SPEC-008): `openai-juiz` conferindo o quadro-chave da `modelar` pelo laço conferir-e-refazer.
 3. Primeira ficha de personagem de verdade (SPEC-004 passos 6+) com `openai-imagem`, e a tela completa de personagem no painel.
 4. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).

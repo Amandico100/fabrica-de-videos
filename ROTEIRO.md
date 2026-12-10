@@ -49,22 +49,31 @@ O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo",
 
 Pronto e testado: os dados do personagem (com as regras de não ser pessoa real, maior de 21 anos e sem título profissional), a conferência automática de semelhança que manda refazer sozinha a imagem ruim e para em você se não resolver, e o medidor de rosto local. Medido em rostos de verdade: mesma pessoa dá nota de 0,65 a 0,82; pessoas diferentes, perto de zero. Falta gerar a primeira ficha com imagem de IA de verdade (agora dá, com a chave da OpenAI) e a tela para fazer tudo pelo painel.
 
-## Imagem por referência (personagem, roupa, cenário, objeto)
+## Criar por referência, no estilo Genjutsu
 - **Situação:** em andamento
-- **Entrega:** o quadro do vídeo original refeito com o seu personagem e com as roupas, cenários e objetos que você enviar como referência, no estilo do Higgsfield Genjutsu
-- **Tamanho:** falta 1 a 2 dias (ligar a biblioteca de referências à tela "Novo trabalho")
-- **Documento:** a escrever (SPEC-015)
+- **Entrega:** vídeo + personagem + referências de roupa, cenário e objeto + a frase "o que muda"; dois jeitos de refazer; várias versões; custo antes de gerar; comparação antes e depois arrastando uma barra
+- **Depende de:** o vídeo final depende de um modelo de vídeo (token do Hugging Face ou WaveSpeed). O quadro já sai hoje
+- **Tamanho:** falta 1 dia depois de haver modelo de vídeo
+- **Documento:** SPEC-015
 
-Primeira prova real feita em 10/12/2026 com a chave da OpenAI: o personagem de teste na mesma pose, roupa, cenário e luz do vídeo original, por cerca de US$ 0,05 a imagem. Já existe a aba "Referências" em cada projeto (até 30 imagens). Falta ligar tudo na criação do trabalho e você dizer se o rosto convence.
+Pronto: a tela "Novo trabalho" nova, a aba "Referências" (até 30 imagens por projeto) e a troca no quadro. Provas reais com a chave da OpenAI: o personagem de teste na pose, roupa e cenário do original, e depois com a roupa de uma imagem de referência, em duas versões (cerca de US$ 0,05 por imagem). Veja `dados/insumos/prova2/comparar_quadros_openai.jpg` e `dados/insumos/prova3/comparar_roupa.jpg`. Falta: o quadro virar vídeo (modelo de vídeo), botão para escolher a versão vencedora e você dizer se o rosto convence.
 
-## Voz e boca
+## Criar vídeo do zero
 - **Situação:** em andamento
-- **Entrega:** voz nova da personagem, em português ou outro idioma, com a boca acompanhando
-- **Depende de:** a boca acompanhar a fala depende de um modelo de vídeo (token do Hugging Face ou WaveSpeed)
-- **Tamanho:** falta 2 a 3 dias
-- **Documento:** SPEC-005 (a escrever)
+- **Entrega:** você escreve o tema; a fábrica escreve o roteiro, desenha cada cena com o mesmo personagem, narra, monta com movimento de câmera, põe título, legenda e som
+- **Tamanho:** falta 1 a 2 dias (trilha de fundo, tela de aprovar roteiro e imagens no painel)
+- **Documento:** SPEC-007
 
-Narração nova já funciona de verdade (ElevenLabs): o texto vira fala, entra no vídeo com legenda e som acabados, por cerca de US$ 0,01 a cada 130 letras. Legenda traduzida para outro idioma está pronta. Faltam: dublagem completa em outro idioma, a boca acompanhando e você ouvir e aprovar a voz.
+Primeira prova real: vídeo de 20 segundos, três cenas, mesma pessoa nas três, por US$ 0,14. Assista em `dados/saidas/job_07d2a0bfdac3/v0/video.mp4`. Hoje é vídeo de imagens paradas com movimento de câmera; pessoa se mexendo e falando depende de um modelo de vídeo. Também aceita um vídeo existente para "modelar o roteiro" (mesma estrutura, conteúdo novo), só de vídeo seu ou licenciado.
+
+## Voz e idiomas
+- **Situação:** em andamento
+- **Entrega:** narração nova, legenda traduzida e dublagem em outro idioma, com a boca acompanhando
+- **Depende de:** a boca acompanhar a fala depende de um modelo de vídeo
+- **Tamanho:** falta 2 a 3 dias depois de haver modelo de vídeo
+- **Documento:** SPEC-005
+
+Funciona de verdade hoje: narração (ElevenLabs), legenda traduzida e dublagem em inglês e espanhol com a fala encaixada no tempo de cada frase (cerca de US$ 0,015 por dublagem de 20 segundos). Ouça em `dados/saidas/job_c5db9181f418/v1/video.mp4` (inglês). Faltam: a boca acompanhar, clonar a voz original (a chave atual não permite) e você ouvir e aprovar.
 
 ## Análise em camadas do vídeo original
 - **Situação:** em andamento
