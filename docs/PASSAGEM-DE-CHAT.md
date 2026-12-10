@@ -4,6 +4,16 @@ Este documento é para o **próximo chat do Claude** que assumir a fábrica de v
 
 Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
 
+## ⚠️ Atualização de 2026-12-10, noite — vale mais que tudo abaixo
+
+**Este arquivo, como estava, deixou o chat seguinte trabalhar fora do rumo, e o dono ficou indignado por ter de explicar o produto de novo.** Antes de ler o resto:
+
+1. Leia `docs/VISAO-DO-DONO.md` inteiro. O produto é **modelar em massa vídeos virais de especialistas** (trocar personagem, roupa, voz, cenário, objeto, chamada final), nível Higgsfield Genjutsu / Google Flow, **a preço de custo**. "Transformar o próprio vídeo" é função secundária.
+2. Leia o bloco "Retomada rápida" do `ESTADO.md`: é a verdade atual (receita, rodadas, saldos, próximos passos).
+3. **O que nas seções abaixo ficou errado:** "Kling Motion Control campeão" (reprovado por preço: só régua); "SPEC-019 primeiro da fila" (reprovada, desceu); "o dono reprovou o Wan Animate" (era a versão antiga num serviço gratuito; o **Wan-Animate-2 aberto na placa alugada** é hoje a base da receita, nota 6 do dono, "estamos no caminho").
+4. Produção = modelo de pesos abertos em placa alugada por tempo. Sem teto fixo de preço (referência R$ 2/min; 3 a 4 se maravilhoso). Avisar antes de cada gasto, com teto; sem depósitos novos.
+5. As falas originais do dono estão nos `.jsonl` dos chats antigos em `C:\Users\amand\.claude\projects\c--Users-amand-Projetos-V-DEOS-EM-MASSA\` (ao ler, oculte chaves) e em `docs/origem/`.
+
 ## Atualização de 2026-12-10, fim da tarde (chat seguinte) — leia antes do resto
 
 O chat que recebeu esta passagem trabalhou a tarde toda. **O bloco "Retomada rápida" do `ESTADO.md` é a verdade atual**; onde ele e este arquivo discordarem, vale o `ESTADO.md`. O que mudou em relação às seções abaixo:
