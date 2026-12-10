@@ -17,9 +17,11 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 
 **Rodada 2 — bar de praia, Times Square, Lia no lugar da Maiara (US$ 0,85):** em `dados/insumos/prova17/`. 📊 A boca passou no critério com a Lia e com o médico a 30 quadros por segundo; reprovou nos outros. O cenário novo fica firme, mas o fundo quase não se mexe. Ampliar de 480p para Full HD dá mais nitidez que gerar em 720p e sai mais barato, mas ainda custa caro (R$ 3,7 por minuto a mais).
 
-**Rodada 3 (em andamento, teto US$ 2,50):** botões do modelo para a boca, o concorrente SCAIL-2, a mesma placa na nuvem comunitária (metade do preço), dois corretores de boca guiados pelo áudio e a troca de voz (a fala do Dr. Renan na sua voz). Também entra o medidor de sincronia padrão (SyncNet), que roda de graça na máquina local.
+**Rodada 3 — boca, voz e concorrente (US$ 1,14):** em `dados/insumos/prova18/`. 📊 **Boca fiel está resolvida gerando 24 quadros por segundo** (empata com o vídeo original no medidor padrão), mas hoje custa R$ 5 por minuto. **A troca de voz funcionou** (a fala do Dr. Renan na sua voz, mesmo ritmo; falta o seu ouvido). Os corretores de boca acertam o som mas deixam marca no rosto. O concorrente SCAIL-2 não é melhor. Nenhum modelo sozinho dá vida ao fundo.
 
-**O que ainda falta para "nível Genjutsu":** boca fiel em qualquer vídeo, fundo com movimento de verdade, voz do personagem, Full HD barato, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
+**Rodada 4 (em andamento, teto US$ 2,20):** cenário vivo em camadas no bar de praia (fundo com movimento gerado uma vez + personagem recortado + montagem) e a velocidade real numa placa mais rápida, para baratear a boca fiel.
+
+**O que ainda falta para "nível Genjutsu":** baratear a boca fiel (placa mais barata e mais rápida), fundo com movimento de verdade, Full HD barato, juntar tudo num vídeo só, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
 
 ## Motor da fábrica
 - **Situação:** pronto

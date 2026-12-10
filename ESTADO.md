@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), noite, depois da rodada 2**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), noite, rodada 4 em andamento**.
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
 
@@ -13,25 +13,28 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 2. **Wan-Animate-2 destilado** (Alibaba, Apache 2.0, ComfyUI nativo) na placa alugada anima a imagem-base com a atuação do vídeo original. 480×832, 4 passos: 199 a 236 s por 5 s na RTX A6000 de US$ 0,69/h = **R$ 2,6 a 3,1 por minuto**. 6 e 10 passos e cache na placa não melhoram.
 3. Voz original recolocada (troca pela voz do personagem: ainda não feita).
 
-**4. Onde paramos (2026-12-10, noite):** o dono deu **nota 6 de 10** ao médico no escritório (`dados/insumos/prova16/`) e pediu: boca o mais fiel possível, cenário com vida (bar, praia, Times Square), outros personagens, custo menor, "as melhores IAs de código aberto do mundo". A **rodada 2** (`dados/insumos/prova17/`, US$ 0,85) foi enviada a ele: médico no bar, médico na Times Square, Lia no lugar da Maiara, médico a 30 qps, médico ampliado para Full HD. **Ele pediu para avaliar esses vídeos antes de mudar qualquer coisa** e colou uma análise do ChatGPT como sugestão (não é ordem).
+**4. Onde paramos (2026-12-10, noite, depois da rodada 3):** o dono deu **nota 6 de 10** ao médico no escritório (rodada 1) e pediu boca o mais fiel possível, cenário com vida, outros personagens e custo menor. Ele ainda **não deu nota** às rodadas 2 e 3 (tarefas no topo de `TAREFAS-DO-AMANDUS.md`); colou duas análises do ChatGPT como inspiração ("você decide"). Tudo medido está no R15 (seções 6 a 8).
 
-**5. O que a rodada 2 ensinou (📊):**
-- O modelo **anima a pessoa, não o cenário**: o fundo novo fica firme e segue a câmera, mas quase não se mexe. Texto pedindo movimento não resolve. Caminho a testar: compor o personagem sobre um vídeo de fundo, ou outro modelo.
-- **Boca**: passou no critério com a Lia (rosto de frente e nítido no vídeo-guia) e com o médico a 30 qps; reprovou no médico a 16 qps. Mas 30 qps custa 4,4 vezes mais (R$ 12,9/min).
-- **480p + ampliação (SeedVR2 3B) é melhor que 720p direto** (R$ 6,6 contra R$ 9/min, rosto mais nítido), mas a ampliação custa mais que a geração e exagera rugas.
-- Nenhuma RTX 5090 disponível na hora; a velocidade em placa mais rápida segue sem medida.
-- LatentSync 1.6 (passada de boca pelo áudio): acerta o tempo, borra a boca. Sozinho não serve.
+**5. O que está provado (📊):**
+- **Boca fiel = gerar a 24 quadros por segundo.** No medidor padrão (SyncNet, `bancada/medir_sincronia.py`, grátis na máquina local) o original dá 6,43; 16 qps dá 4,14; **24 qps dá 6,36**. Custa 1,9 vez os 16 qps: R$ 5,05/min na A6000 segura. Botão de força do guia e resolução maior não ajudam.
+- **Corretores de boca (TBDub, TaoMate, LatentSync) acertam o som mas deixam marca no rosto.** Não são o caminho principal. Reserva barata: TBDub em 480p antes da ampliação.
+- **Voz do personagem: Seed-VC v1** (voz→voz, duração idêntica, semelhança 0,81 a 0,85 com a voz-alvo, custo quase zero). Falta o ouvido do dono. A troca de voz baixa a nota do SyncNet por si só: comparar contra o controle "vídeo original + voz trocada".
+- **Nenhum modelo sozinho dá fundo com vida** (Wan-Animate-2, SCAIL-2, modelo base). Caminho: **camadas** (R17): fundo com movimento gerado uma vez por cenário + personagem recortado + composição com o balanço da câmera.
+- **SCAIL-2 não substitui o Wan-Animate-2** (rosto igual, 40% mais caro; boca melhor a 16 qps no escritório, pior no bar).
+- **Ampliação:** SeedVR2 3B funciona mas custa R$ 3,7/min; trocar por ampliador rápido e ampliar só o personagem.
+- **Custo:** a nuvem comunitária do RunPod não teve placa em 3 tentativas. O R18 aponta Vast.ai (5090 a ~US$ 0,71/h) e acelerações (SageAttention). Decisão do dono pendente: abrir conta no Vast.ai.
+- **Os dois medidores de boca andam juntos** (caseiro = ritmo do queixo contra o original; SyncNet = som contra boca) e nenhum aprova sozinho: a Lia passa no caseiro e reprova no SyncNet; os corretores passam no SyncNet e reprovam no olho.
 
-**6. Em andamento:** pesquisa `docs/pesquisa/R16a-modelos-de-movimento.md` (SCAIL-2, LTX 2.5, acelerações, placas) e `docs/pesquisa/R16b-boca-medicao-e-voz.md` (passada de boca, medidor SyncNet, troca de voz), para montar a rodada 3 com orçamento. Sem gasto.
+**6. Em andamento (rodada 4, `dados/insumos/prova19/`, teto US$ 2,20):** (a) velocidade real do vídeo de 24 qps numa RTX 5090, com e sem SageAttention; (b) cenário vivo em camadas no bar de praia: placa de fundo animada a partir de `fundo_bar_limpo.png`, recorte do personagem, ampliador rápido, composição local por `bancada/compor_camadas.py`.
 
-**7. Próximos passos, em ordem (só depois da avaliação do dono):**
-1. Rodada 3 na placa, com teto avisado antes: o que as pesquisas R16 apontarem para boca, fundo com vida, voz do personagem e custo.
-2. Trecho longo (15 a 30 s, várias tomadas) de um vídeo de especialista.
-3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; Kling fica no catálogo só como régua.
+**7. Próximos passos, em ordem:**
+1. Fechar a rodada 4, medir com os dois medidores e enviar os vídeos ao dono.
+2. Rodada 5: juntar tudo num vídeo só (24 qps + voz do personagem + camadas + ampliação barata) e num trecho longo de 15 a 30 s com várias tomadas.
+3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; medidores como alerta automático; Kling fica no catálogo só como régua.
 4. Reescrever a SPEC-019 (reprovada: juiz 79, time vermelho 72; 11 bloqueadores em `docs/specs/pareceres/`) com o passo de vídeo pela sessão de placa; julgar de novo com juiz e time vermelho NOVOS.
 5. Fila antiga: construir a SPEC-017; produto de demonstração; SPEC-006.
 
-**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 7,10** (zero máquinas, zero volumes, conferido pela API); WaveSpeed US$ 0,04 (só o envio gratuito de arquivo é usado); OpenAI ≈ US$ 5,77 (🧮). Sem depósitos novos agora. Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
+**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 5,82 antes da rodada 4** (zero máquinas e volumes ao fim de cada sessão, conferido pela API); WaveSpeed US$ 0,04; OpenAI ≈ US$ 5,77 (🧮). Sem depósitos novos agora; pedido ao dono em `TAREFAS-DO-AMANDUS.md` (US$ 15 no RunPod, nota 82; conta no Vast.ai com ~US$ 5, nota 80). Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
 
 **Ferramentas de bancada:** placa `bancada/placa/runpod_sessao.py` (liga com hora de desligar, apaga, confere zero); provas `bancada/placa/wananimate17_prova.py` e `bancada/placa/latentsync_prova.py`; imagem-base `bancada/endpoint_runpod.py`; medidores `bancada/medir_boca.py` (precisa de `--with mediapipe`) e `bancada/medir_identidade.py`.
 
