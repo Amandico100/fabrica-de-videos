@@ -72,7 +72,7 @@ Saldo do RunPod: 9,5856 (antes das placas) → 8,3913 depois das duas sessões e
 
 ## 6. Rodada 2 (`prova17`, 2026-12-10, fim da tarde): cenário com vida, outro personagem, 30 qps, ampliação
 
-Mesma placa da rodada 1 (RTX A6000 SECURE, US$ 0,69/h): nenhuma RTX 5090 apareceu disponível em 6 minutos de espera. Modelo: Wan-Animate-2 destilado int8, 480×832, 4 passos, cache na RAM, salvo indicação. Saída entregue a 30 qps por interpolação. Orquestrador: `bancada/placa/wananimate17_prova.py`. Arquivos em `dados/insumos/prova17/` (fora do git).
+Mesma placa da rodada 1 (RTX A6000 SECURE, US$ 0,69/h): nenhuma RTX 5090 apareceu disponível em 6 minutos de espera. Modelo: Wan-Animate-2 destilado int8, 480×832, 4 passos, cache na RAM, salvo indicação. O arquivo final é sempre salvo a 30 qps: nas rodadas de 16 qps isso é **repetição de quadros** (filtro `fps=30`, sem interpolação), então o movimento real continua a 16 qps; só a rodada "30 qps" gerou 153 quadros de verdade, com o vídeo-guia a 30 qps. Orquestrador: `bancada/placa/wananimate17_prova.py`. Arquivos em `dados/insumos/prova17/` (fora do git).
 
 | Rodada | 📊 Geração | 📊 VRAM | 🧮 R$/min de vídeo | 📊 Identidade | 📊 Boca: queixo / lábios (melhor defasagem) |
 |---|---|---|---|---|---|

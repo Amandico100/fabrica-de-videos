@@ -39,6 +39,17 @@ Higgsfield Genjutsu (vídeo + até 30 referências + texto; modos "transferir o 
 | EXEMPLO INFLUENCER DE IA REALISTA | Influenciador 100% IA |
 | RUYTER EXEMPLO HISTORINHA ANIMADA | Animação (formato futuro) |
 
+**Critérios de aprovação de um vídeo modelado** (acrescentados em 2026-12-10, depois da rodada 2; cada um vira medida ou conferência na fábrica):
+
+1. **Rosto**: é o personagem, do começo ao fim, em todas as tomadas.
+2. **Boca**: acompanha a fala (medida por sincronia áudio↔boca, não só pelo olho).
+3. **Voz**: é a do personagem, com o ritmo, as pausas e a emoção do original.
+4. **Cenário vivo**: em cena externa ou com gente (bar, praia, rua), o fundo tem **movimento próprio** (ondas, pessoas, carros, telões). Fundo que só acompanha o balanço da câmera conta como parado e reprova. Cenário interno pode ser estático.
+5. **Objetos e demonstração**: o que a pessoa segura e faz continua certo, inclusive o que muda no objeto ao longo da tomada (o sorvete que derrete, a peça que desmonta, o que se escreve na lousa).
+6. **Luz e ambiente**: a luz no personagem combina com o lugar; som ambiente discreto do lugar.
+7. **Nitidez**: Full HD com pele natural (nem lisa de plástico, nem ruga exagerada).
+8. **Custo**: o total do vídeo pronto e aprovado (geração + boca + voz + ampliação + refações) é o número que vale, não só a geração.
+
 ## 5. Custo
 
 - O diferencial comercial é **preço de custo**: placa alugada por tempo + modelos de código aberto + centavos de API só onde mudam muito a qualidade. "Hoje as pessoas não criam no Higgsfield porque é caríssimo."
