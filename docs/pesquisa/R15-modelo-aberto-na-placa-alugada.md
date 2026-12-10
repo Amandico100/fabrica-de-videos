@@ -69,3 +69,32 @@ Saldo do RunPod: 9,5856 (antes das placas) → 8,3913 depois das duas sessões e
 - Envio de arquivo pelo `exec` em partes pequenas e reenviáveis (um envio grande deu 504).
 - A imagem do RunPod liga `hf_transfer` sem tê-lo instalado; `mediapipe==0.10.11` saiu do PyPI.
 - Modo "animar a imagem" resolve de graça a legenda queimada: o vídeo novo nasce sem ela.
+
+## 6. Rodada 2 (`prova17`, 2026-12-10, fim da tarde): cenário com vida, outro personagem, 30 qps, ampliação
+
+Mesma placa da rodada 1 (RTX A6000 SECURE, US$ 0,69/h): nenhuma RTX 5090 apareceu disponível em 6 minutos de espera. Modelo: Wan-Animate-2 destilado int8, 480×832, 4 passos, cache na RAM, salvo indicação. Saída entregue a 30 qps por interpolação. Orquestrador: `bancada/placa/wananimate17_prova.py`. Arquivos em `dados/insumos/prova17/` (fora do git).
+
+| Rodada | 📊 Geração | 📊 VRAM | 🧮 R$/min de vídeo | 📊 Identidade | 📊 Boca: queixo / lábios (melhor defasagem) |
+|---|---|---|---|---|---|
+| médico, escritório (1ª, carrega o modelo) | 236 s | 34,8 GB | 3,07 | 0,84 | 0,43 / 0,86 |
+| médico no bar de praia | 225 s | 34,3 GB | 2,92 | 0,84 | 0,63 / 0,80 |
+| médico na Times Square | 227 s | 34,4 GB | 2,96 | 0,87 | 0,47 / 0,82 |
+| **Lia no lugar da Maiara** | 229 s | 34,7 GB | 2,98 | 0,80 (base) / 0,74 (rosto-mestre) | **0,94 / 0,96 — passa** |
+| bar, texto pedindo mais movimento, 6 passos | 314 s | 34,4 GB | 4,08 | 0,81 | 0,50 / 0,76 |
+| médico a 30 qps (153 quadros, em janelas) | 1001 s | 35,3 GB | 12,94 | 0,83 | **0,72 / 0,86 — passa** |
+| médico, 6 passos | 338 s | 34,6 GB | 4,40 | 0,84 | 0,46 / 0,84 |
+| médico, cache na placa | 221 s | 40,5 GB | 2,87 | 0,84 | 0,44 / 0,86 |
+| ampliação SeedVR2 3B para 1080×1920 (soma ao gerado) | 286 s | 45,5 GB | +3,72 | 0,81 | 0,48 / 0,83 |
+| médico em 720×1280 | 690 s | 37,2 GB | 8,98 | 0,84 | 0,47 / 0,78 |
+
+O que a rodada ensinou:
+
+1. **O modelo anima o personagem, não o cenário.** O cenário novo fica firme e acompanha o balanço da câmera, mas o fundo quase não se mexe (movimento medido nas laterais: 1,5 no bar e 2,7 na Times Square, contra 0,5 no cenário parado). Pedir mais movimento no texto, com 6 passos, não mudou (1,6). Cenário com vida pede outro caminho: compor o personagem sobre um vídeo de fundo, ou outro modelo.
+2. **A boca depende do vídeo-guia e da taxa de quadros.** Com a Lia (rosto de frente, nítido, enquadramento mais aberto) a boca passou com folga. Com o médico, só passou a 30 qps — e 30 qps custou 4,4 vezes mais. Ressalva: parte do ganho pode vir da medida, porque o vídeo de 16 qps é interpolado para 30 antes da comparação.
+3. **6 passos e cache na placa não melhoram nada.** Ficam os 4 passos.
+4. **480p + ampliação é melhor negócio que 720p direto**: R$ 6,6/min contra R$ 9/min, e o rosto sai mais nítido (nitidez 260 contra 30). Defeito: o SeedVR2 3B exagera rugas da testa e a identidade cai de 0,84 para 0,81. A ampliação sozinha custa mais que a geração; é o próximo ponto a baratear.
+5. **O custo por minuto desta placa é R$ 2,9 a 3,1** nas rodadas quentes (225 a 236 s), não os R$ 2,59 da rodada 1 (199 s). A diferença é variação entre máquinas do mesmo tipo.
+
+Gasto 📊: 73 min de placa = US$ 0,84; saldo 7,952 → 7,101 (variação 0,85). Zero máquinas e zero volumes, conferido pela API.
+
+Nota do dono para a rodada 1: 6 em 10, "estamos no caminho". Rodada 2 enviada a ele para avaliação; nenhuma mudança no motor antes dessa avaliação.
