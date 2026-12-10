@@ -4,11 +4,13 @@ import { api, type Personagem, type ProjetoCompleto } from "../api";
 import { brl, data, duracao, rotuloDireitos, usd } from "../texto";
 import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarregar } from "../ui";
 import NovoTrabalhoForm from "./NovoTrabalho";
+import Mineracao from "./Mineracao";
 
 const ABAS = [
   { id: "trabalhos", rotulo: "Trabalhos" },
   { id: "fontes", rotulo: "Vídeos de origem" },
   { id: "personagens", rotulo: "Personagens" },
+  { id: "mineracao", rotulo: "Mineração" },
   { id: "novo", rotulo: "Novo trabalho" },
 ] as const;
 
@@ -65,6 +67,7 @@ export default function ProjetoTela() {
       {aba === "fontes" && <AbaFontes p={p} />}
       {aba === "personagens" && <AbaPersonagens p={p} onMudou={projeto.recarregar} />}
       {aba === "novo" && <NovoTrabalhoForm projeto={p} />}
+      {aba === "mineracao" && <Mineracao slug={slug} onMudou={() => void projeto.recarregar()} />}
     </div>
   );
 }

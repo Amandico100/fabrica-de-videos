@@ -27,6 +27,7 @@ from fabrica import (
     __version__,
     artifacts,
     catalog,
+    coleta,
     engine,
     locks,
     pendencias,
@@ -40,11 +41,13 @@ from fabrica.db import (
     Character,
     Evidence,
     Job,
+    Perfil,
     Project,
     Rights,
     Source,
     Status,
     Task,
+    VideoMinerado,
     session_scope,
 )
 from fabrica.media import ffmpeg
@@ -61,6 +64,7 @@ async def _lifespan(_app: FastAPI):
     recovered = engine.recover_stuck_jobs()
     if recovered:
         log.warning("trabalhos interrompidos recuperados: %s", ", ".join(recovered))
+    coleta.recuperar_presas()
     yield
 
 
@@ -169,6 +173,49 @@ class Runner:
 runner = Runner()
 
 
+class ColetaRunner:
+    """Fila única de coletas (SPEC-010): um perfil por vez, sem paralelismo com a rede."""
+
+    def __init__(self) -> None:
+        self._queue: queue.Queue[tuple[str, int]] = queue.Queue()
+        self._active: set[str] = set()
+        self._lock = threading.Lock()
+        self._thread: threading.Thread | None = None
+
+    def submit(self, perfil_id: str, limite: int) -> bool:
+        with self._lock:
+            if perfil_id in self._active:
+                return False
+            self._active.add(perfil_id)
+            if self._thread is None or not self._thread.is_alive():
+                self._thread = threading.Thread(target=self._loop, daemon=True, name="coleta")
+                self._thread.start()
+        coleta.marcar_coletando(perfil_id)
+        self._queue.put((perfil_id, limite))
+        return True
+
+    def is_active(self, perfil_id: str) -> bool:
+        with self._lock:
+            return perfil_id in self._active
+
+    def _loop(self) -> None:
+        while True:
+            perfil_id, limite = self._queue.get()
+            try:
+                coleta.recolher(perfil_id, limite=limite)
+            except coleta.ColetaError:
+                pass  # o motivo já ficou escrito no perfil
+            except Exception as exc:  # noqa: BLE001 - a fila não pode morrer por uma coleta
+                log.exception("coleta %s caiu", perfil_id)
+                coleta._anotar_erro(perfil_id, get_settings().scrub(f"erro interno: {exc!r}"))
+            finally:
+                with self._lock:
+                    self._active.discard(perfil_id)
+
+
+coletas = ColetaRunner()
+
+
 # ---------------------------------------------------------------- serialização
 
 
@@ -263,6 +310,8 @@ def _source(source: Source, *, shots: bool = False) -> dict[str, Any]:
         "medidas": source.probe,
         "tomadas_total": len(source.shots),
         "criado_em": source.created_at.isoformat(),
+        # Origem de um vídeo baixado pela coleta: endereço, autor, métricas e data da coleta.
+        "coleta": (source.meta or {}).get("coleta"),
     }
     if shots:
         data["tomadas"] = [
@@ -397,6 +446,22 @@ class MarcarPendencia(BaseModel):
     feito: bool = True
 
 
+class NovoPerfil(BaseModel):
+    endereco: str = Field(min_length=8)
+    recolher: bool = True  # já manda recolher a lista
+    limite: int = Field(default=coleta.LIMITE_PADRAO, ge=1, le=200)
+
+
+class Recolher(BaseModel):
+    limite: int = Field(default=coleta.LIMITE_PADRAO, ge=1, le=200)
+
+
+class Baixar(BaseModel):
+    endereco: str | None = None  # só no download avulso
+    max_segundos: float = Field(default=coleta.DURACAO_MAXIMA_PADRAO_S, gt=0, le=3600)
+    max_mb: float = Field(default=coleta.TAMANHO_MAXIMO_PADRAO_MB, gt=0, le=2048)
+
+
 # ---------------------------------------------------------------- rotas
 
 
@@ -412,6 +477,8 @@ def saude() -> dict[str, Any]:
         "fal_key": bool(settings.secret("fal_key")),
         "chaves": settings.secrets_present(),
         "teto_gasto_usd": settings.spend_cap_usd,
+        # Arquivo de cookies da coleta: só se está configurado, nunca o caminho.
+        "cookies_coleta": bool(settings.cookies_file),
         "provedores": registered(),
     }
 
@@ -676,6 +743,101 @@ def entregar_quadro(
     runner.submit(job_id)
     with session_scope() as session:
         return _job_detail(session, session.get(Job, job_id))
+
+
+# ---------------------------------------------------------------- coleta (SPEC-010)
+
+
+def _perfil(perfil_id: str) -> dict[str, Any]:
+    with session_scope() as session:
+        perfil = _or_404(session.get(Perfil, perfil_id), "perfil")
+        return coleta.perfil_dict(session, perfil) | {"na_fila": coletas.is_active(perfil_id)}
+
+
+@app.get("/api/projetos/{slug}/perfis")
+def listar_perfis(slug: str) -> list[dict[str, Any]]:
+    try:
+        lista = coleta.perfis(slug)
+    except services.ServiceError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return [p | {"na_fila": coletas.is_active(p["id"])} for p in lista]
+
+
+@app.post("/api/projetos/{slug}/perfis", status_code=201)
+def acompanhar_perfil(slug: str, body: NovoPerfil) -> dict[str, Any]:
+    try:
+        perfil_id = coleta.acompanhar(slug, body.endereco)
+    except coleta.ColetaError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except services.ServiceError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    if body.recolher:
+        coletas.submit(perfil_id, body.limite)
+    return _perfil(perfil_id)
+
+
+@app.get("/api/perfis/{perfil_id}")
+def ver_perfil(perfil_id: str) -> dict[str, Any]:
+    return _perfil(perfil_id)
+
+
+@app.post("/api/perfis/{perfil_id}/recolher", status_code=202)
+def recolher_perfil(perfil_id: str, body: Recolher) -> dict[str, Any]:
+    _perfil(perfil_id)  # 404 se não existe
+    coletas.submit(perfil_id, body.limite)
+    return _perfil(perfil_id)
+
+
+@app.delete("/api/perfis/{perfil_id}")
+def remover_perfil(perfil_id: str) -> dict[str, Any]:
+    if coletas.is_active(perfil_id):
+        raise HTTPException(409, "a coleta deste perfil está rodando; espere terminar")
+    try:
+        coleta.remover_perfil(perfil_id)
+    except coleta.ColetaError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    return {"removido": perfil_id}
+
+
+@app.get("/api/projetos/{slug}/minerados")
+def listar_minerados(
+    slug: str, so_estourados: bool = False, perfil: str | None = None
+) -> list[dict[str, Any]]:
+    try:
+        return coleta.listar_videos(slug, so_estourados=so_estourados, perfil_id=perfil)
+    except services.ServiceError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+def _baixar(slug: str, alvo: str, body: Baixar) -> dict[str, Any]:
+    try:
+        baixado = coleta.baixar(slug, alvo, max_segundos=body.max_segundos, max_mb=body.max_mb)
+    except coleta.ColetaError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except services.ServiceError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    with session_scope() as session:
+        source = session.get(Source, baixado.fonte_id)
+        return {
+            "fonte": _source(source),
+            "video_id": baixado.video_id,
+            "ja_existia": baixado.ja_existia,
+        }
+
+
+@app.post("/api/minerados/{video_id}/baixar", status_code=201)
+def baixar_minerado(video_id: str, body: Baixar | None = None) -> dict[str, Any]:
+    with session_scope() as session:
+        video = _or_404(session.get(VideoMinerado, video_id), "vídeo minerado")
+        project_id = video.project_id
+    return _baixar(project_id, video_id, body or Baixar())
+
+
+@app.post("/api/projetos/{slug}/baixar", status_code=201)
+def baixar_avulso(slug: str, body: Baixar) -> dict[str, Any]:
+    if not body.endereco:
+        raise HTTPException(400, "cole o endereço do vídeo")
+    return _baixar(slug, body.endereco, body)
 
 
 @app.get("/api/artefatos/{artifact_id}")

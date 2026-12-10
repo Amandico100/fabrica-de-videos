@@ -521,5 +521,104 @@ def servir(
     uvicorn.run("fabrica.api:app", host=host, port=porta, log_level="info")
 
 
+# ---------------------------------------------------------------- coleta (SPEC-010)
+
+coletar_app = typer.Typer(
+    no_args_is_help=True,
+    help="Coleta de vídeos de referência: acompanhar perfis, achar os que estouraram, baixar.",
+)
+app.add_typer(coletar_app, name="coletar")
+
+_SELO = {"estourou": "ESTOUROU", "acima_do_normal": "acima", "normal": "normal"}
+
+
+def _num(valor: float | int | None) -> str:
+    return "não informado" if valor is None else f"{valor:,}".replace(",", ".")
+
+
+def _linhas_videos(videos: list[dict]) -> None:
+    for v in videos:
+        vezes = f"{v['vezes_a_mediana']:.1f}x" if v["vezes_a_mediana"] is not None else "—"
+        selo = _SELO.get(v["selo"] or "", "sem base")
+        dur = f"{v['duracao']:.0f}s" if v["duracao"] is not None else "?s"
+        baixado = f"  fonte={v['fonte_id']}" if v["fonte_id"] else ""
+        _say(f"{v['id']}  {vezes:>7} {selo:<9} views={_num(v['visualizacoes'])}  "
+             f"curtidas={_num(v['curtidas'])}  coment.={_num(v['comentarios'])}  {dur:>5}  "
+             f"{(v['publicado_em'] or 'data não informada')[:10]}  "
+             f"{v['titulo'][:50]}{baixado}")  # fmt: skip
+    if videos:
+        _say(f"(métricas recolhidas em {(videos[0]['coletado_em'] or '')[:16]} UTC)")
+
+
+@coletar_app.command("perfil")
+def coletar_perfil(
+    endereco: Annotated[str, typer.Argument(help="Endereço do perfil/canal (https://...)")],
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    limite: Annotated[int, typer.Option(help="Quantos vídeos recentes olhar")] = 30,
+) -> None:
+    """Acompanha um perfil e recolhe os vídeos com métricas públicas (não baixa nada)."""
+    from fabrica import coleta
+
+    try:
+        perfil_id = coleta.acompanhar(projeto, endereco)
+        _say(f"Perfil {perfil_id}: recolhendo até {limite} vídeos (um por vez, com pausa)…")
+        perfil = coleta.recolher(perfil_id, limite=limite)
+    except services.ServiceError as exc:
+        _fail(str(exc))
+    info = perfil["ultima_coleta"]
+    _say(f"{perfil['nome'] or perfil['endereco']} ({perfil['plataforma']})  "
+         f"seguidores={_num(perfil['seguidores'])}  vídeos={info.get('videos')}  "
+         f"em {info.get('segundos')}s  coletor={info.get('modelo')}")  # fmt: skip
+    for aviso in info.get("avisos") or []:
+        typer.secho(f"  aviso: {aviso}", fg=typer.colors.YELLOW)
+    _linhas_videos(coleta.listar_videos(projeto, perfil_id=perfil_id))
+
+
+@coletar_app.command("lista")
+def coletar_lista(
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    so_estourados: Annotated[bool, typer.Option(help="Só os que estouraram (≥ 5x)")] = False,
+) -> None:
+    """Lista os vídeos minerados do projeto, do mais fora da curva para o menos."""
+    from fabrica import coleta
+
+    try:
+        videos = coleta.listar_videos(projeto, so_estourados=so_estourados)
+    except services.ServiceError as exc:
+        _fail(str(exc))
+    if not videos:
+        _say("Nenhum vídeo minerado ainda. Use: fabrica coletar perfil <endereço> -p <projeto>")
+    _linhas_videos(videos)
+
+
+@coletar_app.command("baixar")
+def coletar_baixar(
+    alvo: Annotated[str, typer.Argument(help="Endereço do vídeo ou id do vídeo minerado (vmn_)")],
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    max_segundos: Annotated[float, typer.Option(help="Duração máxima aceita")] = 180.0,
+    max_mb: Annotated[float, typer.Option(help="Tamanho máximo aceito, em MB")] = 200.0,
+) -> None:
+    """Baixa um vídeo como REFERÊNCIA (vídeo de terceiros, só estudo local)."""
+    import time as _time
+
+    from fabrica import coleta
+
+    inicio = _time.monotonic()
+    try:
+        baixado = coleta.baixar(projeto, alvo, max_segundos=max_segundos, max_mb=max_mb)
+    except services.ServiceError as exc:
+        _fail(str(exc))
+    with session_scope() as session:
+        source = session.get(Source, baixado.fonte_id)
+        origem = source.meta.get("coleta") or {}
+        estado = "já estava baixado" if baixado.ja_existia else "baixado agora"
+        _say(f"Fonte {source.id} ({estado}): {source.title}")
+        _say(f"  direitos={source.rights}  {source.probe['width']}x{source.probe['height']}  "
+             f"{source.probe['duration']:.1f}s  tomadas={len(source.shots)}  "
+             f"bytes={_num(origem.get('bytes'))}  "
+             f"em {_time.monotonic() - inicio:.1f}s")  # fmt: skip
+        _say(f"  origem: {source.origin}")
+
+
 if __name__ == "__main__":
     app()

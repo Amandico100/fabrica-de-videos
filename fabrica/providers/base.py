@@ -28,6 +28,8 @@ class Cap:
     CAPTIONS = "compose.captions"
     MULTICAM = "compose.multicam"
     AUDIO_MASTER = "audio.master"
+    COLLECT_LIST = "collect.list"  # listar vídeos e métricas públicas de um perfil (sem baixar)
+    COLLECT_DOWNLOAD = "collect.download"  # baixar um vídeo de terceiros como referência
 
 
 @dataclass

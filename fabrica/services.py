@@ -67,6 +67,7 @@ def import_source(
     origin: str | None = None,
     cut_threshold: float = 0.30,
     max_shot_seconds: float | None = None,
+    meta: dict[str, Any] | None = None,
 ) -> Source:
     """Importa um vídeo: mede, guarda no depósito e divide em tomadas pelos cortes.
 
@@ -99,6 +100,7 @@ def import_source(
         rights=rights,
         artifact_id=artifact.id,
         probe=info.as_dict(),
+        meta=meta or {},
     )
     session.add(source)
     session.flush()

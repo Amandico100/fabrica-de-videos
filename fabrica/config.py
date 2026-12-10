@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     # Teto de gasto com provedores pagos, em dólares, para a instalação inteira.
     # 0 = gasto pago desligado (padrão). Ver fabrica/gastos.py.
     spend_cap_usd: float = 0.0
+    # Arquivo de cookies (formato Netscape) para redes que pedem login na coleta (SPEC-010).
+    # É segredo: o caminho e o conteúdo nunca aparecem em mensagem nem no painel.
+    cookies_file: Path | None = None
 
     def secret(self, name: str) -> str | None:
         """Valor de um segredo (hf_token, fal_key) ou None se estiver vazio."""
@@ -81,6 +84,13 @@ class Settings(BaseSettings):
             value = self.secret(name)
             if value:
                 text = text.replace(value, "***")
+        if self.cookies_file:
+            # O caminho do arquivo de cookies diz onde mora o segredo: some de qualquer texto.
+            full = str(self.cookies_file)
+            for variant in {full, full.replace("\\", "/"), self.cookies_file.as_posix()}:
+                text = text.replace(variant, "[arquivo de cookies]")
+            if self.cookies_file.name:
+                text = text.replace(self.cookies_file.name, "[arquivo de cookies]")
         return text
 
     def secrets_present(self) -> dict[str, bool]:
@@ -100,6 +110,11 @@ class Settings(BaseSettings):
     @property
     def work_dir(self) -> Path:
         return self.data_dir / "trabalho"
+
+    @property
+    def coleta_dir(self) -> Path:
+        """Downloads da coleta (vídeos de terceiros): sempre dentro de dados/, fora do git."""
+        return self.data_dir / "coleta"
 
     def tool(self, name: str) -> str:
         """Caminho do executável (ffmpeg/ffprobe): pasta configurada, PATH ou pasta padrão."""

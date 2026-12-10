@@ -43,6 +43,8 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "compose.captions": "Legendas",
   "compose.multicam": "Jogo de câmeras",
   "audio.master": "Acabamento de som",
+  "collect.list": "Coleta: listar vídeos de um perfil",
+  "collect.download": "Coleta: baixar vídeo de referência",
 };
 
 export function rotuloCapacidade(cap: string): string {
@@ -195,4 +197,41 @@ export function descreverCusto(custo: Record<string, unknown> | undefined): stri
 
 export function ehSimulado(id: string, provedor?: string): boolean {
   return id.startsWith("simulado") || provedor === "simulado";
+}
+
+// ------------------------------------------------------------------ coleta (SPEC-010)
+
+export const ROTULO_SELO: Record<string, string> = {
+  estourou: "Estourou",
+  acima_do_normal: "Acima do normal",
+  normal: "Normal",
+};
+
+export const ROTULO_SITUACAO_PERFIL: Record<string, string> = {
+  novo: "Ainda não recolhido",
+  coletando: "Recolhendo agora…",
+  pronto: "Pronto",
+  erro: "Deu erro",
+};
+
+export const ROTULO_PLATAFORMA: Record<string, string> = {
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  instagram: "Instagram",
+  outro: "Outro site",
+};
+
+const fmtInteiro = new Intl.NumberFormat("pt-BR");
+
+/** Métrica pública: número ou "não informado" (nunca zero no lugar de desconhecido). */
+export function metrica(valor: number | null | undefined): string {
+  return valor == null ? "não informado" : fmtInteiro.format(valor);
+}
+
+const fmtDia = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
+
+export function dia(iso: string | null | undefined): string {
+  if (!iso) return "não informado";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : fmtDia.format(d);
 }

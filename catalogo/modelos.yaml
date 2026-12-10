@@ -204,3 +204,25 @@ entradas:
     limites: {min_s: 5, max_s: 16}
     custo: {tipo: pago, usd_por_segundo: 0.01, nota: "1 crédito = US$ 0,01 por segundo do vídeo guia; conferido em 2026-12-09"}
 
+  # ---- Coleta de vídeos de referência (SPEC-010) ----
+  # Traz dados públicos PARA esta máquina; nunca envia mídia nossa para fora.
+
+  - id: ytdlp-listar
+    capacidade: collect.list
+    provedor: yt-dlp
+    modelo: yt-dlp (biblioteca Python)
+    estado: campeao
+    licenca: Unlicense
+    fonte: https://github.com/yt-dlp/yt-dlp
+    observacao: "Lista os vídeos de um perfil/canal e as métricas públicas (visualizações, curtidas, comentários). Não baixa. Uma chamada por vez, com pausa entre vídeos."
+    custo: {tipo: cpu-local}
+
+  - id: ytdlp-baixar
+    capacidade: collect.download
+    provedor: yt-dlp
+    modelo: yt-dlp (biblioteca Python)
+    estado: campeao
+    licenca: Unlicense
+    fonte: https://github.com/yt-dlp/yt-dlp
+    observacao: "Baixa um vídeo (até 1080p, mp4) para dentro de dados/. Entra sempre como referência: vídeo de terceiros, só estudo local."
+    custo: {tipo: cpu-local}

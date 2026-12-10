@@ -11,6 +11,7 @@ from fabrica.providers.simulado import Simulado
 from fabrica.providers.viggle import ViggleRemake
 from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
 from fabrica.providers.whisper_local import WhisperLocal
+from fabrica.providers.ytdlp import YtDlp
 
 _REGISTRY: dict[str, Provider] = {}
 
@@ -50,3 +51,4 @@ register(WaveSpeedWan22Animate())
 register(WaveSpeedScail2())
 register(ViggleRemake())
 register(WhisperLocal())
+register(YtDlp())

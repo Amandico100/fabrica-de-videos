@@ -18,7 +18,17 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, create_engine
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    create_engine,
+)
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import (
     DeclarativeBase,
@@ -146,6 +156,8 @@ class Source(Base):
     rights: Mapped[str] = mapped_column(String, default=Rights.REFERENCE)
     artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id"))
     probe: Mapped[dict[str, Any]] = mapped_column(default=dict)
+    # Informações extras sobre a origem (ex.: "coleta": endereço, autor, métricas e data).
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
     created_at: Mapped[datetime] = mapped_column(default=now)
 
     project: Mapped[Project] = relationship(back_populates="sources")
@@ -252,6 +264,52 @@ class Attempt(Base):
     task: Mapped[Task] = relationship(back_populates="attempts")
 
 
+class Perfil(Base):
+    """Perfil/canal de outra pessoa que o projeto acompanha (SPEC-010). Só métricas públicas."""
+
+    __tablename__ = "perfis"
+    __table_args__ = (UniqueConstraint("project_id", "endereco"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("pfl"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    endereco: Mapped[str] = mapped_column(String)
+    plataforma: Mapped[str] = mapped_column(String)  # youtube, tiktok, instagram, outro
+    nome: Mapped[str] = mapped_column(String, default="")
+    seguidores: Mapped[int | None] = mapped_column(Integer, nullable=True)  # nulo = não informado
+    situacao: Mapped[str] = mapped_column(String, default="novo")  # novo|coletando|pronto|erro
+    criado_em: Mapped[datetime] = mapped_column(default=now)
+    ultima_coleta_em: Mapped[datetime | None] = mapped_column(nullable=True)
+    ultimo_erro: Mapped[str] = mapped_column(Text, default="")
+    # Quem fez a última coleta (provedor, modelo do catálogo, segundos, vídeos).
+    meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
+
+
+class VideoMinerado(Base):
+    """Vídeo de terceiros visto numa coleta. Métrica nula = "não informado", nunca zero."""
+
+    __tablename__ = "videos_minerados"
+    __table_args__ = (UniqueConstraint("project_id", "plataforma", "id_externo"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("vmn"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    perfil_id: Mapped[str | None] = mapped_column(
+        ForeignKey("perfis.id"), nullable=True, index=True
+    )  # nulo = vídeo avulso
+    plataforma: Mapped[str] = mapped_column(String)
+    id_externo: Mapped[str] = mapped_column(String)
+    endereco: Mapped[str] = mapped_column(String)
+    titulo: Mapped[str] = mapped_column(String, default="")
+    autor: Mapped[str] = mapped_column(String, default="")
+    duracao: Mapped[float | None] = mapped_column(Float, nullable=True)
+    publicado_em: Mapped[datetime | None] = mapped_column(nullable=True)
+    visualizacoes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    curtidas: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    comentarios: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    coletado_em: Mapped[datetime] = mapped_column(default=now)
+    pontuacao: Mapped[float | None] = mapped_column(Float, nullable=True)  # vezes a mediana
+    source_id: Mapped[str | None] = mapped_column(ForeignKey("sources.id"), nullable=True)
+
+
 # ---------------------------------------------------------------- sessão
 
 _engine: Engine | None = None
@@ -277,7 +335,10 @@ def get_engine() -> Engine:
 
 # Colunas criadas depois da primeira versão do banco: (tabela, coluna, definição SQL).
 # `create_all` não altera tabela que já existe, então elas são acrescentadas aqui.
-_NEW_COLUMNS = [("jobs", "error", "TEXT NOT NULL DEFAULT ''")]
+_NEW_COLUMNS = [
+    ("jobs", "error", "TEXT NOT NULL DEFAULT ''"),
+    ("sources", "meta", "JSON NOT NULL DEFAULT '{}'"),
+]
 
 
 def _add_missing_columns(engine: Engine) -> None:

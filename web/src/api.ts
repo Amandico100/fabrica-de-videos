@@ -118,6 +118,70 @@ export interface Fonte {
   tomadas_total: number;
   criado_em: string;
   tomadas?: TomadaFonte[];
+  /** Origem de um vídeo baixado pela coleta (endereço, autor, métricas, data da coleta). */
+  coleta?: OrigemColeta | null;
+}
+
+export interface OrigemColeta {
+  endereco: string;
+  plataforma: string;
+  autor: string;
+  perfil: string;
+  titulo: string;
+  publicado_em: string | null;
+  metricas: { visualizacoes: number | null; curtidas: number | null; comentarios: number | null };
+  coletado_em: string | null;
+}
+
+export type SituacaoPerfil = "novo" | "coletando" | "pronto" | "erro";
+
+export interface PerfilMonitorado {
+  id: string;
+  projeto_id: string;
+  endereco: string;
+  plataforma: string;
+  nome: string;
+  /** null = a rede não informou. */
+  seguidores: number | null;
+  situacao: SituacaoPerfil | string;
+  criado_em: string | null;
+  ultima_coleta_em: string | null;
+  ultimo_erro: string;
+  videos_total: number;
+  ultima_coleta: { segundos?: number; videos?: number; avisos?: string[]; modelo?: string };
+  na_fila: boolean;
+}
+
+export type SeloMinerado = "estourou" | "acima_do_normal" | "normal";
+
+export interface VideoMinerado {
+  id: string;
+  projeto_id: string;
+  perfil_id: string | null;
+  plataforma: string;
+  id_externo: string;
+  endereco: string;
+  titulo: string;
+  autor: string;
+  duracao: number | null;
+  publicado_em: string | null;
+  /** null = "não informado" pela rede (nunca zero no lugar de desconhecido). */
+  visualizacoes: number | null;
+  curtidas: number | null;
+  comentarios: number | null;
+  coletado_em: string | null;
+  vezes_a_mediana: number | null;
+  visualizacoes_por_dia: number | null;
+  selo: SeloMinerado | null;
+  /** Por que não deu para comparar, quando selo é null. */
+  motivo: string;
+  fonte_id: string | null;
+}
+
+export interface ResultadoBaixar {
+  fonte: Fonte;
+  video_id: string;
+  ja_existia: boolean;
 }
 
 export interface ImagemPersonagem {
@@ -362,6 +426,23 @@ export const api = {
       nota,
       ...(provedor ? { provedor } : {}),
     }),
+
+  // ---- coleta de vídeos de referência (SPEC-010)
+  perfis: (slug: string) => pedir<PerfilMonitorado[]>(`/api/projetos/${enc(slug)}/perfis`),
+  acompanhar: (slug: string, endereco: string) =>
+    json<PerfilMonitorado>(`/api/projetos/${enc(slug)}/perfis`, "POST", { endereco }),
+  recolher: (perfilId: string) =>
+    json<PerfilMonitorado>(`/api/perfis/${enc(perfilId)}/recolher`, "POST", {}),
+  removerPerfil: (perfilId: string) =>
+    pedir<{ removido: string }>(`/api/perfis/${enc(perfilId)}`, { method: "DELETE" }),
+  minerados: (slug: string, soEstourados = false) =>
+    pedir<VideoMinerado[]>(
+      `/api/projetos/${enc(slug)}/minerados${soEstourados ? "?so_estourados=true" : ""}`,
+    ),
+  baixarMinerado: (videoId: string) =>
+    json<ResultadoBaixar>(`/api/minerados/${enc(videoId)}/baixar`, "POST", {}),
+  baixarAvulso: (slug: string, endereco: string) =>
+    json<ResultadoBaixar>(`/api/projetos/${enc(slug)}/baixar`, "POST", { endereco }),
 
   pendencias: () => pedir<Pendencias>("/api/pendencias"),
   roteiro: () => pedir<Roteiro>("/api/roteiro"),

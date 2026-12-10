@@ -73,16 +73,16 @@ Responda no chat, sem formalidade:
 5. De 3 a 5 perfis que você quer modelar.
 6. Os 2 ou 3 vídeos da pasta de exemplos que você mais quer ver refeitos primeiro.
 
-## [ ] Confirmar o uso das chaves que já existem no AutoBrokers
+## [x] Confirmar o uso das chaves que já existem no AutoBrokers
 - **Para quê:** usar o que você já paga, sem contratar nada novo
-- **Custo:** teto de US$ 5 por chave, avisando cada uso
-- **Tempo seu:** 1 minuto (responder "ok" ou ajustar o teto)
-- **Quando:** quando der
-- **Minha recomendação:** aprovar com esse teto (nota 88)
+- **Custo:** teto de US$ 5 no total, avisando cada uso
+- **Situação:** feito — você autorizou no chat em 09/12/2026 ("pode usar por enquanto o que temos de crédito lá")
 
-Você disse que há saldo nas chaves da Claude e da OpenAI. Entendi assim (me corrija se errei): posso usá-las em testes, com teto de **US$ 5 no total** até você dizer outro valor. Elas servem para roteiro, análise dos vídeos e o juiz automático — **não** fazem a troca de personagem em vídeo.
+Copiei só quatro chaves para o `.env` deste projeto (que não entra no git): OpenAI, Claude, Gemini e ElevenLabs. Conferi sem gastar: as quatro respondem. O teto de US$ 5 é escolha minha para proteger o seu saldo; se quiser outro valor, me diga. Não mexi em nada do AutoBrokers.
 
-Vi que o arquivo de credenciais também tem chaves do **Gemini** (melhor gerador de imagens para a ficha do personagem, cerca de US$ 2 por ficha de 40 imagens) e do **ElevenLabs** (voz). Não usei nenhuma. Posso usar com o mesmo teto? Atenção: o consumo sai do mesmo saldo do AutoBrokers. Eu só leio a chave; não mexo em nada lá.
+O que elas destravam: imagens de personagem, roupa e cenário (Gemini), voz e idiomas (ElevenLabs e OpenAI), música de fundo (Gemini), roteiro, tradução e juiz automático (Claude). **Não** destravam a troca de personagem em vídeo: essa continua dependendo do token do Hugging Face (primeira tarefa) ou do WaveSpeed.
+
+Um detalhe: a chave do ElevenLabs é do tipo restrito e não deixa ver o saldo da conta. Se quiser que eu veja quanto de voz ainda há, crie lá uma chave com a permissão "User: Read" — não é urgente.
 
 ## [ ] Criar a conta gratuita do Viggle (US$ 1 de crédito: a régua de qualidade)
 - **Para quê:** comparar os nossos modelos com um dos melhores modelos fechados de troca de personagem
@@ -161,3 +161,16 @@ Por que não agora: US$ 10 no fal.ai compram de 4 a 13 clipes de 10 segundos e a
 
 1. No terminal do VS Code, digite `gh auth login` e siga as perguntas (GitHub.com → HTTPS → entrar pelo navegador).
 2. Me avise. Eu crio um repositório **privado** e envio o código.
+
+## [ ] Só se for minerar Instagram ou TikTok: arquivo de cookies para a coleta
+- **Para quê:** o Instagram (e às vezes o TikTok) só mostra a lista de vídeos para quem está logado; o YouTube funciona sem isso
+- **Custo:** R$ 0
+- **Tempo seu:** 10 minutos
+- **Quando:** só quando a tela **Mineração** disser que a rede "pediu login"
+- **Minha recomendação:** esperar até precisar (nota 60). Use uma conta secundária, não a sua principal: a rede pode bloquear contas que fazem coleta.
+
+1. No Chrome, entre na rede com a conta secundária.
+2. Instale a extensão "Get cookies.txt LOCALLY" e, com a rede aberta, exporte o arquivo `cookies.txt`.
+3. Guarde o arquivo numa pasta sua, fora do projeto (ex.: `C:\Users\amand\segredos\cookies.txt`).
+4. No `.env`, acrescente a linha `FABRICA_COOKIES_FILE=` seguida do caminho do arquivo. Salve.
+5. Esse arquivo vale como senha: não mande para ninguém. Quando a coleta voltar a pedir login, repita os passos 2 e 3 (ele vence).

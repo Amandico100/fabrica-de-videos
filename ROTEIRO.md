@@ -95,10 +95,11 @@ Sem isto, 200 vídeos por dia significam 200 vídeos para você assistir.
 - **Documento:** SPEC-009 (a escrever)
 
 ## Coleta de vídeos de referência
-- **Situação:** a fazer
+- **Situação:** pronto
 - **Entrega:** acompanhar perfis, guardar métricas e apontar os vídeos fora da curva para modelar
-- **Tamanho:** 2 a 3 dias
-- **Documento:** SPEC-010 (a escrever)
+- **Documento:** SPEC-010
+
+No projeto, aba "Mineração": cole o endereço de um perfil, veja quais vídeos estouraram (5 vezes ou mais acima do normal daquele perfil) e baixe os melhores como referência. Grátis. Prova feita no canal público da Blender no YouTube: 15 vídeos com visualizações, curtidas e comentários em 1 minuto, e um vídeo curto baixado em 7 segundos. Falta: testar TikTok e Instagram de verdade (o Instagram costuma pedir login; há uma tarefa sua para isso, só se precisar).
 
 ## Revisão em lote e publicação
 - **Situação:** a fazer
