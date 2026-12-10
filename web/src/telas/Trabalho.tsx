@@ -96,6 +96,11 @@ export default function TrabalhoTela() {
   const falhas = t.tarefas.filter((x) => x.estado === "falhou");
   const simulado = t.resumo.evidencia === "simulado";
   const r = t.resumo;
+  const conferencias = t.tarefas.filter((x) => x.reprovada_pelo_conferente);
+  // Trabalho sem vídeo de origem (rostos, ficha): as imagens geradas, etapa por etapa.
+  const imagensSemTomada = t.tarefas.filter(
+    (x) => x.tomada == null && !x.chave.startsWith("final/") && x.resultado.imagem,
+  );
 
   return (
     <div className="space-y-4">
@@ -106,8 +111,12 @@ export default function TrabalhoTela() {
             <Link to={`/projeto/${t.projeto_slug}/trabalhos`} className="text-sm text-muted hover:text-accent">
               ‹ Voltar ao projeto
             </Link>
-            <h1 className="truncate text-2xl font-semibold">{t.fonte_titulo || "Vídeo sem título"}</h1>
-            <p className="text-[0.85rem] text-muted">Modelar vídeo, criado {data(t.criado_em)}</p>
+            <h1 className="truncate text-2xl font-semibold">
+              {t.fonte_titulo || TITULO_SEM_FONTE[t.receita] || "Vídeo sem título"}
+            </h1>
+            <p className="text-[0.85rem] text-muted">
+              {TITULO_SEM_FONTE[t.receita] ? "Personagem" : "Modelar vídeo"}, criado {data(t.criado_em)}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <EvidenciaSelo evidencia={r.evidencia} grande />
@@ -151,8 +160,21 @@ export default function TrabalhoTela() {
 
       <Erro onFechar={erroAcao ? () => setErroAcao(null) : undefined}>{erroAcao}</Erro>
 
+      {/* -------- conferências reprovadas (SPEC-004): o fundador decide */}
+      {conferencias.map((c) => (
+        <ConferenciaReprovada
+          key={c.chave}
+          conferencia={c}
+          conferida={t.tarefas.find((x) => x.chave === c.confere)}
+          ocupado={ocupado || ativo}
+          onAprovar={(n) => agir(() => api.aprovarMelhor(t.id, c.chave, n))}
+          onCorrigir={(nota) => agir(() => api.refazer(t.id, c.confere ?? "", nota))}
+          onDesistir={() => agir(() => api.desistir(t.id, c.chave))}
+        />
+      ))}
+
       {/* -------- avisos de ação */}
-      {t.aguardando.length > 0 && (
+      {t.aguardando.length > conferencias.length && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-300 bg-violet-50 px-4 py-3">
           <div className="flex-1 text-sm text-violet-950">
             <strong>
@@ -183,11 +205,38 @@ export default function TrabalhoTela() {
         </div>
       )}
 
+      {imagensSemTomada.length > 0 && (
+        <section aria-labelledby="tit-imagens" className="space-y-3">
+          <h2 id="tit-imagens" className="text-xl font-semibold">
+            Imagens
+          </h2>
+          <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))]">
+            {imagensSemTomada.map((x) => {
+              const valendo =
+                x.tentativas.find((a) => a.numero === x.escolhida) ?? x.tentativas[x.tentativas.length - 1];
+              const v = valendo?.veredito;
+              return (
+                <li key={x.chave} className="panel overflow-hidden text-sm">
+                  <img src={x.resultado.imagem ?? ""} alt={x.chave} className="aspect-[3/4] w-full object-cover" />
+                  <div className="space-y-0.5 p-2">
+                    <div className="font-medium">{x.chave}</div>
+                    <div className="text-[0.8rem] text-muted">
+                      {v ? (v.nota != null ? `nota ${v.nota.toFixed(2)}` : "sem nota") : rotuloEstado(x.estado)}
+                      {x.tentativas.length > 1 && ` · ${x.tentativas.length} tentativas`}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {/* -------- palco */}
-      <Palco videos={t.videos} entregue={t.resumo.delivered} ativo={ativo} estado={t.estado} />
+      {t.fonte_id && <Palco videos={t.videos} entregue={t.resumo.delivered} ativo={ativo} estado={t.estado} />}
 
       {/* -------- tomadas */}
-      <section aria-labelledby="tit-tomadas" className="space-y-3">
+      <section aria-labelledby="tit-tomadas" className={porTomada.length > 0 ? "space-y-3" : "hidden"}>
         <div className="flex items-baseline justify-between gap-3">
           <h2 id="tit-tomadas" className="text-xl font-semibold">
             Tomadas
@@ -236,6 +285,80 @@ export default function TrabalhoTela() {
 }
 
 // ------------------------------------------------------------------ peças
+
+const TITULO_SEM_FONTE: Record<string, string> = {
+  rostos: "Rostos da personagem",
+  ficha: "Ficha da personagem",
+};
+
+/** Conferência reprovada em todas as tentativas: o fundador aprova uma, pede correção ou desiste. */
+function ConferenciaReprovada({
+  conferencia,
+  conferida,
+  ocupado,
+  onAprovar,
+  onCorrigir,
+  onDesistir,
+}: {
+  conferencia: Tarefa;
+  conferida: Tarefa | undefined;
+  ocupado: boolean;
+  onAprovar: (tentativa?: number) => void;
+  onCorrigir: (nota: string) => void;
+  onDesistir: () => void;
+}) {
+  const [nota, setNota] = useState("");
+  const tentativas = (conferida?.tentativas ?? []).filter((a) => a.estado === "concluido");
+  const ultimo = conferencia.tentativas[conferencia.tentativas.length - 1]?.veredito;
+  const naoMedido = ultimo?.medido === false;
+  return (
+    <section
+      aria-label={`Reprovada pelo conferente: ${conferencia.confere}`}
+      className="space-y-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-3 text-amber-950"
+    >
+      <div className="text-sm">
+        <strong>{naoMedido ? "O conferente não conseguiu medir" : "Reprovada pelo conferente"}:</strong>{" "}
+        {conferencia.confere}.{" "}
+        {naoMedido
+          ? "O rosto ficou pequeno ou não foi achado; olhe a imagem e decida."
+          : `Refiz ${tentativas.length} ${tentativas.length === 1 ? "vez" : "vezes"} e a nota de semelhança ficou abaixo do limiar em todas.`}
+      </div>
+      <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))]">
+        {tentativas.map((a) => (
+          <li key={a.id} className="rounded border border-amber-300 bg-white p-1.5 text-[0.8rem]">
+            {a.saidas.imagem && (
+              <img src={a.saidas.imagem} alt={`Tentativa ${a.numero}`} className="aspect-[3/4] w-full rounded object-cover" />
+            )}
+            <div className="mt-1 font-medium">Tentativa {a.numero}</div>
+            <div>
+              {a.veredito?.nota != null ? `nota ${a.veredito.nota.toFixed(2)}` : "sem nota"}
+              {a.veredito?.limiar != null && ` (mínimo ${a.veredito.limiar.toFixed(2)})`}
+            </div>
+            <div className="text-muted">{a.veredito?.motivo || "reprovada pelo conferente"}</div>
+            <button type="button" className="btn btn-secondary btn-small mt-1" disabled={ocupado} onClick={() => onAprovar(a.numero)}>
+              Usar esta
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap items-end gap-2">
+        <button type="button" className="btn btn-approve" disabled={ocupado} onClick={() => onAprovar(undefined)}>
+          Aprovar a melhor
+        </button>
+        <label className="flex min-w-[14rem] flex-1 flex-col text-sm">
+          <span className="field-label">O que corrigir</span>
+          <input className="input" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="ex.: olhos mais verdes, rosto mais fino" />
+        </label>
+        <button type="button" className="btn btn-primary" disabled={ocupado || !nota.trim()} onClick={() => onCorrigir(nota.trim())}>
+          Pedir correção
+        </button>
+        <button type="button" className="btn btn-secondary" disabled={ocupado} onClick={onDesistir}>
+          Desistir
+        </button>
+      </div>
+    </section>
+  );
+}
 
 function Metrica({ rotulo, valor, extra }: { rotulo: string; valor: string; extra?: string }) {
   return (

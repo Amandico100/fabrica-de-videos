@@ -57,6 +57,26 @@ def gerar_efeitos(pasta: Path) -> dict[str, Path]:
     return {"whoosh": whoosh, "pop": pop}
 
 
+EFEITO_IA_MAX_S = {"whoosh": 0.9, "pop": 0.35}  # efeito de corte é curto: o resto é cortado
+
+
+def preparar_efeito_ia(src: Path, dst: Path, max_s: float) -> tuple[Path, float]:
+    """Efeito gerado por IA pronto para o corte: sem silêncio no início, curto, 48 kHz estéreo.
+
+    Devolve o arquivo e o instante do pico (s), que é alinhado com o corte na mistura.
+    """
+    from fabrica.media import audio
+
+    ffmpeg._ffmpeg(
+        "-i", str(src), "-af",
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        f"atrim=0:{max_s:.3f},afade=t=out:st={max_s * 0.7:.3f}:d={max_s * 0.3:.3f},"
+        "aformat=sample_fmts=s16:channel_layouts=stereo",
+        "-ar", "48000", str(dst),
+    )  # fmt: skip
+    return dst, min(audio.pico(dst), max_s)
+
+
 _JSON_RE = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}", re.S)
 
 
@@ -92,6 +112,7 @@ def _montar_mistura(
     efeitos: dict[str, Path] | None,
     trilha: Path | None,
     volume_trilha: float,
+    picos: dict[str, float] | None = None,
 ) -> tuple[list[str], list[str]]:
     """Entradas extras e filtros que terminam em [mix] (voz + efeitos + trilha)."""
     entradas: list[str] = []
@@ -115,7 +136,8 @@ def _montar_mistura(
                 f"volume={volume_efeito:.3f}{saidas}"
             )
             for i, t in enumerate(usos):
-                atraso = max(0, round((t - (_PICO_WHOOSH if nome == "whoosh" else 0.0)) * 1000))
+                pico = (picos or {}).get(nome, _PICO_WHOOSH if nome == "whoosh" else 0.0)
+                atraso = max(0, round((t - pico) * 1000))
                 filtros.append(f"[{nome}{i}]adelay={atraso}:all=1[{nome}d{i}]")
                 camadas.append(f"[{nome}d{i}]")
             proxima += 1
@@ -152,10 +174,12 @@ def masterizar(
     pasta_efeitos: Path,
     trilha: Path | None = None,
     volume_trilha: float = VOLUME_TRILHA_PADRAO,
+    sons_prontos: dict[str, Path] | None = None,
 ) -> dict[str, Any]:
     """Normaliza para −14 LUFS / −1 dBTP, põe efeitos nos cortes e a trilha (se houver).
 
     `cortes`: lista de (instante, "whoosh" | "pop"). Devolve as medidas para o registro.
+    `sons_prontos`: whoosh/pop gerados por IA (efeitos_ia); no lugar dos sintetizados aqui.
     """
     if efeitos not in EFEITOS:
         raise ValueError(f"efeitos '{efeitos}' não existe; use nenhum, sutil ou marcado")
@@ -172,8 +196,17 @@ def masterizar(
         return medidas
     volume_efeito = EFEITOS[efeitos]
     sons = gerar_efeitos(pasta_efeitos) if volume_efeito > 0 and cortes else None
+    picos: dict[str, float] = {}
+    if sons and sons_prontos:
+        sons = dict(sons)
+        for nome, bruto in sons_prontos.items():
+            sons[nome], picos[nome] = preparar_efeito_ia(
+                bruto, dst.parent / f"{nome}-ia.wav", EFEITO_IA_MAX_S[nome]
+            )
+        medidas["efeitos_origem"] = {n: "IA" if n in picos else "ffmpeg" for n in sons}
+        medidas["picos_efeitos_ia_s"] = {n: round(p, 3) for n, p in picos.items()}
     entradas, filtros = _montar_mistura(
-        info.duration, cortes, volume_efeito, sons, trilha, volume_trilha
+        info.duration, cortes, volume_efeito, sons, trilha, volume_trilha, picos
     )
     grafo = ";".join(filtros)
     medidas["volume_antes_lufs"] = medir_volume(video)

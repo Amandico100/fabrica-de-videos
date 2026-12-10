@@ -167,14 +167,13 @@ def _quadros_cinza(video: Path, amostras: int, largura: int) -> list[Any]:
     return quadros
 
 
-def _detector() -> Any:
-    """Classificador Haar frontal do próprio pacote (lido da memória: o caminho do projeto
-    tem acento e o OpenCV no Windows não abre arquivo em caminho com acento)."""
+def _detector(arquivo: str = "haarcascade_frontalface_default.xml") -> Any:
+    """Classificador Haar do próprio pacote (frontal por padrão; `haarcascade_profileface.xml`
+    para perfil). Lido da memória: o caminho do projeto tem acento e o OpenCV no Windows não
+    abre arquivo em caminho com acento."""
     import cv2
 
-    xml = (Path(cv2.data.haarcascades) / "haarcascade_frontalface_default.xml").read_text(
-        encoding="utf-8"
-    )
+    xml = (Path(cv2.data.haarcascades) / arquivo).read_text(encoding="utf-8")
     armazenamento = cv2.FileStorage(xml, cv2.FILE_STORAGE_READ | cv2.FILE_STORAGE_MEMORY)
     detector = cv2.CascadeClassifier()
     if not detector.read(armazenamento.getFirstTopLevelNode()) or detector.empty():

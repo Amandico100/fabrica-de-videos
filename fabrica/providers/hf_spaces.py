@@ -18,7 +18,14 @@ from typing import Any
 from fabrica.config import get_settings
 from fabrica.db import Evidence
 from fabrica.media import ffmpeg
-from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
+from fabrica.providers.base import (
+    Cap,
+    ProviderError,
+    RunContext,
+    RunResult,
+    note_offset,
+    seed_for,
+)
 
 
 def _client(space: str) -> Any:
@@ -116,7 +123,7 @@ class HfFluxKleinKeyframe:
             prompt += f" Correction requested: {ctx.note}"
         info = ffmpeg.probe(base)
         width, height = _fit(info.width, info.height, 1024)
-        seed = int(ctx.params.get("semente", 11)) + _note_offset(ctx.note)
+        seed = seed_for(ctx, 11)
         started = time.monotonic()
         client = _client(self.space)
         try:
@@ -158,9 +165,7 @@ class HfFluxKleinKeyframe:
         )
 
 
-def _note_offset(note: str) -> int:
-    """Pedido de correção muda a semente: a refação não repete o mesmo resultado."""
-    return sum(note.encode()) % 9973 if note else 0
+_note_offset = note_offset  # nome antigo, mantido para quem já importava daqui
 
 
 class HfWan22Animate:
@@ -246,7 +251,7 @@ class HfZImage:
         if ctx.capability != Cap.IMAGE_GENERATE:
             raise ProviderError(f"{self.id} não atende a capacidade {ctx.capability}")
         prompt = ctx.params["prompt"]
-        seed = int(ctx.params.get("semente", 7)) + _note_offset(ctx.note)
+        seed = seed_for(ctx, 7)
         client = _client(self.space)
         try:
             result = _predict(

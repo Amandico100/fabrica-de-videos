@@ -14,8 +14,20 @@ export type Evidencia = "montagem" | "simulado" | "externo" | "generativo" | "ne
 
 export type Direitos = "proprio" | "licenciado" | "sintetico" | "referencia";
 
+/** Nota do conferente (SPEC-004). `medido: false` = não deu para medir (não é nota baixa). */
+export interface Veredito {
+  aprovado: boolean;
+  nota: number | null;
+  limiar: number | null;
+  motivo: string;
+  medido?: boolean;
+  tentativa_conferida?: number | null;
+}
+
 export interface Tentativa {
+  id: string;
   numero: number;
+  veredito: Veredito | null;
   versao_trabalho: number;
   provedor: string;
   modelo: string;
@@ -36,6 +48,12 @@ export interface Tentativa {
 }
 
 export interface Tarefa {
+  /** Conferência: chave da etapa que esta confere (null nas demais). */
+  confere: string | null;
+  max_tentativas: number;
+  /** Número da tentativa escolhida pelo fundador ("aprovar a melhor"). */
+  escolhida: number | null;
+  reprovada_pelo_conferente: boolean;
   chave: string;
   tomada: number | null;
   capacidade: string;
@@ -189,6 +207,11 @@ export interface ImagemPersonagem {
   papel: string;
   artefato_id: string;
   url: string | null;
+  /** Nota de semelhança contra o mestre (null no mestre e em imagem sem nota). */
+  nota_semelhanca?: number | null;
+  estado?: string | null;
+  evidencia?: string | null;
+  meta?: Record<string, unknown>;
 }
 
 export interface Personagem {
@@ -197,6 +220,24 @@ export interface Personagem {
   nome: string;
   ficha: unknown;
   imagens: ImagemPersonagem[];
+}
+
+export type TipoReferencia = "roupa" | "cenario" | "objeto" | "produto" | "outro";
+
+export interface Referencia {
+  id: string;
+  projeto_id: string;
+  tipo: TipoReferencia;
+  nome: string;
+  artefato_id: string;
+  url: string | null;
+  criado_em: string;
+}
+
+export interface BibliotecaReferencias {
+  tipos: TipoReferencia[];
+  limite: number;
+  referencias: Referencia[];
 }
 
 export interface Projeto {
@@ -420,6 +461,14 @@ export const api = {
     form.append("imagem", imagem);
     return pedir<Trabalho>(`/api/trabalhos/${enc(id)}/entregar`, { method: "POST", body: form });
   },
+  /** Conferência reprovada: usa uma tentativa mesmo assim (sem número = a de maior nota). */
+  aprovarMelhor: (id: string, tarefa: string, tentativa?: number) =>
+    json<Trabalho>(`/api/trabalhos/${enc(id)}/aprovar-melhor`, "POST", {
+      tarefa,
+      ...(tentativa ? { tentativa } : {}),
+    }),
+  desistir: (id: string, tarefa: string) =>
+    json<Trabalho>(`/api/trabalhos/${enc(id)}/desistir`, "POST", { tarefa }),
   refazer: (id: string, tarefa: string, nota: string, provedor?: string) =>
     json<Trabalho>(`/api/trabalhos/${enc(id)}/refazer`, "POST", {
       tarefa,
@@ -435,6 +484,22 @@ export const api = {
     json<PerfilMonitorado>(`/api/perfis/${enc(perfilId)}/recolher`, "POST", {}),
   removerPerfil: (perfilId: string) =>
     pedir<{ removido: string }>(`/api/perfis/${enc(perfilId)}`, { method: "DELETE" }),
+  referencias: (slug: string) =>
+    pedir<BibliotecaReferencias>(`/api/projetos/${enc(slug)}/referencias`),
+  enviarReferencia: (slug: string, imagem: File, tipo: TipoReferencia, nome = "") => {
+    const form = new FormData();
+    form.append("imagem", imagem);
+    form.append("tipo", tipo);
+    form.append("nome", nome);
+    return pedir<Referencia>(`/api/projetos/${enc(slug)}/referencias`, {
+      method: "POST",
+      body: form,
+    });
+  },
+  renomearReferencia: (refId: string, nome: string) =>
+    json<Referencia>(`/api/referencias/${enc(refId)}`, "PATCH", { nome }),
+  apagarReferencia: (refId: string) =>
+    pedir<{ removido: string }>(`/api/referencias/${enc(refId)}`, { method: "DELETE" }),
   minerados: (slug: string, soEstourados = false) =>
     pedir<VideoMinerado[]>(
       `/api/projetos/${enc(slug)}/minerados${soEstourados ? "?so_estourados=true" : ""}`,

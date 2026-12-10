@@ -39,6 +39,14 @@ def _on_event(name: str, data: dict) -> None:
         _say(f"    ok em {data['segundos']}s{cost}")
     elif name == "tarefa_falhou":
         typer.secho(f"    FALHOU: {data['erro']}", fg=typer.colors.RED)
+    elif name == "conferencia_reprovou":
+        nota = "sem nota" if data.get("nota") is None else f"nota {data['nota']:.3f}"
+        limiar = "" if data.get("limiar") is None else f" (limiar {data['limiar']:.3f})"
+        typer.secho(
+            f"    REPROVADA pelo conferente: {data['conferida']} tentativa "
+            f"{data.get('tentativa_conferida')}, {nota}{limiar} → {data.get('acao')}",
+            fg=typer.colors.YELLOW,
+        )
 
 
 def _run(job_id: str, on_event) -> str:
@@ -116,6 +124,28 @@ def _print_summary(session, job: Job) -> None:
         out_dir = _export(session, job)
         _say(f"  arquivos           : {out_dir}")
     waiting = engine.waiting_approval(job)
+    conferences = [t for t in waiting if t.confere]
+    waiting = [t for t in waiting if not t.confere]
+    tasks = {t.key: t for t in job.tasks}
+    for conference in conferences:
+        judged = tasks[conference.confere]
+        typer.secho(f"  REPROVADA PELO CONFERENTE: {judged.key}", fg=typer.colors.YELLOW)
+        for attempt in judged.attempts:
+            v = attempt.veredito or {}
+            nota = "sem nota" if v.get("nota") is None else f"nota {v['nota']:.3f}"
+            imagem = attempt.outputs.get("imagem")
+            path = artifacts.local_path(session.get(Artifact, imagem)) if imagem else "-"
+            _say(f"    tentativa {attempt.number}: {nota}  {v.get('motivo', '')}  {path}")
+        _say(f"    aprovar a melhor : fabrica aprovar-melhor {job.id} {conference.key} "
+             "[--tentativa N]")  # fmt: skip
+        _say(f'    pedir correção   : fabrica refazer {job.id} {judged.key} --nota "..."')
+        _say(f"    desistir         : fabrica desistir {job.id} {conference.key}")
+    if job.recipe in ("rostos", "ficha") and job.status == "concluido":
+        for task in job.tasks:
+            good = task.last_good_attempt
+            if good and good.outputs.get("imagem"):
+                path = artifacts.local_path(session.get(Artifact, good.outputs["imagem"]))
+                _say(f"  {task.key:<28} {path}")
     if waiting:
         folder = _export_keyframes(session, job)
         _say(f"  AGUARDANDO VOCÊ    : {len(waiting)} quadro(s)-chave para aprovar em {folder}")
@@ -155,6 +185,47 @@ def _finishing_params(
         if trilha:
             params["trilha"] = str(trilha.resolve())
     return params
+
+
+_TrilhaDescricao = Annotated[
+    str | None,
+    typer.Option(help="Música gerada por IA ao fundo, ex.: 'lo-fi calmo, sem vocal' (PAGO)"),
+]
+_MusicaPor = Annotated[
+    str | None, typer.Option(help="Quem gera a música da --trilha-descricao (ex.: gemini-musica)")
+]
+_EfeitosIa = Annotated[
+    bool,
+    typer.Option(
+        "--efeitos-ia/--sem-efeitos-ia",
+        help="Sons de corte gerados por IA, uma vez por trabalho (PAGO; usa elevenlabs-efeito)",
+    ),
+]
+
+
+def _opcoes(capacidade: str) -> str:
+    return ", ".join(e.id for e in catalog.load() if e.capability == capacidade) or "nenhuma"
+
+
+def _ai_audio(
+    params: dict,
+    overrides: dict,
+    trilha_descricao: str | None,
+    musica_por: str | None,
+    efeitos_ia: bool,
+) -> None:
+    """Acrescenta trilha gerada e efeitos por IA. Pago só roda com provedor escolhido."""
+    if trilha_descricao:
+        if not musica_por:
+            _fail(
+                "a trilha gerada por IA é paga: escolha quem gera com --musica-por "
+                f"(opções: {_opcoes(Cap.MUSIC)})"
+            )
+        params["trilha_descricao"] = trilha_descricao
+        overrides[Cap.MUSIC] = musica_por
+    if efeitos_ia:
+        params["efeitos_ia"] = True
+        overrides[Cap.SFX] = "elevenlabs-efeito"  # único candidato hoje
 
 
 
@@ -235,6 +306,10 @@ def modelar(
     referencia: Annotated[
         Path | None, typer.Option(exists=True, help="Imagem de referência do personagem")
     ] = None,
+    personagem: Annotated[
+        str | None,
+        typer.Option(help="Personagem (chr_...): usa a ficha e escolhe a imagem por tomada"),
+    ] = None,
     provedor_quadro: Annotated[
         str | None, typer.Option(help="Provedor do quadro-chave (id do catálogo)")
     ] = None,
@@ -263,6 +338,9 @@ def modelar(
     movimento: _Movimento = "corte",
     efeitos: _Efeitos = "sutil",
     trilha: _Trilha = None,
+    trilha_descricao: _TrilhaDescricao = None,
+    musica_por: _MusicaPor = None,
+    efeitos_ia: _EfeitosIa = False,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte."""
     params: dict = _finishing_params(
@@ -281,11 +359,17 @@ def modelar(
         for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro))
         if chosen
     }
+    _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
     with session_scope() as session:
         try:
             source = services.get_source(session, fonte)
             if referencia:
                 params["referencia_artifact"] = artifacts.put_file(session, referencia).id
+            if personagem:
+                from fabrica import personagens
+
+                character = personagens.get_character(session, personagem)
+                params |= personagens.params_para_modelar(session, character, source)
             job = engine.create_job(
                 session,
                 project_id=source.project_id,
@@ -362,6 +446,9 @@ def acabar(
     idioma: Annotated[
         str | None, typer.Option(help="Idioma da fala (ex.: pt); vazio = detecta")
     ] = None,
+    trilha_descricao: _TrilhaDescricao = None,
+    musica_por: _MusicaPor = None,
+    efeitos_ia: _EfeitosIa = False,
 ) -> None:
     """Dá o acabamento num vídeo pronto: câmeras, legendas e som (nesta máquina, grátis)."""
     if not (cameras or legendas or som):
@@ -371,6 +458,8 @@ def acabar(
     ) | {"legendas": legendas, "cameras": cameras, "som": som, "modelo_whisper": modelo}
     if idioma:
         params["idioma"] = idioma
+    overrides: dict = {}
+    _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
     with session_scope() as session:
         try:
             source = services.get_source(session, fonte)
@@ -380,8 +469,141 @@ def acabar(
                 source_id=source.id,
                 recipe_id="acabar",
                 params=params,
+                provider_overrides=overrides,
             )
         except (services.ServiceError, engine.EngineError, ValueError) as exc:
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@app.command("narrar")
+def narrar(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    texto: Annotated[
+        str, typer.Option(help="O que a voz vai dizer; vazio = repete a fala do vídeo")
+    ] = "",
+    voz_por: Annotated[
+        str | None, typer.Option(help="Quem gera a voz (PAGO): elevenlabs-voz ou gemini-voz")
+    ] = None,
+    voz: Annotated[
+        str | None, typer.Option(help="Id da voz no provedor (vazio = voz padrão do provedor)")
+    ] = None,
+    idioma: Annotated[str, typer.Option(help="Idioma da fala (ex.: pt)")] = "pt",
+    estilo: Annotated[
+        str | None, typer.Option(help="Gemini: jeito de falar em texto; ElevenLabs: 0 a 1")
+    ] = None,
+    cameras: Annotated[
+        bool, typer.Option("--cameras/--sem-cameras", help="Jogo de câmeras (aberto/fechado)")
+    ] = True,
+    legendas: Annotated[
+        bool, typer.Option("--legendas/--sem-legendas", help="Legendas com os tempos da voz")
+    ] = True,
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Volume de rede social e efeitos nos cortes")
+    ] = True,
+    estilo_legenda: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
+    zoom: _Zoom = 1.25,
+    movimento: _Movimento = "corte",
+    efeitos: _Efeitos = "sutil",
+    trilha: _Trilha = None,
+    trilha_descricao: _TrilhaDescricao = None,
+    musica_por: _MusicaPor = None,
+    efeitos_ia: _EfeitosIa = False,
+    modelo: Annotated[
+        str, typer.Option(help="Transcrição (só sem --texto): tiny, base ou small")
+    ] = "small",
+) -> None:
+    """Põe uma voz gerada por IA num vídeo e dá o acabamento (PAGO: escolha --voz-por)."""
+    if not voz_por:
+        _fail(
+            "a voz por IA é paga: escolha quem gera com --voz-por "
+            f"(opções: {_opcoes(Cap.SPEECH)})"
+        )
+    params = _finishing_params(
+        legendas, cameras, som, estilo_legenda, zoom, movimento, efeitos, trilha
+    ) | {"legendas": legendas, "cameras": cameras, "som": som, "modelo_whisper": modelo,
+         "idioma": idioma}  # fmt: skip
+    for name, value in (("texto", texto.strip()), ("voz", voz), ("estilo", estilo)):
+        if value:
+            params[name] = value
+    overrides: dict = {Cap.SPEECH: voz_por}
+    _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
+    with session_scope() as session:
+        try:
+            catalog.choose(Cap.SPEECH, voz_por)
+            source = services.get_source(session, fonte)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id="narrar",
+                params=params,
+                provider_overrides=overrides,
+            )
+        except (
+            services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError
+        ) as exc:  # fmt: skip
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@app.command("traduzir")
+def traduzir(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    para: Annotated[str, typer.Option("--para", help="Idioma da legenda, ex.: en, es")],
+    traduzir_por: Annotated[
+        str | None, typer.Option(help="Quem traduz (pago): openai-traducao ou claude-traducao")
+    ] = None,
+    tom: Annotated[str | None, typer.Option(help="Tom da tradução (opcional)")] = None,
+    estilo: Annotated[str, typer.Option(help="Legenda: bloco ou destaque")] = "destaque",
+    cor: Annotated[str, typer.Option(help="Cor da palavra falada (destaque)")] = "amarelo",
+    modelo: Annotated[str, typer.Option(help="Transcrição: tiny, base ou small")] = "small",
+    idioma: Annotated[
+        str | None, typer.Option(help="Idioma da fala original (ex.: pt); vazio = detecta")
+    ] = None,
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Acabamento de som depois da legenda")
+    ] = False,
+) -> None:
+    """Queima no vídeo a legenda traduzida para outro idioma (PAGO: escolha --traduzir-por)."""
+    if not traduzir_por:
+        _fail(
+            "a tradução por IA é paga: escolha quem traduz com --traduzir-por "
+            f"(opções: {_opcoes(Cap.TRANSLATE)})"
+        )
+    params: dict = {
+        "idioma_destino": para,
+        "estilo_legenda": estilo,
+        "cor_destaque": cor,
+        "modelo_whisper": modelo,
+        "som": som,
+    }
+    for name, value in (("tom", tom), ("idioma", idioma)):
+        if value:
+            params[name] = value
+    with session_scope() as session:
+        try:
+            catalog.choose(Cap.TRANSLATE, traduzir_por)
+            source = services.get_source(session, fonte)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id="traduzir",
+                params=params,
+                provider_overrides={Cap.TRANSLATE: traduzir_por},
+            )
+        except (
+            services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError
+        ) as exc:  # fmt: skip
             _fail(str(exc))
         job_id = job.id
         _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
@@ -436,6 +658,40 @@ def aprovar(
     _run(trabalho, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, trabalho))
+
+
+@app.command("aprovar-melhor")
+def aprovar_melhor(
+    trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_...)")],
+    tarefa: Annotated[str, typer.Argument(help="Conferência parada (ex.: perfil/conferir)")],
+    tentativa: Annotated[
+        int | None, typer.Option(help="Número da tentativa a usar; vazio = a de maior nota")
+    ] = None,
+) -> None:
+    """Conferência reprovada 3 vezes: aprova uma das tentativas mesmo assim e segue."""
+    with session_scope() as session:
+        try:
+            chosen = engine.approve_best(session, trabalho, tarefa, tentativa)
+        except engine.EngineError as exc:
+            _fail(str(exc))
+    _say(f"Aprovada a tentativa {chosen['tentativa']} de {chosen['etapa']}")
+    _run(trabalho, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, trabalho))
+
+
+@app.command("desistir")
+def desistir(
+    trabalho: Annotated[str, typer.Argument(help="Id do trabalho (job_...)")],
+    tarefa: Annotated[str, typer.Argument(help="Conferência parada (ex.: perfil/conferir)")],
+) -> None:
+    """Conferência reprovada: desiste da etapa (ela e o trabalho ficam "falhou")."""
+    with session_scope() as session:
+        try:
+            key = engine.give_up(session, trabalho, tarefa)
+        except engine.EngineError as exc:
+            _fail(str(exc))
+    _say(f"Desisti de {key}. Para tentar de novo do zero: fabrica continuar {trabalho}")
 
 
 @app.command("continuar")
@@ -618,6 +874,290 @@ def coletar_baixar(
              f"bytes={_num(origem.get('bytes'))}  "
              f"em {_time.monotonic() - inicio:.1f}s")  # fmt: skip
         _say(f"  origem: {source.origin}")
+
+
+# ---------------------------------------------------------------- referências do projeto
+
+referencia_app = typer.Typer(
+    no_args_is_help=True,
+    help="Biblioteca de referências do projeto: roupas, cenários e objetos para o vídeo novo.",
+)
+app.add_typer(referencia_app, name="referencia")
+
+
+@referencia_app.command("adicionar")
+def referencia_adicionar(
+    imagem: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Arquivo")],
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    tipo: Annotated[str, typer.Option(help="roupa, cenario, objeto, produto ou outro")],
+    nome: Annotated[str, typer.Option(help="Nome curto (padrão: nome do arquivo)")] = "",
+) -> None:
+    """Guarda uma imagem de referência no projeto."""
+    from fabrica import referencias
+
+    with session_scope() as session:
+        try:
+            ref = referencias.adicionar(
+                session, services.get_project(session, projeto), tipo, imagem, nome
+            )
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _say(f"Referência {ref.id} guardada: {ref.tipo}  {ref.nome}  (artefato {ref.artifact_id})")
+
+
+@referencia_app.command("listar")
+def referencia_listar(
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+) -> None:
+    """Lista as referências do projeto, por tipo."""
+    from fabrica import referencias
+
+    with session_scope() as session:
+        try:
+            refs = referencias.listar(session, services.get_project(session, projeto))
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        if not refs:
+            _say("Nenhuma referência. Use: fabrica referencia adicionar <imagem> -p <projeto> "
+                 "--tipo roupa")  # fmt: skip
+        for ref in refs:
+            _say(f"{ref.id}  {ref.tipo:<8} {ref.nome}  (artefato {ref.artifact_id})")
+        _say(f"{len(refs)} de {referencias.LIMITE_POR_PROJETO} referências.")
+
+
+@referencia_app.command("remover")
+def referencia_remover(
+    ref_id: Annotated[str, typer.Argument(help="Id da referência (ref_...)")],
+) -> None:
+    """Apaga uma referência da biblioteca do projeto."""
+    from fabrica import referencias
+
+    with session_scope() as session:
+        try:
+            referencias.remover(session, ref_id)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say(f"Referência {ref_id} removida.")
+
+
+# ---------------------------------------------------------------- personagem (SPEC-004)
+
+personagem_app = typer.Typer(
+    no_args_is_help=True,
+    help="Ficha de personagem: bíblia, rostos, rosto-mestre, ficha e aprovação.",
+)
+app.add_typer(personagem_app, name="personagem")
+
+
+def _ler_json(arquivo: Path) -> dict:
+    try:
+        data = json.loads(arquivo.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        _fail(f"não consegui ler {arquivo.name} como JSON: {exc}")
+    if not isinstance(data, dict):
+        _fail(f"{arquivo.name} precisa ser um objeto JSON (chaves e valores)")
+    return data
+
+
+def _mostrar_personagem(character) -> None:
+    _say(f"Personagem {character.id}: {character.name}")
+    for asset in sorted(character.assets, key=lambda a: a.role):
+        meta = asset.meta or {}
+        nota = meta.get("nota_semelhanca")
+        nota_txt = "régua" if asset.role == "mestre" else (
+            "sem nota" if nota is None else f"nota {nota:.3f}"
+        )
+        _say(f"  {asset.role:<22} {nota_txt:<11} {meta.get('estado', '-'):<9} "
+             f"{meta.get('evidencia', '-'):<10} {asset.artifact_id}")  # fmt: skip
+
+
+@personagem_app.command("criar")
+def personagem_criar(
+    nome: Annotated[str, typer.Argument(help="Nome da personagem")],
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    biblia: Annotated[
+        Path | None, typer.Option(exists=True, dir_okay=False, help="Bíblia em JSON")
+    ] = None,
+) -> None:
+    """Cria uma personagem nova (sem foto): ela nasce da bíblia escrita e dos rostos gerados."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, projeto)
+            character = services.create_character(session, project, nome)
+            if biblia:
+                personagens.salvar_biblia(session, character, _ler_json(biblia))
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _say(f"Personagem criada: {character.id}")
+
+
+@personagem_app.command("biblia")
+def personagem_biblia(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    arquivo: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Bíblia em JSON")],
+) -> None:
+    """Grava a bíblia (aparência, idade ≥ 21, traços fixos...). Recusa título regulamentado."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            personagens.salvar_biblia(session, character, _ler_json(arquivo))
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say("Bíblia gravada.")
+
+
+@personagem_app.command("rostos")
+def personagem_rostos(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    quantidade: Annotated[int, typer.Option(help="Quantos candidatos")] = 8,
+    provedor: Annotated[
+        str | None, typer.Option(help="Gerador de imagem (id do catálogo; ex.: simulado)")
+    ] = None,
+    semente: Annotated[int | None, typer.Option(help="Semente inicial")] = None,
+) -> None:
+    """Gera candidatos a rosto-mestre só a partir da bíblia (nenhuma imagem de entrada)."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            job_id = personagens.criar_rostos(
+                session, character, quantidade=quantidade, semente=semente, provedor=provedor
+            ).id
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say(f"Trabalho {job_id}: {quantidade} rosto(s).")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+    _say(f"Para escolher: fabrica personagem mestre {personagem} {job_id} rosto01")
+
+
+@personagem_app.command("mestre")
+def personagem_mestre(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    trabalho: Annotated[str, typer.Argument(help="Trabalho de rostos (job_...)")],
+    tarefa: Annotated[str, typer.Argument(help="Candidato escolhido, ex.: rosto03")],
+    aceitar_simulado: Annotated[
+        bool, typer.Option(help="Aceitar candidato SIMULADO (só para teste; fica marcado)")
+    ] = False,
+) -> None:
+    """Grava o candidato escolhido como rosto-mestre (nunca mais muda)."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            personagens.escolher_mestre(
+                session, character, trabalho, tarefa, aceitar_simulado=aceitar_simulado
+            )
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _mostrar_personagem(character)
+
+
+@personagem_app.command("ficha")
+def personagem_ficha(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    tamanho: Annotated[str, typer.Option(help="minima (6 imagens) ou padrao (20)")] = "minima",
+    provedor: Annotated[
+        str | None, typer.Option(help="Gerador de variações (id do catálogo; ex.: simulado)")
+    ] = None,
+    conferente: Annotated[
+        str | None, typer.Option(help="Conferente de semelhança (padrão: YuNet+SFace local)")
+    ] = None,
+    limiar: Annotated[float | None, typer.Option(help="Nota mínima de semelhança")] = None,
+    papeis: Annotated[
+        str | None, typer.Option(help="Só estes papéis, separados por vírgula")
+    ] = None,
+    semente: Annotated[int | None, typer.Option(help="Semente inicial")] = None,
+) -> None:
+    """Gera a ficha a partir do mestre; cada imagem com rosto é conferida e refeita se preciso."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            job_id = personagens.criar_ficha(
+                session, character, tamanho=tamanho, provedor=provedor, conferente=conferente,
+                limiar=limiar, semente=semente,
+                papeis=[p.strip() for p in papeis.split(",") if p.strip()] if papeis else None,
+            ).id  # fmt: skip
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    _say(f"Trabalho {job_id}: ficha {tamanho}.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@personagem_app.command("aprovar-ficha")
+def personagem_aprovar_ficha(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+    trabalho: Annotated[str, typer.Argument(help="Trabalho da ficha (job_...)")],
+) -> None:
+    """Grava as imagens da ficha no personagem (exige as declarações da bíblia)."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            character = personagens.get_character(session, personagem)
+            personagens.aprovar_ficha(session, character, trabalho)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _mostrar_personagem(character)
+
+
+@personagem_app.command("ver")
+def personagem_ver(
+    personagem: Annotated[str, typer.Argument(help="Id da personagem (chr_...)")],
+) -> None:
+    """Mostra as imagens da ficha por papel, com a nota de semelhança."""
+    from fabrica import personagens
+
+    with session_scope() as session:
+        try:
+            _mostrar_personagem(personagens.get_character(session, personagem))
+        except services.ServiceError as exc:
+            _fail(str(exc))
+
+
+@personagem_app.command("baixar-modelos")
+def personagem_baixar_modelos() -> None:
+    """Baixa (uma vez) os modelos de semelhança de rosto YuNet e SFace (~39 MB, grátis)."""
+    from fabrica.media import rosto
+
+    try:
+        caminhos = rosto.garantir_modelos()
+    except rosto.RostoError as exc:
+        _fail(str(exc))
+    for nome, caminho in caminhos.items():
+        _say(f"  {nome:<6} {caminho}  ({rosto.MODELOS[nome].licenca})")
+
+
+@app.command("enquadramento")
+def enquadramento(fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")]) -> None:
+    """Mostra (e mede, se faltar) o enquadramento de cada tomada da fonte."""
+    with session_scope() as session:
+        try:
+            source = services.get_source(session, fonte)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        medidas = services.ensure_framing(session, source)
+        if medidas:
+            _say(f"{medidas} tomada(s) medidas agora.")
+        for shot in source.shots:
+            e = (shot.meta or {}).get("enquadramento") or {}
+            if e.get("erro"):
+                _say(f"  t{shot.index:03d}  erro: {e['erro']}")
+                continue
+            _say(f"  t{shot.index:03d}  {e.get('tipo', '?'):<9} lado={e.get('lado', '?'):<6} "
+                 f"rosto={e.get('tamanho_rosto')}  perfil={e.get('perfil_fracao')}  "
+                 f"quadros={e.get('quadros_com_rosto')}/{e.get('quadros')}")  # fmt: skip
 
 
 if __name__ == "__main__":

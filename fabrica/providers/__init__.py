@@ -4,9 +4,16 @@ from __future__ import annotations
 
 from fabrica.providers.arquivo import Arquivo
 from fabrica.providers.base import Provider, ProviderError
+from fabrica.providers.claude_texto import ClaudeJuiz, ClaudeRoteiro, ClaudeTraducao
+from fabrica.providers.elevenlabs import ElevenLabsEfeito, ElevenLabsVoz
 from fabrica.providers.fal_ai import FalH3MaxRecast, FalWan22Animate
 from fabrica.providers.ffmpeg_local import FfmpegLocal
+from fabrica.providers.gemini_audio import GeminiMusica, GeminiVoz
+from fabrica.providers.gemini_imagem import GeminiEdicao, GeminiImagem, GeminiQuadro
 from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
+from fabrica.providers.openai_imagem import OpenAIEdicao, OpenAIImagem, OpenAIQuadro
+from fabrica.providers.openai_texto import OpenAIJuiz, OpenAIRoteiro, OpenAITraducao
+from fabrica.providers.opencv_local import OpencvLocal
 from fabrica.providers.simulado import Simulado
 from fabrica.providers.viggle import ViggleRemake
 from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
@@ -52,3 +59,20 @@ register(WaveSpeedScail2())
 register(ViggleRemake())
 register(WhisperLocal())
 register(YtDlp())
+register(OpencvLocal())
+register(GeminiImagem())
+register(GeminiQuadro())
+register(GeminiEdicao())
+register(OpenAIImagem())
+register(OpenAIQuadro())
+register(OpenAIEdicao())
+register(ElevenLabsVoz())
+register(ElevenLabsEfeito())
+register(GeminiVoz())
+register(GeminiMusica())
+register(ClaudeTraducao())
+register(ClaudeRoteiro())
+register(ClaudeJuiz())
+register(OpenAITraducao())
+register(OpenAIRoteiro())
+register(OpenAIJuiz())

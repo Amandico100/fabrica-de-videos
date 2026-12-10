@@ -10,7 +10,7 @@ import hashlib
 
 from fabrica.db import Evidence
 from fabrica.media import ffmpeg
-from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
+from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult, seed_for
 
 
 def _hue(note: str) -> int:
@@ -26,7 +26,72 @@ class Simulado:
             return self._video(ctx)
         if ctx.capability == Cap.KEYFRAME:
             return self._keyframe(ctx)
+        if ctx.capability == Cap.IMAGE_GENERATE:
+            return self._generate(ctx)
+        if ctx.capability == Cap.IMAGE_EDIT_IDENTITY:
+            return self._edit_identity(ctx)
+        if ctx.capability == Cap.FACE_SIMILARITY:
+            return self._similarity(ctx)
         raise ProviderError(f"simulado não atende a capacidade {ctx.capability}")
+
+    # ---- ficha de personagem: imagens de mentira e nota de mentira, sempre "simulado" ----
+
+    def _generate(self, ctx: RunContext) -> RunResult:
+        """Retângulo colorido pela semente: não é rosto nenhum, e diz isso na imagem."""
+        seed = seed_for(ctx, 7)
+        color = hashlib.sha256(f"rosto-{seed}".encode()).hexdigest()[:6]
+        out = ctx.workdir / "rosto_simulado.png"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        ffmpeg._ffmpeg(
+            "-f", "lavfi", "-i", f"color=c=0x{color}:s=360x480:d=1",
+            "-vf", f"{ffmpeg.drawtext(f'semente {seed}', y='h/2')},{self._banner()}",
+            "-frames:v", "1", str(out),
+        )  # fmt: skip
+        return RunResult(
+            outputs={"imagem": out},
+            evidence=Evidence.SIMULATED,
+            model="simulado",
+            cost_basis={"ficticio": True, "semente": seed, "prompt": ctx.params.get("prompt", "")},
+        )
+
+    def _edit_identity(self, ctx: RunContext) -> RunResult:
+        seed = seed_for(ctx, 11)
+        papel = str(ctx.params.get("papel", ""))
+        out = ctx.workdir / "variacao_simulada.png"
+        ffmpeg.filter_image(
+            ctx.one("referencia"),
+            out,
+            f"hue=h={seed % 360},{ffmpeg.drawtext(f'{papel} s{seed}', y='h/2')},{self._banner()}",
+        )
+        return RunResult(
+            outputs={"imagem": out},
+            evidence=Evidence.SIMULATED,
+            model="simulado",
+            cost_basis={"ficticio": True, "semente": seed, "prompt": ctx.params.get("prompt", "")},
+        )
+
+    def _similarity(self, ctx: RunContext) -> RunResult:
+        """Nota de mentira, mas determinística: sai do conteúdo das duas imagens (que por sua
+        vez sai da semente). Mesma imagem, mesma nota; semente nova, nota nova."""
+        digest = hashlib.sha256(
+            ctx.one("imagem").read_bytes() + ctx.one("mestre").read_bytes()
+        ).hexdigest()
+        nota = round(int(digest[:8], 16) / 0xFFFFFFFF, 3)
+        limiar = float(ctx.params.get("limiar") or ctx.entry.get("limiar") or 0.363)
+        aprovado = nota >= limiar
+        motivo = "parecida o bastante" if aprovado else "reprovada pelo conferente: nota baixa"
+        return RunResult(
+            outputs={},
+            evidence=Evidence.SIMULATED,
+            model="simulado",
+            cost_basis={"ficticio": True},
+            veredito={
+                "aprovado": aprovado,
+                "nota": nota,
+                "limiar": limiar,
+                "motivo": f"{motivo} (simulado, sem medir rosto)",
+            },
+        )
 
     def _banner(self) -> str:
         return ffmpeg.drawtext(

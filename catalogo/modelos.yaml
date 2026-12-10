@@ -88,6 +88,55 @@ entradas:
     observacao: Imagem-base de personagem original. ~13 s, medido em 2026-12-09.
     custo: {tipo: cota-gratuita, usd_por_imagem: 0}
 
+  # ---- Ficha de personagem (SPEC-004) ----
+  # Medidores locais entram como campeão (rodam sem escolha explícita); geradores entram como
+  # candidato/bancada e são escolhidos no trabalho (provider_overrides).
+
+  - id: opencv-haar-enquadramento
+    capacidade: image.framing
+    provedor: opencv-local
+    modelo: Classificadores Haar de frente e de perfil (já vêm no opencv-python-headless)
+    estado: campeao
+    licenca: Apache-2.0 (opencv-python-headless) · classificadores Haar sob a licença do OpenCV (BSD-3/Apache-2.0)
+    fonte: https://github.com/opencv/opencv/tree/4.x/data/haarcascades
+    observacao: "Mede o enquadramento de cada tomada na importação: close, meio, corpo ou sem rosto; de frente ou de lado. Nada a baixar. Limiares 35%/12%/30% ainda a calibrar (D5)."
+    custo: {tipo: cpu-local}
+
+  - id: opencv-yunet-sface
+    capacidade: image.face_similarity
+    provedor: opencv-local
+    modelo: YuNet 2023mar (detector) + SFace 2021dec (reconhecedor), OpenCV Zoo
+    estado: campeao
+    licenca: MIT (YuNet) · Apache-2.0 (SFace) — conferidas nos arquivos LICENSE de github.com/opencv/opencv_zoo em 2026-12-09
+    fonte: https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface
+    observacao: "Nota de semelhança (cosseno) contra o rosto-mestre. Pesos (~39 MB) baixados uma vez para dados/modelos/. Rosto com menos de 112 px não é medido. Limiar 0,363 = padrão publicado do SFace, a calibrar no D3."
+    limiar: 0.363
+    custo: {tipo: cpu-local}
+
+  - id: simulado-rosto
+    capacidade: image.generate
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não usa IA. Retângulo colorido pela semente, carimbado SIMULADO. Só valida a receita rostos.
+    custo: {tipo: ficticio}
+
+  - id: simulado-identidade
+    capacidade: image.edit_identity
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não usa IA. Pinta o mestre conforme a semente e carimba SIMULADO. Só valida a receita ficha.
+    custo: {tipo: ficticio}
+
+  - id: simulado-semelhanca
+    capacidade: image.face_similarity
+    provedor: simulado
+    estado: bancada
+    licenca: n/a
+    observacao: Não mede rosto nenhum. Nota de mentira, determinística, tirada do conteúdo das imagens. Só valida o laço conferir-e-refazer.
+    custo: {tipo: ficticio}
+
   # ---- Entrega manual: resultado feito fora da fábrica ----
 
   - id: arquivo-quadro
@@ -226,3 +275,203 @@ entradas:
     fonte: https://github.com/yt-dlp/yt-dlp
     observacao: "Baixa um vídeo (até 1080p, mp4) para dentro de dados/. Entra sempre como referência: vídeo de terceiros, só estudo local."
     custo: {tipo: cpu-local}
+
+  # ---- Imagem por referência com o Gemini (pago por uso; GEMINI_API_KEY + teto no .env) ----
+  # Toda imagem sai com marca d'água invisível SynthID (é geração por IA).
+
+  - id: gemini-imagem
+    capacidade: image.generate
+    provedor: gemini-imagem
+    modelo: Gemini Nano Banana 3 (gemini-nano-banana-3)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://aistudio.google.com/docs/models/gemini-nano-banana-3
+    observacao: "Texto → imagem, vertical 9:16 por padrão. Tamanho 1K (padrão), 2K, 4K ou 8K. Aceita até 4 imagens de personagem + 10 de objeto."
+    limites: {max_imagens: 14, max_personagens: 4, max_objetos: 10}
+    custo: {tipo: pago, usd_por_imagem_1k: 0.0336, usd_por_imagem_2k: 0.0504, usd_por_imagem_4k: 0.113, usd_por_imagem_8k: 0.3402, usd_por_m_tokens_entrada: 1.5, nota: "pensamento cobrado como texto (US$ 7,50/1M); conferido em 2026-12-09"}
+
+  - id: gemini-quadro
+    capacidade: image.keyframe
+    provedor: gemini-quadro
+    modelo: Gemini Nano Banana 3 (gemini-nano-banana-3)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://aistudio.google.com/docs/image-generation
+    observacao: "Quadro-chave por referência: mesmo enquadramento, pose e luz do quadro original, com o nosso personagem. Aceita referências de roupa, cenário e objeto e uma instrução livre."
+    limites: {max_imagens: 14, max_personagens: 4, max_objetos: 10}
+    custo: {tipo: pago, usd_por_imagem_1k: 0.0336, usd_por_imagem_2k: 0.0504, usd_por_imagem_4k: 0.113, usd_por_imagem_8k: 0.3402, usd_por_m_tokens_entrada: 1.5, nota: "pensamento cobrado como texto (US$ 7,50/1M); conferido em 2026-12-09"}
+
+  - id: gemini-edicao
+    capacidade: image.edit
+    provedor: gemini-edicao
+    modelo: Gemini Nano Banana 3 (gemini-nano-banana-3)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://aistudio.google.com/docs/image-generation
+    observacao: "Edita uma imagem trocando roupa, cenário ou objeto pelas referências, mantendo o resto."
+    limites: {max_imagens: 14, max_personagens: 4, max_objetos: 10}
+    custo: {tipo: pago, usd_por_imagem_1k: 0.0336, usd_por_imagem_2k: 0.0504, usd_por_imagem_4k: 0.113, usd_por_imagem_8k: 0.3402, usd_por_m_tokens_entrada: 1.5, nota: "pensamento cobrado como texto (US$ 7,50/1M); conferido em 2026-12-09"}
+
+  # ---- Imagem por referência com a OpenAI (pago por uso; OPENAI_API_KEY + teto no .env) ----
+  # Alternativa trocável ao Gemini: mesmas entradas e parâmetros. Imagens levam C2PA/SynthID.
+  # Preço por imagem NÃO publicado para o 2.6: a estimativa erra para cima (ver o provedor).
+
+  - id: openai-imagem
+    capacidade: image.generate
+    provedor: openai-imagem
+    modelo: OpenAI GPT Image 2.6 Sunburst (gpt-image-2.6-sunburst)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://developers.openai.com/api/docs/guides/image-generation
+    observacao: "Texto → imagem, vertical 9:16 por padrão (864x1536 em 1K). Tamanho 1K (padrão), 2K ou 4K; qualidade low, medium (padrão), high, xhigh, max. Com referências usa /v1/images/edits."
+    limites: {max_imagens: 16}
+    custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "preço por imagem não publicado para o 2.6; estimativa pela tabela de tokens dos modelos anteriores; conferido em 2026-12-09"}
+
+  - id: openai-quadro
+    capacidade: image.keyframe
+    provedor: openai-quadro
+    modelo: OpenAI GPT Image 2.6 Sunburst (gpt-image-2.6-sunburst)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://developers.openai.com/api/reference/resources/images/methods/edit
+    observacao: "Quadro-chave por referência: mesmo enquadramento, pose e luz do quadro original, com o nosso personagem. Se a proporção gerada não bater, recorta no centro e escala para a resolução do quadro."
+    limites: {max_imagens: 16}
+    custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "preço por imagem não publicado para o 2.6; estimativa pela tabela de tokens dos modelos anteriores; conferido em 2026-12-09"}
+
+  - id: openai-quadro-alta
+    capacidade: image.keyframe
+    provedor: openai-quadro
+    modelo: OpenAI GPT Image 2.6 Sunburst (gpt-image-2.6-sunburst) · qualidade high
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://developers.openai.com/api/reference/resources/images/methods/edit
+    observacao: "O mesmo openai-quadro com qualidade high (cerca de 4x o custo de saída do medium). Para comparar ou quando o rosto precisar de mais detalhe."
+    qualidade: high
+    limites: {max_imagens: 16}
+    custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "preço por imagem não publicado para o 2.6; estimativa pela tabela de tokens dos modelos anteriores; conferido em 2026-12-09"}
+
+  - id: openai-edicao
+    capacidade: image.edit
+    provedor: openai-edicao
+    modelo: OpenAI GPT Image 2.6 Sunburst (gpt-image-2.6-sunburst)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://developers.openai.com/api/reference/resources/images/methods/edit
+    observacao: "Edita uma imagem trocando roupa, cenário ou objeto pelas referências, mantendo o resto."
+    limites: {max_imagens: 16}
+    custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "preço por imagem não publicado para o 2.6; estimativa pela tabela de tokens dos modelos anteriores; conferido em 2026-12-09"}
+
+  # ---- Voz, música e efeitos por IA (pagos). Sem campeão: a receita exige escolher. ----
+
+  - id: ffmpeg-voz
+    capacidade: compose.voice
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    observacao: "Troca o áudio do vídeo pela narração. Fala mais longa: congela o último quadro até caber; mais curta: silêncio no fim."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: elevenlabs-voz
+    capacidade: audio.speech
+    provedor: elevenlabs-voz
+    modelo: ElevenLabs eleven_v4
+    estado: candidato
+    licenca: serviço pago · uso comercial a partir do plano Starter
+    fonte: https://elevenlabs.io/docs/api-reference/text-to-speech/convert-with-timestamps
+    observacao: "Texto -> fala com tempo medido por caractere (legenda sem transcrever de novo). Voz padrão: George (JBFqnCBsd6RMkjVDRZzb); as vozes Default do ElevenLabs expiram em 31/12/2026. Exige a permissão text_to_speech na chave."
+    custo: {tipo: pago, usd_por_mil_caracteres: 0.08, nota: "eleven_v4 na API; conferido em 2026-12-09"}
+
+  - id: gemini-voz
+    capacidade: audio.speech
+    provedor: gemini-voz
+    modelo: gemini-3.8-flash-tts
+    estado: candidato
+    licenca: serviço pago (Google Gemini API)
+    fonte: https://aistudio.google.com/docs/speech-generation?generate-content=true
+    observacao: "Texto -> fala, a opção barata. Não devolve tempo por palavra: a legenda usa tempos ESTIMADOS. Voz padrão: Kore. ATENÇÃO: o preço dobra em 01/01/2027 (texto US$ 1,00/1M, áudio US$ 18,00/1M) — o provedor já troca a tabela sozinho nessa data."
+    custo: {tipo: pago, usd_por_m_tokens_texto: 0.50, usd_por_m_tokens_audio: 9.00, tokens_por_segundo: 25, usd_por_m_tokens_texto_2027: 1.00, usd_por_m_tokens_audio_2027: 18.00, nota: "≈ US$ 0,000225 por segundo de fala até 31/12/2026; conferido em 2026-12-09"}
+
+  - id: gemini-musica
+    capacidade: audio.music
+    provedor: gemini-musica
+    modelo: lyria-3.5
+    estado: candidato
+    licenca: serviço pago (Google Gemini API) · marca d'água SynthID · sem cláusula específica de música nos termos
+    fonte: https://aistudio.google.com/docs/music-generation?generate-content=true
+    observacao: "Trilha instrumental pela descrição. Duração e 'sem vocal' vão escritos no pedido; a fábrica corta/repete até a duração do vídeo e registra a duração que o modelo devolveu."
+    custo: {tipo: pago, usd_por_musica: 0.08, nota: "conferido em 2026-12-09"}
+
+  - id: elevenlabs-efeito
+    capacidade: audio.sfx
+    provedor: elevenlabs-efeito
+    modelo: ElevenLabs eleven_text_to_sound_v3
+    estado: candidato
+    licenca: serviço pago · uso comercial a partir do plano Starter
+    fonte: https://elevenlabs.io/docs/api-reference/text-to-sound-effects/convert
+    observacao: "Efeito sonoro pela descrição, de 0,5 a 30 s. Usado em efeitos_ia (whoosh e pop gerados uma vez por trabalho). Exige a permissão sound_generation na chave."
+    limites: {min_s: 0.5, max_s: 30}
+    custo: {tipo: pago, usd_por_minuto: 0.12, nota: "na API; conferido em 2026-12-09"}
+
+  # ---- Texto e juiz por IA com o Claude (Anthropic). Pagos por token; exigem ANTHROPIC_API_KEY e teto. ----
+
+  - id: claude-traducao
+    capacidade: text.translate
+    provedor: claude-traducao
+    modelo: claude-sonnet-5-5 (esforço baixo)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (Anthropic)
+    fonte: https://platform.claude.com/docs/en/about-claude/pricing
+    observacao: "Traduz a transcrição segmento a segmento, mantendo o tempo de cada segmento; o tempo de cada palavra traduzida é ESTIMADO (repartido no segmento). Limite de 17 caracteres por segundo de fala. Manda só o texto da fala."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 2.00, usd_por_milhao_tokens_saida: 10.00, nota: "conferido em 2026-12-09"}
+
+  - id: claude-roteiro
+    capacidade: text.script
+    provedor: claude-roteiro
+    modelo: claude-opus-5-5 (esforço alto)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (Anthropic)
+    fonte: https://platform.claude.com/docs/en/about-claude/pricing
+    observacao: "Roteiro em cenas (fala, duração, visual, texto de tela). Com transcrição: mantém a estrutura e o ritmo do original e troca o conteúdo, sem copiar frases (a fábrica confere). Proíbe promessa garantida, depoimento inventado e número sem fonte."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 4.00, usd_por_milhao_tokens_saida: 20.00, nota: "conferido em 2026-12-09"}
+
+  - id: claude-juiz
+    capacidade: judge.vision
+    provedor: claude-juiz
+    modelo: claude-opus-5-5 com visão (esforço alto)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (Anthropic)
+    fonte: https://platform.claude.com/docs/en/build-with-claude/vision
+    observacao: "Olha até 20 imagens por pedido (reduzidas a 1024 px no lado maior, JPEG) e dá parecer: nota 0–10, motivo, nota por critério, defeitos. Aprova se a nota ≥ limiar (padrão 7)."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 4.00, usd_por_milhao_tokens_saida: 20.00, tokens_por_imagem: "⌈largura/28⌉ × ⌈altura/28⌉", nota: "conferido em 2026-12-09"}
+
+  # ---- Texto e juiz por IA com a OpenAI. Trocáveis com os do Claude; exigem OPENAI_API_KEY e teto. ----
+
+  - id: openai-traducao
+    capacidade: text.translate
+    provedor: openai-traducao
+    modelo: gpt-5.6-terra (esforço baixo)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/models/gpt-5.6-terra
+    observacao: "Mesma tradução do claude-traducao (mesmas regras, mesmo formato): segmento a segmento, tempo de cada segmento mantido, tempo de cada palavra ESTIMADO. Limite de 17 caracteres por segundo de fala. Manda só o texto da fala."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 2.00, usd_por_milhao_tokens_saida: 12.00, nota: "raciocínio cobrado como saída; tabela padrão, contexto até 272 mil tokens; conferido em 2026-12-09 em https://developers.openai.com/api/docs/pricing"}
+
+  - id: openai-roteiro
+    capacidade: text.script
+    provedor: openai-roteiro
+    modelo: gpt-5.6-sol (esforço médio)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/models/gpt-5.6-sol
+    observacao: "Mesmo roteiro do claude-roteiro (cenas com fala, duração, visual, texto de tela; sem cópia do original; sem promessa garantida, depoimento inventado ou número sem fonte). Ainda não testado de verdade."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, nota: "raciocínio cobrado como saída; conferido em 2026-12-09 em https://developers.openai.com/api/docs/pricing"}
+
+  - id: openai-juiz
+    capacidade: judge.vision
+    provedor: openai-juiz
+    modelo: gpt-5.6-sol com visão (esforço médio)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/guides/images-vision
+    observacao: "Mesmo juiz do claude-juiz: até 20 imagens (1024 px no lado maior, JPEG), nota 0–10, motivo, nota por critério, defeitos. A fábrica aprova se a nota ≥ limiar (padrão 7). Ainda não testado de verdade."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, tokens_por_imagem: "⌈largura/32⌉ × ⌈altura/32⌉ × 1,2", nota: "raciocínio cobrado como saída; conferido em 2026-12-09"}

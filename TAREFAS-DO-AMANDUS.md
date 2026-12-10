@@ -84,6 +84,34 @@ O que elas destravam: imagens de personagem, roupa e cenário (Gemini), voz e id
 
 Um detalhe: a chave do ElevenLabs é do tipo restrito e não deixa ver o saldo da conta. Se quiser que eu veja quanto de voz ainda há, crie lá uma chave com a permissão "User: Read" — não é urgente.
 
+## [ ] Ver e ouvir as duas primeiras provas reais (5 minutos, sem custo)
+- **Para quê:** só você pode dizer se o rosto e a voz estão no nível que você quer
+- **Custo:** R$ 0
+- **Tempo seu:** 5 minutos
+- **Quando:** quando der
+- **Minha recomendação:** fazer (nota 92)
+
+1. **Imagem:** abra `dados/insumos/prova2/comparar_quadros_openai.jpg`. Da esquerda para a direita: o vídeo original (licenciado), a foto do personagem de teste e dois quadros novos feitos pela fábrica com a sua chave da OpenAI. Me diga: o rosto convence? O que incomoda?
+2. **Voz:** abra `dados/saidas/job_54370517386a/v0/video.mp4`. É um clipe licenciado com narração nova do ElevenLabs, legenda e som acabados. Me diga se a voz está natural. (A voz é uma das prontas do ElevenLabs; a boca da pessoa não acompanha a fala, porque isso depende do modelo de vídeo.)
+
+## [ ] Opcional: crédito nas contas do Gemini e do Claude
+- **Para quê:** música de fundo gerada (Gemini), uma segunda opção de imagem e de voz (Gemini) e uma segunda opção de roteiro, tradução e juiz (Claude)
+- **Custo:** mínimo de cada serviço (cerca de US$ 5 cada). **Não é necessário agora**
+- **Tempo seu:** 5 minutos cada
+- **Quando:** só se sobrar orçamento
+- **Minha recomendação:** não fazer agora (nota 30 para fazer já)
+
+Testei as quatro chaves em 10/12/2026. ElevenLabs (voz) e OpenAI (imagem) funcionam e têm saldo. Gemini e Claude respondem, mas estão **sem crédito**: o Google e a Anthropic recusaram a primeira chamada, sem cobrar nada. Como a OpenAI já cobre imagem e texto, eu sigo com ela. Se um dia quiser recarregar: Gemini em https://ai.studio (Faturamento); Claude em https://console.anthropic.com (Plans & Billing).
+
+## [ ] Opcional: chave do ElevenLabs com permissão para efeitos sonoros
+- **Para quê:** efeitos sonoros gerados por IA nos cortes (hoje a fábrica já gera efeitos simples, de graça)
+- **Custo:** R$ 0 (usa o mesmo plano)
+- **Tempo seu:** 3 minutos
+- **Quando:** quando der
+- **Minha recomendação:** fazer quando puder (nota 60)
+
+A chave atual só tem permissão para voz. No site do ElevenLabs: **Developers → API Keys → Create key**, marque **Text to Speech**, **Sound Effects** (sound_generation), **Music**, **Voices: Read** e **User: Read**. Copie a chave nova para o `.env`, na linha `ELEVENLABS_API_KEY=`, e me avise.
+
 ## [ ] Criar a conta gratuita do Viggle (US$ 1 de crédito: a régua de qualidade)
 - **Para quê:** comparar os nossos modelos com um dos melhores modelos fechados de troca de personagem
 - **Custo:** R$ 0. A conta nova ganha US$ 1 de crédito, que paga 100 segundos de vídeo

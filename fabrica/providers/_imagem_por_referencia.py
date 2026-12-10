@@ -1,0 +1,260 @@
+"""Partes comuns dos provedores de imagem por referência (Gemini, OpenAI).
+
+Os dois aceitam as mesmas entradas e montam o pedido do mesmo jeito: cada imagem recebe um
+número e um papel (`quadro`, `personagem`, `roupa`, `cenario`, `objeto`, `produto`,
+`outro`, `base`), e a instrução cita as imagens pelo número. Assim um troca pelo outro em
+`provider_overrides` sem mudar receita nenhuma. Aqui fica só o que não depende do serviço:
+formato do pedido, preço e erros ficam em cada provedor.
+"""
+
+from __future__ import annotations
+
+import mimetypes
+import struct
+from pathlib import Path
+from typing import Any
+
+from fabrica.media import ffmpeg
+from fabrica.providers.base import Cap, NotCharged, RunContext
+
+# Papéis das imagens de referência e como cada um é descrito para o modelo.
+PAPEIS_EXTRAS = {
+    "roupa": "OUTFIT reference",
+    "cenario": "SETTING / BACKGROUND reference",
+    "objeto": "OBJECT reference",
+    "produto": "PRODUCT reference",
+    "outro": "additional reference",
+}
+MIME_ACEITOS = {"image/png", "image/jpeg", "image/webp"}
+
+KEYFRAME_PROMPT = (
+    "Edit Image 1. Image 1 is a frame from a vertical video: keep exactly its framing, camera "
+    "angle, pose, hand positions, body proportions, lighting, color grade and aspect ratio. "
+    "Replace the person in Image 1 with the person shown in {personagem}: same face, hair, "
+    "skin tone and body type. Take ONLY the identity from {personagem}; take the facial "
+    "expression, mouth shape (open or closed, mid-speech), eye direction and head tilt from "
+    "Image 1, so the new frame can replace the original frame of the video."
+)
+
+
+def png_size(path: Path) -> tuple[int, int] | None:
+    """Largura e altura lidas do cabeçalho do PNG (sem abrir outro programa)."""
+    with path.open("rb") as handle:
+        head = handle.read(24)
+    if len(head) == 24 and head[:8] == b"\x89PNG\r\n\x1a\n" and head[12:16] == b"IHDR":
+        return struct.unpack(">II", head[16:24])
+    return None
+
+
+def tamanho_da_imagem(path: Path) -> tuple[int, int]:
+    size = png_size(path)
+    if size is None:
+        info = ffmpeg.probe(path)
+        size = (info.width, info.height)
+    return size
+
+
+def preparar(path: Path, workdir: Path) -> tuple[Path, str]:
+    """Garante PNG, JPEG ou WebP (converte o resto para PNG). Devolve (arquivo, tipo)."""
+    tipo = mimetypes.guess_type(path.name)[0] or ""
+    if tipo not in MIME_ACEITOS:
+        convertido = workdir / f"ref_{path.stem}.png"
+        ffmpeg.to_png(path, convertido)
+        path, tipo = convertido, "image/png"
+    return path, tipo
+
+
+def lista(value: Path | list[Path] | None) -> list[Path]:
+    if value is None:
+        return []
+    return list(value) if isinstance(value, list) else [value]
+
+
+def nomes(numeros: list[int]) -> str:
+    texto = ", ".join(str(n) for n in numeros)
+    return f"Image {texto}" if len(numeros) == 1 else f"Images {texto}"
+
+
+class Pedido:
+    """Imagens do pedido, na ordem, cada uma com número, papel e descrição.
+
+    Cada provedor transforma isso no formato do seu serviço (subclasse com `_incluir`).
+    """
+
+    def __init__(self, workdir: Path) -> None:
+        self.workdir = workdir
+        self.rotulos: list[dict[str, str]] = []
+        self.arquivos: list[Path] = []
+        self.descricoes: list[str] = []
+
+    def imagem(self, papel: str, descricao: str, path: Path) -> int:
+        numero = len(self.rotulos) + 1
+        pronto, tipo = preparar(path, self.workdir)
+        self._incluir(numero, descricao, pronto, tipo)
+        self.arquivos.append(pronto)
+        self.descricoes.append(descricao)
+        self.rotulos.append({"imagem": str(numero), "papel": papel, "arquivo": path.name,
+                             "tipo": tipo})  # fmt: skip
+        return numero
+
+    def _incluir(self, numero: int, descricao: str, path: Path, tipo: str) -> None:
+        """Gancho para o provedor montar a parte do pedido (o Gemini põe a imagem inline)."""
+
+    def numeros(self, papel: str) -> list[int]:
+        return [int(r["imagem"]) for r in self.rotulos if r["papel"] == papel]
+
+
+class _Referencias:
+    """Monta pedido e instrução. A subclasse diz o tipo de `Pedido` e a proporção."""
+
+    id: str
+    classe_pedido: type[Pedido] = Pedido
+
+    def _novo_pedido(self, ctx: RunContext) -> Pedido:
+        return self.classe_pedido(ctx.workdir)
+
+    def _proporcao(self, ctx: RunContext, base: Path | None) -> Any:  # pragma: no cover
+        """Proporção pedida ao serviço; `base` é a imagem cuja proporção deve ser mantida."""
+        raise NotImplementedError
+
+    def _extras(self, ctx: RunContext, pedido: Pedido) -> None:
+        for papel, descricao in PAPEIS_EXTRAS.items():
+            for path in lista(ctx.inputs.get(papel)):  # type: ignore[arg-type]
+                pedido.imagem(papel, descricao, path)
+
+    def _frases_extras(self, pedido: Pedido) -> list[str]:
+        frases = []
+        if n := pedido.numeros("roupa"):
+            frases.append(f"The person wears exactly the outfit shown in {nomes(n)}.")
+        if n := pedido.numeros("cenario"):
+            frases.append(
+                f"Replace the background with the setting shown in {nomes(n)}, matching the "
+                "original camera angle, perspective and lighting direction."
+            )
+        for papel, nome in (("objeto", "object"), ("produto", "product"), ("outro", "element")):
+            if n := pedido.numeros(papel):
+                frases.append(
+                    f"Include the {nome} shown in "
+                    f"{nomes(n)} naturally in the scene, keeping its exact shape, colors and "
+                    "details."
+                )
+        return frases
+
+    def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:  # pragma: no cover
+        raise NotImplementedError
+
+    def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:  # pragma: no cover
+        raise NotImplementedError
+
+
+class Gerar(_Referencias):
+    """Texto → imagem (vertical 9:16 por padrão). Aceita referências opcionais por papel."""
+
+    capacidade = Cap.IMAGE_GENERATE
+    nome_saida = "personagem"
+
+    def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:
+        if not str(ctx.params.get("prompt") or "").strip():
+            raise NotCharged("falta a descrição da imagem (parâmetro 'prompt')")
+        pedido = self._novo_pedido(ctx)
+        for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
+            pedido.imagem("personagem", "CHARACTER reference (same face and hair)", path)
+        self._extras(ctx, pedido)
+        return pedido, self._proporcao(ctx, None)
+
+    def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:
+        frases = [str(ctx.params["prompt"]).strip()]
+        if n := pedido.numeros("personagem"):
+            frases.append(f"The person is exactly the one shown in {nomes(n)}.")
+        frases += self._frases_extras(pedido)
+        if ctx.params.get("instrucao"):
+            frases.append(str(ctx.params["instrucao"]))
+        return " ".join(frases)
+
+
+class Quadro(_Referencias):
+    """Quadro-chave: o primeiro quadro da tomada com o NOSSO personagem, mesma pose e cena.
+
+    Mesmas entradas do quadro-chave do Hugging Face (`quadro`, `personagem`) e mesmos
+    parâmetros (`roupa`, `cenario`, `prompt_completo`, `semente`), mais referências opcionais
+    por papel (`roupa`, `cenario`, `objeto`, `produto`, `outro`: imagens) e `instrucao`.
+    """
+
+    capacidade = Cap.KEYFRAME
+    nome_saida = "quadro_chave"
+
+    def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:
+        if "quadro" not in ctx.inputs or "personagem" not in ctx.inputs:
+            raise NotCharged(f"{self.id} precisa do quadro original e da imagem do personagem")
+        pedido = self._novo_pedido(ctx)
+        quadro = ctx.one("quadro")
+        pedido.imagem("quadro", "ORIGINAL VIDEO FRAME (keep pose, framing and light)", quadro)
+        for path in ctx.many("personagem"):
+            pedido.imagem("personagem", "CHARACTER reference (use this face and hair)", path)
+        self._extras(ctx, pedido)
+        return pedido, self._proporcao(ctx, quadro)
+
+    def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:
+        if ctx.params.get("prompt_completo"):
+            return str(ctx.params["prompt_completo"])
+        frases = [KEYFRAME_PROMPT.format(personagem=nomes(pedido.numeros("personagem")))]
+        if not pedido.numeros("roupa"):
+            roupa = ctx.params.get("roupa")
+            frases.append(
+                f"The person wears: {roupa}." if roupa
+                else "Keep the clothing of the person in Image 1."
+            )  # fmt: skip
+        if not pedido.numeros("cenario"):
+            cenario = ctx.params.get("cenario")
+            frases.append(
+                f"Replace the background with: {cenario}, keeping the camera angle and light."
+                if cenario
+                else "Keep the background of Image 1 unchanged."
+            )
+        frases += self._frases_extras(pedido)
+        if ctx.params.get("instrucao"):
+            frases.append(f"Also: {ctx.params['instrucao']}")
+        frases.append(
+            "Photorealistic smartphone video frame, natural skin texture, correct hands, "
+            "no text, no watermark, no borders."
+        )
+        return " ".join(frases)
+
+
+class Edicao(_Referencias):
+    """Edição: imagem + referências por papel + instrução → mesma imagem com a troca pedida."""
+
+    capacidade = Cap.IMAGE_EDIT
+    nome_saida = "editada"
+
+    def _montar(self, ctx: RunContext) -> tuple[Pedido, Any]:
+        if "imagem" not in ctx.inputs:
+            raise NotCharged(f"{self.id} precisa da imagem a editar (entrada 'imagem')")
+        pedido = self._novo_pedido(ctx)
+        imagem = ctx.one("imagem")
+        pedido.imagem("base", "IMAGE TO EDIT", imagem)
+        for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
+            pedido.imagem("personagem", "CHARACTER reference (use this face and hair)", path)
+        self._extras(ctx, pedido)
+        if len(pedido.rotulos) == 1 and not ctx.params.get("instrucao"):
+            raise NotCharged(
+                "diga o que muda: mande uma referência (roupa, cenário, objeto) ou o texto "
+                "'instrucao'"
+            )
+        return pedido, self._proporcao(ctx, imagem)
+
+    def _prompt(self, ctx: RunContext, pedido: Pedido) -> str:
+        if ctx.params.get("prompt_completo"):
+            return str(ctx.params["prompt_completo"])
+        frases = [
+            "Edit Image 1. Keep everything that is not mentioned exactly the same: the "
+            "person's face and identity, pose, framing, camera angle, lighting, background "
+            "and aspect ratio."
+        ]
+        if n := pedido.numeros("personagem"):
+            frases.append(f"The person must look exactly like {nomes(n)}.")
+        frases += self._frases_extras(pedido)
+        if ctx.params.get("instrucao"):
+            frases.append(f"Change: {ctx.params['instrucao']}")
+        frases.append("Photorealistic, no text, no watermark, no borders.")
+        return " ".join(frases)

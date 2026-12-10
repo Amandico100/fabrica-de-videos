@@ -24,6 +24,8 @@ bancada = ["gradio-client>=2.7.2", "fal-client>=0.5", "faster-whisper>=1.1",
     "opencv-python-headless>=4.8,<5",
     # Coleta de vídeos de referência (SPEC-010): usado como biblioteca, nunca por subprocesso.
     "yt-dlp>=2025.1",
+    # Texto e juiz por IA (tradução, roteiro, juiz de imagem) com o SDK oficial da Anthropic.
+    "anthropic>=1.0",
 ]
 
 [dependency-groups]

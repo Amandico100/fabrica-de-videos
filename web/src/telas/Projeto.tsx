@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
-import { api, type Personagem, type ProjetoCompleto } from "../api";
+import { api, type ImagemPersonagem, type Personagem, type ProjetoCompleto } from "../api";
 import { brl, data, duracao, rotuloDireitos, usd } from "../texto";
 import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarregar } from "../ui";
 import NovoTrabalhoForm from "./NovoTrabalho";
 import Mineracao from "./Mineracao";
+import Referencias from "./Referencias";
 
 const ABAS = [
   { id: "trabalhos", rotulo: "Trabalhos" },
   { id: "fontes", rotulo: "Vídeos de origem" },
   { id: "personagens", rotulo: "Personagens" },
+  { id: "referencias", rotulo: "Referências" },
   { id: "mineracao", rotulo: "Mineração" },
   { id: "novo", rotulo: "Novo trabalho" },
 ] as const;
@@ -66,6 +68,7 @@ export default function ProjetoTela() {
       {aba === "trabalhos" && <AbaTrabalhos p={p} />}
       {aba === "fontes" && <AbaFontes p={p} />}
       {aba === "personagens" && <AbaPersonagens p={p} onMudou={projeto.recarregar} />}
+      {aba === "referencias" && <Referencias slug={slug} />}
       {aba === "novo" && <NovoTrabalhoForm projeto={p} />}
       {aba === "mineracao" && <Mineracao slug={slug} onMudou={() => void projeto.recarregar()} />}
     </div>
@@ -198,6 +201,40 @@ function SeloDireitos({ direitos }: { direitos: string }) {
 
 // ------------------------------------------------------------------ personagens
 
+// Papéis da ficha (lista fechada em fabrica/ficha.py). "frente" é o papel antigo.
+const ORDEM_PAPEIS = ["mestre", "frente", "tres_quartos_esq", "tres_quartos_dir", "perfil", "meio_corpo", "corpo_inteiro", "maos"];
+const PAPEIS_ENVIO = ["perfil", "tres_quartos_esq", "tres_quartos_dir", "meio_corpo", "corpo_inteiro", "maos"];
+const ROTULO_PAPEL: Record<string, string> = {
+  mestre: "Rosto-mestre",
+  frente: "Frente",
+  tres_quartos_esq: "3/4 esquerda",
+  tres_quartos_dir: "3/4 direita",
+  perfil: "Perfil",
+  meio_corpo: "Meio corpo",
+  corpo_inteiro: "Corpo inteiro",
+  maos: "Mãos",
+};
+
+function rotuloPapel(papel: string): string {
+  if (papel.startsWith("expressao:")) return `Expressão: ${papel.slice(10)}`;
+  if (papel.startsWith("roupa:")) return `Roupa: ${papel.slice(6)}`;
+  return ROTULO_PAPEL[papel] ?? papel;
+}
+
+function notaDaImagem(i: ImagemPersonagem): string {
+  if (i.papel === "mestre" || i.papel === "frente") return "régua";
+  if (typeof i.nota_semelhanca === "number") return `nota ${i.nota_semelhanca.toFixed(2)}`;
+  return "sem nota";
+}
+
+function ordenarFicha(imagens: ImagemPersonagem[]): ImagemPersonagem[] {
+  const posicao = (p: string) => {
+    const i = ORDEM_PAPEIS.indexOf(p);
+    return i === -1 ? ORDEM_PAPEIS.length : i;
+  };
+  return [...imagens].sort((a, b) => posicao(a.papel) - posicao(b.papel) || a.papel.localeCompare(b.papel));
+}
+
 function AbaPersonagens({ p, onMudou }: { p: ProjetoCompleto; onMudou: () => Promise<void> }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
@@ -233,7 +270,7 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
     setEnviando(true);
     setErro(null);
     try {
-      await api.adicionarImagem(c.id, arquivo, papel.trim() || "extra");
+      await api.adicionarImagem(c.id, arquivo, papel);
       setAbrir(false);
       setArquivo(null);
       await onMudou();
@@ -244,7 +281,8 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
     }
   }
 
-  const principal = c.imagens.find((i) => i.papel === "frente") ?? c.imagens[0];
+  const principal =
+    c.imagens.find((i) => i.papel === "mestre") ?? c.imagens.find((i) => i.papel === "frente") ?? c.imagens[0];
   return (
     <li className="panel overflow-hidden">
       <div className="aspect-[4/5] bg-paper">
@@ -255,11 +293,19 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
       <div className="space-y-2 p-3">
         <div className="font-semibold">{c.nome}</div>
         {c.imagens.length > 1 && (
-          <ul className="flex flex-wrap gap-1.5">
-            {c.imagens.map((i) => (
-              <li key={i.id} title={i.papel}>
+          // Ficha por papel, cada imagem com a nota de semelhança contra o mestre (SPEC-004).
+          <ul className="grid grid-cols-3 gap-1.5" aria-label={`Ficha de ${c.nome}`}>
+            {ordenarFicha(c.imagens).map((i) => (
+              <li key={i.id} className="text-center" title={`${rotuloPapel(i.papel)} · ${notaDaImagem(i)}`}>
                 {i.url && (
-                  <img src={i.url} alt={`${c.nome}, ${i.papel}`} className="h-10 w-10 rounded object-cover ring-1 ring-line" />
+                  <img src={i.url} alt={`${c.nome}, ${rotuloPapel(i.papel)}`} className="aspect-square w-full rounded object-cover ring-1 ring-line" />
+                )}
+                <div className="truncate text-[0.7rem] font-medium">{rotuloPapel(i.papel)}</div>
+                <div className="text-[0.7rem] text-muted">{notaDaImagem(i)}</div>
+                {(i.evidencia === "simulado" || i.evidencia === "externo") && (
+                  <div className={`text-[0.65rem] font-semibold uppercase ${i.evidencia === "simulado" ? "text-red-700" : "text-amber-700"}`}>
+                    {i.evidencia}
+                  </div>
                 )}
               </li>
             ))}
@@ -278,7 +324,17 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
               <label className="field-label" htmlFor={`papel-${c.id}`}>
                 Que imagem é esta?
               </label>
-              <input id={`papel-${c.id}`} className="input" value={papel} onChange={(e) => setPapel(e.target.value)} placeholder="perfil, corpo inteiro…" />
+              <select id={`papel-${c.id}`} className="input" value={papel} onChange={(e) => setPapel(e.target.value)}>
+                {PAPEIS_ENVIO.map((p) => (
+                  <option key={p} value={p}>
+                    {rotuloPapel(p)}
+                  </option>
+                ))}
+              </select>
+              <p className="field-help">
+                Imagem enviada fica marcada como “externo” e exige, na bíblia, a declaração de que a personagem não é uma
+                pessoa real. O rosto-mestre só vem dos rostos gerados pela fábrica.
+              </p>
             </div>
             <input
               type="file"

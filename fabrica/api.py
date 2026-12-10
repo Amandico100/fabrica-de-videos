@@ -31,6 +31,8 @@ from fabrica import (
     engine,
     locks,
     pendencias,
+    personagens,
+    referencias,
     roteiro,
     services,
 )
@@ -229,7 +231,10 @@ def _artifact_url(artifact_id: str | None) -> str | None:
 
 def _attempt(attempt: Attempt) -> dict[str, Any]:
     return {
+        "id": attempt.id,
         "numero": attempt.number,
+        # Nota do conferente (SPEC-004): {aprovado, nota, limiar, motivo}; nulo se não houve.
+        "veredito": attempt.veredito,
         "versao_trabalho": attempt.job_version,
         "provedor": attempt.provider,
         "modelo": attempt.model,
@@ -251,7 +256,17 @@ def _attempt(attempt: Attempt) -> dict[str, Any]:
 
 def _task(task: Task) -> dict[str, Any]:
     good = task.last_good_attempt
+    waiting = task.gate and task.status == Status.DONE and not task.approved
+    last_verdict = (task.last_attempt.veredito or {}) if task.last_attempt else {}
+    chosen = next((a.number for a in task.attempts if a.id == task.escolhida), None)
     return {
+        # Conferência (SPEC-004): qual etapa esta confere e se parou reprovada.
+        "confere": task.confere,
+        "max_tentativas": task.max_tentativas,
+        "escolhida": chosen,
+        "reprovada_pelo_conferente": bool(
+            task.confere and waiting and last_verdict and not last_verdict.get("aprovado")
+        ),
         "chave": task.key,
         "tomada": task.shot.index if task.shot else None,
         "capacidade": task.capability,
@@ -316,7 +331,7 @@ def _source(source: Source, *, shots: bool = False) -> dict[str, Any]:
     if shots:
         data["tomadas"] = [
             {"indice": s.index, "inicio": s.start, "fim": s.end, "duracao": round(s.duration, 3),
-             "tipo": s.kind}
+             "tipo": s.kind, "enquadramento": (s.meta or {}).get("enquadramento")}
             for s in source.shots
         ]  # fmt: skip
     return data
@@ -334,6 +349,11 @@ def _character(character: Character) -> dict[str, Any]:
                 "papel": a.role,
                 "artefato_id": a.artifact_id,
                 "url": _artifact_url(a.artifact_id),
+                # Proveniência (SPEC-004): nota de semelhança (nula no mestre), estado, rótulo.
+                "nota_semelhanca": (a.meta or {}).get("nota_semelhanca"),
+                "estado": (a.meta or {}).get("estado"),
+                "evidencia": (a.meta or {}).get("evidencia"),
+                "meta": a.meta or {},
             }
             for a in character.assets
         ],  # fmt: skip
@@ -572,20 +592,141 @@ def ver_fonte(source_id: str) -> dict[str, Any]:
 def criar_personagem(
     slug: str,
     nome: str = Form(...),
-    imagem: UploadFile = File(...),
+    imagem: UploadFile | None = File(None),
     papel: str = Form("frente"),
 ) -> dict[str, Any]:
-    temp = _save_image(imagem)
+    """Com imagem: personagem com foto (papel antigo `frente`). Sem imagem: personagem nova,
+    que nasce da bíblia escrita e dos rostos gerados (SPEC-004)."""
+    temp = _save_image(imagem) if imagem is not None else None
     try:
         with session_scope() as session:
             project = services.get_project(session, slug)
-            character = services.create_character(session, project, nome, images={papel: temp})
+            images = {papel: temp} if temp is not None else None
+            character = services.create_character(session, project, nome, images=images)
             session.refresh(character)
             return _character(character)
     except services.ServiceError as exc:
         raise HTTPException(400, str(exc)) from exc
     finally:
-        temp.unlink(missing_ok=True)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- ficha de personagem (SPEC-004)
+
+
+class NovosRostos(BaseModel):
+    quantidade: int = Field(default=8, ge=1, le=16)
+    semente: int | None = None
+    provedor: str | None = None  # id do catálogo para image.generate (até haver campeão)
+    iniciar: bool = True
+
+
+class EscolherMestre(BaseModel):
+    trabalho_id: str
+    tarefa: str
+    aceitar_simulado: bool = False  # só para teste: o mestre fica marcado "simulado"
+
+
+class NovaFicha(BaseModel):
+    tamanho: str = "minima"
+    provedor: str | None = None  # image.edit_identity
+    conferente: str | None = None  # image.face_similarity (padrão: o campeão local)
+    semente: int | None = None
+    limiar: float | None = None
+    papeis: list[str] | None = None
+    iniciar: bool = True
+
+
+class AprovarFicha(BaseModel):
+    trabalho_id: str
+
+
+class AprovarMelhor(BaseModel):
+    tarefa: str  # a conferência (ou a etapa conferida)
+    tentativa: int | None = None  # vazio = a de maior nota
+
+
+class Desistir(BaseModel):
+    tarefa: str
+
+
+def _character_action(character_id: str, action) -> dict[str, Any]:
+    with session_scope() as session:
+        character = _or_404(session.get(Character, character_id), "personagem")
+        try:
+            action(session, character)
+        except (services.ServiceError, catalog.CatalogError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        session.flush()
+        session.refresh(character)
+        return _character(character)
+
+
+@app.get("/api/personagens/{character_id}")
+def ver_personagem(character_id: str) -> dict[str, Any]:
+    with session_scope() as session:
+        return _character(_or_404(session.get(Character, character_id), "personagem"))
+
+
+@app.put("/api/personagens/{character_id}/biblia")
+def salvar_biblia(character_id: str, biblia: dict[str, Any]) -> dict[str, Any]:
+    return _character_action(
+        character_id, lambda s, c: personagens.salvar_biblia(s, c, biblia)
+    )
+
+
+def _character_job(character_id: str, create, iniciar: bool) -> dict[str, Any]:
+    with session_scope() as session:
+        character = _or_404(session.get(Character, character_id), "personagem")
+        try:
+            job_id = create(session, character).id
+        except (services.ServiceError, catalog.CatalogError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+    if iniciar:
+        runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/personagens/{character_id}/rostos", status_code=201)
+def gerar_rostos(character_id: str, body: NovosRostos) -> dict[str, Any]:
+    return _character_job(
+        character_id,
+        lambda s, c: personagens.criar_rostos(
+            s, c, quantidade=body.quantidade, semente=body.semente, provedor=body.provedor
+        ),
+        body.iniciar,
+    )
+
+
+@app.post("/api/personagens/{character_id}/mestre")
+def escolher_mestre(character_id: str, body: EscolherMestre) -> dict[str, Any]:
+    return _character_action(
+        character_id,
+        lambda s, c: personagens.escolher_mestre(
+            s, c, body.trabalho_id, body.tarefa, aceitar_simulado=body.aceitar_simulado
+        ),
+    )
+
+
+@app.post("/api/personagens/{character_id}/ficha", status_code=201)
+def gerar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
+    return _character_job(
+        character_id,
+        lambda s, c: personagens.criar_ficha(
+            s, c, tamanho=body.tamanho, provedor=body.provedor, conferente=body.conferente,
+            semente=body.semente, limiar=body.limiar, papeis=body.papeis,
+        ),  # fmt: skip
+        body.iniciar,
+    )
+
+
+@app.post("/api/personagens/{character_id}/ficha/aprovar")
+def aprovar_ficha(character_id: str, body: AprovarFicha) -> dict[str, Any]:
+    return _character_action(
+        character_id, lambda s, c: personagens.aprovar_ficha(s, c, body.trabalho_id)
+    )
 
 
 @app.post("/api/personagens/{character_id}/imagens", status_code=201)
@@ -603,6 +744,86 @@ def adicionar_imagem(
         raise HTTPException(400, str(exc)) from exc
     finally:
         temp.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------- referências do projeto
+
+
+def _referencia(ref: Any) -> dict[str, Any]:
+    return {
+        "id": ref.id,
+        "projeto_id": ref.project_id,
+        "tipo": ref.tipo,
+        "nome": ref.nome,
+        "artefato_id": ref.artifact_id,
+        "url": _artifact_url(ref.artifact_id),
+        "criado_em": ref.criado_em.isoformat(),
+    }
+
+
+class RenomearReferencia(BaseModel):
+    nome: str = Field(min_length=1, max_length=120)
+
+
+@app.get("/api/projetos/{slug}/referencias")
+def listar_referencias(slug: str) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return {
+            "tipos": list(referencias.TIPOS),
+            "limite": referencias.LIMITE_POR_PROJETO,
+            "referencias": [_referencia(r) for r in referencias.listar(session, project)],
+        }
+
+
+@app.post("/api/projetos/{slug}/referencias", status_code=201)
+def enviar_referencia(
+    slug: str,
+    imagem: UploadFile = File(...),
+    tipo: str = Form(...),
+    nome: str = Form(""),
+) -> dict[str, Any]:
+    if tipo not in referencias.TIPOS:
+        raise HTTPException(
+            400, f"tipo de referência inválido '{tipo}' (use: {', '.join(referencias.TIPOS)})"
+        )
+    temp = _save_image(imagem)
+    try:
+        with session_scope() as session:
+            try:
+                project = services.get_project(session, slug)
+            except services.ServiceError as exc:
+                raise HTTPException(404, str(exc)) from exc
+            ref = referencias.adicionar(
+                session, project, tipo, temp, nome or Path(imagem.filename or "").stem
+            )
+            return _referencia(ref)
+    except services.ServiceError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+@app.patch("/api/referencias/{ref_id}")
+def renomear_referencia(ref_id: str, body: RenomearReferencia) -> dict[str, Any]:
+    with session_scope() as session:
+        try:
+            return _referencia(referencias.renomear(session, ref_id, body.nome))
+        except services.ServiceError as exc:
+            raise HTTPException(404 if "não existe" in str(exc) else 400, str(exc)) from exc
+
+
+@app.delete("/api/referencias/{ref_id}")
+def apagar_referencia(ref_id: str) -> dict[str, str]:
+    with session_scope() as session:
+        try:
+            referencias.remover(session, ref_id)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+    return {"removido": ref_id}
 
 
 @app.get("/api/trabalhos")
@@ -624,13 +845,12 @@ def criar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         params = dict(body.params)
         if body.personagem_id:
             character = _or_404(session.get(Character, body.personagem_id), "personagem")
-            if character.project_id != source.project_id:
-                raise HTTPException(400, "o personagem é de outro projeto")
-            if not character.assets:
-                raise HTTPException(400, "o personagem ainda não tem imagem de referência")
-            front = next((a for a in character.assets if a.role == "frente"), character.assets[0])
-            params["referencia_artifact"] = front.artifact_id
-            params["personagem_id"] = character.id
+            # SPEC-004: a API não escolhe mais UMA imagem; passa a ficha por papel e a receita
+            # escolhe por tomada, pelo enquadramento (medido aqui se a fonte for antiga).
+            try:
+                params |= personagens.params_para_modelar(session, character, source)
+            except services.ServiceError as exc:
+                raise HTTPException(400, str(exc)) from exc
         unknown = set(body.provedores) - {v for k, v in vars(Cap).items() if k.isupper()}
         if unknown:
             raise HTTPException(400, f"capacidades desconhecidas: {sorted(unknown)}")
@@ -688,6 +908,37 @@ def aprovar(job_id: str, body: Aprovar) -> dict[str, Any]:
         except engine.EngineError as exc:
             raise HTTPException(409, str(exc)) from exc
     runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/aprovar-melhor")
+def aprovar_melhor(job_id: str, body: AprovarMelhor) -> dict[str, Any]:
+    """Conferência reprovada 3 vezes: aprova uma das tentativas mesmo assim (SPEC-004)."""
+    if runner.is_active(job_id):
+        raise HTTPException(409, "o trabalho está rodando; espere terminar")
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        try:
+            engine.approve_best(session, job_id, body.tarefa, body.tentativa)
+        except engine.EngineError as exc:
+            raise HTTPException(409, str(exc)) from exc
+    runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/desistir")
+def desistir(job_id: str, body: Desistir) -> dict[str, Any]:
+    """Conferência reprovada: desiste da etapa (ela e o trabalho ficam "falhou")."""
+    if runner.is_active(job_id):
+        raise HTTPException(409, "o trabalho está rodando; espere terminar")
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        try:
+            engine.give_up(session, job_id, body.tarefa)
+        except engine.EngineError as exc:
+            raise HTTPException(409, str(exc)) from exc
     with session_scope() as session:
         return _job_detail(session, session.get(Job, job_id))
 

@@ -12,6 +12,8 @@ from fabrica.db import Evidence
 from fabrica.media import cameras, ffmpeg, legendas, som
 from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
 
+FOLGA_FINAL_S = 0.3  # respiro depois da última palavra quando a fala passa do vídeo
+
 _LABEL = {
     Evidence.DETERMINISTIC: "MONTAGEM",
     Evidence.SIMULATED: "SIMULADO sem IA",
@@ -57,11 +59,13 @@ class FfmpegLocal:
             Cap.CAPTIONS: self._captions,
             Cap.MULTICAM: self._multicam,
             Cap.AUDIO_MASTER: self._audio_master,
+            Cap.VOICE_APPLY: self._voice_apply,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
         basis: dict[str, Any] = {}
-        with_basis = (self._conform, self._captions, self._multicam, self._audio_master)
+        with_basis = (self._conform, self._captions, self._multicam, self._audio_master,
+                      self._voice_apply)  # fmt: skip
         outputs = handler(ctx, basis) if handler in with_basis else handler(ctx)
         return RunResult(
             outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
@@ -142,6 +146,13 @@ class FfmpegLocal:
         if "planos" in ctx.inputs:
             planos = _ler_json(ctx.one("planos"), "a lista de planos", "jogo de câmeras")
         trilha = ctx.params.get("trilha")
+        if "trilha" in ctx.inputs:  # trilha gerada (etapa final/trilha) entra como arquivo
+            trilha = str(ctx.one("trilha"))
+        sons_ia = {
+            nome: ctx.one(f"efeito_{nome}")
+            for nome in ("whoosh", "pop")
+            if f"efeito_{nome}" in ctx.inputs
+        }
         try:
             medidas = som.masterizar(
                 ctx.one("video"),
@@ -151,11 +162,46 @@ class FfmpegLocal:
                 pasta_efeitos=get_settings().work_dir / "_cache" / "efeitos-sonoros",
                 trilha=Path(trilha) if trilha else None,
                 volume_trilha=float(ctx.params.get("volume_trilha", som.VOLUME_TRILHA_PADRAO)),
+                sons_prontos=sons_ia or None,
             )
         except ValueError as exc:
             raise ProviderError(str(exc)) from exc
         basis.update(tipo="cpu-local", **medidas)
         return {"video": ctx.workdir / "som.mp4"}
+
+    def _voice_apply(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Troca o áudio do vídeo pela narração.
+
+        Fala mais longa que o vídeo: congela o último quadro até caber (a voz fica natural e
+        os tempos da transcrição continuam valendo para a legenda). Fala mais curta: o resto
+        fica em silêncio. O áudio original do vídeo é descartado.
+        """
+        from fabrica.media import audio
+
+        video, fala = ctx.one("video"), ctx.one("audio")
+        info = ffmpeg.probe(video)
+        dur_fala = audio.duracao(fala)
+        alvo = max(info.duration, dur_fala + FOLGA_FINAL_S)
+        congelar = max(0.0, alvo - info.duration)
+        filtro_video = f"tpad=stop_mode=clone:stop_duration={congelar:.3f}" if congelar else "null"
+        dst = ctx.workdir / "narrado.mp4"
+        ffmpeg._ffmpeg(
+            "-i", str(video), "-i", str(fala),
+            "-filter_complex",
+            f"[0:v]{filtro_video}[v];[1:a]aresample=48000,apad,atrim=0:{alvo:.3f}[a]",
+            "-map", "[v]", "-map", "[a]", *ffmpeg._VIDEO_ARGS, *ffmpeg._AUDIO_ARGS,
+            "-t", f"{alvo:.3f}", "-movflags", "+faststart", str(dst),
+        )  # fmt: skip
+        basis.update(
+            tipo="cpu-local",
+            duracao_video_s=round(info.duration, 3),
+            duracao_fala_s=round(dur_fala, 3),
+            duracao_final_s=round(alvo, 3),
+            ultimo_quadro_congelado_s=round(congelar, 3),
+            silencio_no_fim_s=round(max(0.0, alvo - dur_fala), 3),
+            audio_original="descartado (trocado pela narração)",
+        )
+        return {"video": dst}
 
     def _conform(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
         out, measures = ffmpeg.conform(

@@ -42,20 +42,29 @@ O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo",
 É aqui que o custo por minuto deixa de ser estimativa (R$ 1 a R$ 19) e vira número medido. Já prontos e testados sem internet: os provedores do WaveSpeed e do Viggle e a trava que impede vídeo de terceiros de sair desta máquina.
 
 ## Ficha de personagem
-- **Situação:** a fazer
+- **Situação:** em andamento
 - **Entrega:** a mesma pessoa de frente, de lado e de corpo inteiro, com nota de semelhança em cada imagem; cada tomada usa a imagem que combina com o enquadramento
-- **Depende de:** token do Hugging Face para gerar as imagens de verdade. Custo: R$ 0
-- **Tamanho:** 4 a 5 dias (a parte que não depende de chave vem primeiro)
-- **Documento:** SPEC-004 (reescrita)
+- **Tamanho:** falta 2 a 3 dias (gerar a primeira ficha de verdade e a tela completa no painel)
+- **Documento:** SPEC-004 (aprovada por juiz independente, 90/100)
 
-Hoje a fábrica guarda uma imagem só por personagem. Basta para uma tomada de frente; não basta para virada de rosto e corpo inteiro.
+Pronto e testado: os dados do personagem (com as regras de não ser pessoa real, maior de 21 anos e sem título profissional), a conferência automática de semelhança que manda refazer sozinha a imagem ruim e para em você se não resolver, e o medidor de rosto local. Medido em rostos de verdade: mesma pessoa dá nota de 0,65 a 0,82; pessoas diferentes, perto de zero. Falta gerar a primeira ficha com imagem de IA de verdade (agora dá, com a chave da OpenAI) e a tela para fazer tudo pelo painel.
+
+## Imagem por referência (personagem, roupa, cenário, objeto)
+- **Situação:** em andamento
+- **Entrega:** o quadro do vídeo original refeito com o seu personagem e com as roupas, cenários e objetos que você enviar como referência, no estilo do Higgsfield Genjutsu
+- **Tamanho:** falta 1 a 2 dias (ligar a biblioteca de referências à tela "Novo trabalho")
+- **Documento:** a escrever (SPEC-015)
+
+Primeira prova real feita em 10/12/2026 com a chave da OpenAI: o personagem de teste na mesma pose, roupa, cenário e luz do vídeo original, por cerca de US$ 0,05 a imagem. Já existe a aba "Referências" em cada projeto (até 30 imagens). Falta ligar tudo na criação do trabalho e você dizer se o rosto convence.
 
 ## Voz e boca
-- **Situação:** a fazer
+- **Situação:** em andamento
 - **Entrega:** voz nova da personagem, em português ou outro idioma, com a boca acompanhando
-- **Depende de:** modelo campeão escolhido
-- **Tamanho:** 3 a 4 dias
+- **Depende de:** a boca acompanhar a fala depende de um modelo de vídeo (token do Hugging Face ou WaveSpeed)
+- **Tamanho:** falta 2 a 3 dias
 - **Documento:** SPEC-005 (a escrever)
+
+Narração nova já funciona de verdade (ElevenLabs): o texto vira fala, entra no vídeo com legenda e som acabados, por cerca de US$ 0,01 a cada 130 letras. Legenda traduzida para outro idioma está pronta. Faltam: dublagem completa em outro idioma, a boca acompanhando e você ouvir e aprovar a voz.
 
 ## Análise em camadas do vídeo original
 - **Situação:** em andamento
@@ -73,14 +82,14 @@ Já funciona nesta máquina, de graça: a fábrica ouve o vídeo, escreve o que 
 Roda nesta máquina, de graça (13 s de vídeo ficam prontos em menos de 1 minuto). Prova feita com rosto de pessoa de verdade e voz sintética. Falta: você ouvir os efeitos e dizer se gosta, e testar com fala de gente de verdade. No painel, são as caixas "Jogo de câmeras" e "Acabamento de som" ao criar um trabalho.
 
 ## Roteiro novo e chamada final
-- **Situação:** a fazer
+- **Situação:** em andamento
 - **Entrega:** texto reescrito para a sua oferta, chamada final do projeto, versões por idioma
 - **Depende de:** saber qual é o primeiro projeto real (tarefa 4)
 - **Tamanho:** 2 dias
 - **Documento:** SPEC-007 (a escrever)
 
 ## Juiz automático de qualidade
-- **Situação:** a fazer
+- **Situação:** em andamento
 - **Entrega:** cada vídeo recebe nota antes de chegar em você; o que sai ruim é refeito sozinho
 - **Tamanho:** 3 dias
 - **Documento:** SPEC-008 (a escrever)

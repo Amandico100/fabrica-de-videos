@@ -34,9 +34,14 @@ class Cap:
     SPEECH = "audio.speech"  # texto -> fala
     SFX = "audio.sfx"  # efeito sonoro a partir de descrição
     MUSIC = "audio.music"  # trilha instrumental a partir de descrição
+    VOICE_APPLY = "compose.voice"  # troca a faixa de áudio do vídeo pela narração
     TRANSLATE = "text.translate"  # traduzir a transcrição mantendo tempos e tom
     SCRIPT = "text.script"  # escrever/reescrever roteiro
     JUDGE = "judge.vision"  # juiz automático: olha imagens/quadros e dá nota com motivo
+    # Ficha de personagem (SPEC-004)
+    IMAGE_EDIT_IDENTITY = "image.edit_identity"  # variação da mesma pessoa (ângulo, corpo, roupa)
+    FACE_SIMILARITY = "image.face_similarity"  # nota de semelhança de rosto contra o mestre
+    FRAMING = "image.framing"  # enquadramento da tomada (close/meio/corpo, frente/lado)
 
 
 @dataclass
@@ -49,6 +54,7 @@ class RunContext:
     entry: dict[str, Any] = field(default_factory=dict)  # linha do catálogo escolhida
     # Pior classe de evidência entre as etapas que alimentam esta ("montagem" se nenhuma).
     upstream_evidence: str = "montagem"
+    attempt: int = 1  # número da tentativa desta etapa (1 na primeira)
 
     def one(self, name: str) -> Path:
         value = self.inputs[name]
@@ -69,6 +75,23 @@ class RunResult:
     model_version: str = ""
     cost_usd: float = 0.0
     cost_basis: dict[str, Any] = field(default_factory=dict)
+    # Só de quem confere (etapa com `confere`): {aprovado, nota, limiar, motivo}.
+    veredito: dict[str, Any] | None = None
+
+
+def note_offset(note: str) -> int:
+    """Pedido de correção muda a semente: a refação não repete o mesmo resultado."""
+    return sum(note.encode()) % 9973 if note else 0
+
+
+def seed_for(ctx: RunContext, default: int) -> int:
+    """Semente efetiva = base + (tentativa − 1) + deslocamento do pedido de correção.
+
+    A primeira tentativa sem pedido usa a semente base, igual a antes; refazer sozinho
+    (conferente reprovou) nunca repete a mesma imagem.
+    """
+    base = int(ctx.params.get("semente", default))
+    return base + max(ctx.attempt - 1, 0) + note_offset(ctx.note)
 
 
 class Provider(Protocol):

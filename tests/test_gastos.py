@@ -29,10 +29,10 @@ def _teto(monkeypatch: pytest.MonkeyPatch, usd: float | None) -> None:
     get_settings.cache_clear()
 
 
-def _trabalho_pago(clipe: Path, tmp_path: Path) -> str:
+def _trabalho_pago(clipe: Path, tmp_path: Path, nome: str = "Projeto Pago") -> str:
     imagem = ffmpeg.frame_at(clipe, tmp_path / "personagem.png", t=3.0)
     with session_scope() as session:
-        project = services.create_project(session, "Projeto Pago")
+        project = services.create_project(session, nome)
         source = services.import_source(session, project, clipe, rights=Rights.SYNTHETIC)
         job = engine.create_job(
             session,
@@ -240,3 +240,47 @@ def test_fal_so_zera_a_cobranca_antes_de_o_pedido_ser_aceito(monkeypatch, tmp_pa
     with pytest.raises(ProviderError, match="aceitou o pedido req_123") as erro:
         fal_ai._call("modelo/x", {}, {"video_url": arquivo})
     assert not isinstance(erro.value, NotCharged)
+
+
+def test_custo_medido_pelo_servico_troca_a_reserva(
+    monkeypatch, clipe_sintetico: Path, tmp_path: Path
+):
+    """Provedor que calcula o custo pelo uso devolvido na resposta registra o valor medido."""
+
+    def _call(model, arguments, files):
+        return {"video": {"url": str(files["video_url"])}, "seed": 1}
+
+    def _download(result, out):
+        return ffmpeg.cut(Path(result["video"]["url"]), out, start=0.0, end=1.5)
+
+    monkeypatch.setattr(fal_ai, "_call", _call)
+    monkeypatch.setattr(fal_ai, "_download", _download)
+    provedor = get_provider(PAGO)
+    original = type(provedor).run
+
+    def run_medido(self, ctx):
+        result = original(self, ctx)
+        result.cost_usd = 0.02
+        result.cost_basis = {**result.cost_basis, "custo_medido": True}
+        return result
+
+    monkeypatch.setattr(type(provedor), "run", run_medido)
+    job_id = _trabalho_pago(clipe_sintetico, tmp_path)
+    _teto(monkeypatch, 5)
+    assert engine.run_job(job_id) == Status.DONE
+    boa = _ultima(job_id)
+    assert boa.cost_usd == pytest.approx(0.02)
+    assert boa.cost_basis["reservado_usd"] == pytest.approx(0.15, abs=0.01)
+    assert "aviso" not in boa.cost_basis
+
+    # Medição zerada não vale: aí fica a reserva.
+    def run_zero(self, ctx):
+        result = original(self, ctx)
+        result.cost_usd = 0.0
+        result.cost_basis = {**result.cost_basis, "custo_medido": True}
+        return result
+
+    monkeypatch.setattr(type(provedor), "run", run_zero)
+    outro = _trabalho_pago(clipe_sintetico, tmp_path, "Projeto Pago 2")
+    assert engine.run_job(outro) == Status.DONE
+    assert _ultima(outro).cost_usd == pytest.approx(0.15, abs=0.01)

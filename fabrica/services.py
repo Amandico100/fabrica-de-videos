@@ -10,10 +10,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fabrica import artifacts
+from fabrica import artifacts, catalog, ficha
 from fabrica.config import get_settings
-from fabrica.db import Character, CharacterAsset, Project, Rights, Shot, Source
+from fabrica.db import Character, CharacterAsset, Evidence, Project, Rights, Shot, Source, now
 from fabrica.media import ffmpeg
+from fabrica.providers import get_provider
+from fabrica.providers.base import Cap, ProviderError
 
 
 class ServiceError(RuntimeError):
@@ -87,6 +89,7 @@ def import_source(
         ffmpeg.shots_from_cuts(cuts, info.duration),
         max_len=max_shot_seconds or get_settings().max_shot_seconds,
     )
+    framing = measure_framing(path, shots)
     artifact = artifacts.put_file(
         session,
         path,
@@ -105,10 +108,53 @@ def import_source(
     session.add(source)
     session.flush()
     for index, (start, end) in enumerate(shots):
-        session.add(Shot(source_id=source.id, index=index, start=start, end=end))
+        session.add(
+            Shot(
+                source_id=source.id,
+                index=index,
+                start=start,
+                end=end,
+                meta={"enquadramento": framing[index]},
+            )
+        )
     session.flush()
     session.refresh(source)
     return source
+
+
+def measure_framing(path: Path, shots: list[tuple[float, float]]) -> list[dict[str, Any]]:
+    """Enquadramento de cada tomada pelo medidor que o catálogo escolher para `image.framing`.
+
+    Roda fora do motor (não vira tentativa); por isso cada resultado grava quem mediu, a
+    versão e o tempo. Se não houver medidor, cada tomada fica com o motivo em `erro` e a
+    receita usa o mestre.
+    """
+    try:
+        entry = catalog.choose(Cap.FRAMING)
+        measurer = getattr(get_provider(entry.provider), "medir_enquadramento", None)
+        if measurer is None:
+            raise ProviderError(f"{entry.provider} não sabe medir enquadramento")
+    except (catalog.CatalogError, ProviderError) as exc:
+        return [{"erro": f"sem medidor de enquadramento: {exc}"} for _ in shots]
+    return measurer(Path(path), list(shots), medido_por=entry.id)
+
+
+def ensure_framing(session: Session, source: Source) -> int:
+    """Fonte importada antes da medição: mede e grava as tomadas que ainda não têm o campo.
+
+    Chamado pela API e pela linha de comando antes de criar o trabalho (a receita não mede).
+    Devolve quantas tomadas foram medidas agora.
+    """
+    missing = [s for s in source.shots if "enquadramento" not in (s.meta or {})]
+    if not missing:
+        return 0
+    results = measure_framing(
+        artifacts.local_path(source.artifact), [(s.start, s.end) for s in missing]
+    )
+    for shot, result in zip(missing, results, strict=True):
+        shot.meta = {**(shot.meta or {}), "enquadramento": result}
+    session.flush()
+    return len(missing)
 
 
 def get_source(session: Session, source_id: str) -> Source:
@@ -141,8 +187,37 @@ def create_character(
 def add_character_asset(
     session: Session, character: Character, role: str, path: Path
 ) -> CharacterAsset:
+    """Imagem ENVIADA (feita fora da fábrica) para um papel do personagem.
+
+    Regras da SPEC-004 (D8): o `mestre` nunca entra por envio (só por `escolher_mestre`, a
+    partir de um candidato gerado pela fábrica); os demais papéis ficam marcados "externo" e
+    exigem a declaração `nao_e_pessoa_real`, com data, na bíblia. `frente` é o papel antigo
+    e continua aceito como antes (personagens já existentes, como o Pablo).
+    """
+    if role == ficha.MESTRE:
+        raise ServiceError(
+            "o rosto-mestre não aceita imagem enviada: ele só pode vir de um candidato gerado "
+            "pela fábrica (receita 'rostos'). Gere os rostos e use 'escolher mestre'."
+        )
+    if role != ficha.LEGADO_FRENTE:
+        if not ficha.papel_valido(role):
+            raise ServiceError(
+                f"papel '{role}' não existe. Use um destes: {', '.join(ficha.PAPEIS_FIXOS[1:])}, "
+                "expressao:<nome> ou roupa:<nome>"
+            )
+        if not ficha.declarou_nao_real(character.bible or {}):
+            raise ServiceError(
+                "antes de enviar imagens para a ficha, declare na bíblia, com data, que a "
+                "personagem não é uma pessoa real (campo nao_e_pessoa_real)"
+            )
     artifact = artifacts.put_file(session, Path(path), meta={"personagem": character.id})
-    asset = CharacterAsset(character_id=character.id, role=role, artifact_id=artifact.id)
+    asset = CharacterAsset(
+        character_id=character.id,
+        role=role,
+        artifact_id=artifact.id,
+        meta={"evidencia": Evidence.EXTERNAL, "estado": "manual", "data": now().isoformat(),
+              "origem": "envio", "nota_semelhanca": None},  # fmt: skip
+    )
     session.add(asset)
     session.flush()
     return asset

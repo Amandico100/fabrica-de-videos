@@ -55,19 +55,26 @@ def create_job(
     session: Session,
     *,
     project_id: str,
-    source_id: str,
+    source_id: str | None,
     recipe_id: str,
     params: dict[str, Any] | None = None,
     mode: str = "normal",
     provider_overrides: dict[str, str] | None = None,
 ) -> Job:
-    """Cria o trabalho e seu plano de tarefas. `provider_overrides`: capacidade -> provedor."""
-    source = session.get(Source, source_id)
-    if source is None:
-        raise EngineError(f"fonte {source_id} não existe")
-    if not source.shots:
-        raise EngineError("a fonte ainda não foi analisada (sem tomadas)")
+    """Cria o trabalho e seu plano de tarefas. `provider_overrides`: capacidade -> provedor.
+
+    Receita que não precisa de vídeo de origem (`precisa_de_fonte = False`, ex.: `rostos`)
+    aceita `source_id` vazio; as demais exigem fonte já dividida em tomadas.
+    """
     recipe = get_recipe(recipe_id)
+    source = session.get(Source, source_id) if source_id else None
+    if source_id and source is None:
+        raise EngineError(f"fonte {source_id} não existe")
+    if recipe.precisa_de_fonte:
+        if source is None:
+            raise EngineError(f"a receita {recipe_id} precisa de um vídeo de origem (fonte)")
+        if not source.shots:
+            raise EngineError("a fonte ainda não foi analisada (sem tomadas)")
     job = Job(
         project_id=project_id,
         source_id=source_id,
@@ -78,7 +85,7 @@ def create_job(
     session.add(job)
     session.flush()
 
-    specs = recipe.plan(job, source, list(source.shots))
+    specs = recipe.plan(job, source, list(source.shots) if source else [])
     keys = [s.key for s in specs]
     if len(keys) != len(set(keys)):
         raise EngineError("a receita gerou chaves de tarefa repetidas")
@@ -88,6 +95,9 @@ def create_job(
         missing = [d for d in spec.depends_on if d not in known]
         if missing:
             raise EngineError(f"{spec.key} depende de tarefas inexistentes: {missing}")
+        if spec.confere and spec.confere not in spec.depends_on:
+            # Sem a dependência, a conferência poderia rodar antes de existir o que conferir.
+            raise EngineError(f"{spec.key} confere {spec.confere} mas não depende dela")
         session.add(
             Task(
                 job_id=job.id,
@@ -100,6 +110,8 @@ def create_job(
                 depends_on=spec.depends_on,
                 gate=spec.gate,
                 provider_override=overrides.get(spec.capability),
+                confere=spec.confere,
+                max_tentativas=max(1, int(spec.max_tentativas)),
             )
         )
     session.flush()
@@ -210,6 +222,7 @@ class _Prepared:
     ctx: RunContext
     input_ids: set[str]
     metered: bool
+    judged_attempt_id: str | None = None  # conferência: a tentativa da etapa conferida
 
 
 def _prepare(job_id: str, task_id: str) -> _Prepared:
@@ -254,7 +267,14 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             note=task.note,
             entry=dict(entry.raw),
             upstream_evidence=_upstream_evidence(tasks, task),
+            attempt=number,
         )
+        judged_id = None
+        if task.confere:
+            judged = tasks[task.confere].last_good_attempt
+            if judged is None:
+                raise EngineError(f"{task.confere} ainda não tem resultado para conferir")
+            judged_id = judged.id
         paid_in_catalog = (entry.raw.get("custo") or {}).get("tipo") == "pago"
         metered = bool(getattr(provider, "metered", False))
         if paid_in_catalog and not metered:
@@ -288,6 +308,7 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             ctx=ctx,
             input_ids=input_ids,
             metered=metered,
+            judged_attempt_id=judged_id,
         )
 
 
@@ -361,9 +382,12 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
         attempt.evidence = result.evidence
         attempt.model = result.model or attempt.model
         attempt.model_version = result.model_version
-        if prepared.metered and (result.cost_usd or 0.0) < attempt.cost_usd:
-            # Provedor pago que informou menos que a reserva (ou nada): fica a reserva.
-            # A conta do teto erra para cima, nunca para baixo; o valor exato é o da fatura.
+        # Custo MEDIDO: o provedor calculou pelo uso que o próprio serviço devolveu na resposta
+        # (tokens, caracteres cobrados). Só vale se vier maior que zero; aí troca a reserva.
+        medido = bool(result.cost_basis.get("custo_medido")) and (result.cost_usd or 0.0) > 0
+        if prepared.metered and not medido and (result.cost_usd or 0.0) < attempt.cost_usd:
+            # Provedor pago que informou menos que a reserva (ou nada), sem medição do serviço:
+            # fica a reserva. A conta do teto erra para cima, nunca para baixo.
             attempt.cost_basis = {
                 **attempt.cost_basis,
                 **result.cost_basis,
@@ -371,12 +395,82 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
                 "aviso": "o provedor informou menos que a estimativa; mantida a estimativa",
             }
         else:
+            if prepared.metered and medido:
+                result.cost_basis = {**result.cost_basis, "reservado_usd": attempt.cost_usd}
             attempt.cost_usd = result.cost_usd
             attempt.cost_basis = result.cost_basis
         attempt.status = Status.DONE
         # Se alguém pediu correção enquanto esta etapa rodava, ela continua "desatualizada".
-        if task.status == Status.RUNNING:
+        finished_now = task.status == Status.RUNNING
+        if finished_now:
             task.status = Status.DONE
+        if task.confere:
+            return _apply_verdict(session, task, attempt, prepared, result, react=finished_now)
+        return None
+
+
+def _check_verdict(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict) or not isinstance(raw.get("aprovado"), bool):
+        raise EngineError(
+            "o conferente terminou sem dar veredito (aprovado sim/não, nota, limiar, motivo); "
+            "esta etapa precisa de um provedor que confira"
+        )
+    nota = raw.get("nota")
+    limiar = raw.get("limiar")
+    return {
+        "aprovado": raw["aprovado"],
+        "nota": None if nota is None else round(float(nota), 4),
+        "limiar": None if limiar is None else round(float(limiar), 4),
+        "motivo": str(raw.get("motivo") or ""),
+        **{k: v for k, v in raw.items() if k not in ("aprovado", "nota", "limiar", "motivo")},
+    }
+
+
+def _apply_verdict(
+    session: Session,
+    task: Task,
+    attempt: Attempt,
+    prepared: _Prepared,
+    result: Any,
+    *,
+    react: bool,
+) -> dict[str, Any]:
+    """Laço "conferir e refazer" (SPEC-004).
+
+    Aprovado: segue normal. Reprovado com tentativa sobrando: refaz a etapa conferida pelo
+    mesmo caminho de `redo_task` (o que vem depois, inclusive esta conferência, volta a
+    "desatualizado"). Reprovado na última tentativa: liga o portão NESTA etapa e o
+    trabalho para em "aguardando". Reprovado nunca fica "concluído" sem portão.
+    """
+    verdict = _check_verdict(result.veredito)
+    job = task.job
+    tasks = {t.key: t for t in job.tasks}
+    judged_task = tasks[task.confere]
+    judged_id = prepared.judged_attempt_id
+    judged = session.get(Attempt, judged_id) if judged_id else None
+    verdict["tentativa_conferida"] = judged.number if judged else None
+    attempt.veredito = verdict
+    if judged is not None:
+        judged.veredito = verdict
+    outcome = {"tarefa": task.key, "conferida": judged_task.key, **verdict}
+    if not react:
+        return outcome | {"acao": "nenhuma (etapa já desatualizada)"}
+    judged_task.rodadas_auto = (judged_task.rodadas_auto or 0) + 1
+    if verdict["aprovado"]:
+        return outcome | {"acao": "aprovada"}
+    if verdict.get("medido") is False:
+        # Rosto pequeno ou não achado: refazer sozinho não resolve medir. O fundador olha.
+        task.gate = True
+        task.approved = False
+        return outcome | {"acao": "revisão manual (não medido)"}
+    if judged_task.rodadas_auto < task.max_tentativas:
+        # Refação automática: preserva o pedido do fundador (task.note) e a semente muda
+        # pelo número da tentativa.
+        _invalidate(session, job, judged_task, note=judged_task.note, keep_job_status=True)
+        return outcome | {"acao": "refazendo", "rodada": judged_task.rodadas_auto}
+    task.gate = True
+    task.approved = False
+    return outcome | {"acao": "aguardando o fundador", "rodada": judged_task.rodadas_auto}
 
 
 def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
@@ -415,7 +509,7 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
     elapsed = time.monotonic() - started
 
     try:
-        _store_result(job_id, task_id, prepared, result, elapsed)
+        verdict = _store_result(job_id, task_id, prepared, result, elapsed)
     except Exception as exc:  # noqa: BLE001 - arquivo corrompido, disco cheio, banco ocupado
         error = f"o provedor terminou, mas não consegui guardar o resultado: {exc!r}"
         _fail_attempt(prepared.attempt_id, task_id, error, elapsed)
@@ -430,6 +524,8 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
             "custo_usd": result.cost_usd,
         },
     )
+    if verdict is not None and not verdict["aprovado"]:
+        emit("conferencia_reprovou", verdict)
     return True
 
 
@@ -589,19 +685,103 @@ def redo_task(
     if provider:
         catalog.choose(target.capability, provider)  # valida ANTES de mexer em qualquer coisa
         target.provider_override = provider
+    if params:
+        target.params = {**target.params, **params}
+    affected = _invalidate(session, job, target, note=note)
+    # Pedido de correção humano: o contador de refações automáticas volta a zero e a
+    # conferência que tinha parado no portão segue sozinha na próxima aprovação.
+    touched = {task_key, *affected}
+    by_key = {t.key: t for t in job.tasks}
+    for task in job.tasks:
+        if task.confere and task.confere in touched:
+            by_key[task.confere].rodadas_auto = 0
+            task.gate = False
+            task.approved = False
+    session.flush()
+    return [task_key, *affected]
+
+
+def _invalidate(
+    session: Session, job: Job, target: Task, *, note: str, keep_job_status: bool = False
+) -> list[str]:
+    """Marca `target` para rodar de novo e tudo o que depende dele como desatualizado."""
     target.status = Status.STALE
     target.note = note
     target.approved = False
-    if params:
-        target.params = {**target.params, **params}
-    affected = _downstream(list(job.tasks), task_key)
+    target.escolhida = None
+    affected = _downstream(list(job.tasks), target.key)
     for task in affected:
         task.status = Status.STALE
         task.approved = False
+        task.escolhida = None
     job.version += 1
-    job.status = Status.PENDING
+    if not keep_job_status:
+        job.status = Status.PENDING
     session.flush()
-    return [task_key, *[t.key for t in affected]]
+    return [t.key for t in affected]
+
+
+def _waiting_conference(job: Job, task_key: str) -> tuple[Task, Task]:
+    """A conferência parada no portão e a etapa que ela confere."""
+    tasks = {t.key: t for t in job.tasks}
+    conference = tasks.get(task_key)
+    if conference is not None and not conference.confere:
+        # Aceita também a chave da etapa conferida.
+        conference = next((t for t in job.tasks if t.confere == task_key), None)
+    if conference is None or conference not in waiting_approval(job):
+        raise EngineError(
+            f"'{task_key}' não é uma conferência parada esperando você no trabalho {job.id}"
+        )
+    return conference, tasks[conference.confere]
+
+
+def approve_best(
+    session: Session, job_id: str, task_key: str, attempt_number: int | None = None
+) -> dict[str, Any]:
+    """"Aprovar a melhor mesmo assim": grava a tentativa escolhida na etapa conferida e
+    aprova o portão da conferência. Sem número, escolhe a de maior nota."""
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    conference, judged = _waiting_conference(job, task_key)
+    done = [a for a in judged.attempts if a.status == Status.DONE]
+    if attempt_number is None:
+        scored = [a for a in done if (a.veredito or {}).get("nota") is not None]
+        if not scored:
+            raise EngineError("nenhuma tentativa tem nota; diga qual aprovar (número)")
+        chosen = max(scored, key=lambda a: (a.veredito["nota"], a.number))
+    else:
+        chosen = next((a for a in done if a.number == attempt_number), None)
+        if chosen is None:
+            numbers = ", ".join(str(a.number) for a in done) or "nenhuma"
+            raise EngineError(
+                f"a tentativa {attempt_number} de {judged.key} não existe ou não terminou "
+                f"(prontas: {numbers})"
+            )
+    judged.escolhida = chosen.id
+    conference.approved = True
+    session.flush()
+    return {"conferencia": conference.key, "etapa": judged.key, "tentativa": chosen.number}
+
+
+def give_up(session: Session, job_id: str, task_key: str) -> str:
+    """"Desistir": a etapa conferida vai para "falhou" (e o trabalho também).
+
+    "Continuar" depois disso tenta de novo do zero, com o contador zerado.
+    """
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    conference, judged = _waiting_conference(job, task_key)
+    judged.status = Status.FAILED
+    judged.rodadas_auto = 0
+    conference.status = Status.STALE
+    conference.gate = False
+    conference.approved = False
+    job.status = Status.FAILED
+    job.error = f"você desistiu de {judged.key} depois de {conference.max_tentativas} reprovações"
+    session.flush()
+    return judged.key
 
 
 def retry_failed(session: Session, job_id: str) -> list[str]:
@@ -627,6 +807,13 @@ def approve_task(session: Session, job_id: str, task_key: str | None = None) -> 
         if not pending:
             raise EngineError(f"'{task_key}' não está aguardando aprovação no trabalho {job_id}")
     for task in pending:
+        if task.confere:
+            # Conferência reprovada aprovada "no atacado": vale a tentativa de maior nota.
+            try:
+                approve_best(session, job_id, task.key)
+                continue
+            except EngineError:
+                pass
         task.approved = True
     session.flush()
     return [t.key for t in pending]

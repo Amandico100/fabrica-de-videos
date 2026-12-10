@@ -124,8 +124,10 @@ class CharacterAsset(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("cas"))
     character_id: Mapped[str] = mapped_column(ForeignKey("characters.id"), index=True)
-    role: Mapped[str] = mapped_column(String)  # frente, tres_quartos, perfil, corpo, roupa:x, voz
+    # Papel: lista fechada em personagens.PAPEIS (mestre, perfil...); "frente" = antigo.
+    role: Mapped[str] = mapped_column(String)
     artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id"))
+    # Proveniência: tentativa, modelo, versao, pedido, semente, data, nota_semelhanca, estado.
     meta: Mapped[dict[str, Any]] = mapped_column(default=dict)
 
     character: Mapped[Character] = relationship(back_populates="assets")
@@ -224,6 +226,14 @@ class Task(Base):
     # Portão: quem depende desta tarefa só roda depois de um humano aprovar o resultado.
     gate: Mapped[bool] = mapped_column(Boolean, default=False)
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Conferência (SPEC-004): esta etapa dá nota à etapa `confere` e manda refazê-la até
+    # `max_tentativas` vezes antes de parar para o fundador.
+    confere: Mapped[str | None] = mapped_column(String, nullable=True)
+    max_tentativas: Mapped[int] = mapped_column(Integer, default=3)
+    # Na etapa conferida: vereditos recebidos desde o último pedido de correção humano.
+    rodadas_auto: Mapped[int] = mapped_column(Integer, default=0)
+    # Tentativa escolhida pelo fundador ("aprovar a melhor"); vale mais que a última.
+    escolhida: Mapped[str | None] = mapped_column(String, nullable=True)
 
     job: Mapped[Job] = relationship(back_populates="tasks")
     shot: Mapped[Shot | None] = relationship()
@@ -235,6 +245,11 @@ class Task(Base):
 
     @property
     def last_good_attempt(self) -> Attempt | None:
+        """A tentativa que vale: a escolhida pelo fundador, se houver; senão a última pronta."""
+        if self.escolhida:
+            for attempt in self.attempts:
+                if attempt.id == self.escolhida and attempt.status == Status.DONE:
+                    return attempt
         for attempt in reversed(self.attempts):
             if attempt.status == Status.DONE:
                 return attempt
@@ -260,6 +275,8 @@ class Attempt(Base):
     cost_basis: Mapped[dict[str, Any]] = mapped_column(default=dict)  # como o custo foi calculado
     outputs: Mapped[dict[str, Any]] = mapped_column(default=dict)  # nome -> artifact_id
     error: Mapped[str] = mapped_column(Text, default="")
+    # Nota do conferente sobre esta tentativa (na conferência e na etapa conferida).
+    veredito: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
     task: Mapped[Task] = relationship(back_populates="attempts")
 
@@ -310,6 +327,21 @@ class VideoMinerado(Base):
     source_id: Mapped[str | None] = mapped_column(ForeignKey("sources.id"), nullable=True)
 
 
+class Referencia(Base):
+    """Imagem de referência do projeto: roupa, cenário, objeto ou produto para o vídeo novo."""
+
+    __tablename__ = "referencias"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=lambda: new_id("ref"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    tipo: Mapped[str] = mapped_column(String)  # roupa, cenario, objeto, produto, outro
+    nome: Mapped[str] = mapped_column(String, default="")
+    artifact_id: Mapped[str] = mapped_column(ForeignKey("artifacts.id"))
+    criado_em: Mapped[datetime] = mapped_column(default=now)
+
+    artifact: Mapped[Artifact] = relationship()
+
+
 # ---------------------------------------------------------------- sessão
 
 _engine: Engine | None = None
@@ -338,6 +370,11 @@ def get_engine() -> Engine:
 _NEW_COLUMNS = [
     ("jobs", "error", "TEXT NOT NULL DEFAULT ''"),
     ("sources", "meta", "JSON NOT NULL DEFAULT '{}'"),
+    ("tasks", "confere", "VARCHAR"),
+    ("tasks", "max_tentativas", "INTEGER NOT NULL DEFAULT 3"),
+    ("tasks", "rodadas_auto", "INTEGER NOT NULL DEFAULT 0"),
+    ("tasks", "escolhida", "VARCHAR"),
+    ("attempts", "veredito", "JSON"),
 ]
 
 
