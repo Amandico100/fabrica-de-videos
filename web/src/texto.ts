@@ -41,6 +41,8 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "media.conform": "Ajuste de som e duração",
   "audio.transcribe": "Transcrição",
   "compose.captions": "Legendas",
+  "compose.multicam": "Jogo de câmeras",
+  "audio.master": "Acabamento de som",
 };
 
 export function rotuloCapacidade(cap: string): string {
@@ -91,6 +93,8 @@ export function rotuloEtapa(chave: string): string {
         comparar: "Comparação lado a lado",
         transcrever: "Transcrição",
         legendar: "Legendas",
+        cameras: "Jogo de câmeras",
+        som: "Acabamento de som",
       }[nome] ?? nome
     );
   }

@@ -56,13 +56,14 @@ def _export(session, job: Job) -> Path:
     out_dir = get_settings().data_dir / "saidas" / job.id / f"v{job.version}"
     out_dir.mkdir(parents=True, exist_ok=True)
     names = {
-        "final/montar": "video.mp4",
         "final/comparar": "comparacao.mp4",
         "final/original": "original.mp4",
     }
-    if "final/legendar" in summary.outputs:
-        # O entregue é o legendado; o montado sem legenda fica ao lado, com nome claro.
-        names |= {"final/legendar": "video.mp4", "final/montar": "video-sem-legenda.mp4"}
+    if summary.delivered:
+        # O entregue é o último elo de acabamento; o montado cru fica ao lado, com nome claro.
+        if summary.delivered != "final/montar":
+            names["final/montar"] = "video-sem-acabamento.mp4"
+        names[summary.delivered] = "video.mp4"
     for key, artifact_id in summary.outputs.items():
         artifact = session.get(Artifact, artifact_id)
         if artifact is not None and key in names:
@@ -123,6 +124,38 @@ def _print_summary(session, job: Job) -> None:
 
 
 # ---------------------------------------------------------------- comandos
+
+_Zoom = Annotated[float, typer.Option(help="Aproximação do plano fechado, de 1.0 a 1.6")]
+_Movimento = Annotated[str, typer.Option(help="corte (seco) ou suave (aproxima devagar)")]
+_Efeitos = Annotated[str, typer.Option(help="Efeitos sonoros nos cortes: nenhum, sutil, marcado")]
+_Trilha = Annotated[
+    Path | None,
+    typer.Option(exists=True, dir_okay=False, help="Música sua para tocar baixinho ao fundo"),
+]
+
+
+def _finishing_params(
+    legendas: bool,
+    cameras: bool,
+    som: bool,
+    estilo_legenda: str,
+    zoom: float,
+    movimento: str,
+    efeitos: str,
+    trilha: Path | None,
+) -> dict:
+    """Parâmetros da cadeia de acabamento; só entram os dos elos ligados."""
+    params: dict = {}
+    if legendas:
+        params |= {"legendas": True, "estilo_legenda": estilo_legenda}
+    if cameras:
+        params |= {"cameras": True, "zoom": zoom, "movimento": movimento}
+    if som:
+        params |= {"som": True, "efeitos": efeitos}
+        if trilha:
+            params["trilha"] = str(trilha.resolve())
+    return params
+
 
 
 @app.command("projeto")
@@ -220,11 +253,21 @@ def modelar(
         bool, typer.Option("--legendas/--sem-legendas", help="Queimar legendas no vídeo novo")
     ] = False,
     estilo_legenda: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
+    cameras: Annotated[
+        bool, typer.Option("--cameras/--sem-cameras", help="Jogo de câmeras no vídeo novo")
+    ] = False,
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Acabamento de som no vídeo novo")
+    ] = False,
+    zoom: _Zoom = 1.25,
+    movimento: _Movimento = "corte",
+    efeitos: _Efeitos = "sutil",
+    trilha: _Trilha = None,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte."""
-    params: dict = {}
-    if legendas:
-        params |= {"legendas": True, "estilo_legenda": estilo_legenda}
+    params: dict = _finishing_params(
+        legendas, cameras, som, estilo_legenda, zoom, movimento, efeitos, trilha
+    )
     if tomadas:
         params["tomadas"] = [int(x) for x in tomadas.split(",") if x.strip()]
     if ate is not None:
@@ -285,6 +328,57 @@ def legendar(
                 project_id=source.project_id,
                 source_id=source.id,
                 recipe_id="legendar",
+                params=params,
+            )
+        except (services.ServiceError, engine.EngineError, ValueError) as exc:
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@app.command("acabar")
+def acabar(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    cameras: Annotated[
+        bool, typer.Option("--cameras/--sem-cameras", help="Jogo de câmeras (aberto/fechado)")
+    ] = True,
+    legendas: Annotated[
+        bool, typer.Option("--legendas/--sem-legendas", help="Queimar legendas")
+    ] = True,
+    som: Annotated[
+        bool, typer.Option("--som/--sem-som", help="Volume de rede social e efeitos nos cortes")
+    ] = True,
+    estilo_legenda: Annotated[str, typer.Option(help="bloco ou destaque")] = "destaque",
+    zoom: _Zoom = 1.25,
+    movimento: _Movimento = "corte",
+    efeitos: _Efeitos = "sutil",
+    trilha: _Trilha = None,
+    modelo: Annotated[str, typer.Option(help="Modelo de transcrição: tiny, base ou small")] = (
+        "small"
+    ),
+    idioma: Annotated[
+        str | None, typer.Option(help="Idioma da fala (ex.: pt); vazio = detecta")
+    ] = None,
+) -> None:
+    """Dá o acabamento num vídeo pronto: câmeras, legendas e som (nesta máquina, grátis)."""
+    if not (cameras or legendas or som):
+        _fail("nada para fazer: ligue pelo menos câmeras, legendas ou som")
+    params = _finishing_params(
+        legendas, cameras, som, estilo_legenda, zoom, movimento, efeitos, trilha
+    ) | {"legendas": legendas, "cameras": cameras, "som": som, "modelo_whisper": modelo}
+    if idioma:
+        params["idioma"] = idioma
+    with session_scope() as session:
+        try:
+            source = services.get_source(session, fonte)
+            job = engine.create_job(
+                session,
+                project_id=source.project_id,
+                source_id=source.id,
+                recipe_id="acabar",
                 params=params,
             )
         except (services.ServiceError, engine.EngineError, ValueError) as exc:

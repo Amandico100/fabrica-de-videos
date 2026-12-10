@@ -184,7 +184,7 @@ export default function TrabalhoTela() {
       )}
 
       {/* -------- palco */}
-      <Palco videos={t.videos} ativo={ativo} estado={t.estado} />
+      <Palco videos={t.videos} entregue={t.resumo.delivered} ativo={ativo} estado={t.estado} />
 
       {/* -------- tomadas */}
       <section aria-labelledby="tit-tomadas" className="space-y-3">
@@ -247,11 +247,22 @@ function Metrica({ rotulo, valor, extra }: { rotulo: string; valor: string; extr
   );
 }
 
-function Palco({ videos, ativo, estado }: { videos: Trabalho["videos"]; ativo: boolean; estado: string }) {
+function Palco({
+  videos,
+  entregue,
+  ativo,
+  estado,
+}: {
+  videos: Trabalho["videos"];
+  entregue: string | null | undefined;
+  ativo: boolean;
+  estado: string;
+}) {
+  // O vídeo entregue é o último elo de acabamento pronto (som, legenda, câmeras); senão, o montado.
+  const nomeEntregue = (entregue?.split("/")[1] ?? "montar") as keyof Trabalho["videos"];
   const fontes: Record<Modo, string | null | undefined> = {
     comparar: videos.comparar,
-    // O vídeo entregue é o legendado, quando o trabalho pediu legendas.
-    novo: videos.legendar ?? videos.montar,
+    novo: videos[nomeEntregue] ?? videos.montar,
     original: videos.original,
   };
   const [modo, setModo] = useState<Modo>("comparar");

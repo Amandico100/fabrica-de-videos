@@ -65,6 +65,13 @@ Hoje a fábrica guarda uma imagem só por personagem. Basta para uma tomada de f
 
 Já funciona nesta máquina, de graça: a fábrica ouve o vídeo, escreve o que foi falado e queima a legenda com a palavra do momento em destaque. Testado com voz sintética em português; falta testar com fala de gente de verdade.
 
+## Jogo de câmeras e acabamento de som
+- **Situação:** pronto
+- **Entrega:** um vídeo de câmera única passa a alternar plano aberto e plano fechado no rosto, com corte nos fins de frase; volume no padrão das redes, efeitos sonoros nos cortes e trilha de fundo que abaixa sozinha quando há fala
+- **Documento:** SPEC-014
+
+Roda nesta máquina, de graça (13 s de vídeo ficam prontos em menos de 1 minuto). Prova feita com rosto de pessoa de verdade e voz sintética. Falta: você ouvir os efeitos e dizer se gosta, e testar com fala de gente de verdade. No painel, são as caixas "Jogo de câmeras" e "Acabamento de som" ao criar um trabalho.
+
 ## Roteiro novo e chamada final
 - **Situação:** a fazer
 - **Entrega:** texto reescrito para a sua oferta, chamada final do projeto, versões por idioma

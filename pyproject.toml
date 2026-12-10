@@ -19,7 +19,10 @@ dependencies = [
 fabrica = "fabrica.cli:app"
 
 [project.optional-dependencies]
-bancada = ["gradio-client>=2.7.2", "fal-client>=0.5", "faster-whisper>=1.1"]
+bancada = ["gradio-client>=2.7.2", "fal-client>=0.5", "faster-whisper>=1.1",
+    # <5: o OpenCV 5 tirou do pacote o detector de rosto Haar que usamos no jogo de câmeras.
+    "opencv-python-headless>=4.8,<5",
+]
 
 [dependency-groups]
 dev = [

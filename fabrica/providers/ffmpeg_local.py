@@ -7,8 +7,9 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from fabrica.config import get_settings
 from fabrica.db import Evidence
-from fabrica.media import ffmpeg, legendas
+from fabrica.media import cameras, ffmpeg, legendas, som
 from fabrica.providers.base import Cap, ProviderError, RunContext, RunResult
 
 _LABEL = {
@@ -17,6 +18,30 @@ _LABEL = {
     Evidence.EXTERNAL: "ARQUIVO EXTERNO",
     Evidence.GENERATIVE: "IA",
 }
+
+
+def _ler_json(path: Path, o_que: str, etapa: str) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ProviderError(f"não consegui ler {o_que} ({exc}); refaça a etapa de {etapa}") from exc
+
+
+def _foco_param(valor: Any) -> tuple[float, float]:
+    """Foco padrão do plano fechado: {"x": .5, "y": .38}, [x, y] ou "x,y" (frações 0–1)."""
+    if valor in (None, ""):
+        return cameras.FOCO_PADRAO
+    try:
+        if isinstance(valor, dict):
+            x, y = float(valor["x"]), float(valor["y"])
+        else:
+            partes = valor.split(",") if isinstance(valor, str) else list(valor)
+            x, y = (float(p) for p in partes)
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("foco deve ter x e y entre 0 e 1, por exemplo 0.5,0.38") from None
+    if not (0 <= x <= 1 and 0 <= y <= 1):
+        raise ValueError("foco deve ter x e y entre 0 e 1, por exemplo 0.5,0.38")
+    return x, y
 
 
 class FfmpegLocal:
@@ -30,11 +55,13 @@ class FfmpegLocal:
             Cap.COMPARE: self._compare,
             Cap.CONFORM: self._conform,
             Cap.CAPTIONS: self._captions,
+            Cap.MULTICAM: self._multicam,
+            Cap.AUDIO_MASTER: self._audio_master,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
         basis: dict[str, Any] = {}
-        with_basis = (self._conform, self._captions)
+        with_basis = (self._conform, self._captions, self._multicam, self._audio_master)
         outputs = handler(ctx, basis) if handler in with_basis else handler(ctx)
         return RunResult(
             outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
@@ -76,6 +103,59 @@ class FfmpegLocal:
         ffmpeg.burn_captions(video, ass, dst, fonts_dir=pasta_fonte)
         basis.update(blocos=len(blocos), fonte=nome_fonte, cor_destaque=cor)
         return {"video": dst}
+
+    def _multicam(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Jogo de câmeras: alterna plano aberto e fechado (no rosto) nos fins de frase."""
+        video = ctx.one("video")
+        transcricao = None
+        if "transcricao" in ctx.inputs:
+            transcricao = _ler_json(ctx.one("transcricao"), "a transcrição", "transcrição")
+        try:
+            zoom = cameras.validar_zoom(ctx.params.get("zoom", cameras.ZOOM_PADRAO))
+            movimento = str(ctx.params.get("movimento", "corte"))
+            if movimento not in cameras.MOVIMENTOS:
+                raise ValueError(f"movimento '{movimento}' não existe; use 'corte' ou 'suave'")
+            padrao = _foco_param(ctx.params.get("foco"))
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+        info = ffmpeg.probe(video)
+        planos = cameras.planejar_planos(
+            info.duration, transcricao, zoom=zoom, semente=int(ctx.params.get("semente") or 0)
+        )
+        foco = cameras.foco_do_rosto(video, padrao=padrao)
+        cameras.aplicar_planos(
+            video, ctx.workdir / "cameras.mp4", planos, (foco["x"], foco["y"]), movimento
+        )
+        lista = [p.as_dict() for p in planos]
+        arquivo_planos = ctx.workdir / "planos.json"
+        arquivo_planos.write_text(json.dumps(lista, ensure_ascii=False, indent=1), "utf-8")
+        cortes = "pela fala" if cameras.pontos_de_corte(transcricao) else "intervalos regulares"
+        basis.update(
+            tipo="cpu-local", planos=lista, foco=foco, zoom=zoom, movimento=movimento,
+            cortes=cortes,
+        )  # fmt: skip
+        return {"video": ctx.workdir / "cameras.mp4", "planos": arquivo_planos}
+
+    def _audio_master(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Volume de rede social (−14 LUFS), efeitos nos cortes e trilha opcional."""
+        planos = []
+        if "planos" in ctx.inputs:
+            planos = _ler_json(ctx.one("planos"), "a lista de planos", "jogo de câmeras")
+        trilha = ctx.params.get("trilha")
+        try:
+            medidas = som.masterizar(
+                ctx.one("video"),
+                ctx.workdir / "som.mp4",
+                cortes=som.cortes_dos_planos(planos),
+                efeitos=str(ctx.params.get("efeitos", "sutil")),
+                pasta_efeitos=get_settings().work_dir / "_cache" / "efeitos-sonoros",
+                trilha=Path(trilha) if trilha else None,
+                volume_trilha=float(ctx.params.get("volume_trilha", som.VOLUME_TRILHA_PADRAO)),
+            )
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+        basis.update(tipo="cpu-local", **medidas)
+        return {"video": ctx.workdir / "som.mp4"}
 
     def _conform(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
         out, measures = ffmpeg.conform(

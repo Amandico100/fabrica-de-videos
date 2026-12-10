@@ -64,6 +64,8 @@ export interface ResumoTrabalho {
   simulated_cost_usd: number;
   evidence: Record<string, number>;
   outputs: Record<string, string>;
+  /** Tarefa cujo vídeo é o entregue (último elo de acabamento pronto), ex.: "final/som". */
+  delivered: string | null;
   output_seconds: number;
   cost_brl_per_output_minute: number | null;
   evidencia: Evidencia;
@@ -86,7 +88,9 @@ export interface TrabalhoBreve {
   versao: number;
   criado_em: string;
   resumo: ResumoTrabalho;
-  videos: Partial<Record<"original" | "montar" | "legendar" | "comparar", string | null>>;
+  videos: Partial<
+    Record<"original" | "montar" | "cameras" | "legendar" | "som" | "comparar", string | null>
+  >;
 }
 
 export interface Trabalho extends TrabalhoBreve {

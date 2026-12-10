@@ -23,6 +23,8 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
   const [semente, setSemente] = useState("");
   const [legendas, setLegendas] = useState(false);
   const [estiloLegenda, setEstiloLegenda] = useState("destaque");
+  const [cameras, setCameras] = useState(false);
+  const [som, setSom] = useState(false);
   const [modeloQuadro, setModeloQuadro] = useState("");
   const [modeloVideo, setModeloVideo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -93,6 +95,8 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
       params.legendas = true;
       params.estilo_legenda = estiloLegenda;
     }
+    if (cameras) params.cameras = true;
+    if (som) params.som = true;
 
     const provedores: Record<string, string> = { [CAP_VIDEO]: modeloVideo };
     if (comPersonagem) provedores[CAP_QUADRO] = modeloQuadro;
@@ -292,6 +296,34 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
                 </div>
               )}
             </div>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={cameras}
+                onChange={(e) => setCameras(e.target.checked)}
+                className="mt-0.5 accent-[var(--color-accent)]"
+              />
+              <span>
+                <span className="font-semibold">Jogo de câmeras</span>
+                <span className="block text-muted">
+                  Alterna plano aberto e plano fechado no rosto nos fins de frase, como os editores de vídeo curto. Grátis, nesta máquina.
+                </span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={som}
+                onChange={(e) => setSom(e.target.checked)}
+                className="mt-0.5 accent-[var(--color-accent)]"
+              />
+              <span>
+                <span className="font-semibold">Acabamento de som</span>
+                <span className="block text-muted">
+                  Deixa o volume no padrão das redes sociais e põe um efeito sonoro discreto em cada corte de câmera.
+                </span>
+              </span>
+            </label>
             <details>
               <summary className="cursor-pointer text-sm font-semibold text-muted">Avançado</summary>
               <div className="mt-2">

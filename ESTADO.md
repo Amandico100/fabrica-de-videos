@@ -47,7 +47,7 @@ Pedido dele em 2026-12-09, à noite: executar o máximo, sem parar, cuidando da 
 | # | Pedaço | Situação |
 |---|---|---|
 | 1 | SPEC-006 transcrição local (Whisper em CPU) + legendas queimadas; receita `legendar`; opção `legendas` na `modelar` | **pronto** (2026-12-09): prova real com voz do Windows, 12,7 s para transcrever 19,7 s, sem erro de palavra. Falta testar com fala de gente de verdade |
-| 2 | Jogo de câmeras digital (cortes com aproximação nos fins de frase, seguindo o rosto) + acabamento de áudio (volume padrão, trilha com abaixamento automático, efeitos sonoros gerados por nós nos cortes) | a fazer |
+| 2 | Jogo de câmeras digital (cortes com aproximação nos fins de frase, seguindo o rosto) + acabamento de áudio (volume padrão, trilha com abaixamento automático, efeitos sonoros gerados por nós nos cortes) | **pronto** (2026-12-09, SPEC-014): receita `acabar` (transcrever → câmeras → legendar → som). Prova real `job_b9236a081c5f`: rosto achado em 8 de 8 quadros, 4 planos, volume de −23,8 para −14,3 LUFS, 47 s para 13 s de vídeo. O clipe era mudo: a fala da prova é voz sintética. Ninguém ouviu os efeitos ainda; foco do rosto é um ponto só por vídeo |
 | 3 | Coleta e mineração: lista de perfis/endereços → métricas públicas → vídeos fora da curva → baixar como fonte `referencia` (yt-dlp). Só estudo local | a fazer |
 | 4 | SPEC-004 passos 1 a 5 (bíblia, trabalho sem fonte, laço conferir-e-refazer, receitas `rostos`/`ficha` com simulado, detector de rosto local e escolha da referência). Rejulgar a SPEC antes (Opus) | a fazer |
 | 5 | SPEC-003 passos 3 a 5 (sessão de placa, provedor `comfy` contra ComfyUI falso, avaliações + tela Bancada às cegas, aplicativo do Modal). Rejulgar antes (Opus) | a fazer |

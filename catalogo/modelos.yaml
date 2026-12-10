@@ -128,6 +128,24 @@ entradas:
     observacao: "Queima legenda curta (até 3 palavras) na faixa segura do vídeo vertical. Estilos: bloco ou destaque."
     custo: {tipo: cpu-local, usd_por_segundo: 0}
 
+  # ---- Acabamento local, parte 2 (SPEC-014) ----
+
+  - id: ffmpeg-cameras
+    capacidade: compose.multicam
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg) · Apache-2.0 (opencv-python-headless, detector Haar de rosto)
+    observacao: "Jogo de câmeras: alterna plano aberto e fechado no rosto, cortando nos fins de frase. Movimento: corte ou suave."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: ffmpeg-som
+    capacidade: audio.master
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg); efeitos sonoros gerados pela própria fábrica
+    observacao: "Volume de rede social (−14 LUFS, pico −1 dBTP), whoosh/pop nos cortes e trilha sua opcional com abaixamento na voz."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
   # ---- Pagos por uso. Só rodam com FAL_KEY e com teto em FABRICA_SPEND_CAP_USD (.env). ----
 
   - id: fal-wan22-animate

@@ -188,10 +188,8 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
             depends_on=[r["task"] for r in parts],
         )
     )
-    novo = "final/montar"
-    if params.get("legendas"):
-        specs += _caption_specs(params, ref("final/montar"), ["final/montar"])
-        novo = "final/legendar"
+    finishing, novo = _finishing_specs(params, "final/montar")
+    specs += finishing
     specs.append(
         TaskSpec(
             key="final/comparar",
@@ -204,28 +202,94 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     return specs
 
 
-def _caption_specs(
-    params: dict[str, Any], video: dict[str, str], deps: list[str]
-) -> list[TaskSpec]:
-    """Transcrever o vídeo e queimar a legenda nele: final/transcrever → final/legendar."""
-    transcribe_params = {k: params[k] for k in ("modelo_whisper", "idioma") if k in params}
-    caption_params = {k: params[k] for k in ("estilo_legenda", "cor_destaque") if k in params}
-    return [
-        TaskSpec(
-            key="final/transcrever",
-            capability=Cap.TRANSCRIBE,
-            inputs={"video": video},
-            params=transcribe_params,
-            depends_on=list(deps),
-        ),
-        TaskSpec(
-            key="final/legendar",
-            capability=Cap.CAPTIONS,
-            inputs={"video": video, "transcricao": ref("final/transcrever", "transcricao")},
-            params=caption_params,
-            depends_on=[*deps, "final/transcrever"],
-        ),
+# ------------------------------------------------------------------ cadeia de acabamento
+
+# Vídeo entregue: o último elo de acabamento que ficou pronto; sem acabamento, o montado.
+DELIVERY_ORDER = ("final/som", "final/legendar", "final/cameras", "final/montar")
+
+
+def delivered_key(outputs: dict[str, str]) -> str | None:
+    """Chave da tarefa cujo vídeo é o entregue ("saída final")."""
+    return next((k for k in DELIVERY_ORDER if k in outputs), None)
+
+
+def _pick(params: dict[str, Any], *names: str) -> dict[str, Any]:
+    return {k: params[k] for k in names if k in params}
+
+
+def _finishing_specs(
+    params: dict[str, Any], start: str | dict[str, str], *, default_on: bool = False
+) -> tuple[list[TaskSpec], str | None]:
+    """Cadeia de acabamento: transcrever → câmeras → legendar → som (só os elos ligados).
+
+    Câmeras vêm antes da legenda (a legenda não é aproximada junto) e o som por último.
+    `start` é a tarefa que entrega o vídeo de partida, ou a referência direta à fonte.
+    Devolve as tarefas e a chave do último elo (None se nada foi ligado e não há tarefa).
+    """
+    legendas = bool(params.get("legendas", default_on))
+    cameras = bool(params.get("cameras", default_on))
+    som = bool(params.get("som", default_on))
+    specs: list[TaskSpec] = []
+    current = start if isinstance(start, str) else None
+    video = ref(start) if isinstance(start, str) else start
+    deps = [current] if current else []
+    current_ref = video
+    transcript = None
+    if legendas or cameras:
+        specs.append(
+            TaskSpec(
+                key="final/transcrever",
+                capability=Cap.TRANSCRIBE,
+                inputs={"video": video},
+                params=_pick(params, "modelo_whisper", "idioma"),
+                depends_on=list(deps),
+            )
+        )
+        transcript = ref("final/transcrever", "transcricao")
+    steps: list[tuple[bool, str, str, tuple[str, ...]]] = [
+        (cameras, "final/cameras", Cap.MULTICAM, ("zoom", "movimento", "foco", "semente")),
+        (legendas, "final/legendar", Cap.CAPTIONS, ("estilo_legenda", "cor_destaque")),
+        (som, "final/som", Cap.AUDIO_MASTER, ("efeitos", "trilha", "volume_trilha")),
     ]
+    for on, key, capability, names in steps:
+        if not on:
+            continue
+        inputs: dict[str, Any] = {"video": current_ref}
+        step_deps = [current] if current else []
+        if capability in (Cap.MULTICAM, Cap.CAPTIONS):
+            inputs["transcricao"] = transcript
+            step_deps.append("final/transcrever")
+        if capability == Cap.AUDIO_MASTER and cameras:
+            inputs["planos"] = ref("final/cameras", "planos")
+            step_deps.append("final/cameras")
+        specs.append(
+            TaskSpec(
+                key=key,
+                capability=capability,
+                inputs=inputs,
+                params=_pick(params, *names),
+                depends_on=list(dict.fromkeys(step_deps)),
+            )
+        )
+        current, current_ref = key, ref(key)
+    return specs, current
+
+
+_FINISHING_HELP = {
+    "legendas": "transcreve o vídeo e queima legendas nele",
+    "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
+    "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
+    "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
+    "idioma": "código do idioma da fala (ex.: pt); vazio = detecta sozinho",
+    "cameras": "jogo de câmeras: alterna plano aberto e fechado no rosto nos fins de frase",
+    "zoom": "aproximação do plano fechado, de 1.0 a 1.6 (padrão: 1.25)",
+    "movimento": "corte (corte seco, padrão) ou suave (aproxima devagar no plano fechado)",
+    "foco": "onde fica o rosto se o detector não achar, x,y de 0 a 1 (padrão: 0.5,0.38)",
+    "som": "acabamento de som: volume de rede social (−14 LUFS) e efeitos nos cortes",
+    "efeitos": "efeitos sonoros nos cortes: nenhum, sutil (padrão) ou marcado",
+    "trilha": "caminho de uma música sua para tocar baixinho ao fundo (opcional)",
+    "volume_trilha": "volume da trilha, de 0 a 1 (padrão: 0.12)",
+}
 
 
 register(
@@ -246,10 +310,10 @@ register(
             "modo": "substituir (mantém o cenário) ou recriar (cenário novo)",
             "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
             "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
+            **_FINISHING_HELP,
             "legendas": "transcreve o vídeo novo e queima legendas nele (padrão: não)",
-            "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
-            "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
-            "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
+            "cameras": "jogo de câmeras no vídeo novo (padrão: não)",
+            "som": "acabamento de som no vídeo novo (padrão: não)",
         },
     )
 )
@@ -259,8 +323,9 @@ register(
 
 
 def _plan_legendar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
-    """Legenda um vídeo pronto, sem IA de vídeo: transcrever → legendar."""
-    return _caption_specs(job.params, {"artifact": source.artifact_id}, [])
+    """Legenda um vídeo pronto, sem IA de vídeo: atalho da `acabar` só com legendas."""
+    params = job.params | {"legendas": True, "cameras": False, "som": False}
+    return _finishing_specs(params, {"artifact": source.artifact_id})[0]
 
 
 register(
@@ -273,10 +338,38 @@ register(
         ),
         plan=_plan_legendar,
         params_help={
-            "estilo_legenda": "bloco (tudo branco) ou destaque (palavra falada em cor)",
-            "cor_destaque": "cor da palavra falada no estilo destaque (padrão: amarelo)",
-            "modelo_whisper": "tiny, base ou small (padrão) — maior é melhor e mais lento",
-            "idioma": "código do idioma da fala (ex.: pt); vazio = detecta sozinho",
+            k: _FINISHING_HELP[k]
+            for k in ("estilo_legenda", "cor_destaque", "modelo_whisper", "idioma")
+        },
+    )
+)
+
+
+# ------------------------------------------------------------------ acabar
+
+
+def _plan_acabar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
+    """Acabamento de um vídeo pronto: câmeras, legendas e som (padrão: os três ligados)."""
+    specs, _ = _finishing_specs(job.params, {"artifact": source.artifact_id}, default_on=True)
+    if not specs:
+        raise ValueError("nada para fazer: ligue pelo menos câmeras, legendas ou som")
+    return specs
+
+
+register(
+    Recipe(
+        id="acabar",
+        title="Acabar vídeo",
+        description=(
+            "Dá o acabamento de vídeo curto num vídeo pronto, tudo nesta máquina e de graça: "
+            "jogo de câmeras (aberto/fechado no rosto), legendas e som no volume das redes."
+        ),
+        plan=_plan_acabar,
+        params_help={
+            **_FINISHING_HELP,
+            "legendas": "transcreve o vídeo e queima legendas nele (padrão: sim)",
+            "cameras": "jogo de câmeras (padrão: sim)",
+            "som": "acabamento de som (padrão: sim)",
         },
     )
 )

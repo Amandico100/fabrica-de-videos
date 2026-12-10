@@ -26,6 +26,8 @@ class Cap:
     CONFORM = "media.conform"
     TRANSCRIBE = "audio.transcribe"
     CAPTIONS = "compose.captions"
+    MULTICAM = "compose.multicam"
+    AUDIO_MASTER = "audio.master"
 
 
 @dataclass

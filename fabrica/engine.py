@@ -39,7 +39,7 @@ from fabrica.db import (
 from fabrica.media import ffmpeg
 from fabrica.providers import get_provider, metered_ids
 from fabrica.providers.base import NotCharged, ProviderError, RunContext
-from fabrica.recipes import get_recipe
+from fabrica.recipes import delivered_key, get_recipe
 
 EventFn = Callable[[str, dict[str, Any]], None]
 
@@ -650,6 +650,7 @@ class JobSummary:
     simulated_cost_usd: float  # custo de mentira das etapas simuladas (testa a conta)
     evidence: dict[str, int]
     outputs: dict[str, str]
+    delivered: str | None  # tarefa cujo vídeo é o entregue (ex.: "final/som")
     output_seconds: float
     cost_brl_per_output_minute: float | None
 
@@ -675,10 +676,10 @@ def summarize(session: Session, job_id: str) -> JobSummary:
             artifact_id = task.last_good_attempt.outputs.get("video")
             if artifact_id:
                 outputs[task.key] = artifact_id
-    # O vídeo entregue: o legendado, se a receita legendou; senão, o montado.
-    delivered = outputs.get("final/legendar") or outputs.get("final/montar")
+    # O vídeo entregue: o último elo de acabamento pronto; sem acabamento, o montado.
+    delivered = delivered_key(outputs)
     if delivered:
-        artifact = session.get(Artifact, delivered)
+        artifact = session.get(Artifact, outputs[delivered])
         assert artifact is not None
         output_seconds = float(
             artifact.meta.get("duration") or ffmpeg.probe(artifacts.local_path(artifact)).duration
@@ -702,6 +703,7 @@ def summarize(session: Session, job_id: str) -> JobSummary:
         simulated_cost_usd=fake,
         evidence=evidence,
         outputs=outputs,
+        delivered=delivered,
         output_seconds=output_seconds,
         cost_brl_per_output_minute=per_minute,
     )
