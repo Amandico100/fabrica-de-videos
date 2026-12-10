@@ -497,10 +497,15 @@ CRITERIO_QC_PESSOA = "mesma pessoa do PERSONAGEM (rosto, cabelo, traços que nã
 CRITERIO_QC_PEDIDO = (
     "o pedido foi feito (roupa, cenário ou objeto das REFERÊNCIAS e a instrução escrita)"
 )
+CRITERIO_QC_DENTES = (
+    "dentes naturais e bonitos (alinhados, sem espaço entre os da frente, bordas retas, cor "
+    "natural) e que NÃO copiam os dentes da pessoa do ORIGINAL; se a boca está fechada, nota 10"
+)
 CRITERIOS_QUADRO_CHAVE = (
     CRITERIO_QC_PESSOA,
     "pose e enquadramento do ORIGINAL mantidos (posição do corpo, distância da câmera, recorte)",
     "boca, expressão e direção do olhar iguais às do ORIGINAL",
+    CRITERIO_QC_DENTES,
     CRITERIO_QC_PEDIDO,
     "defeitos de imagem (mãos, dentes, texto, borrões, membros a mais)",
 )
@@ -510,6 +515,9 @@ AVISO_QUADRO_CHAVE = (
     "quem deve aparecer no lugar da pessoa do original. As REFERÊNCIAS mostram a roupa, o "
     "cenário ou o objeto pedidos. O que já é assim no ORIGINAL (texto espelhado ou ilegível "
     "no fundo, cenário, luz, mão cortada pela borda) NÃO é defeito do QUADRO NOVO. "
+    "Os DENTES são a exceção: a abertura da boca copia o ORIGINAL, mas os dentes em si devem "
+    "ser os do PERSONAGEM, bonitos e naturais; dente torto, separado ou igual ao da pessoa do "
+    "ORIGINAL é defeito. "
     "Escreva `motivo` e `defeitos` em português, curtos, como "
     "correção a fazer, dizendo como deve ficar em termos visuais (ex.: 'boca fechada; no "
     "original está aberta'; 'boca quase fechada e sorrindo: abrir a boca como no original, "
@@ -655,7 +663,7 @@ class JuizComum(TextoBase):
             )
             return [
                 c for c in CRITERIOS_QUADRO_CHAVE
-                if (tem_pessoa or c != CRITERIO_QC_PESSOA)
+                if (tem_pessoa or c not in (CRITERIO_QC_PESSOA, CRITERIO_QC_DENTES))
                 and (tem_pedido or c != CRITERIO_QC_PEDIDO)
             ]  # fmt: skip
         return [c for c in CRITERIOS_PADRAO if tem_referencia or c != CRITERIO_REFERENCIA]

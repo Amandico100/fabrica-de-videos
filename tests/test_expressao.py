@@ -143,6 +143,10 @@ def test_pedido_leva_o_recorte_rotulado_depois_do_personagem(oa, tmp_path):  # n
     assert "Image 1 and its close-up in Image 3" in prompt
     assert "outfit shown in Image 4" in prompt and "Do not zoom in" in prompt
     assert "correction below" not in prompt  # sem pedido de correção, sem a frase
+    # dentes: a abertura vem do original, os dentes são do personagem (nunca os do original)
+    assert "the teeth themselves belong to Image 2" in prompt
+    assert "never copied from the person in Image 1 or from Image 3" in prompt
+    assert "no gap between the front teeth" in prompt
     papeis = [r["papel"] for r in resultado.cost_basis["imagens"]]
     assert papeis == ["quadro", "personagem", "expressao", "roupa"]
 
@@ -155,6 +159,18 @@ def test_sem_recorte_o_pedido_sai_como_antes(oa, tmp_path):  # noqa: F811
     campos, imagens = _multipart(oa.ultimo)
     assert len(imagens) == 2 and "EXPRESSION REFERENCE" not in campos["prompt"]
     assert "comes from Image 1:" in campos["prompt"]
+    assert "never copied from the person in Image 1:" in campos["prompt"]
+
+
+def test_dentes_do_personagem_podem_vir_descritos(oa, tmp_path):  # noqa: F811
+    quadro, lia = _png(tmp_path / "quadro.png"), _png(tmp_path / "lia.png", 512, 512)
+    get_provider("openai-quadro").run(_ctx(
+        tmp_path, Cap.KEYFRAME, {"quadro": quadro, "personagem": [lia]},
+        dentes="small natural teeth, slightly warm white.",
+    ))  # fmt: skip
+    prompt = _multipart(oa.ultimo)[0]["prompt"]
+    assert "Image 1: small natural teeth, slightly warm white. Keep them" in prompt
+    assert "no gap between the front teeth" not in prompt
 
 
 def test_sem_personagem_o_recorte_nao_vai(oa, tmp_path):  # noqa: F811
@@ -163,6 +179,7 @@ def test_sem_personagem_o_recorte_nao_vai(oa, tmp_path):  # noqa: F811
         tmp_path, Cap.KEYFRAME, {"quadro": quadro, "expressao": recorte}, instrucao="camisa azul"
     ))  # fmt: skip
     assert len(_multipart(oa.ultimo)[1]) == 1
+    assert "Teeth:" not in _multipart(oa.ultimo)[0]["prompt"]  # a pessoa do vídeo fica como é
 
 
 def test_recorte_conta_no_limite_de_16(oa, tmp_path):  # noqa: F811

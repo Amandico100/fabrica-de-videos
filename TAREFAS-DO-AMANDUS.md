@@ -9,7 +9,8 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora: US$ 10 no total** (você me disse em 09/12/2026). **Não deposite ainda.** As quatro primeiras contas abaixo são gratuitas e cobrem toda a primeira rodada de testes; os US$ 10 entram só na tarefa do RunPod, quando eu avisar que chegou a hora.
 
-## [ ] Criar o token gratuito do Hugging Face
+## [x] Criar o token gratuito do Hugging Face
+- **Feito em 10/12/2026:** você mandou o token; está guardado só no `.env`. O quadro-chave do trabalho parado já saiu com ele.
 - **Para quê:** destrava o primeiro vídeo realmente transformado (o trabalho já está criado, parado por falta de cota)
 - **Custo:** R$ 0
 - **Tempo seu:** 5 minutos
@@ -71,7 +72,8 @@ O crédito de US$ 30 renova todo mês e paga cerca de 15 horas de uma placa de 4
 
 Se algum nome de menu estiver diferente, me mande uma foto da tela que eu te digo onde clicar.
 
-## [ ] Olhar a prova do juiz automático e dizer se concorda com as notas
+## [x] Olhar a prova do juiz automático e dizer se concorda com as notas
+- **Feito em 10/12/2026:** você disse que as provas estão boas e no caminho, e que os dentes (separados, arredondados) precisam ficar bonitos e naturais por padrão. Regra dos dentes já entrou no pedido da imagem e no juiz.
 - **Para quê:** decidir se o juiz pode deixar o quadro aprovado seguir sozinho ("seguir sem me esperar"), que é o que permite fazer muitos vídeos por dia
 - **Custo:** R$ 0
 - **Tempo seu:** 3 minutos

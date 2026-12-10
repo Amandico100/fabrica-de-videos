@@ -55,6 +55,19 @@ EXPRESSAO_CORRECAO = (
     "If the correction below mentions the mouth, teeth, eyes, eyebrows or expression, fix it "
     "by copying them exactly from {expressao}."
 )
+# Dentes: a ABERTURA da boca vem do original; os dentes em si são do personagem. Sem isto o
+# gerador copiava o espaço entre os dentes da pessoa do vídeo original (prova7, 2026-12-10).
+DENTES_PADRAO = (
+    "natural, healthy, well-aligned teeth with even spacing and straight incisor edges, "
+    "natural off-white color (not bleached, not glowing), no gap between the front teeth, "
+    "no chipped, rounded, crooked or oversized teeth"
+)
+DENTES_PROMPT = (
+    "Teeth: only the mouth opening and how much of the teeth shows follow Image 1; the teeth "
+    "themselves belong to {personagem} and are never copied from the person in Image 1"
+    "{expressao}: {dentes}. Keep them photorealistic, with the normal small irregularities of "
+    "real teeth, never a flat white strip."
+)
 VARIACAO_PROMPT = (
     "Small variation for this version only, never changing identity, pose, framing or facial "
     "expression: {variacao}."
@@ -307,6 +320,11 @@ class Quadro(_Referencias):
                 frases.append(EXPRESSAO_PROMPT.format(expressao=expressao, personagem=personagem))
                 if ctx.note:
                     frases.append(EXPRESSAO_CORRECAO.format(expressao=expressao))
+            frases.append(DENTES_PROMPT.format(
+                personagem=personagem,
+                expressao=f" or from {expressao}" if expressao else "",
+                dentes=str(ctx.params.get("dentes") or DENTES_PADRAO).strip().rstrip("."),
+            ))  # fmt: skip
         else:
             frases = [KEYFRAME_PROMPT_SEM_PERSONAGEM]
         if movimento:

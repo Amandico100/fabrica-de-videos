@@ -343,7 +343,7 @@ def test_corpo_do_pedido_do_openai_juiz(tmp_path: Path, monkeypatch: pytest.Monk
     enviados: list[dict] = []
     parecer = {
         "nota": 4.0, "motivo": "boca fechada; no original está aberta",
-        "por_criterio": [{"criterio": "x", "nota": 4, "observacao": "y"}] * 5,
+        "por_criterio": [{"criterio": "x", "nota": 4, "observacao": "y"}] * 6,  # 6 com dentes
         "defeitos": ["boca fechada", "mão esquerda borrada"],
     }  # fmt: skip
 
@@ -379,8 +379,10 @@ def test_corpo_do_pedido_do_openai_juiz(tmp_path: Path, monkeypatch: pytest.Monk
     instrucao = json.loads(partes[-1]["text"])
     criterios = " ".join(instrucao["criterios"])
     for trecho in ("mesma pessoa", "pose e enquadramento", "boca", "olhar", "REFERÊNCIAS",
-                   "mãos", "dentes", "membros a mais"):  # fmt: skip
+                   "mãos", "dentes", "membros a mais",
+                   "NÃO copiam os dentes da pessoa do ORIGINAL"):  # fmt: skip
         assert trecho in criterios, trecho
+    assert "Os DENTES são a exceção" in instrucao["aviso"]
     assert instrucao["pedido_instrucao"] == "trocar a camisa"
     assert "QUADRO NOVO" in instrucao["aviso"]
     v = result.veredito
