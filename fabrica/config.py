@@ -21,6 +21,10 @@ SECRET_FIELDS = (
     "modal_token_id",
     "modal_token_secret",
     "runpod_api_key",
+    "gemini_api_key",
+    "openai_api_key",
+    "anthropic_api_key",
+    "elevenlabs_api_key",
 )
 
 
@@ -61,6 +65,21 @@ class Settings(BaseSettings):
     )
     runpod_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("RUNPOD_API_KEY", "FABRICA_RUNPOD_API_KEY")
+    )
+    # Serviços por chamada para imagem, voz, música, texto e juiz (pagos: passam pela trava).
+    gemini_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("GEMINI_API_KEY", "FABRICA_GEMINI_API_KEY")
+    )
+    openai_api_key: SecretStr | None = Field(
+        default=None, validation_alias=AliasChoices("OPENAI_API_KEY", "FABRICA_OPENAI_API_KEY")
+    )
+    anthropic_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ANTHROPIC_API_KEY", "FABRICA_ANTHROPIC_API_KEY"),
+    )
+    elevenlabs_api_key: SecretStr | None = Field(
+        default=None,
+        validation_alias=AliasChoices("ELEVENLABS_API_KEY", "FABRICA_ELEVENLABS_API_KEY"),
     )
     # Tomada maior que isto é dividida na importação (limite dos modelos de vídeo).
     max_shot_seconds: float = 10.0

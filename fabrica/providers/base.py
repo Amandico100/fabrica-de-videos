@@ -30,6 +30,13 @@ class Cap:
     AUDIO_MASTER = "audio.master"
     COLLECT_LIST = "collect.list"  # listar vídeos e métricas públicas de um perfil (sem baixar)
     COLLECT_DOWNLOAD = "collect.download"  # baixar um vídeo de terceiros como referência
+    IMAGE_EDIT = "image.edit"  # refazer uma imagem a partir de referências (roupa, cenário, objeto)
+    SPEECH = "audio.speech"  # texto -> fala
+    SFX = "audio.sfx"  # efeito sonoro a partir de descrição
+    MUSIC = "audio.music"  # trilha instrumental a partir de descrição
+    TRANSLATE = "text.translate"  # traduzir a transcrição mantendo tempos e tom
+    SCRIPT = "text.script"  # escrever/reescrever roteiro
+    JUDGE = "judge.vision"  # juiz automático: olha imagens/quadros e dá nota com motivo
 
 
 @dataclass
