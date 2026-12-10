@@ -80,6 +80,8 @@ Se algum nome de menu estiver diferente, me mande uma foto da tela que eu te dig
 
 Abra `dados/insumos/prova6/juiz.jpg`. Cada linha mostra o quadro original, a personagem e o quadro novo, com a nota que o juiz deu. Me diga no chat, para cada linha: "concordo" ou "o juiz errou porque...". Com 2 ou 3 rodadas dessas eu acerto a nota mínima.
 
+Abra também `dados/insumos/prova7/expressao.jpg`: é o mesmo quadro ANTES e DEPOIS de eu ensinar a fábrica a copiar a boca e os olhos do vídeo original (o juiz subiu de 6,8 para 7,6). Me diga se o "depois" está bom para você e se o espaço entre os dentes (que veio da atriz original) incomoda.
+
 ## [ ] Me contar o primeiro projeto real
 - **Para quê:** a qualidade da modelagem depende de eu saber quem é o personagem e o que ele vende
 - **Custo:** R$ 0
