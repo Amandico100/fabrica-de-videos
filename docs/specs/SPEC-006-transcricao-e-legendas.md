@@ -6,7 +6,7 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, em CPU.
 
 ## Resultado para o fundador
 
-Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em qualquer vídeo meu) e recebo o vídeo com legenda curta, 1 a 3 palavras por vez, na parte de baixo da tela, fora da área dos botões do Reels/TikTok. No estilo "destaque" a palavra falada fica amarela. Não custa nada e o áudio não sai do computador.
+Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em qualquer vídeo meu) e recebo o vídeo com legenda curta, 1 a 3 palavras por vez, na parte de baixo da tela, a cerca de 73% da altura da tela (regra de mercado para ficar fora dos botões do Reels/TikTok; 💭 não medida em cada aplicativo). No estilo "destaque" a palavra falada fica amarela. Não custa nada e o áudio não sai do computador.
 
 **O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, a nossa entra por cima e fica **legenda dupla** (visto na prova com fala humana); o primeiro uso precisa de internet e baixa ~480 MB; a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
 
@@ -47,6 +47,7 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 | E8 | Acerto em fala humana: **no máximo 3 palavras erradas a cada 100**, contra uma referência escrita por pessoa | 📊 comparação palavra a palavra |
 | E9 | Tempo de transcrição registrado por minuto de vídeo (meta nesta máquina: até 60 s por minuto no `small`) | 📊 `cost_basis.segundos_de_processamento` ÷ duração |
 | E10 | Primeiro uso: precisa de internet e baixa ~480 MB (modelo `small`); sem internet, erro em português dizendo isso | teste automático (a fazer: hoje sai o erro da biblioteca) |
+| E11 | **(a fazer)** Acerto em fala humana em **português**: no máximo 3 palavras erradas a cada 100, contra transcrição feita por uma pessoa (o modelo `small` costuma errar mais em português do que em inglês) | 📊 comparação palavra a palavra |
 
 ## Riscos
 
@@ -71,11 +72,12 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 | E7 legendagem (ffmpeg) | 📊 | 4,8 s para 19,7 s de vídeo 720×1280 |
 | Prova com fala humana | 📊 `job_1c49945e27c3` (receita `acabar`, 2026-12-10), fonte `src_8f4351f43546`: short "About the memes" do canal Blender (licença CC-BY informada pelo YouTube), 77,2 s, 480×854, homem falando inglês para a câmera, com trechos de montagem de memes. Baixado pela própria fábrica como `referencia`: **só régua local**, não foi enviado a serviço nenhum e não entra no git | idioma detectado `en`; 237 palavras; 97 blocos de legenda |
 | E9 tempo por minuto (fala humana) | 📊 `cost_basis.segundos_de_processamento` | **56,8 s para 77,2 s = ~44 s por minuto de vídeo** (`small` int8, modelo já baixado). Com a voz sintética: 12,7 s para 19,7 s = ~39 s/min |
-| E8 acerto (fala humana) | 📊 comparação palavra a palavra contra a **legenda queimada pelo autor no próprio vídeo** (escrita por gente), lida em 37 quadros, um a cada 2 s: amostra de ~192 palavras (~80% do texto) | **5 divergências em ~192 palavras ≈ 2,6 a cada 100**: "a goal" → "the goal"; "And while" → "While"; "donations" → "donation"; "place" → "placed"; "on the blender.org" → "on Blender.org". Nenhuma muda o sentido. A legenda do autor pode não ser literal ("placed" parece ser o que foi dito), então é um teto, não a taxa exata. Segunda régua: a legenda **automática** do YouTube (também é máquina, não serve de verdade): 6 divergências em ~235 palavras, das quais 1 é "uh" (o Whisper omite hesitação) |
+| E8 acerto (fala humana) — **parcial: medido só em inglês** | 📊 comparação palavra a palavra contra a **legenda queimada pelo autor no próprio vídeo** (origem desconhecida: pode ter saído de ferramenta automática; lida quadro a quadro por um agente de IA, não por uma pessoa), lida em 37 quadros, um a cada 2 s: amostra de ~192 palavras (~80% do texto) | **5 divergências em ~192 palavras ≈ 2,6 a cada 100**: "a goal" → "the goal"; "And while" → "While"; "donations" → "donation"; "place" → "placed"; "on the blender.org" → "on Blender.org". Nenhuma muda o sentido. A legenda do autor pode não ser literal ("placed" parece ser o que foi dito), então é um teto, não a taxa exata. Segunda régua: a legenda **automática** do YouTube (também é máquina, não serve de verdade): 6 divergências em ~235 palavras, das quais 1 é "uh" (o Whisper omite hesitação) |
 | E8 nomes e números | 📊 | "Blender", "Blender Foundation", "Development Fund", "20 million", "1%", "2%", "200%" e "Blender.org" certos |
 | E7 legenda legível (fala humana) | 📊 olhado em 3 quadros (6,5 s, 9,0 s, 45,0 s) | legível, palavra falada em amarelo, não é ampliada no plano fechado. **Defeito:** o original já tinha legenda queimada (branca, embaixo) e a nossa ficou logo acima dela — **legenda dupla** |
 | E7 legendagem (fala humana) | 📊 | 14,8 s para 77,2 s de vídeo 480×854 |
 | E10 primeiro uso sem internet | não medido | hoje sai o erro da biblioteca, não uma mensagem nossa |
+| E11 fala humana em português | **a fazer** | nenhuma prova com gente falando português até hoje (só voz sintética em português e gente falando inglês) |
 | Faixa segura em cada app (Reels, TikTok, Shorts) | não medido; 73% é regra de mercado (💭) | — |
 
 **Achado:** o decodificador de áudio embutido do faster-whisper 1.2.1 quebra com o PyAV 19 (`metadata_errors`). O áudio passou a ser decodificado pelo nosso ffmpeg (16 kHz mono) e entregue pronto ao Whisper.
@@ -95,3 +97,15 @@ Nota recebida: **82/100** (meta ≥ 90).
 | (achado da prova) legenda dupla em vídeo que já tem legenda | Resultado, Riscos e Conferência |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **84/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| E8 medido só em inglês e marcado como cumprido | Marcado **parcial**; critério novo E11 para português, a fazer |
+| Régua do E8 tratada como "escrita por gente" | Corrigido: origem desconhecida, lida por agente de IA |
+| "Fora da área dos botões" dito como fato | Trocado por "a cerca de 73% da altura (regra de mercado, não medida em cada aplicativo)" |
+
+Aguarda novo julgamento.

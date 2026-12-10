@@ -8,7 +8,7 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, com ffmpeg em CPU.
 
 Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som" no painel) e recebo o vídeo com cara de editado: a câmera alterna entre o plano aberto e um plano fechado no rosto nos fins de frase, a legenda fica por cima sem ser aproximada junto, o volume fica no padrão das redes (−14 LUFS) e cada corte tem um "whoosh" ou "pop" discreto. Grátis, e o vídeo não sai do computador.
 
-**O que NÃO funciona hoje:** cerca de 1 em cada 3 cortes cai **no meio da frase** (na prova com fala humana, 9 de 28), porque o corte segue os pedaços do transcritor e não só os pontos finais; o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha; a trilha abaixar sob a voz e o rosto ficar a 40% do recorte não têm teste próprio; efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
+**Cortes e frases:** na prova com fala humana, 9 de 28 cortes caíram no meio da frase, porque o corte seguia os pedaços do transcritor. **Desde 2026-12-10 o corte prefere fim de frase, depois vírgula, depois pausa**; replanejando a mesma transcrição com a regra nova dá 3 de 23 cortes no meio da frase (🧮 calculado: o vídeo da prova **não** foi refeito nem olhado com a regra nova). **O que NÃO funciona hoje:** frase com mais de 5 s sem vírgula ainda leva corte no meio (cada plano dura no máximo 5 s); o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha; a trilha abaixar sob a voz e o rosto ficar a 40% do recorte não têm teste próprio; efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
 
 ## O que entra
 
@@ -42,8 +42,8 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 | F7 | Prova real com pessoa de verdade: rosto achado, plano fechado sem cortar a cabeça | quadros conferidos a olho |
 | F8 | Trilha abaixada pela voz (`sidechaincompress`): com voz, o volume da trilha cai | teste automático |
 | F9 | Rosto a 40% da altura do recorte no plano fechado | teste automático (a fazer: hoje só a constante existe) |
-| F10 | **(a fazer)** Vídeo de 60 s com câmeras, legendas e som: tempo total nesta máquina registrado | 📊 relógio |
-| F11 | **(a fazer)** Cortes em fim de frase: pelo menos 80% dos cortes caem depois de ponto final, vírgula ou pausa ≥ 0,25 s | 📊 conferência pela transcrição |
+| F10 | Vídeo de 60 s com câmeras, legendas e som: tempo total nesta máquina registrado | 📊 relógio |
+| F11 | Cortes em fim de frase: pelo menos 80% dos cortes caem depois de ponto final, vírgula ou pausa ≥ 0,25 s | 📊 conferência pela transcrição |
 
 ## Riscos
 
@@ -60,7 +60,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 
 | Item | Situação | Resultado |
 |---|---|---|
-| F1–F6 | 📊 testes automáticos (`tests/test_cameras_e_som.py`, 47 testes) | verdes em 2026-12-09 |
+| F1–F6 | 📊 testes automáticos (`tests/test_cameras_e_som.py`, 54 casos em 2026-12-10) | verdes em 2026-12-10 |
 | F7 no geral | **parcial** (era só voz sintética; agora há prova com pessoa real, ainda com ressalvas) | 1ª prova (abaixo): clipe **mudo** com voz sintética posta por cima. 2ª prova (2026-12-10, abaixo): pessoa de verdade falando, rosto achado e plano fechado sem cortar a cabeça. Fica parcial só por ser vídeo de 480×854 e de uma pessoa parada |
 | F8 trilha abaixada pela voz | **parcial** | teste com tons sintéticos incluído em 2026-12-10 (`test_trilha_abaixa_quando_ha_voz_no_acabamento_de_som`): a trilha cai nos trechos com voz. Limite achado no teste: com voz baixa, perto do limiar, a trilha cai só uns 5 dB (limiar a calibrar). Ninguém ouviu |
 | F9 rosto a 40% do recorte | **sem teste** | a constante existe no código; nenhum teste confere a posição |
@@ -73,10 +73,11 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se a
 | 2ª prova, com fala humana | 📊 `job_1c49945e27c3` (`fabrica acabar`, padrões: câmeras + legendas + som, efeitos `sutil`, sem trilha, sem IA paga), fonte `src_8f4351f43546`: short "About the memes" do canal Blender (CC-BY informada pelo YouTube), 77,2 s, 480×854, homem falando inglês para a câmera intercalado com montagens de memes. **Vídeo de terceiros: só régua local**, baixado pela fábrica como `referencia`, não enviado a serviço nenhum, fora do git | concluído, 4/4 etapas, US$ 0 |
 | 2ª prova: rosto | 📊 `cost_basis.foco` | achado em **4 de 8 quadros** (os outros 4 caíram nas montagens de memes, sem rosto); foco x=0,541, y=0,384 |
 | 2ª prova: planos | 📊 | 29 planos pela fala (1,5 a 4,4 s), 28 cortes |
-| 2ª prova: cortes × frases | 📊 conferido pela transcrição (palavra antes do corte) | **11 em fim de frase** (ponto final), **7 em vírgula**, 1 em pausa sem pontuação, **9 no meio da frase** sem pausa (ex.: "the Blender social media account \| has started"). Causa: o corte segue o fim de cada pedaço do Whisper, que às vezes quebra no meio da frase. F11 não cumprido (19 de 28 = 68%) |
+| 2ª prova: cortes × frases | 📊 conferido pela transcrição (palavra antes do corte) | **11 em fim de frase** (ponto final), **7 em vírgula**, 1 em pausa sem pontuação, **9 no meio da frase** sem pausa (ex.: "the Blender social media account \| has started"). Causa: o corte segue o fim de cada pedaço do Whisper, que às vezes quebra no meio da frase. Com a regra daquele dia: F11 não cumprido (19 de 28 = 68%) |
+| F11 com a regra nova (2026-12-10) | 🧮 calculado: `planejar_planos` rodado de novo sobre a transcrição gravada da 2ª prova (`art_7a3fb58b9a7df447`), sementes 0, 1 e 2; conferido também pelo juiz independente | 23 cortes: **11 em fim de frase, 8 em vírgula, 1 em pausa, 3 em emenda no meio da frase** = 20 de 23 (87%), acima dos 80%. **Cumprido por cálculo; falta refazer o vídeo e olhar.** Teste: `test_cortes_caem_em_fim_de_frase_e_nunca_na_emenda_do_meio_da_frase` (6 sementes, fala sintética pontuada) |
 | 2ª prova: enquadramento | 📊 olhado em 3 quadros (6,5 s aberto; 9,0 s e 45,0 s fechados) | fechado 1,25× com o rosto inteiro, topo do cabelo dentro do quadro, sem cortar a cabeça; no plano aberto das montagens não há rosto (esperado). A legenda do próprio vídeo original, queimada, é ampliada junto no plano fechado |
 | 2ª prova: volume | 📊 `loudnorm` + conferência à parte com `ebur128` | −23,1 → **−14,2 LUFS** (ebur128 independente: −14,1 LUFS, LRA 3,3 LU); 28 efeitos colocados |
-| 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **118 s de relógio** (107,7 s de máquina). F10 (60 s) fica coberto por este vídeo de 77 s em 480×854; em 1080×1920 não medido |
+| 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **~109 s de relógio** pelo banco (início da 1ª tentativa ao fim da última; 107,7 s somando as etapas). F10 **parcial**: medido num vídeo de 77 s em 480×854; em 1080×1920 não medido |
 | Gosto do whoosh/pop e da trilha ao ouvido | não medido | — |
 
 ## Parecer do juiz independente (2026-12-10)
@@ -90,7 +91,20 @@ Nota recebida: **82/100** (meta ≥ 90).
 | "Rosto a 40% do recorte" sem teste | F9, dito na Conferência que só a constante existe |
 | Opções `efeitos_ia` e `trilha_descricao` não documentadas | Item 6 de "O que entra": pagas; chave do ElevenLabs sem permissão de efeitos; música só Gemini, sem crédito |
 | Direito de uso da `trilha` | Riscos: música protegida derruba ou silencia o vídeo |
-| Faltava vídeo de 60 s com tempo | F10; 📊 77 s em 118 s de relógio (480×854) |
+| Faltava vídeo de 60 s com tempo | F10 parcial; 📊 77 s de vídeo em ~109 s de relógio (480×854) |
 | (achado da prova) 9 de 28 cortes no meio da frase | Resultado, "O que fica de fora", F11 (a fazer) e Conferência |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **76/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| SPEC descrevia a regra antiga de cortes (o código já mudou) | Resultado, F11 e Conferência reescritos: regra nova, 3 de 23 no meio da frase por cálculo, vídeo não refeito |
+| "118 s de relógio" sem origem | Corrigido para ~109 s, pelo banco |
+| F10 "coberto" em 480p | Marcado **parcial** |
+| Contagem de testes desatualizada | 54 casos em 2026-12-10 |
+
+Aguarda novo julgamento.

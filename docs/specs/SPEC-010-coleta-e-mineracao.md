@@ -16,7 +16,7 @@ Dentro do projeto, na aba **Mineração**, colo o endereço de um perfil ou cana
 2. **Serviço `fabrica/coleta.py`** (não é trabalho do motor: não transforma vídeo). Registra em cada coleta o provedor, o modelo do catálogo, a versão, o tempo e a data.
 3. **Dados**: tabelas `perfis` e `videos_minerados` (únicas por projeto + plataforma + id externo: recolher de novo atualiza, não duplica). Métrica desconhecida fica **nula** ("não informado"), nunca zero. Coluna nova `sources.meta` guarda a origem do vídeo baixado (endereço, autor, perfil, métricas, data da coleta).
 4. **Pontuação "fora da curva"**: `vezes_a_mediana = visualizações ÷ mediana do perfil` (mínimo de 5 vídeos com visualização conhecida; senão, nulo com motivo) e `visualizações por dia` desde a publicação. Estourou ≥ 5×, acima do normal ≥ 2×, normal abaixo disso (constantes com nome em `coleta.py`). **É uma regra simples, não um estudo estatístico**: a mediana dos últimos vídeos recolhidos faz o papel de "normal" daquele perfil, sem corrigir por idade do vídeo nem por tendência.
-5. **Baixar**: até 1080p, mp4, para `dados/coleta/` (fora do git), com limites de 180 s e 200 MB (parâmetros). Registra a fonte pelo mesmo `services.import_source` da importação comum, com direitos **sempre** `referencia`. Baixar de novo o mesmo vídeo devolve a fonte existente.
+5. **Baixar**: até 1080p (sem um motor de JavaScript instalado, o YouTube esconde formatos e o download cai para 480p, como no 2º download da prova), mp4, para `dados/coleta/` (fora do git), com limites de 180 s e 200 MB (parâmetros). Registra a fonte pelo mesmo `services.import_source` da importação comum, com direitos **sempre** `referencia`. Baixar de novo o mesmo vídeo devolve a fonte existente.
 6. **Erros em português**: rede pediu login/idade/"não sou robô", privado, removido, endereço não reconhecido, sem internet. Cookies opcionais por `FABRICA_COOKIES_FILE` (segredo: caminho e conteúdo nunca aparecem em mensagem; entram no `scrub()`).
 7. **Linha de comando**: `fabrica coletar perfil <endereço> -p <projeto> [--limite 30]`, `fabrica coletar lista -p <projeto> [--so-estourados]`, `fabrica coletar baixar <endereço|vmn_...> -p <projeto>`.
 8. **API**: perfis (listar, cadastrar, remover, recolher em segundo plano com situação `coletando`/`pronto`/`erro`), vídeos minerados (filtro "só estourados"), baixar minerado e baixar avulso.
@@ -85,3 +85,15 @@ Nota recebida: **83/100** (meta ≥ 90).
 | Critério novo G10 | Perfil de 30 vídeos pelo painel, com tempo medido (a fazer) |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **90/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| Aprovada (90), sem bloqueador | — |
+| "Até 1080p" contradito pelo 2º download (480p) | Dito no item 5 de "O que entra" |
+| G10 (30 vídeos pelo painel) segue a fazer | Segue a fazer |
+
+**Aprovada.**

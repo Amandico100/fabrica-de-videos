@@ -4,7 +4,7 @@
 
 ## Resultado para o fundador
 
-Pego um vídeo meu em português e recebo o mesmo vídeo falando inglês (ou espanhol, ou outro idioma), com legenda no idioma novo, no mesmo tempo do original. A boca da pessoa **não** acompanha a fala nova: é uma "dublagem de TV", não uma troca de boca. Custa cerca de US$ 0,02 por vídeo de 20 s (💭 pela tabela de preço; conferir no extrato).
+Pego um vídeo meu em português e recebo o mesmo vídeo falando inglês (ou espanhol, ou outro idioma), com legenda no idioma novo, no mesmo tempo do original. A boca da pessoa **não** acompanha a fala nova: é uma "dublagem de TV", não uma troca de boca. Nos registros da fábrica, custou de US$ 0,015 a 0,017 por vídeo de 20 s (tradução 🧮 calculada pelo uso × tabela; voz 💭 pela tabela de preço); conferir no extrato.
 
 **O que NÃO funciona hoje:** a voz nova é de **outra pessoa** (uma voz pronta do ElevenLabs), não a voz original de quem aparece no vídeo; a boca não acompanha; com mais de uma pessoa falando, todas saem com a mesma voz; a música de fundo do original não é preservada sem vazar a voz original. A única prova real foi feita com um vídeo cuja fala era **voz sintética do Windows**, não gente de verdade.
 
@@ -52,7 +52,7 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 | V5 | Sem tradutor/voz escolhidos: erro claro com as opções (motor e linha de comando); planos de `narrar`, `traduzir`, `acabar` iguais | teste automático |
 | V6 | Prova real paga pelo motor, ≤ US$ 0,15: fala certa e inteira (whisper no resultado × tradução), tempos por frase, legenda bate com a fala | medido |
 | V7 | **(a fazer)** Falha depois da tradução: se uma etapa local (encaixe, voz no vídeo, legenda, som) falhar, o que já foi cobrado (tradução e voz) fica registrado, aparece no painel e **não é cobrado de novo** ao "Tentar de novo" (a tentativa reaproveita as saídas pagas) | teste automático + conferência no histórico de tentativas |
-| V8 | **(a fazer)** Tempo nesta máquina para 20 s de vídeo, separado em etapas locais e chamadas pagas, registrado por tentativa | 📊 durações das tentativas no banco |
+| V8 | Tempo nesta máquina: etapas locais em **no máximo 60 s para 20 s de vídeo**, separado em etapas locais e chamadas pagas, registrado por tentativa | 📊 durações das tentativas no banco |
 
 ## Riscos
 
@@ -60,7 +60,7 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 - **Idioma mais longo que o original** (ex.: alemão): mais aceleração e congelamento no fim; 1,15× é o limite antes de soar apressado.
 - **Mapeamento aproximado**: se o serviço de voz mudar o texto (normalizar números), as palavras são repartidas por tamanho e o corte pode cair um pouco fora; fica registrado em `cost_basis.mapeamento`.
 - Vozes "Default" do ElevenLabs expiram em 31/12/2026 (a voz padrão pode mudar).
-- **Rede social:** vídeo em que uma pessoa real parece falar outro idioma com voz sintética exige o selo de conteúdo alterado/IA (YouTube "conteúdo alterado ou sintético", TikTok "gerado por IA", Meta "Info de IA"). Só dublar quem autorizou por escrito. A fábrica não marca isso sozinha: o fundador marca ao publicar. (O painel mostra esse aviso fixo junto do vídeo e antes de criar.)
+- **Rede social:** vídeo em que uma pessoa real parece falar outro idioma com voz sintética exige o selo de conteúdo alterado/IA (YouTube "conteúdo alterado ou sintético", TikTok "gerado por IA", Meta "Info de IA"). Só dublar quem autorizou por escrito. A fábrica não marca isso sozinha: o fundador marca ao publicar. **O aviso antes de criar é só um texto: a fábrica não trava a criação e não guarda prova de que a autorização existe. Guarde o documento de autorização por fora.** (O painel mostra esse aviso fixo junto do vídeo e antes de criar.)
 
 ## Conferência
 
@@ -82,6 +82,7 @@ Legenda: 📊 **medido** (um instrumento mediu: tempo, duração, palavras, volu
 | V6 custo total | 🧮 + 💭 | **US$ 0,0317** registrado (não é o extrato) |
 | V7 falha depois da tradução | **a fazer** | — |
 | V8 tempo nesta máquina | 📊 durações das tentativas no banco (`dados/fabrica.db`) | `job_c5db9181f418`, 1ª passada: etapas locais **29,0 s** (transcrever 17,0 · encaixar 0,2 · voz no vídeo 2,6 · legenda 4,1 · som 5,1) + chamadas pagas 5,6 s; 35,6 s de relógio para 19,7 s de vídeo. `job_b7e2a49038da`: locais 46,9 s (legenda 10,7 e som 14,0 nessa rodada) + pagas 5,4 s; 71,5 s de relógio. Ou seja, **~30 a 47 s de etapas locais para 20 s de vídeo**; varia com a carga da máquina. Critério com meta ainda não definido |
+| V8 contra a meta (etapas locais ≤ 60 s para 20 s de vídeo) | 📊 | **cumprido** nas duas provas: 29,0 s e 46,9 s |
 | Voz soa natural ao ouvido | não medido | quem testou não ouve áudio; o dono precisa ouvir |
 
 ## Parecer do juiz independente (2026-12-10)
@@ -100,3 +101,15 @@ Nota recebida: **79/100** (meta ≥ 90), com um bloqueador.
 | Faltava tempo nesta máquina | V8 (a fazer como critério); 📊 medido no banco: 29,0 s e 46,9 s de etapas locais para 19,7 s de vídeo |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **88/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| V8 sem meta | Meta escrita (etapas locais ≤ 60 s para 20 s de vídeo); cumprida nas duas provas |
+| Consentimento é só texto, sem registro | Dito em Riscos com todas as letras |
+| Custo do Resultado misturava duas bases | Reescrito: US$ 0,015 a 0,017 registrados, tradução 🧮 e voz 💭 |
+
+Aguarda novo julgamento.

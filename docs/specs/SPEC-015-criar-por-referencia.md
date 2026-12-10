@@ -8,7 +8,7 @@ Referência de produto: Higgsfield Genjutsu. A pessoa manda um vídeo e imagens 
 
 ## Resultado para o fundador
 
-No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartão por receita. O principal é **"Refazer um vídeo com o meu personagem"**. Nele escolho o vídeo, o jeito de refazer (dois cartões), o personagem (com foto), as referências da biblioteca (roupa, cenário, objeto, com foto), escrevo a frase do que muda e digo quantas versões quero (1 a 4). À direita vejo **o custo antes de criar** ("até US$ X, cerca de R$ Y"), o que é de graça, o que é simulação e os avisos (modelo sem chave, teto curto). Depois de criar, a tela do trabalho mostra as versões lado a lado e uma **barra de arrastar** entre o original e o novo, no quadro-chave e no vídeo final (os dois vídeos tocam juntos).
+No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartão por receita. O principal é **"Refazer um vídeo com o meu personagem"**. Nele escolho o vídeo, o jeito de refazer (dois cartões), o personagem (com foto), as referências da biblioteca (roupa, cenário, objeto, com foto), escrevo a frase do que muda e digo quantas versões quero (1 a 4). À direita vejo **o custo antes de criar** ("até US$ X, cerca de R$ Y"), o que é de graça, o que é simulação e os avisos (modelo sem chave, teto curto). Depois de criar, a tela do trabalho mostra as versões lado a lado e uma **barra de arrastar** entre o original e o novo, no quadro-chave e no vídeo final (os dois vídeos tocam juntos; **hoje a barra no vídeo final só foi vista com vídeo simulado**, porque ainda não há modelo de vídeo).
 
 **Hoje entrega só o quadro-chave novo; o vídeo com movimento por IA ainda não existe (sem modelo com chave) — no painel ele aparece como simulado.** O painel avisa isso em destaque na escolha e no custo. Também não funciona hoje: "várias versões" quase não variam (a OpenAI não aceita semente; as duas versões da prova saíram quase idênticas); o modo "manter só o movimento" nunca foi provado com IA de verdade; a barra no vídeo final só foi vista com vídeo simulado.
 
@@ -63,16 +63,17 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso infor
 |---|---|---|
 | H1–H5 | 📊 `tests/test_criar_por_referencia.py` (11 testes) + `test_api`, `test_engine`, `test_openai_imagem`, `test_gemini_imagem`, `test_referencias` | verdes em 2026-12-10 |
 | H6 | **parcial** | referência de outro projeto e limite do Gemini testados; o limite da OpenAI (16 imagens) tem teste desde 2026-12-10 (`test_openai_quadro_aceita_ate_16_imagens`), com serviço falso |
-| H7 | **parcial** | o teste só confere que as frases novas **não aparecem** sem `modo`; não confere o texto completo de cada modo |
+| H7 | **parcial** | o teste confere as frases próprias de cada modo ("keep ONLY the movement", "Change ONLY what the references") e que elas não aparecem sem `modo`; não confere o texto completo de cada modo |
 | Aviso "vídeo de terceiros com modelo externo" na estimativa | **cumprido** | o aviso já existia na estimativa; ganhou teste em 2026-12-10 (`test_estimativa_avisa_antes_que_video_de_terceiros_nao_vai_para_modelo_externo`). Além do aviso, o motor agora confere a procedência de cada imagem antes de mandar para fora (`fabrica/procedencia.py`) |
 | H8 | **parcial** | 📊 `npm run e2e` em instalação separada, só simulados, sem chaves e teto 0: passou; capturas olhadas. A barra no **vídeo final** só foi vista com vídeo **simulado** |
 | Modo `movimento` | **nunca provado com IA de verdade** | só testado sem rede (texto do pedido) |
 | H9 trabalhos | 📊 `job_cefc4a72b120` e `job_e3d36aa5c594` (lote de 2), fonte licenciada `src_262264050c71`, tomada 0, `openai-quadro` | os dois parados no portão, sem aprovar |
+| H9 licença da fonte | **não conferido** | a fonte da prova é um vídeo do banco Mixkit (licença gratuita de vídeo). Ninguém conferiu se essa licença permite trocar o rosto da pessoa filmada; a tentativa de ler o texto da licença em 2026-12-10 não achou as cláusulas. Até conferir: os quadros da prova não são publicados e servem só de teste interno |
 | H9 custo | 🧮 calculado (uso × tabela); 💭 estimado antes | estimado US$ 0,0931 por quadro (US$ 0,1862 no total); calculado US$ 0,0513 + 0,0513 = **US$ 0,1026** (não é o extrato); 📊 18 s por quadro |
 | H9 resultado | 📊 olhado em `dados/insumos/prova3/comparar_roupa.jpg` | a prova trocou **a pessoa** (atriz → personagem de teste "Pablo", sintético) **e a roupa** (a referência era um conjunto: jaqueta rosa felpuda sobre blusa magenta), fiel à referência; boca aberta no meio da fala como no original; mãos na mesma região; câmera mais próxima que no original (cabeça maior); fundo de caixas de cereal mantido, mas reenquadrado |
-| H9 versões | **parcial** | as duas versões saíram **quase idênticas** (a OpenAI não aceita semente). Hoje "várias versões" quase não variam; ver H10 |
+| H9 versões | **parcial** | as duas versões saíram **quase idênticas** (a OpenAI não aceita semente). Hoje "várias versões" quase não variam; ver H10. Desde 2026-12-10 o campo "Quantas versões" avisa: "cada versão é cobrada à parte; hoje saem quase iguais; peça mais de uma só para testar" |
 | H10 versões diferentes | **a fazer** | — |
-| Referência de roupa | 📊 | recorte do tronco (sem rosto) de um quadro do Mixkit 42308, licenciado |
+| Referência de roupa | 📊 | recorte do tronco (sem rosto) de um quadro do Mixkit 42308 (licença gratuita do Mixkit) |
 | Vídeo final com IA | **não existe** | não há modelo de vídeo com chave; no painel o vídeo aparece como simulado, com aviso em destaque |
 
 ## Parecer do juiz independente (2026-12-10)
@@ -93,3 +94,16 @@ Nota recebida: **72/100** (meta ≥ 90), com dois bloqueadores.
 | Faltava critério de versões diferentes | H10 (a fazer): variação pedida na instrução de cada versão |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **82/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| Painel deixava pagar por até 4 versões quase iguais sem aviso | Aviso no campo "Quantas versões" (ajuda da receita, que o painel mostra); a variação de verdade segue no H10, a fazer |
+| Licença do Mixkit para trocar rosto | Marcado **não conferido**, com a regra de não publicar os quadros da prova |
+| H7 descrito para menos | Texto corrigido; segue parcial |
+| "Os dois vídeos tocam juntos" na descrição principal | Ressalva na mesma frase: hoje só com vídeo simulado |
+
+Aguarda novo julgamento.

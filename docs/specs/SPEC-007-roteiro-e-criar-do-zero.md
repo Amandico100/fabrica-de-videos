@@ -10,7 +10,7 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 
 É **um vídeo de imagens geradas por IA com movimento de câmera feito na montagem**. Não é vídeo com movimento gerado por IA (não há modelo de vídeo disponível hoje), e a boca não acompanha a fala.
 
-**O que NÃO funciona hoje:** movimento de verdade por IA; boca acompanhando a fala; desenhar as imagens pelo Gemini (sem crédito; só testado sem rede); roteiro e juiz pelo Claude (sem saldo); trilha gerada. **E hoje a voz é paga ANTES de você aprovar as imagens** — se reprovar as imagens, a voz já foi cobrada (centavos); a ordem está sendo corrigida (ver Z6).
+**O que NÃO funciona hoje:** movimento de verdade por IA; boca acompanhando a fala; desenhar as imagens pelo Gemini (sem crédito; só testado sem rede); roteiro e juiz pelo Claude (sem saldo); trilha gerada. **Desde 2026-12-10 a voz só é paga depois de você aprovar as imagens** (com o portão das imagens ligado; ver Z6). A prova paga foi feita antes dessa correção, sem portões e sem vídeo de origem: o caminho "com vídeo de origem" (transcrever e depois escrever o roteiro) nunca rodou pago de verdade.
 
 ## O que entra
 
@@ -47,7 +47,7 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 | Z6 | Portões de roteiro e de imagens param e continuam; nada gasto em imagem antes de aprovar o roteiro; **regra nova: nada gasto em voz antes de aprovar as imagens** (a voz passa a depender da aprovação das imagens) — corrigido em 2026-12-10 | teste automático |
 | Z7 | Sem escolher provedor → erro claro com as opções (motor e linha de comando); roteiro com nº de cenas errado → erro claro | teste automático |
 | Z8 | Prova real paga: mesma pessoa nas cenas, cena combina com a fala, legenda e texto de tela legíveis sem sobrepor, custo dentro do teto | quadros olhados + transcrição do áudio final |
-| Z9 | **(a fazer)** Teto de custo por vídeo: o trabalho recusa começar se a estimativa passar do teto do vídeo, e para se o gasto registrado passar; tempo total registrado | teste automático + 📊 tempo de relógio do trabalho |
+| Z9 | **(a fazer)** Teto de custo por vídeo, padrão **US$ 0,50** para até 5 cenas (a prova de 3 cenas custou US$ 0,14): o trabalho recusa começar se a estimativa passar do teto do vídeo, e para se o gasto registrado passar; tempo total registrado | teste automático + 📊 tempo de relógio do trabalho |
 | Z10 | **(a fazer)** Se a montagem (ou legenda/som) falhar, "Tentar de novo" refaz só as etapas locais: roteiro, imagens e voz já pagos **não são cobrados de novo** | teste automático |
 
 ## Riscos
@@ -69,7 +69,7 @@ Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso infor
 | Z3 | **parcial** | o pedido real (pago) de imagem por cena só foi exercitado com `openai-imagem`; com `gemini-imagem` na cena há teste com serviço falso desde 2026-12-10 (`tests/test_revisao_nucleo.py::test_cena_da_criar_com_gemini_imagem_monta_o_pedido_certo`), mas nenhuma chamada de verdade (conta sem crédito) |
 | Z6 | **cumprido com serviços falsos** | portão do roteiro segura as imagens; desde 2026-12-10 a voz só roda depois de as imagens serem aprovadas (`test_criar_voz_paga_so_depois_de_aprovar_as_imagens`), e o "aprovar todas" não aprova o roteiro (`test_aprovar_todos_nao_aprova_o_roteiro_da_criar`). A prova paga de 2026-12-10 foi feita ANTES dessa correção, com a ordem antiga |
 | Z9 teto por vídeo | **a fazer** | só existe o teto geral (`FABRICA_SPEND_CAP_USD`) |
-| Z10 montagem falhou | **a fazer** (como teste) | o motor reaproveita as tentativas concluídas ao "Tentar de novo"; falta o teste específico da `criar` provando que nada pago é refeito |
+| Z10 montagem falhou | **parcial** | pelo código, `engine.retry_failed` só recoloca na fila as etapas que falharam: o que já foi pago e concluído não roda de novo. Falta o teste específico da `criar` provando isso |
 | Z8 trabalho | 📊 `job_07d2a0bfdac3` (projeto bancada, 3 cenas, personagem sintético `pablo_base_0.png`, sem portões) | concluído na 1ª tentativa, 8/8 etapas |
 | Z8 vídeo | 📊 ffprobe | 1080×1920, 30 qps, 19,83 s, com áudio |
 | Z8 tempos das cenas | 📊 | "pela fala", 100% das palavras casadas: 6,66 / 5,94 / 7,22 s; movimentos deslizar-esquerda, aproximar, deslizar-direita |
@@ -99,3 +99,16 @@ Nota recebida: **81/100** (meta ≥ 90), com um bloqueador.
 | Painel não mostrava o roteiro no portão | Tela do trabalho mostra o roteiro (cenas, fala, imagem, texto de tela, duração, chamada final) com "Aprovar roteiro" e "Pedir correção" próprios; o vídeo final da `criar` passou a aparecer |
 
 **Aguarda rejulgamento.**
+
+## Segundo parecer do juiz independente (2026-12-10, rejulgamento)
+
+Nota: **83/100**. Pontos levantados e o que foi feito:
+
+| Ponto | Resposta |
+|---|---|
+| Resultado dizia que a voz é paga antes de aprovar as imagens (o código já corrigiu) | Resultado reescrito com a regra de hoje e com a ressalva de que a prova paga é anterior e sem portões |
+| Z10 podia ser parcial | Marcado **parcial**, com a base no código e o teste que falta |
+| Z9 sem número | Teto padrão proposto: US$ 0,50 para até 5 cenas (segue a fazer) |
+| Caminho "com fonte" nunca pago de verdade | Dito no Resultado |
+
+Aguarda novo julgamento.
