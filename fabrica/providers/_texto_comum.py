@@ -511,7 +511,9 @@ AVISO_QUADRO_CHAVE = (
     "cenário ou o objeto pedidos. O que já é assim no ORIGINAL (texto espelhado ou ilegível "
     "no fundo, cenário, luz, mão cortada pela borda) NÃO é defeito do QUADRO NOVO. "
     "Escreva `motivo` e `defeitos` em português, curtos, como "
-    "correção a fazer (ex.: 'boca fechada; no original está aberta')."
+    "correção a fazer, dizendo como deve ficar em termos visuais (ex.: 'boca fechada; no "
+    "original está aberta'; 'boca quase fechada e sorrindo: abrir a boca como no original, "
+    "mostrando os dentes de baixo, olhos bem abertos, sem sorriso')."
 )
 # Imagem que ainda não existe na hora da estimativa: contada no maior tamanho enviado.
 TAMANHO_PIOR_CASO = (LADO_MAX, LADO_MAX)

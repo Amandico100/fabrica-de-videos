@@ -36,6 +36,7 @@ from fabrica import (
     locks,
     pendencias,
     personagens,
+    recipes,
     referencias,
     roteiro,
     services,
@@ -1123,11 +1124,16 @@ def _params_das_versoes(params: dict[str, Any], versoes: int) -> list[dict[str, 
     lote = new_id("lote")
     semente = params.get("semente")
     base = int(semente) if semente not in (None, "") else random.randint(1, 999_999)
-    return [
-        params | {"lote": lote, "versao_lote": i + 1, "versoes": versoes,
-                  "semente": base + i * 1000}  # fmt: skip
-        for i in range(versoes)
-    ]
+    lista = []
+    for i in range(versoes):
+        versao = params | {"lote": lote, "versao_lote": i + 1, "versoes": versoes,
+                           "semente": base + i * 1000}  # fmt: skip
+        # Semente sozinha não muda nada na OpenAI: da 2ª em diante, uma variação pequena
+        # (roupa, cabelo, luz) que nunca mexe em identidade, pose, enquadramento ou expressão.
+        if (variacao := recipes.variacao_da_versao(i + 1)) and not params.get("variacao"):
+            versao["variacao"] = variacao
+        lista.append(versao)
+    return lista
 
 
 def _criar_um(

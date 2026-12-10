@@ -88,7 +88,7 @@ def test_plano_com_referencias_instrucao_e_modo(api: TestClient, clipe_sintetico
     assert criado.status_code == 201, criado.text
     tarefas = _tarefas(criado.json()["id"])
     chave = tarefas["t000/quadro-chave"]
-    assert set(chave.inputs) == {"quadro", "personagem", "roupa", "cenario"}
+    assert set(chave.inputs) == {"quadro", "personagem", "expressao", "roupa", "cenario"}
     assert len(chave.inputs["roupa"]) == 1 and "artifact" in chave.inputs["roupa"][0]
     assert chave.params["instrucao"] == "trocar o moletom pela roupa da referência"
     assert chave.params["modo"] == "movimento"
@@ -108,11 +108,12 @@ def test_sem_os_parametros_novos_o_plano_fica_igual(api: TestClient, clipe_sinte
     assert "lote" not in criado.json()["params"] and criado.json()["lote"] == []
     tarefas = _tarefas(criado.json()["id"])
     assert list(tarefas) == [
-        "t000/recortar", "t000/quadro0", "t000/quadro-chave", "t000/transformar",
-        "t000/ajustar", "final/original", "final/montar", "final/comparar",
+        "t000/recortar", "t000/quadro0", "t000/rosto-original", "t000/quadro-chave",
+        "t000/transformar", "t000/ajustar", "final/original", "final/montar", "final/comparar",
     ]  # fmt: skip
     chave = tarefas["t000/quadro-chave"]
-    assert set(chave.inputs) == {"quadro", "personagem"}
+    # com personagem, o recorte do rosto original entra como referência de expressão
+    assert set(chave.inputs) == {"quadro", "personagem", "expressao"}
     # papéis da ficha e enquadramento medido, como antes; nada de instrução nem modo
     assert set(chave.params) == {"roupa", "referencias", "enquadramento"}
     assert chave.params["referencias"] == ["mestre"]

@@ -207,6 +207,7 @@ def test_com_personagem_o_plano_ganha_quadro_chave(clipe_sintetico: Path, tmp_pa
     assert list(estados) == [
         "t000/recortar",
         "t000/quadro0",
+        "t000/rosto-original",
         "t000/quadro-chave",
         "t000/transformar",
         "t000/ajustar",

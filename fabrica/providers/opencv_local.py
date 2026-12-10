@@ -6,6 +6,8 @@
   Roda dentro da etapa de legenda e na estimativa (medida guardada na fonte).
 - `image.face_similarity`: nota de semelhança de rosto contra o mestre (YuNet + SFace).
   Roda dentro do motor, como conferente da receita `ficha`, e devolve o veredito.
+- `image.face_crop`: recorte da cabeça no quadro original (YuNet), referência de expressão
+  do quadro-chave da `modelar`. Roda dentro do motor, antes do quadro-chave.
 """
 
 from __future__ import annotations
@@ -34,7 +36,33 @@ class OpencvLocal:
 
         return texto_queimado.medir(video, transcricao) | {"medido_por": medido_por}
 
+    def _recortar_rosto(self, ctx: RunContext) -> RunResult:
+        """`image.face_crop`: cabeça do quadro original, para o quadro-chave copiar a expressão.
+
+        Nunca trava o trabalho: sem rosto (ou sem o detector baixado) conclui sem saída, e o
+        quadro-chave segue como antes, sem a imagem extra.
+        """
+        destino = ctx.workdir / "rosto_original.png"
+        try:
+            medida = rosto.recortar_expressao(ctx.one("imagem"), destino)
+        except rosto.RostoError as exc:
+            medida = {"rosto": False, "motivo": str(exc)}
+        if not medida["rosto"]:
+            medida["aviso"] = "sem rosto: o quadro-chave segue sem a referência de expressão"
+        return RunResult(
+            outputs={"imagem": destino} if medida["rosto"] else {},
+            # O detector é uma rede pequena, mas a saída é só um pedaço do quadro: nenhum
+            # pixel novo. Por isso o rótulo é montagem, não gerado por IA.
+            evidence=Evidence.DETERMINISTIC,
+            model="YuNet (acha o rosto) + recorte",
+            model_version=str(medida.get("detector", "")),
+            cost_usd=0.0,
+            cost_basis={"plano": "CPU local"} | medida,
+        )
+
     def run(self, ctx: RunContext) -> RunResult:
+        if ctx.capability == Cap.FACE_CROP:
+            return self._recortar_rosto(ctx)
         if ctx.capability != Cap.FACE_SIMILARITY:
             raise ProviderError(f"{self.id} não atende a capacidade {ctx.capability}")
         try:

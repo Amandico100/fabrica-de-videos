@@ -90,3 +90,10 @@ Critérios:
 | `rosto+ia` | **Feito** (teste J6); não provado com chamada real |
 
 **Achado no caminho:** a refação automática sobe a versão do trabalho, e o painel mostra "versão 2 · 1 correção(ões)" mesmo sem pedido humano. Não corrigido (texto do painel a ajustar).
+
+### Atualização de 2026-12-10 (depois da primeira prova): recorte de expressão
+
+- **O que mudou:** antes do quadro-chave, uma etapa local e gratuita recorta o rosto do quadro original (`image.face_crop`, detector YuNet) e o gerador recebe esse recorte como "referência de expressão"; as fotos do personagem passam a dar só a identidade. Na refação por reprovação, o pedido manda copiar boca e olhos do recorte.
+- 📊 **Prova:** `job_2ac0aa419cab` (mesma fonte, tomada e personagem do `job_8bad3cf31bd4`) passou no juiz por IA na 1ª tentativa com **7,6** (antes: 6,8 e 6,6, mínimo 7). Por critério: mesma pessoa 8,5; pose e enquadramento 8,4; **boca, expressão e olhar 6,2** (segue o mais fraco: boca mais arredondada, dentes de cima à mostra onde o original mostra os de baixo). Parado no portão, sem aprovar. Ver `dados/insumos/prova7/expressao.jpg`.
+- 🧮 **Custo da prova:** US$ 0,0875 (quadro 0,0559 + juiz 0,0316; uso informado × tabela, não é o extrato).
+- **Limites:** é uma amostra só (a melhora pode ter parte de sorte do modelo); em plano médio o recorte ocupa quase a largura toda do quadro; os dentes do quadro novo repetem o espaço entre os dentes da atriz original (traço de identidade vazando do original — a conferir com o fundador).

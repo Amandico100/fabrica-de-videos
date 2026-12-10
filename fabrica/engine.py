@@ -136,7 +136,10 @@ MIN_TENTATIVAS, MAX_TENTATIVAS = 1, 5
 # ---------------------------------------------------------------- executar
 
 
-def _resolve_ref(session: Session, tasks: dict[str, Task], ref: dict[str, str]) -> Artifact:
+def _resolve_ref(
+    session: Session, tasks: dict[str, Task], ref: dict[str, str]
+) -> Artifact | None:
+    """Artefato da referência. None só para saída `opcional` que a etapa não produziu."""
     if "artifact" in ref:
         artifact = session.get(Artifact, ref["artifact"])
         if artifact is None:
@@ -147,6 +150,8 @@ def _resolve_ref(session: Session, tasks: dict[str, Task], ref: dict[str, str]) 
     if attempt is None:
         raise EngineError(f"{upstream.key} ainda não tem resultado")
     artifact_id = attempt.outputs.get(ref.get("output", "video"))
+    if not artifact_id and ref.get("opcional"):
+        return None  # ex.: recorte do rosto sem rosto achado — a etapa segue sem essa imagem
     artifact = session.get(Artifact, artifact_id) if artifact_id else None
     if artifact is None:
         raise EngineError(f"{upstream.key} não produziu a saída '{ref.get('output')}'")
@@ -160,10 +165,13 @@ def _resolve_inputs(
     resolved: dict[str, Path | list[Path]] = {}
     used: set[str] = set()
     for name, value in inputs.items():
-        found = [
+        achados = [
             _resolve_ref(session, tasks, item)
             for item in (value if isinstance(value, list) else [value])
         ]
+        found = [a for a in achados if a is not None]
+        if not found and achados:
+            continue  # entrada opcional que não veio: a etapa recebe sem ela
         used.update(a.id for a in found)
         paths = [artifacts.local_path(a) for a in found]
         missing = [p for p in paths if not p.is_file()]

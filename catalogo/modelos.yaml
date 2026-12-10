@@ -112,6 +112,16 @@ entradas:
     observacao: "Diz se o vídeo já tem legenda queimada e em que faixa, para a legenda nova não ficar em cima. 2,4 MB baixados uma vez (sha256 conferido). Sem o modelo diz 'não sei'. Acerto medido: 19/19 vídeos locais (2026-12-10)."
     custo: {tipo: cpu-local}
 
+  - id: opencv-yunet-recorte-rosto
+    capacidade: image.face_crop
+    provedor: opencv-local
+    modelo: YuNet 2023mar (só acha o rosto), OpenCV Zoo + recorte com margem
+    estado: campeao
+    licenca: MIT (YuNet) — conferida no arquivo LICENSE de github.com/opencv/opencv_zoo em 2026-12-09
+    fonte: https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet
+    observacao: "Recorta a cabeça inteira (boca e queixo dentro) do quadro original para o quadro-chave copiar a expressão. Não gera pixel nenhum: é recorte (montagem). Sem rosto, rosto pequeno ou sem o modelo baixado: conclui 'sem rosto' e o quadro-chave segue sem a imagem extra. Margens 0,65/0,35 da altura do rosto (acima/abaixo), a calibrar."
+    custo: {tipo: cpu-local}
+
   - id: opencv-yunet-sface
     capacidade: image.face_similarity
     provedor: opencv-local

@@ -31,11 +31,33 @@ KEYFRAME_PROMPT = (
     "Edit Image 1. Image 1 is a frame from a vertical video: keep exactly its framing, camera "
     "angle, pose, hand positions, body proportions, lighting, color grade and aspect ratio. "
     "Replace the person in Image 1 with the person shown in {personagem}: same face, hair, "
-    "skin tone and body type. Take ONLY the identity from {personagem}; take the facial "
-    "expression, mouth shape (open or closed, mid-speech), eye direction and head tilt from "
-    "Image 1, so the new frame can replace the original frame of the video. Do not zoom in "
+    "skin tone and body type. Take ONLY the identity from {personagem}: ignore the facial "
+    "expression in {personagem} (a neutral face or a closed-mouth smile there must NOT be "
+    "copied), and ignore their pose and framing too. The facial expression comes from "
+    "Image 1{expressao}: copy exactly the mouth opening and shape (open or closed, "
+    "mid-speech), which teeth are visible, eye openness, gaze direction, eyebrows and head "
+    "tilt, so the new frame can replace the original frame of the video. Do not zoom in "
     "or out and do not reframe: the head has the same size and the same position in the "
     "frame as in Image 1, and the shoulders and hands stay where they are."
+)
+# Recorte do rosto do quadro original (etapa `image.face_crop` da `modelar`).
+EXPRESSAO_DESCRICAO = (
+    "EXPRESSION REFERENCE (close crop of the face in Image 1: copy only the expression)"
+)
+EXPRESSAO_PROMPT = (
+    "{expressao} is the EXPRESSION REFERENCE, a close crop of the face in Image 1: reproduce "
+    "exactly its mouth opening and shape, which teeth are visible, eye openness, gaze "
+    "direction, eyebrows and head tilt. Take ONLY the expression from {expressao}, never the "
+    "identity: hair, skin and facial features come from {personagem}. Do not copy its "
+    "framing either: the head keeps the size and position it has in Image 1."
+)
+EXPRESSAO_CORRECAO = (
+    "If the correction below mentions the mouth, teeth, eyes, eyebrows or expression, fix it "
+    "by copying them exactly from {expressao}."
+)
+VARIACAO_PROMPT = (
+    "Small variation for this version only, never changing identity, pose, framing or facial "
+    "expression: {variacao}."
 )
 # Sem personagem (SPEC-015): a pessoa do vídeo fica; muda só o que as referências pedem.
 KEYFRAME_PROMPT_SEM_PERSONAGEM = (
@@ -261,7 +283,12 @@ class Quadro(_Referencias):
         quadro = ctx.one("quadro")
         pedido.imagem("quadro", "ORIGINAL VIDEO FRAME (keep pose, framing and light)", quadro)
         for path in lista(ctx.inputs.get("personagem")):  # type: ignore[arg-type]
-            pedido.imagem("personagem", "CHARACTER reference (use this face and hair)", path)
+            pedido.imagem(
+                "personagem", "CHARACTER reference (use this face and hair only)", path
+            )
+        # Só com personagem: sem ele a pessoa do vídeo fica e a expressão já é a dela.
+        if "personagem" in ctx.inputs and isinstance(ctx.inputs.get("expressao"), Path):
+            pedido.imagem("expressao", EXPRESSAO_DESCRICAO, ctx.one("expressao"))
         self._extras(ctx, pedido)
         return pedido, self._proporcao(ctx, quadro)
 
@@ -270,7 +297,16 @@ class Quadro(_Referencias):
             return str(ctx.params["prompt_completo"])
         movimento = ctx.params.get("modo") == "movimento"
         if pedido.numeros("personagem"):
-            frases = [KEYFRAME_PROMPT.format(personagem=nomes(pedido.numeros("personagem")))]
+            personagem = nomes(pedido.numeros("personagem"))
+            expressao = nomes(pedido.numeros("expressao")) if pedido.numeros("expressao") else ""
+            frases = [KEYFRAME_PROMPT.format(
+                personagem=personagem,
+                expressao=f" and its close-up in {expressao}" if expressao else "",
+            )]  # fmt: skip
+            if expressao:
+                frases.append(EXPRESSAO_PROMPT.format(expressao=expressao, personagem=personagem))
+                if ctx.note:
+                    frases.append(EXPRESSAO_CORRECAO.format(expressao=expressao))
         else:
             frases = [KEYFRAME_PROMPT_SEM_PERSONAGEM]
         if movimento:
@@ -295,6 +331,8 @@ class Quadro(_Referencias):
         frases += self._frases_extras(pedido)
         if ctx.params.get("instrucao"):
             frases.append(f"Also: {ctx.params['instrucao']}")
+        if ctx.params.get("variacao"):
+            frases.append(VARIACAO_PROMPT.format(variacao=ctx.params["variacao"]))
         frases.append(
             "Photorealistic smartphone video frame, natural skin texture, correct hands, "
             "no text, no watermark, no borders."

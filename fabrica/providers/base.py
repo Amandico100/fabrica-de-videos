@@ -44,6 +44,7 @@ class Cap:
     FACE_SIMILARITY = "image.face_similarity"  # nota de semelhança de rosto contra o mestre
     FRAMING = "image.framing"  # enquadramento da tomada (close/meio/corpo, frente/lado)
     BURNED_TEXT = "video.burned_text"  # o vídeo já tem legenda queimada? em que faixa?
+    FACE_CROP = "image.face_crop"  # recorte do rosto do quadro original (referência de expressão)
     # Criar do zero (SPEC-007)
     COMPOSE_STILLS = "compose.stills"  # vídeo a partir de imagens paradas + narração
 

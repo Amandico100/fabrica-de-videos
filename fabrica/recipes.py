@@ -115,6 +115,24 @@ def select_shots(shots: list[Shot], params: dict[str, Any]) -> list[Shot]:
 # recriar ≈ movimento) para trabalhos já criados.
 MODOS_REFERENCIA = ("trocar", "movimento")
 MODOS_ANTIGOS = ("substituir", "recriar")
+# Diferença de cada versão a partir da 2ª (H10 da SPEC-015): a OpenAI não aceita semente,
+# então cada versão pede uma variação pequena e segura. (texto do painel, texto do modelo)
+VARIACOES_DE_VERSAO = (
+    ("roupa e cabelo caem de outro jeito (outras dobras e mechas)",
+     "different natural folds and creases in the clothing and a slightly different fall of "
+     "the loose hair strands"),
+    ("luz um pouco mais quente",
+     "a slightly warmer color temperature of the light (same direction and brightness)"),
+    ("luz um pouco mais fria e outras dobras na roupa",
+     "a slightly cooler color temperature of the light and different folds in the clothing"),
+)  # fmt: skip
+
+
+def variacao_da_versao(numero: int) -> str | None:
+    """Texto (do painel) da variação da versão `numero` (1 = sem variação)."""
+    if numero <= 1:
+        return None
+    return VARIACOES_DE_VERSAO[(numero - 2) % len(VARIACOES_DE_VERSAO)][0]
 # Papéis das referências da biblioteca do projeto (fabrica/referencias.py, TIPOS).
 PAPEIS_REFERENCIA = ("roupa", "cenario", "objeto", "produto", "outro")
 
@@ -297,6 +315,10 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
         keyframe_params["instrucao"] = instrucao
     if modo in MODOS_REFERENCIA:
         keyframe_params["modo"] = modo
+    if variacao := str(params.get("variacao") or "").strip():
+        # Versões 2 a 4 do mesmo lote (H10): diferença pequena que não toca identidade, pose,
+        # enquadramento nem expressão. O painel mostra o texto em português.
+        keyframe_params["variacao"] = dict(VARIACOES_DE_VERSAO).get(variacao, variacao)
     # Sem personagem, referências ou frase sozinhas também pedem quadro-chave: a pessoa do
     # vídeo fica, e muda só a roupa, o cenário ou o objeto.
     with_keyframe = bool(character or ref_inputs or instrucao)
@@ -348,6 +370,23 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                     shot_id=shot.id,
                 )
             )
+            key_deps = [frame_key]
+            if shot_character and params.get("referencia_expressao", True):
+                # Recorte do rosto original (local, grátis): o quadro-chave copia dele a
+                # boca, os olhos e a inclinação da cabeça, e só a identidade vem do
+                # personagem. Sem rosto, a etapa conclui sem saída e o quadro segue sem ele.
+                crop_key = f"{prefix}/rosto-original"
+                specs.append(
+                    TaskSpec(
+                        key=crop_key,
+                        capability=Cap.FACE_CROP,
+                        inputs={"imagem": ref(frame_key, "imagem")},
+                        depends_on=[frame_key],
+                        shot_id=shot.id,
+                    )
+                )
+                extra_refs["expressao"] = ref(crop_key, "imagem") | {"opcional": "sim"}
+                key_deps.append(crop_key)
             specs.append(
                 TaskSpec(
                     key=key_key,
@@ -359,7 +398,7 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
                         **ref_inputs,
                     },
                     params=shot_keyframe_params,
-                    depends_on=[frame_key],
+                    depends_on=key_deps,
                     shot_id=shot.id,
                     # Portão ligado por padrão: ninguém gasta GPU de vídeo sem ver o quadro.
                     # Com juiz, o portão passa para a (última) conferência: o juiz olha
@@ -689,9 +728,10 @@ _CAMPOS_MODELAR = (
     Campo("modo", "Jeito de refazer", "opcao", padrao="trocar", grupo="O que entra no vídeo novo",
           opcoes=MODOS_REFERENCIA, rotulos=("Trocar um elemento", "Manter só o movimento")),
     Campo("versoes", "Quantas versões", "numero", padrao=1, grupo="O que entra no vídeo novo",
-          ajuda="De 1 a 4. Cada versão é um trabalho à parte e é cobrada à parte. Atenção: "
-                "hoje as versões saem quase iguais (o modelo de imagem não aceita semente); "
-                "peça mais de uma só para testar."),
+          ajuda="De 1 a 4. Cada versão é um trabalho à parte e é cobrada à parte. Da 2ª em "
+                "diante, cada uma pede uma diferença pequena (dobras da roupa, cabelo, luz "
+                "mais quente ou mais fria); rosto, pose e enquadramento ficam iguais. Atenção: "
+                "a diferença ainda não foi medida e pode sair sutil."),
     Campo("provedor_quadro", "Modelo do quadro-chave", "provedor", capacidade=Cap.KEYFRAME,
           grupo="Modelos", ajuda="Faz a primeira imagem de cada tomada, para você aprovar "
           "antes de gastar com o vídeo."),
@@ -819,7 +859,10 @@ register(
             "referencias_por_papel": "{papel: [id do artefato]} (preenchido pela API)",
             "instrucao": "frase do que muda, ex.: 'trocar o moletom pela roupa da referência'",
             "versoes": "quantas versões criar, de 1 a 4 (a API cria um trabalho por versão, "
-            "com o mesmo lote)",
+            "com o mesmo lote; da 2ª em diante cada uma recebe uma 'variacao')",
+            "variacao": "diferença pequena desta versão (preenchida pela API nas versões 2 a 4)",
+            "referencia_expressao": "recorta o rosto do quadro original para o quadro-chave "
+            "copiar a expressão (padrão: sim; só com personagem)",
             "resolucao": "baixa (padrão), media ou alta — quanto maior, mais caro",
             "aprovar_quadro": "para em cada quadro-chave até alguém aprovar (padrão: sim)",
             "juiz": "quem confere o quadro-chave: nenhum (padrão), rosto (grátis, local, "

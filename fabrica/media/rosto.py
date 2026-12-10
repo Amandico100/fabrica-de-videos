@@ -213,3 +213,106 @@ class Comparador:
 @lru_cache(maxsize=1)
 def comparador() -> Comparador:
     return Comparador(garantir_modelos())
+
+
+# ---------------------------------------------------------------- recorte de expressão
+
+# Caixa do YuNet vai mais ou menos da testa ao queixo. Para caber a cabeça inteira (cabelo em
+# cima, queixo e boca aberta embaixo), o recorte é quadrado, com lado = 2 x o maior lado do
+# rosto, e o centro sobe 15% da altura do rosto: sobra 0,65 h acima e 0,35 h abaixo.
+RECORTE_FATOR = 2.0
+RECORTE_SUBIR = 0.15
+RECORTE_ROSTO_MINIMO = 40  # px; rosto menor que isso não dá referência útil de expressão
+RECORTE_LADO_MINIMO = 512  # px; recorte menor é ampliado para o modelo enxergar a boca
+
+
+def caixa_do_recorte(
+    caixa: tuple[float, float, float, float], largura: int, altura: int
+) -> tuple[int, int, int, int]:
+    """(x, y, lado, lado) do recorte quadrado da cabeça, sempre dentro da imagem.
+
+    `caixa` = (x, y, w, h) do rosto em pixels. Se a janela passa da borda, ela desliza para
+    dentro (não encolhe); só encolhe se for maior que a própria imagem.
+    """
+    x, y, w, h = caixa
+    lado = round(max(w, h) * RECORTE_FATOR)
+    lado = max(1, min(lado, largura, altura))
+    cx, cy = x + w / 2, y + h / 2 - RECORTE_SUBIR * h
+    x0 = round(cx - lado / 2)
+    y0 = round(cy - lado / 2)
+    x0 = min(max(0, x0), largura - lado)
+    y0 = min(max(0, y0), altura - lado)
+    return x0, y0, lado, lado
+
+
+class Detector:
+    """Só o YuNet (sem o SFace): acha o maior rosto de uma imagem."""
+
+    def __init__(self, caminho_yunet: Path) -> None:
+        import cv2
+        import numpy as np
+
+        self._detector = cv2.FaceDetectorYN.create(
+            "onnx", np.frombuffer(caminho_yunet.read_bytes(), np.uint8), np.zeros(0, np.uint8),
+            (320, 320),
+        )
+        self.versao = f"opencv {cv2.__version__} · {MODELOS['yunet'].arquivo}"
+
+    rosto = Comparador.rosto
+
+
+@lru_cache(maxsize=1)
+def detector() -> Detector:
+    """Detector local. Nunca baixa nada aqui: sem o modelo, avisa o que fazer."""
+    modelo = MODELOS["yunet"]
+    caminho = pasta_modelos() / modelo.arquivo
+    if not _confere(caminho, modelo):
+        raise RostoError(
+            f"o detector de rosto {modelo.arquivo} não está nesta máquina. "
+            "Rode: fabrica personagem baixar-modelos"
+        )
+    return Detector(caminho)
+
+
+def recortar_expressao(imagem_path: Path, destino: Path) -> dict[str, Any]:
+    """Recorta a cabeça do maior rosto de `imagem_path` em `destino` (PNG).
+
+    Devolve a medida: {"rosto": True, caixa, recorte, ...} ou {"rosto": False, "motivo"}.
+    Erro de modelo ausente sobe como RostoError (quem chama decide).
+    """
+    import cv2
+
+    inicio = time.monotonic()
+    imagem = _ler_imagem(imagem_path)
+    det = detector()
+    altura, largura = imagem.shape[:2]
+    achado = det.rosto(imagem)
+    base: dict[str, Any] = {"detector": det.versao}
+    if achado is None:
+        return base | {"rosto": False, "motivo": "nenhum rosto achado no quadro original",
+                       "segundos": round(time.monotonic() - inicio, 3)}  # fmt: skip
+    caixa = tuple(float(v) for v in achado[:4])
+    if min(caixa[2], caixa[3]) < RECORTE_ROSTO_MINIMO:
+        return base | {
+            "rosto": False,
+            "motivo": f"rosto pequeno demais ({int(caixa[2])} px; mínimo {RECORTE_ROSTO_MINIMO})",
+            "segundos": round(time.monotonic() - inicio, 3),
+        }
+    x0, y0, lado, _ = caixa_do_recorte(caixa, largura, altura)  # type: ignore[arg-type]
+    recorte = imagem[y0 : y0 + lado, x0 : x0 + lado]
+    if lado < RECORTE_LADO_MINIMO:
+        recorte = cv2.resize(recorte, (RECORTE_LADO_MINIMO, RECORTE_LADO_MINIMO),
+                             interpolation=cv2.INTER_CUBIC)  # fmt: skip
+    ok, dados = cv2.imencode(".png", recorte)
+    if not ok:
+        raise RostoError("não consegui gravar o recorte do rosto")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_bytes(dados.tobytes())
+    return base | {
+        "rosto": True,
+        "caixa_rosto": [round(v) for v in caixa],
+        "recorte": [x0, y0, lado, lado],
+        "lado_salvo": max(lado, RECORTE_LADO_MINIMO),
+        "confianca": round(float(achado[14]), 3),
+        "segundos": round(time.monotonic() - inicio, 3),
+    }

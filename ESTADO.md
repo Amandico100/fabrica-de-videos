@@ -85,18 +85,18 @@ Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instr
 - as versões da `modelar` saem quase idênticas (o modelo da OpenAI não aceita semente);
 - o passeio pelo navegador precisa rodar SEM as chaves (`OPENAI_API_KEY= ANTHROPIC_API_KEY= GEMINI_API_KEY= ELEVENLABS_API_KEY= HF_TOKEN=` na frente do `fabrica servir`), porque confere que modelo pago sem chave aparece desligado.
 
-**Onda 4 — pronta (2026-12-10, manhã; suíte inteira: 401 passaram, 3 falharam por um erro meu numa correção, corrigido e os arquivos afetados rodados de novo: 77 passaram; passeio pelo navegador com 19 passos passando, sem chaves):**
+**Onda 4 — pronta (2026-12-10, manhã; suíte inteira verde depois da correção da expressão: 420 passaram, 1 pulado; passeio pelo navegador com 19 passos passando, sem chaves, feito antes da etapa de recorte de rosto):**
 
 - **Juiz automático (SPEC-008, ainda não julgada):** na `modelar`, campo `juiz` = `nenhum` | `rosto` (grátis, local: compara com o rosto-mestre) | `ia` (pago, `judge.vision`: nota 0–10 com motivo e defeitos) | `rosto+ia`. Quadro reprovado é refeito sozinho com o motivo da reprovação no pedido seguinte, até `max_tentativas`; esgotou, para em você. `aprovar_sozinho` (desligado por padrão) deixa seguir sem portão quando o juiz aprova. Linha nova no catálogo `openai-juiz-quadro` (esforço baixo, reserva ~US$ 0,39 por olhada; custo calculado ~US$ 0,03). Painel: seção "Juiz automático" no formulário e nota/motivo no cartão do quadro. **Prova paga (US$ 0,20 calculado):** `job_efd68cf200a9` (juiz rosto: 0,883, aprovado na 1ª) e `job_8bad3cf31bd4` (juiz IA: 6,8 e 6,6 contra mínimo 7, reprovou as duas por expressão/boca diferentes do original; o laço funcionou, o gerador não corrigiu). Ver `dados/insumos/prova6/juiz.jpg`. Mínimos 7 e 0,363 ainda 💭 (sem calibrar com o olho do fundador). `rosto+ia` só testado sem rede.
 - **Defeitos fechados:** legenda dupla (detector local de texto queimado PP-OCRv3 do opencv_zoo, capacidade `video.burned_text`; `legenda_posicao` auto/baixo/meio/topo desvia da legenda antiga e do rosto; `legenda_existente=cobrir` põe tarja; 19 de 19 vídeos locais certos — amostra otimista); abaixamento da trilha independente do volume da voz (cai 18 dB com voz a −30 ou −16 LUFS; antes 0,1 e 9,7 dB); `fabrica coletar apagar` e `POST /api/coleta/apagar`; coleta recusa nome com qualquer IP interno e nome que não resolve, yt-dlp só com extratores de YouTube/TikTok/Instagram e reconferindo o endereço final; listagem de trabalhos de 3.351 para 139 consultas num banco 10× maior (1.466 → 158 ms).
 - **Segunda revisão do núcleo, achados corrigidos com teste (`tests/test_revisao_nucleo2.py`):** nota de conferente simulado nunca vira imagem "aprovada/generativo" (e conferente simulado é recusado com rosto-mestre de verdade); estimativa genérica da ficha conta as refações; refazer uma imagem da `criar` não paga a voz de novo (`engine._uses_result_of`: só invalida quem USA o resultado); "aprovar todos" não aprova roteiro de trabalho antigo; falha ao guardar o resultado registra o custo informado; medidor de enquadramento "de fora" não recebe vídeo de terceiros.
 - **SPECs:** 010 aprovada (90). 005 (88), 006 (84), 007 (83), 014 (76), 015 (82) respondidas ponto a ponto e atualizadas com as correções desta onda; **aguardam o terceiro julgamento**. 008 escrita, aguarda o primeiro.
 
-**Gasto acumulado do projeto: US$ 0,94 calculado (uso informado × tabela; não conferido no extrato)**; no banco estão US$ 1,27 por causa das reservas das primeiras tentativas. Teto `FABRICA_SPEND_CAP_USD=5`.
+**Gasto acumulado do projeto: US$ 1,03 calculado (uso informado × tabela; não conferido no extrato)**; no banco estão cerca de US$ 1,36 por causa das reservas das primeiras tentativas. Teto `FABRICA_SPEND_CAP_USD=5`.
 
 **Aberto (em ordem de importância):**
-- o gerador de quadro da OpenAI copia a expressão do rosto-mestre em vez da boca/olhos do vídeo original (o juiz IA pega isso, mas refazer não corrige): melhorar a instrução ou mandar um recorte do rosto original como referência de expressão;
-- versões da `modelar` quase idênticas (H10 da SPEC-015): hoje só há o aviso no campo;
+- expressão no quadro-chave: **melhorada** (etapa local `tNNN/rosto-original` recorta o rosto do quadro original e o gerador o recebe como referência de expressão; prova `job_2ac0aa419cab`: juiz 7,6 na 1ª tentativa, antes 6,8 e 6,6; US$ 0,09 calculado; `dados/insumos/prova7/expressao.jpg`). É uma amostra só; o critério boca (6,2) segue o mais fraco; os dentes repetem o espaço entre os dentes da atriz original (identidade vazando); margens do recorte sem calibrar. Próximo teste, se precisar: qualidade `high` só no quadro-chave ou recorte mais justo (boca e olhos);
+- versões da `modelar`: as versões 2 a 4 agora recebem uma variação fixa (roupa/cabelo, luz mais quente, luz mais fria), mas **ninguém mediu se a diferença aparece** (H10 da SPEC-015);
 - licença do Mixkit para troca de rosto não conferida (SPEC-015);
 - `cobrir` legenda depois do jogo de câmeras deixa duas tarjas (o certo é cobrir antes das câmeras); legenda antiga alinhada à esquerda pode escapar do detector;
 - redirecionamento e troca de DNS dentro das próprias plataformas na coleta;
@@ -154,6 +154,6 @@ cd web && npm run e2e -- http://127.0.0.1:8611 <clipe.mp4> <imagem.png> <pasta d
 
 ## Ambiente
 
-- Windows, máquina fraca; antivírus deixa cada processo lento (teste completo: 60 testes, 5 a 10 min). `uv` via `python -m uv`; ffmpeg em `C:\Users\amand\tools\ffmpeg\bin`.
-- Chaves presentes no `.env`: nenhuma ainda (`HF_TOKEN`, `WAVESPEED_API_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `VIGGLE_API_KEY`, `FAL_KEY`, `RUNPOD_API_KEY` vazias; `FABRICA_SPEND_CAP_USD=0`). Os testes nunca leem o `.env` de verdade.
-- Gasto acumulado do projeto: **R$ 0** (📊 medido).
+- Windows, máquina fraca; antivírus deixa cada processo lento (teste completo: mais de 400 testes, cerca de 15 min). `uv` via `python -m uv`; ffmpeg em `C:\Users\amand\tools\ffmpeg\bin`.
+- Chaves presentes no `.env`: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `ELEVENLABS_API_KEY` (só a OpenAI e a voz do ElevenLabs têm saldo/permissão; ver a tabela de chaves acima) e `FABRICA_SPEND_CAP_USD=5`. Vazias: `HF_TOKEN`, `WAVESPEED_API_KEY`, `MODAL_TOKEN_ID`, `MODAL_TOKEN_SECRET`, `VIGGLE_API_KEY`, `FAL_KEY`, `RUNPOD_API_KEY`. Os testes nunca leem o `.env` de verdade.
+- Gasto acumulado do projeto: ver "Gasto acumulado" na última onda, acima (🧮 calculado pelo uso informado × tabela; não conferido no extrato).
