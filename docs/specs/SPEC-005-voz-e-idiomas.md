@@ -4,7 +4,9 @@
 
 ## Resultado para o fundador
 
-Pego um vídeo meu em português e recebo o mesmo vídeo falando inglês (ou espanhol, ou outro idioma), com legenda no idioma novo, no mesmo tempo do original. A boca da pessoa **não** acompanha a fala nova: é uma "dublagem de TV", não uma troca de boca. Custa cerca de US$ 0,02 por vídeo de 20 s.
+Pego um vídeo meu em português e recebo o mesmo vídeo falando inglês (ou espanhol, ou outro idioma), com legenda no idioma novo, no mesmo tempo do original. A boca da pessoa **não** acompanha a fala nova: é uma "dublagem de TV", não uma troca de boca. Custa cerca de US$ 0,02 por vídeo de 20 s (💭 pela tabela de preço; conferir no extrato).
+
+**O que NÃO funciona hoje:** a voz nova é de **outra pessoa** (uma voz pronta do ElevenLabs), não a voz original de quem aparece no vídeo; a boca não acompanha; com mais de uma pessoa falando, todas saem com a mesma voz; a música de fundo do original não é preservada sem vazar a voz original. A única prova real foi feita com um vídeo cuja fala era **voz sintética do Windows**, não gente de verdade.
 
 ```
 fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por elevenlabs-voz [--voz <id>]
@@ -37,6 +39,7 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 - **Separação de voz e fundo** (manter a música e tirar só a voz). Sem isso, `manter_som_original` vaza a voz original. Caminho: isolamento de voz do ElevenLabs (US$ 0,12/min, exige permissão `audio_isolation`) ou separador aberto (ex.: Demucs) em CPU/GPU.
 - Dublagem pronta do ElevenLabs (`/v1/dubbing`, US$ 2,20/min no v2): faz tudo, mas é ~100× mais cara e a chave não tem a permissão.
 - Mais de uma pessoa falando (uma voz só para todos).
+- **Não funciona hoje, com todas as letras:** manter a voz original da pessoa; boca sincronizada; música de fundo sem a voz original; prova com fala humana de verdade (só houve com voz sintética do Windows); marcar o selo de IA na rede social (é o fundador quem marca ao publicar).
 
 ## Aceite
 
@@ -48,6 +51,8 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 | V4 | Receita de ponta a ponta com transcritor, tradutor e voz falsos: plano certo, uma transcrição, uma chamada de voz, áudio final = dublagem, legenda no idioma novo nos tempos finais, vídeo só cresce quando congela | teste automático |
 | V5 | Sem tradutor/voz escolhidos: erro claro com as opções (motor e linha de comando); planos de `narrar`, `traduzir`, `acabar` iguais | teste automático |
 | V6 | Prova real paga pelo motor, ≤ US$ 0,15: fala certa e inteira (whisper no resultado × tradução), tempos por frase, legenda bate com a fala | medido |
+| V7 | **(a fazer)** Falha depois da tradução: se uma etapa local (encaixe, voz no vídeo, legenda, som) falhar, o que já foi cobrado (tradução e voz) fica registrado, aparece no painel e **não é cobrado de novo** ao "Tentar de novo" (a tentativa reaproveita as saídas pagas) | teste automático + conferência no histórico de tentativas |
+| V8 | **(a fazer)** Tempo nesta máquina para 20 s de vídeo, separado em etapas locais e chamadas pagas, registrado por tentativa | 📊 durações das tentativas no banco |
 
 ## Riscos
 
@@ -55,17 +60,43 @@ fabrica dublar <fonte> --para en --traduzir-por openai-traducao --voz-por eleven
 - **Idioma mais longo que o original** (ex.: alemão): mais aceleração e congelamento no fim; 1,15× é o limite antes de soar apressado.
 - **Mapeamento aproximado**: se o serviço de voz mudar o texto (normalizar números), as palavras são repartidas por tamanho e o corte pode cair um pouco fora; fica registrado em `cost_basis.mapeamento`.
 - Vozes "Default" do ElevenLabs expiram em 31/12/2026 (a voz padrão pode mudar).
+- **Rede social:** vídeo em que uma pessoa real parece falar outro idioma com voz sintética exige o selo de conteúdo alterado/IA (YouTube "conteúdo alterado ou sintético", TikTok "gerado por IA", Meta "Info de IA"). Só dublar quem autorizou por escrito. A fábrica não marca isso sozinha: o fundador marca ao publicar. (O painel mostra esse aviso fixo junto do vídeo e antes de criar.)
 
 ## Conferência
 
-| Item | Medido? | Resultado |
+Legenda: 📊 **medido** (um instrumento mediu: tempo, duração, palavras, volume) · 🧮 **calculado** (uso informado pelo serviço × preço de tabela; **não** é a cobrança do extrato — conferir no extrato) · 💭 **estimado** (tabela de preço ou conta nossa). **Parcial** = cumprido só com voz sintética, só com simulado ou só em parte.
+
+| Item | Situação | Resultado |
 |---|---|---|
-| V1–V5 | 📊 `tests/test_dublar.py` (14 testes) + `tests/test_voz_e_musica.py` | verdes em 2026-12-10 |
+| V1–V3, V5 | 📊 `tests/test_dublar.py` (14 testes) + `tests/test_voz_e_musica.py` | verdes em 2026-12-10 |
+| V4 | **cumprido com serviços falsos** | o plano de ponta a ponta com falsos está testado; o caso "a fala cabe e o vídeo **não** cresce" ganhou teste próprio em 2026-12-10 (`tests/test_dublar.py::test_dublar_de_ponta_a_ponta_com_fala_que_cabe_nao_aumenta_o_video`). Falta repetir com serviço pago de verdade |
+| V6 no geral | **parcial** | a fonte da prova foi **voz sintética do Windows** ("Maria", pt-BR), não fala humana; a voz nova é uma voz pronta do ElevenLabs (outra pessoa) |
 | V3 achado | 📊 | o `amix` sozinho jogava fora o silêncio inicial (tudo saía 0,3 s adiantado); corrigido com base de silêncio desde o zero e teste de regressão |
 | V2 achado | 📊 prova real | whisper cortou "com cobertura \| de chocolate."; antes da correção ficavam 3,2 s de silêncio no meio da frase em inglês |
-| V6 inglês | 📊 `job_c5db9181f418` (v1), fonte `src_491b0ab6b012` (fala sintética pt-BR, 19,7 s) | frase 1: 13,80 s original → 8,94 s nova, 1,0×, deslocamento 0; frase 2: 2,72 → 2,02 s, 1,0×, 0. Duração final 19,667 s (= original, nada congelado) |
+| V6 inglês | 📊 `job_c5db9181f418` (v1), fonte `src_491b0ab6b012` (fala **sintética** do Windows, pt-BR, 19,7 s — "vídeo meu" aqui é um vídeo de teste com voz de computador) | frase 1: 13,80 s original → 8,94 s nova, 1,0×, deslocamento 0; frase 2: 2,72 → 2,02 s, 1,0×, 0. Duração final 19,667 s (= original, nada congelado) |
 | V6 inglês: o que saiu | 📊 whisper `small` no vídeo final | "Hey everyone! Today I'll show you how to make a fluffy carrot cake with chocolate frosting. It's super easy and ready in 40 minutes. Save this video so you don't forget." = a tradução, palavra por palavra |
-| V6 legenda × fala | 📊 2 quadros olhados | 3,0 s: destaque em "fluffy" (whisper ouviu "fluffy" em 2,84 s, "carrot" em 3,20 s); 15,5 s: destaque em "video" (ouvido em 15,39 s) |
+| V6 legenda × fala | 📊 **conferido em só 2 quadros** (amostra pequena; não é uma conferência do vídeo inteiro) | 3,0 s: destaque em "fluffy" (whisper ouviu "fluffy" em 2,84 s, "carrot" em 3,20 s); 15,5 s: destaque em "video" (ouvido em 15,39 s) |
 | V6 espanhol | 📊 `job_b7e2a49038da` | 13,80 → 10,28 s e 2,72 → 2,19 s, 1,0×; whisper no resultado = a tradução (só "vídeo" com acento e vírgulas diferentes) |
-| V6 custo | 📊 | inglês US$ 0,0152 (tradução 0,0016 real × 0,0068 estimado; voz 0,0136, 170 caracteres cobrados = estimativa); espanhol US$ 0,0165 (0,0017 + 0,0148, 185 caracteres). **Total US$ 0,0317** |
+| V6 custo da tradução | 🧮 calculado pelo uso que a OpenAI informou × preço por token | inglês US$ 0,0016 (a estimativa antes de rodar dizia 0,0068); espanhol US$ 0,0017 |
+| V6 custo da voz | 💭 **estimado pela tabela de preço; conferir no extrato** (o ElevenLabs não devolve o valor cobrado; contamos os caracteres × preço de tabela) | inglês US$ 0,0136 (170 caracteres); espanhol US$ 0,0148 (185 caracteres) |
+| V6 custo total | 🧮 + 💭 | **US$ 0,0317** registrado (não é o extrato) |
+| V7 falha depois da tradução | **a fazer** | — |
+| V8 tempo nesta máquina | 📊 durações das tentativas no banco (`dados/fabrica.db`) | `job_c5db9181f418`, 1ª passada: etapas locais **29,0 s** (transcrever 17,0 · encaixar 0,2 · voz no vídeo 2,6 · legenda 4,1 · som 5,1) + chamadas pagas 5,6 s; 35,6 s de relógio para 19,7 s de vídeo. `job_b7e2a49038da`: locais 46,9 s (legenda 10,7 e som 14,0 nessa rodada) + pagas 5,4 s; 71,5 s de relógio. Ou seja, **~30 a 47 s de etapas locais para 20 s de vídeo**; varia com a carga da máquina. Critério com meta ainda não definido |
 | Voz soa natural ao ouvido | não medido | quem testou não ouve áudio; o dono precisa ouvir |
+
+## Parecer do juiz independente (2026-12-10)
+
+Nota recebida: **79/100** (meta ≥ 90), com um bloqueador.
+
+| Ponto do parecer | Como foi resolvido |
+|---|---|
+| Bloqueador: selo de IA e consentimento na rede social | Riscos: parágrafo "Rede social" (selo de cada rede, só dublar quem autorizou por escrito, o fundador marca ao publicar). No painel: aviso fixo junto do vídeo e linha de aviso antes de criar a `dublar` |
+| V6: custo da voz não é medido | Conferência separa 🧮 tradução (uso × tabela) de 💭 voz (tabela; conferir no extrato) |
+| V4: caso "cabe e não cresce" de ponta a ponta sem teste | Teste incluído em 2026-12-10 (`test_dublar_de_ponta_a_ponta_com_fala_que_cabe_nao_aumenta_o_video`) |
+| V6 "vídeo meu" era voz sintética | Dito no Resultado, em "O que fica de fora" e na Conferência |
+| "Legenda bate com a fala" só em 2 quadros | Dito na Conferência |
+| A voz é de outra pessoa | Dito no Resultado |
+| Faltava critério para o que já foi cobrado quando falha depois da tradução | V7 (a fazer) |
+| Faltava tempo nesta máquina | V8 (a fazer como critério); 📊 medido no banco: 29,0 s e 46,9 s de etapas locais para 19,7 s de vídeo |
+
+**Aguarda rejulgamento.**

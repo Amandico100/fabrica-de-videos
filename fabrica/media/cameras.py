@@ -48,23 +48,64 @@ def validar_zoom(zoom: Any) -> float:
     return valor
 
 
-def pontos_de_corte(transcricao: dict[str, Any] | None) -> list[float]:
-    """Instantes bons para cortar: fins de frase e pausas ≥ 0,25 s entre palavras."""
+# Força de um ponto de corte: quanto maior, melhor lugar para trocar de plano.
+FIM_DE_FRASE, VIRGULA, PAUSA, EMENDA = 3, 2, 1, 0
+_FECHA_FRASE = (".", "!", "?", "…")
+_MEIA_PAUSA = (",", ";", ":", "—", "–")
+_FECHOS = "\"'”’»)]"
+
+
+def _forca_do_fim(texto: str) -> int:
+    """Força do ponto logo depois deste texto, pela pontuação com que ele termina."""
+    limpo = (texto or "").strip().rstrip(_FECHOS).strip()
+    if limpo.endswith(_FECHA_FRASE):
+        return FIM_DE_FRASE
+    if limpo.endswith(_MEIA_PAUSA):
+        return VIRGULA
+    return EMENDA
+
+
+def pontos_com_forca(transcricao: dict[str, Any] | None) -> list[tuple[float, int]]:
+    """Instantes bons para cortar, cada um com a sua força.
+
+    Fim de frase (. ! ? …) > vírgula e afins > pausa ≥ 0,25 s > emenda de dois pedaços da
+    transcrição sem pontuação nem pausa (o Whisper às vezes quebra o pedaço no meio da frase:
+    essa emenda sozinha NÃO é um bom lugar para cortar e só serve de último recurso).
+    """
     if not transcricao:
         return []
     segmentos = transcricao.get("segmentos") or []
-    palavras = [p for s in segmentos for p in (s.get("palavras") or [])]
-    pontos: list[float] = []
-    for a, b in zip(palavras, palavras[1:], strict=False):
-        if float(b["inicio"]) - float(a["fim"]) >= PAUSA_MIN:
-            pontos.append((float(a["fim"]) + float(b["inicio"])) / 2)
-    for atual, seguinte in zip(segmentos, segmentos[1:], strict=False):
-        pontos.append((float(atual["fim"]) + float(seguinte["inicio"])) / 2)
-    unicos: list[float] = []
-    for t in sorted(pontos):
-        if not unicos or t - unicos[-1] > 0.1:
-            unicos.append(round(t, 3))
+    candidatos: list[tuple[float, int]] = []
+    for i, segmento in enumerate(segmentos):
+        palavras = segmento.get("palavras") or []
+        for a, b in zip(palavras, palavras[1:], strict=False):
+            pausa = float(b["inicio"]) - float(a["fim"])
+            pontuacao = _forca_do_fim(str(a.get("palavra", "")))
+            forca = max(pontuacao, PAUSA if pausa >= PAUSA_MIN else EMENDA)
+            if forca > EMENDA:
+                candidatos.append(((float(a["fim"]) + float(b["inicio"])) / 2, forca))
+        if i + 1 < len(segmentos):
+            seguinte = segmentos[i + 1]
+            pausa = float(seguinte["inicio"]) - float(segmento["fim"])
+            ultimo = str(palavras[-1].get("palavra", "")) if palavras else ""
+            forca = max(
+                _forca_do_fim(ultimo or str(segmento.get("texto", ""))),
+                PAUSA if pausa >= PAUSA_MIN else EMENDA,
+            )
+            candidatos.append(((float(segmento["fim"]) + float(seguinte["inicio"])) / 2, forca))
+    unicos: list[tuple[float, int]] = []
+    for t, forca in sorted(candidatos):
+        if unicos and t - unicos[-1][0] <= 0.1:
+            if forca > unicos[-1][1]:  # dois pontos colados: fica o instante do mais forte
+                unicos[-1] = (round(t, 3), forca)
+            continue
+        unicos.append((round(t, 3), forca))
     return unicos
+
+
+def pontos_de_corte(transcricao: dict[str, Any] | None) -> list[float]:
+    """Só os instantes (sem a força) dos pontos bons para cortar."""
+    return [t for t, _ in pontos_com_forca(transcricao)]
 
 
 def _cortes_regulares(duracao: float) -> list[float]:
@@ -76,8 +117,19 @@ def _cortes_regulares(duracao: float) -> list[float]:
     return [round(passo * i, 3) for i in range(1, partes)]
 
 
-def _cortes_pela_fala(duracao: float, pontos: list[float], semente: int) -> list[float]:
-    """Escolhe, entre os pontos de fala, cortes com planos de 1,5 a 5 s (alvo sorteado)."""
+def _cortes_pela_fala(
+    duracao: float, pontos: list[tuple[float, int]] | list[float], semente: int
+) -> list[float]:
+    """Escolhe, entre os pontos de fala, cortes com planos de 1,5 a 5 s (alvo sorteado).
+
+    Dentro da janela de cada plano vale o ponto mais FORTE (fim de frase antes de vírgula,
+    vírgula antes de pausa); entre pontos da mesma força, o mais perto do alvo sorteado.
+    """
+    forcas = {
+        float(p[0] if isinstance(p, tuple) else p): int(p[1] if isinstance(p, tuple) else PAUSA)
+        for p in pontos
+    }
+    pontos = sorted(forcas)
     sorteio = random.Random(semente)
     cortes: list[float] = []
     atual = 0.0
@@ -91,7 +143,7 @@ def _cortes_pela_fala(duracao: float, pontos: list[float], semente: int) -> list
             break
         validos = [p for p in pontos if menor <= p <= maior]
         if validos:
-            corte = min(validos, key=lambda p: abs(p - alvo))
+            corte = min(validos, key=lambda p: (-forcas[p], abs(p - alvo)))
         elif resta <= PLANO_MAX:
             break  # nenhuma pausa boa e o resto cabe num plano: melhor não cortar no meio da fala
         else:
@@ -115,7 +167,7 @@ def planejar_planos(
     """
     if duracao <= 0:
         return []
-    pontos = pontos_de_corte(transcricao)
+    pontos = pontos_com_forca(transcricao)
     if duracao < 2 * PLANO_MIN:
         cortes: list[float] = []
     elif pontos:

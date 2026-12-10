@@ -29,6 +29,15 @@ def _png(path: Path, largura: int = 360, altura: int = 640) -> Path:
     return path
 
 
+def _enviado(session, path: Path, project_id: str) -> str:
+    """Imagem do usuário com procedência registrada (o motor confere antes de mandar)."""
+    from fabrica import procedencia
+
+    artifact = artifacts.put_file(session, path)
+    procedencia.registrar_envio(session, artifact, project_id)
+    return artifact.id
+
+
 def _ligar(monkeypatch: pytest.MonkeyPatch, teto: float = 2) -> None:
     monkeypatch.setenv("FABRICA_SPEND_CAP_USD", str(teto))
     monkeypatch.setenv("GEMINI_API_KEY", CHAVE)
@@ -322,7 +331,7 @@ def test_pelo_motor_o_quadro_para_no_portao_com_custo_registrado(gm, clipe_sinte
             project_id=project.id,
             source_id=source.id,
             recipe_id="modelar",
-            params={"tomadas": [0], "referencia_artifact": artifacts.put_file(session, rosto).id},
+            params={"tomadas": [0], "referencia_artifact": _enviado(session, rosto, project.id)},
             provider_overrides={Cap.KEYFRAME: "gemini-quadro", Cap.REPLACE_CHARACTER: "simulado"},
         )
         job_id = job.id

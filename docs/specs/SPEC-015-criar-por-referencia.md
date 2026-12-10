@@ -2,13 +2,15 @@
 
 **Estado:** implementada · **Aberta em:** 2026-12-10 · **Nível:** NORMAL (gasta centavos só nos quadros-chave pagos, com teto)
 
-Orçamento da prova: **até US$ 0,30**. Gasto: **US$ 0,1026** (📊 medido pelo uso que a OpenAI devolveu).
+Orçamento da prova: **até US$ 0,30**. Gasto: **US$ 0,1026** (🧮 calculado: uso que a OpenAI informou × preço de tabela; não é o extrato — conferir no extrato).
 
 Referência de produto: Higgsfield Genjutsu. A pessoa manda um vídeo e imagens de referência, escolhe "trocar um elemento" ou "manter só o movimento", escreve o que muda, vê o custo antes, gera várias versões e compara antes e depois arrastando uma barra.
 
 ## Resultado para o fundador
 
 No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartão por receita. O principal é **"Refazer um vídeo com o meu personagem"**. Nele escolho o vídeo, o jeito de refazer (dois cartões), o personagem (com foto), as referências da biblioteca (roupa, cenário, objeto, com foto), escrevo a frase do que muda e digo quantas versões quero (1 a 4). À direita vejo **o custo antes de criar** ("até US$ X, cerca de R$ Y"), o que é de graça, o que é simulação e os avisos (modelo sem chave, teto curto). Depois de criar, a tela do trabalho mostra as versões lado a lado e uma **barra de arrastar** entre o original e o novo, no quadro-chave e no vídeo final (os dois vídeos tocam juntos).
+
+**Hoje entrega só o quadro-chave novo; o vídeo com movimento por IA ainda não existe (sem modelo com chave) — no painel ele aparece como simulado.** O painel avisa isso em destaque na escolha e no custo. Também não funciona hoje: "várias versões" quase não variam (a OpenAI não aceita semente; as duas versões da prova saíram quase idênticas); o modo "manter só o movimento" nunca foi provado com IA de verdade; a barra no vídeo final só foi vista com vídeo simulado.
 
 ## O que entra
 
@@ -27,6 +29,7 @@ No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartã
 - Escolher a versão vencedora num botão (hoje: abrir a versão e aprovar o quadro dela).
 - Vídeo com movimento por IA: não há modelo de vídeo com chave; os trabalhos param no portão do quadro.
 - Mostrar/ocultar campo conforme outro (ex.: estilo da legenda só com legendas ligadas).
+- **Não funciona hoje, com todas as letras:** vídeo final com IA (só quadro-chave; o vídeo é simulado); versões que diferem de verdade; modo `movimento` com IA de verdade; barra no vídeo final com vídeo real.
 
 ## Aceite
 
@@ -40,7 +43,8 @@ No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartã
 | H6 | Referência de outro projeto recusada; imagens demais recusadas antes de gastar | teste automático |
 | H7 | Texto enviado ao modelo segue o modo; sem modo, igual ao de antes | teste automático |
 | H8 | Painel: passo 1, formulário da `modelar`, custo, versões, barra no quadro e no vídeo, pelo navegador | `web/e2e/fluxo.mjs` |
-| H9 | Prova real paga: troca de roupa por referência em 2 versões, parada no portão | quadros olhados ao lado do original |
+| H9 | Prova real paga: troca de pessoa e de roupa por referência em 2 versões, parada no portão | quadros olhados ao lado do original |
+| H10 | **(a fazer)** As versões diferem de forma visível: cada versão recebe uma variação pedida na própria instrução (ex.: "versão 2: ângulo um pouco mais aberto, expressão mais séria"), já que a OpenAI não aceita semente | quadros olhados lado a lado |
 
 ## Riscos
 
@@ -49,15 +53,43 @@ No painel, em **Novo trabalho**, aparece "O que você quer fazer?" com um cartã
 - **Enquadramento**: o modelo de imagem tende a aproximar a câmera; o quadro novo não fica idêntico ao original (ver Conferência).
 - **Sementes**: a OpenAI não aceita semente; as versões variam porque cada chamada é diferente, não pela semente.
 - **Arquivos compartilhados**: `recipes.py` e `_imagem_por_referencia.py` também são editados por outros construtores; as mudanças aqui foram pontuais.
+- **Deepfake.** Trocar a pessoa de um vídeo é deepfake: só usar vídeo cuja pessoa autorizou (ou banco com licença que permita alteração de rosto) e personagem que não seja pessoa real sem autorização. Publicar sempre com o selo de IA da rede. (O painel mostra a linha de autorização antes de criar e o aviso fixo de selo junto do vídeo e do quadro.)
 
 ## Conferência
 
-| Item | Medido? | Resultado |
+Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso informado pelo serviço × preço de tabela; **não** é a cobrança do extrato — conferir no extrato) · 💭 **estimado**. **Parcial** = cumprido só com simulado ou só em parte.
+
+| Item | Situação | Resultado |
 |---|---|---|
-| H1–H7 | 📊 `tests/test_criar_por_referencia.py` (11 testes) + `test_api`, `test_engine`, `test_openai_imagem`, `test_gemini_imagem`, `test_referencias` | verdes em 2026-12-10 |
-| H8 | 📊 `npm run e2e` em instalação separada, só simulados, sem chaves e teto 0 | passou; capturas olhadas |
+| H1–H5 | 📊 `tests/test_criar_por_referencia.py` (11 testes) + `test_api`, `test_engine`, `test_openai_imagem`, `test_gemini_imagem`, `test_referencias` | verdes em 2026-12-10 |
+| H6 | **parcial** | referência de outro projeto e limite do Gemini testados; o limite da OpenAI (16 imagens) tem teste desde 2026-12-10 (`test_openai_quadro_aceita_ate_16_imagens`), com serviço falso |
+| H7 | **parcial** | o teste só confere que as frases novas **não aparecem** sem `modo`; não confere o texto completo de cada modo |
+| Aviso "vídeo de terceiros com modelo externo" na estimativa | **cumprido** | o aviso já existia na estimativa; ganhou teste em 2026-12-10 (`test_estimativa_avisa_antes_que_video_de_terceiros_nao_vai_para_modelo_externo`). Além do aviso, o motor agora confere a procedência de cada imagem antes de mandar para fora (`fabrica/procedencia.py`) |
+| H8 | **parcial** | 📊 `npm run e2e` em instalação separada, só simulados, sem chaves e teto 0: passou; capturas olhadas. A barra no **vídeo final** só foi vista com vídeo **simulado** |
+| Modo `movimento` | **nunca provado com IA de verdade** | só testado sem rede (texto do pedido) |
 | H9 trabalhos | 📊 `job_cefc4a72b120` e `job_e3d36aa5c594` (lote de 2), fonte licenciada `src_262264050c71`, tomada 0, `openai-quadro` | os dois parados no portão, sem aprovar |
-| H9 custo | 📊 | estimado US$ 0,0931 por quadro (US$ 0,1862 no total); registrado US$ 0,0513 + 0,0513 = **US$ 0,1026**; 18 s por quadro |
-| H9 resultado | 📊 olhado em `dados/insumos/prova3/comparar_roupa.jpg` | roupa trocada nas duas versões (jaqueta rosa felpuda e blusa magenta, fiel à referência); rosto parecido com o Pablo; boca aberta no meio da fala como no original; mãos na mesma região; câmera mais próxima que no original (cabeça maior) e o fundo de caixas de cereal mantido, mas reenquadrado |
+| H9 custo | 🧮 calculado (uso × tabela); 💭 estimado antes | estimado US$ 0,0931 por quadro (US$ 0,1862 no total); calculado US$ 0,0513 + 0,0513 = **US$ 0,1026** (não é o extrato); 📊 18 s por quadro |
+| H9 resultado | 📊 olhado em `dados/insumos/prova3/comparar_roupa.jpg` | a prova trocou **a pessoa** (atriz → personagem de teste "Pablo", sintético) **e a roupa** (a referência era um conjunto: jaqueta rosa felpuda sobre blusa magenta), fiel à referência; boca aberta no meio da fala como no original; mãos na mesma região; câmera mais próxima que no original (cabeça maior); fundo de caixas de cereal mantido, mas reenquadrado |
+| H9 versões | **parcial** | as duas versões saíram **quase idênticas** (a OpenAI não aceita semente). Hoje "várias versões" quase não variam; ver H10 |
+| H10 versões diferentes | **a fazer** | — |
 | Referência de roupa | 📊 | recorte do tronco (sem rosto) de um quadro do Mixkit 42308, licenciado |
-| Vídeo final com IA | não medido | não há modelo de vídeo com chave |
+| Vídeo final com IA | **não existe** | não há modelo de vídeo com chave; no painel o vídeo aparece como simulado, com aviso em destaque |
+
+## Parecer do juiz independente (2026-12-10)
+
+Nota recebida: **72/100** (meta ≥ 90), com dois bloqueadores.
+
+| Ponto do parecer | Como foi resolvido |
+|---|---|
+| Bloqueador 1: deepfake, autorização e selo | Riscos: parágrafo "Deepfake". No painel: linha de autorização antes de criar na `modelar` e aviso fixo de selo de IA junto do vídeo e do quadro |
+| Bloqueador 2: Resultado prometia vídeo | Resultado diz que hoje entrega só o quadro-chave e que o vídeo aparece como simulado; o painel avisa em destaque quando não há modelo de vídeo utilizável |
+| H9 descrevia só troca de roupa | Corrigido: trocou a pessoa e a roupa (conjunto jaqueta + blusa); versões quase idênticas |
+| H9 custo como "medido" | 🧮 calculado (uso × tabela) |
+| H7 só confere ausência de frases | Marcado **parcial** |
+| H6 limite da OpenAI sem teste | Teste incluído em 2026-12-10; segue **parcial** (só serviço falso) |
+| Aviso "vídeo de terceiros com modelo externo" sem conferência | Teste incluído em 2026-12-10 |
+| Modo `movimento` nunca provado | Dito no Resultado e na Conferência |
+| H8 barra no vídeo final só com simulado | Marcado **parcial** |
+| Faltava critério de versões diferentes | H10 (a fazer): variação pedida na instrução de cada versão |
+
+**Aguarda rejulgamento.**

@@ -69,10 +69,53 @@ def plataforma_de(endereco: str) -> str:
 
 
 _CANAL_YOUTUBE = re.compile(r"^/(@[^/]+|channel/[^/]+|c/[^/]+|user/[^/]+)/?$")
+_NOMES_INTERNOS = ("localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback")
+_SUFIXOS_INTERNOS = (".localhost", ".local", ".internal", ".lan", ".home.arpa")
+
+
+def _resolver(host: str) -> list[str]:
+    """IPs para os quais o nome aponta. Separado para os testes trocarem (sem DNS em teste)."""
+    import socket
+
+    try:
+        return sorted({info[4][0] for info in socket.getaddrinfo(host, None)})
+    except (OSError, UnicodeError):
+        return []  # não resolveu: o coletor vai falhar sozinho, com o erro dele
+
+
+def _ip_interno(texto: str) -> bool:
+    import ipaddress
+
+    try:
+        ip = ipaddress.ip_address(texto.split("%")[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return not ip.is_global or ip.is_multicast
+
+
+def _conferir_destino(host: str) -> None:
+    """Recusa endereço da própria máquina ou da rede interna (loopback, IP privado,
+    link-local, `localhost`...) e nome que só aponta para esses. A coleta busca coisas da
+    internet; apontar para dentro deixaria qualquer página fazer a fábrica falar com o painel
+    (127.0.0.1:8600) ou com o roteador."""
+    host = host.strip("[]").rstrip(".").lower()
+    recusa = ColetaError(
+        "Esse endereço aponta para esta máquina ou para a rede interna, e a coleta só busca "
+        "vídeos na internet. Cole o endereço público do perfil ou do vídeo (https://...)."
+    )
+    if host in _NOMES_INTERNOS or host.endswith(_SUFIXOS_INTERNOS) or _ip_interno(host):
+        raise recusa
+    if "." not in host and ":" not in host:
+        raise recusa  # nome sem domínio (ex.: "roteador") só existe na rede interna
+    ips = _resolver(host)
+    if ips and all(_ip_interno(ip) for ip in ips):
+        raise recusa
 
 
 def normalizar_endereco(endereco: str) -> str:
-    """Confere que é um endereço web e arruma o de canal do YouTube (vai para a aba Vídeos)."""
+    """Confere que é um endereço web público e arruma o de canal do YouTube (aba Vídeos)."""
     endereco = (endereco or "").strip()
     partes = urlsplit(endereco)
     if partes.scheme not in ("http", "https") or not partes.hostname:
@@ -80,6 +123,7 @@ def normalizar_endereco(endereco: str) -> str:
             "Endereço não reconhecido. Cole o endereço completo de um perfil ou de um vídeo, "
             "começando com https://."
         )
+    _conferir_destino(partes.hostname)
     if plataforma_de(endereco) == "youtube" and _CANAL_YOUTUBE.match(partes.path):
         # A raiz do canal mostra abas; a lista de vídeos mora em /videos (ou /shorts).
         return f"{partes.scheme}://{partes.netloc}{partes.path.rstrip('/')}/videos"
@@ -277,6 +321,11 @@ def recolher(perfil_id: str, *, limite: int = LIMITE_PADRAO, detalhar: bool = Tr
         perfil.situacao = "coletando"
         perfil.ultimo_erro = ""
         endereco, plataforma, project_id = perfil.endereco, perfil.plataforma, perfil.project_id
+    try:
+        endereco = normalizar_endereco(endereco)  # perfil antigo, gravado antes desta regra
+    except ColetaError as exc:
+        _anotar_erro(perfil_id, str(exc))
+        raise
     workdir = _workdir(project_id, "listas")
     params = {"endereco": endereco, "plataforma": plataforma, "limite": limite,
               "detalhar": detalhar}  # fmt: skip
@@ -504,6 +553,9 @@ def baixar(
             return Baixado(minerado.source_id, minerado.id, True)  # type: ignore[arg-type]
         if not endereco:
             raise ColetaError("este vídeo não tem endereço guardado; recolha o perfil de novo")
+        # O endereço de um vídeo minerado veio da rede (webpage_url): confere de novo antes
+        # de mandar baixar.
+        endereco = normalizar_endereco(endereco)
         perfil = session.get(Perfil, minerado.perfil_id or "") if minerado else None
         perfil_endereco = perfil.endereco if perfil else ""
     workdir = _workdir(project_id, "downloads")

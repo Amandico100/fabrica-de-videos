@@ -166,6 +166,19 @@ class GeminiVoz:
     def estimate_cost(self, ctx: RunContext) -> tuple[float, dict[str, Any]]:
         return self.estimate(audio.texto_para_falar(ctx.params, ctx.inputs))
 
+    def entradas_do_custo(self, ctx: RunContext) -> tuple[str, ...]:
+        return audio.entradas_do_custo_da_fala(ctx.params)
+
+    def faixa_por_duracao(self, ctx: RunContext, segundos: float) -> dict[str, Any]:
+        """💭 Faixa aproximada quando o texto ainda não existe: ~10 a 18 letras por segundo."""
+        baixo, alto = audio.caracteres_aproximados(segundos)
+        return {
+            "usd_min": round(self.estimate("x" * baixo)[0], 6),
+            "usd_max": round(self.estimate("x" * alto)[0], 6),
+            "base": f"{baixo} a {alto} caracteres (10 a 18 por segundo de fala), "
+            "25 tokens de áudio por segundo, tabela do gemini-3.8-flash-tts",
+        }
+
     def estimate(self, texto: str, hoje: dt.date | None = None) -> tuple[float, dict[str, Any]]:
         precos = precos_tts(hoje)
         segundos = max(1.0, len(texto) / CARACTERES_POR_SEGUNDO)

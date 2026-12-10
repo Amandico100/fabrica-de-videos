@@ -38,8 +38,20 @@ from typing import Any
 import httpx
 
 from fabrica.db import Evidence
-from fabrica.providers._texto_comum import JuizComum, RoteiroComum, TextoBase, TraducaoComum
-from fabrica.providers.base import NotCharged, ProviderError, RunContext, RunResult
+from fabrica.providers._texto_comum import (
+    TOKENS_REFORCO,
+    JuizComum,
+    RoteiroComum,
+    TextoBase,
+    TraducaoComum,
+)
+from fabrica.providers.base import (
+    TIPO_CUSTO_MEDIDO,
+    NotCharged,
+    ProviderError,
+    RunContext,
+    RunResult,
+)
 from fabrica.providers.openai_imagem import _cliente, _OpenAIImagem, _texto
 
 URL = "https://api.openai.com/v1/responses"
@@ -156,6 +168,7 @@ def _texto_e_recusa(body: dict[str, Any]) -> tuple[str, str | None]:
 
 def _uso(body: dict[str, Any], pedido: str) -> dict[str, Any]:
     usage = body.get("usage") or {}
+    completo = bool(usage.get("input_tokens")) and bool(usage.get("output_tokens"))
     entrada = int(usage.get("input_tokens") or 0)
     cache = int((usage.get("input_tokens_details") or {}).get("cached_tokens") or 0)
     saida = int(usage.get("output_tokens") or 0)
@@ -171,6 +184,8 @@ def _uso(body: dict[str, Any], pedido: str) -> dict[str, Any]:
         "tokens_saida": saida,
         "tokens_raciocinio": raciocinio,
         "usd": round(usd, 6),
+        # Uso completo = o serviço informou entrada e saída, e nenhuma veio zero.
+        "uso_completo": completo,
     }
 
 
@@ -227,15 +242,17 @@ def _pedir_json(
                 body = _enviar(client, corpo)
             except NotCharged as exc:
                 if chamadas:  # a primeira chamada já foi cobrada
-                    raise ProviderError(str(exc)) from None
+                    raise _com_custo(ProviderError(str(exc)), chamadas) from None
                 raise
+            except ProviderError as exc:
+                raise _com_custo(exc, chamadas) from None
             chamadas.append(_uso(body, modelo))
             texto, recusa = _texto_e_recusa(body)
             if recusa is not None:
-                raise ProviderError(
+                raise _com_custo(ProviderError(
                     f"o modelo da OpenAI recusou o pedido ({_texto(recusa)}). Revise o "
                     "conteúdo enviado; esta chamada foi cobrada."
-                )
+                ), chamadas)
             try:
                 if body.get("status") == "incomplete":
                     razao = str((body.get("incomplete_details") or {}).get("reason") or "")
@@ -246,12 +263,32 @@ def _pedir_json(
                 return validar(json.loads(texto)), chamadas
             except (ValueError, KeyError, TypeError) as exc:
                 motivo = str(exc)[:300]
-        raise ProviderError(
+        raise _com_custo(ProviderError(
             f"a OpenAI respondeu fora do formato esperado {TENTATIVAS_DE_FORMATO} vezes "
             f"({motivo}). Tente de novo; se repetir, troque o modelo no catálogo."
-        )
+        ), chamadas)
     finally:
         client.close()
+
+
+def _com_custo(erro: ProviderError, chamadas: list[dict[str, Any]]) -> ProviderError:
+    """Anexa ao erro o custo das chamadas que JÁ foram cobradas (o motor grava o maior)."""
+    if chamadas and not isinstance(erro, NotCharged):
+        erro.custo_parcial_usd = round(sum(c["usd"] for c in chamadas), 6)
+        erro.base_custo_parcial = {
+            "tipo": TIPO_CUSTO_MEDIDO, "tabela_de": PRECOS_EM, "chamadas": list(chamadas),
+            "uso_completo": all(c.get("uso_completo") for c in chamadas),
+        }  # fmt: skip
+    return erro
+
+
+def saidas_no_pior_caso(max_tokens: int) -> list[int]:
+    """Saída máxima de cada tentativa de formato: a nova tentativa pode pedir o dobro."""
+    limites, limite = [], max_tokens
+    for _ in range(TENTATIVAS_DE_FORMATO):
+        limites.append(limite)
+        limite = min(TETO_SAIDA, 2 * limite)
+    return limites
 
 
 # ---------------------------------------------------------------- base dos provedores
@@ -295,16 +332,24 @@ class _OpenAITextoBase(TextoBase):
         t_texto = _tokens_texto(textos)
         t_imagem = int(pedido.get("tokens_imagem", 0))
         preco = _preco(self.modelo)
-        usd = ((t_texto + t_imagem) * preco[0] + pedido["max_tokens"] * preco[2]) / 1e6
+        saidas = saidas_no_pior_caso(pedido["max_tokens"])
+        # Pior caso: TODAS as tentativas de formato, cada uma com a sua saída máxima (a 2ª
+        # pode pedir o dobro) e o aviso do erro a mais na entrada.
+        entrada = len(saidas) * (t_texto + t_imagem) + (len(saidas) - 1) * TOKENS_REFORCO
+        usd = (entrada * preco[0] + sum(saidas) * preco[2]) / 1e6
+        uma = ((t_texto + t_imagem) * preco[0] + pedido["max_tokens"] * preco[2]) / 1e6
         return round(usd, 6), {
             "modelo": self.modelo,
             "tokens_texto_aprox": t_texto,
             "tokens_imagem_aprox": t_imagem,
             "saida_maxima_tokens": pedido["max_tokens"],
+            "saidas_no_pior_caso": saidas,
+            "usd_uma_chamada": round(uma, 6),
             "usd_por_milhao": {"entrada": preco[0], "saida": preco[2]},
             "regra": (
                 "texto ~3,5 caracteres por token; imagem ⌈l/32⌉×⌈a/32⌉×1,2; saída máxima "
-                "pedida (inclui o raciocínio)"
+                f"pedida (inclui o raciocínio); × {TENTATIVAS_DE_FORMATO} tentativas de "
+                "formato, a 2ª com o dobro da saída (pior caso)"
             ),
         }
 
@@ -322,10 +367,13 @@ class _OpenAITextoBase(TextoBase):
             validar=validar,
         )
         real = round(sum(c["usd"] for c in chamadas), 6)
+        completo = all(c.get("uso_completo") for c in chamadas)
         basis = {
             "plano": "OpenAI API pago por token",
-            "tipo": "real, pelo usage da resposta",
-            "custo_medido": True,
+            "tipo": TIPO_CUSTO_MEDIDO if completo else (
+                "estimado (pior caso): o serviço não informou o uso completo da resposta"
+            ),
+            "custo_medido": completo,
             "tabela_de": PRECOS_EM,
             "fonte_precos": FONTE_PRECOS,
             "modelo_pedido": self.modelo,
@@ -336,7 +384,8 @@ class _OpenAITextoBase(TextoBase):
             "chamadas": chamadas,
             "espera_total_s": round(time.monotonic() - inicio, 1),
         }
-        return dados, {"cost_usd": real, "basis": basis, "chamadas": chamadas}
+        custo = real if completo else max(real, estimado)
+        return dados, {"cost_usd": custo, "basis": basis, "chamadas": chamadas}
 
     def _resultado(self, outputs: dict[str, Path], custo: dict, extra: dict) -> RunResult:
         servidos = sorted({c["modelo_servido"] for c in custo["chamadas"]})

@@ -80,9 +80,10 @@ def pedido(papel: str, aparencia: str) -> str:
 
 def pedido_rosto(aparencia: str) -> str:
     return (
-        f"Studio portrait photo of {aparencia}. Front-facing, neutral expression, looking at "
-        "the camera, head and shoulders, plain light-gray background, soft even light, "
-        "photorealistic, natural skin texture."
+        f"Photorealistic smartphone photo of {aparencia}. Front-facing, looking at the camera, "
+        "neutral and friendly expression, head and shoulders, whole face visible, plain "
+        "light-gray background, soft natural light, no heavy makeup, real skin texture with "
+        "pores, not retouched."
     )
 
 
@@ -104,50 +105,63 @@ def validar_biblia(biblia: dict[str, Any], *, para_aprovar: bool = False) -> lis
 
     `para_aprovar`: também exige as duas declarações que liberam a ficha.
     """
-    erros: list[str] = []
+    return [msg for _, msg in erros_por_campo(biblia, para_aprovar=para_aprovar)]
+
+
+def erros_por_campo(biblia: dict[str, Any], *, para_aprovar: bool = False) -> list[tuple[str, str]]:
+    """Os mesmos problemas de `validar_biblia`, cada um com o campo a que pertence (para o
+    painel mostrar o erro embaixo do campo certo)."""
+    erros: list[tuple[str, str]] = []
     aparencia = biblia.get("aparencia")
     if not isinstance(aparencia, str) or not aparencia.strip():
-        erros.append("escreva a aparência (um parágrafo: rosto, cabelo, corpo; sem cenário)")
+        erros.append((
+            "aparencia", "escreva a aparência (um parágrafo: rosto, cabelo, corpo; sem cenário)"
+        ))
     idade = biblia.get("idade_aparente")
     if isinstance(idade, bool) or not isinstance(idade, int | float):
-        erros.append("informe a idade aparente (um número, 21 ou mais)")
+        erros.append(("idade_aparente", "informe a idade aparente (um número, 21 ou mais)"))
     elif idade < 21:
-        erros.append("a idade aparente precisa ser 21 ou mais")
+        erros.append(("idade_aparente", "a idade aparente precisa ser 21 ou mais"))
     profissao = biblia.get("profissao_declarada")
     if profissao is not None:
         if not isinstance(profissao, str):
-            erros.append("a profissão declarada precisa ser um texto")
+            erros.append(("profissao_declarada", "a profissão declarada precisa ser um texto"))
         elif _TITULO_REGULAMENTADO.search(profissao):
-            erros.append(
+            erros.append((
+                "profissao_declarada",
                 "a profissão declarada não pode ter título de profissão regulamentada "
-                "(Dr., Dra., CRM, CRO, OAB, CREA e semelhantes); descreva sem o título"
-            )
+                "(Dr., Dra., CRM, CRO, OAB, CREA e semelhantes); descreva sem o título",
+            ))  # fmt: skip
     nunca = biblia.get("nunca_muda")
     if not isinstance(nunca, list) or not nunca or not all(isinstance(x, str) for x in nunca):
-        erros.append("liste os traços que nunca mudam (ex.: cor dos olhos, pinta, rosto)")
+        erros.append((
+            "nunca_muda", "liste os traços que nunca mudam (ex.: cor dos olhos, pinta, rosto)"
+        ))
     for campo in ("pode_mudar",):
         valor = biblia.get(campo)
         if valor is not None and not (
             isinstance(valor, list) and all(isinstance(x, str) for x in valor)
         ):
-            erros.append(f"'{campo}' precisa ser uma lista de textos")
+            erros.append((campo, f"'{campo}' precisa ser uma lista de textos"))
     roupas = biblia.get("guarda_roupa")
     if roupas is not None and not (
         isinstance(roupas, list)
         and all(isinstance(r, dict) and r.get("nome") and "descricao" in r for r in roupas)
     ):
-        erros.append("o guarda-roupa precisa ser uma lista de {nome, descricao}")
+        erros.append(("guarda_roupa", "o guarda-roupa precisa ser uma lista de {nome, descricao}"))
     if para_aprovar:
         if not _tem_data(biblia.get("nao_e_pessoa_real"), "declarado"):
-            erros.append(
+            erros.append((
+                "nao_e_pessoa_real",
                 "declare, com data, que a personagem não é uma pessoa real "
-                "(campo nao_e_pessoa_real) antes de aprovar a ficha"
-            )
+                "(campo nao_e_pessoa_real) antes de aprovar a ficha",
+            ))  # fmt: skip
         if not _tem_data(biblia.get("busca_reversa"), "feita"):
-            erros.append(
+            erros.append((
+                "busca_reversa",
                 "faça a busca reversa da imagem (Google Lens, TinEye) e marque a caixa, com "
-                "data (campo busca_reversa), antes de aprovar a ficha"
-            )
+                "data (campo busca_reversa), antes de aprovar a ficha",
+            ))  # fmt: skip
     return erros
 
 

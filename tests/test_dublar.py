@@ -339,6 +339,41 @@ def test_dublar_de_ponta_a_ponta(falsos, clipe_sintetico, monkeypatch):
     assert _nivel_db(final, 1000) > _nivel_db(final, 440) + 15  # o som é a dublagem
 
 
+def test_dublar_de_ponta_a_ponta_com_fala_que_cabe_nao_aumenta_o_video(
+    falsos, clipe_sintetico, monkeypatch, tmp_path
+):
+    """Fala nova mais curta que os trechos originais: nada acelera, nada congela e o vídeo
+    entregue tem a MESMA duração do original (6 s)."""
+    mp3 = _tom(tmp_path / "fala-curta.mp3", 3.0, 1000)
+
+    def responder(request: httpx.Request) -> httpx.Response:
+        texto = json.loads(request.content)["text"]
+        passo = 3.0 / len(texto)
+        alinhamento = {
+            "characters": list(texto),
+            "character_start_times_seconds": [round(i * passo, 3) for i in range(len(texto))],
+            "character_end_times_seconds": [round((i + 1) * passo, 3) for i in range(len(texto))],
+        }
+        return httpx.Response(200, json={
+            "audio_base64": base64.b64encode(mp3.read_bytes()).decode(), "alignment": alinhamento,
+        })  # fmt: skip
+
+    monkeypatch.setattr(elevenlabs, "_cliente", lambda: httpx.Client(
+        base_url=elevenlabs.BASE, transport=httpx.MockTransport(responder)))  # fmt: skip
+    job_id = _criar(clipe_sintetico, "dublar", ESCOLHA, idioma_destino="en", efeitos="nenhum")
+    assert engine.run_job(job_id) == Status.DONE
+    with session_scope() as session:
+        tarefas = {t.key: t for t in session.get(Job, job_id).tasks}
+        base = tarefas["voz/encaixar"].last_good_attempt.cost_basis
+        assert base["vai_congelar_s"] == 0
+        assert all(s["fator"] == pytest.approx(1.0) for s in base["segmentos"])
+        summary = engine.summarize(session, job_id)
+        final = artifacts.local_path(session.get(Artifact, summary.outputs["final/som"]))
+    original = ffmpeg.probe(clipe_sintetico).duration
+    assert ffmpeg.probe(final).duration == pytest.approx(original, abs=0.1)
+    assert _nivel_db(final, 1000) > _nivel_db(final, 440) + 15  # o som é a dublagem
+
+
 def test_dublar_exige_idioma_e_escolha_de_provedor(falsos, clipe_sintetico):
     with pytest.raises(ValueError, match="idioma_destino"):
         _criar(clipe_sintetico, "dublar", ESCOLHA)

@@ -340,3 +340,51 @@ def test_modelar_sem_os_parametros_novos_mantem_12_etapas(clipe_sintetico: Path)
         keys = [t.key for t in session.get(Job, job_id).tasks]
     assert len(keys) == 12
     assert keys[-3:] == ["final/original", "final/montar", "final/comparar"]
+
+
+def _fala_pontuada() -> dict:
+    """30 s de fala contínua (sem pausas): uma palavra a cada 0,5 s; vírgula a cada 4
+    palavras e ponto final a cada 8. Os pedaços da transcrição quebram NO MEIO da frase
+    (a cada 5 palavras), como o Whisper faz com fala humana."""
+    palavras = []
+    for i in range(60):
+        texto = f"p{i}"
+        if (i + 1) % 8 == 0:
+            texto += "."
+        elif (i + 1) % 4 == 0:
+            texto += ","
+        palavras.append({"inicio": round(i * 0.5, 3), "fim": round(i * 0.5 + 0.5, 3),
+                         "palavra": texto})  # fmt: skip
+    segmentos = []
+    for k in range(0, 60, 5):
+        grupo = palavras[k : k + 5]
+        texto = " ".join(w["palavra"] for w in grupo)
+        segmentos.append({"inicio": grupo[0]["inicio"], "fim": grupo[-1]["fim"],
+                          "texto": texto, "palavras": grupo})  # fmt: skip
+    return {"segmentos": segmentos}
+
+
+def test_forca_dos_pontos_fim_de_frase_vale_mais_que_virgula_pausa_e_emenda():
+    pontos = dict(cameras.pontos_com_forca(_fala_pontuada()))
+    assert pontos[4.0] == cameras.FIM_DE_FRASE  # depois de "p7."
+    assert pontos[2.0] == cameras.VIRGULA  # depois de "p3,"
+    assert pontos[2.5] == cameras.EMENDA  # emenda de dois pedaços no meio da frase
+    com_pausa = {"segmentos": [{"inicio": 0.0, "fim": 2.0, "palavras": [
+        {"inicio": 0.0, "fim": 0.5, "palavra": "um"},
+        {"inicio": 1.0, "fim": 2.0, "palavra": "dois"},
+    ]}]}  # fmt: skip
+    assert cameras.pontos_com_forca(com_pausa) == [(0.75, cameras.PAUSA)]
+
+
+@pytest.mark.parametrize("semente", range(6))
+def test_cortes_caem_em_fim_de_frase_e_nunca_na_emenda_do_meio_da_frase(semente: int):
+    """Defeito achado na prova com fala humana (2026-12-10): 9 de 28 cortes no meio da frase,
+    porque o corte seguia os pedaços do Whisper. Há um ponto final a cada 4 s e todo plano
+    tem janela de 1,5 a 5 s: sempre existe um fim de frase ao alcance."""
+    transcricao = _fala_pontuada()
+    forcas = dict(cameras.pontos_com_forca(transcricao))
+    planos = cameras.planejar_planos(30.0, transcricao, semente=semente)
+    _confere_regras(planos, 30.0)
+    cortes = [p.inicio for p in planos[1:]]
+    assert len(cortes) >= 5
+    assert all(forcas[c] == cameras.FIM_DE_FRASE for c in cortes), [(c, forcas[c]) for c in cortes]

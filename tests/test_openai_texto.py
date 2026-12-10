@@ -239,15 +239,17 @@ def test_estimativa_antes_e_custo_real_depois(oa, tmp_path):
     entrada_usuario = math.ceil(len(provedor._pedido(ctx)["conteudo"][0]["text"]) / 3.5)
     reserva = openai_texto.RESERVA_RACIOCINIO_TRADUCAO
     assert base["saida_maxima_tokens"] == reserva + 2 * entrada_usuario
-    assert estimado == pytest.approx(
+    # uma chamada; a reserva (estimado) cobre o pior caso: as 2 tentativas de formato
+    assert base["usd_uma_chamada"] == pytest.approx(
         (base["tokens_texto_aprox"] * 2 + base["saida_maxima_tokens"] * 12) / 1e6
     )
+    assert estimado >= 2 * base["usd_uma_chamada"]
     # resposta realista desta tradução: a estimativa não fica muito acima do real
     oa.respostas = [_traducao_ok(entrada=420, saida=180, raciocinio=90)]
     resultado = provedor.run(ctx)
     real = (420 * 2 + 180 * 12) / 1e6
     assert resultado.cost_usd == pytest.approx(real)
-    assert estimado < 5 * real
+    assert base["usd_uma_chamada"] < 5 * real
     basis = resultado.cost_basis
     assert basis["estimado_usd"] == pytest.approx(estimado)
     assert basis["real_usd"] == pytest.approx(real) and basis["tabela_de"] == "2026-12-09"

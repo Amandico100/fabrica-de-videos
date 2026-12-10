@@ -25,6 +25,9 @@ class TaskSpec:
     depends_on: list[str] = field(default_factory=list)
     shot_id: str | None = None
     gate: bool = False  # exige aprovação humana antes de seguir
+    # Tipo do portão: "" = comum (quadro/imagem: entra no "aprovar todos"); "texto" = leitura
+    # obrigatória (roteiro): só é aprovado um a um, nunca em lote.
+    gate_tipo: str = ""
     # Conferência: chave da etapa que esta confere (precisa estar em depends_on) e quantas
     # tentativas automáticas a conferida ganha antes de parar para o fundador.
     confere: str | None = None
@@ -324,6 +327,18 @@ def _pick(params: dict[str, Any], *names: str) -> dict[str, Any]:
     return {k: params[k] for k in names if k in params}
 
 
+def _estilo_voz(params: dict[str, Any]) -> dict[str, Any]:
+    """Estilo da VOZ para a etapa de fala (o provedor lê `estilo`).
+
+    Nome oficial: `estilo_voz`. `estilo` continua aceito nas receitas em que sempre foi o da
+    voz (narrar, criar); nas de legenda (traduzir, dublar) `estilo` é o da legenda.
+    """
+    for nome in ("estilo_voz", "estilo"):
+        if params.get(nome) not in (None, ""):
+            return {"estilo": params[nome]}
+    return {}
+
+
 def _finishing_specs(
     params: dict[str, Any],
     start: str | dict[str, str],
@@ -506,7 +521,8 @@ def _campos_acabamento(ligado: bool) -> tuple[Campo, ...]:
         Campo("cameras", "Jogo de câmeras", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
               ajuda="Alterna plano aberto e fechado no rosto nos fins de frase. Grátis."),
         Campo("som", "Acabamento de som", "sim_nao", padrao=ligado, grupo=_ACABAMENTO,
-              ajuda="Volume no padrão das redes e efeito discreto em cada corte. Grátis."),
+              ajuda="Volume no padrão das redes e efeito discreto em cada corte. Grátis, "
+              "exceto trilha gerada e efeitos por IA."),
     )  # fmt: skip
 
 
@@ -576,9 +592,12 @@ _CAMPOS_NARRAR = (
           obrigatorio=True),
     Campo("voz", "Voz", "texto", grupo="Voz",
           ajuda="ElevenLabs: id da voz. Gemini: Kore, Puck... Vazio: a voz padrão."),
-    Campo("idioma", "Idioma da fala", "idioma", grupo="Voz"),
-    Campo("estilo", "Jeito de falar", "texto", grupo="Voz",
+    Campo("idioma_voz", "Idioma da narração", "idioma", grupo="Voz",
+          ajuda="Em que idioma a voz nova fala. Vazio: o mesmo da fala do vídeo."),
+    Campo("estilo_voz", "Jeito de falar", "texto", grupo="Voz",
           ajuda="Gemini: texto livre (ex.: animado). ElevenLabs: número de 0 a 1."),
+    Campo("idioma", "Idioma da fala do vídeo", "idioma", grupo="Transcrição",
+          ajuda="Só quando a voz repete a fala do vídeo. Vazio: a fábrica descobre sozinha."),
     *_campos_acabamento(True),
 )  # fmt: skip
 
@@ -588,8 +607,7 @@ _CAMPOS_TRADUZIR = (
           obrigatorio=True, grupo="Tradução"),
     Campo("tom", "Tom da tradução", "texto", grupo="Tradução",
           ajuda="Opcional. Ex.: descontraído, rede social."),
-    Campo("estilo", "Estilo da legenda", "opcao", padrao="destaque", grupo=_ACABAMENTO,
-          opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco")),
+    _C_LEGENDA_ESTILO,
     Campo("som", "Acabamento de som", "sim_nao", padrao=False, grupo=_ACABAMENTO),
     _C_WHISPER,
     Campo("idioma", "Idioma da fala original", "idioma", grupo="Transcrição",
@@ -679,8 +697,9 @@ register(
         id="acabar",
         title="Acabar vídeo",
         description=(
-            "Dá o acabamento de vídeo curto num vídeo pronto, tudo nesta máquina e de graça: "
-            "jogo de câmeras (aberto/fechado no rosto), legendas e som no volume das redes."
+            "Dá o acabamento de vídeo curto num vídeo pronto, nesta máquina: jogo de câmeras "
+            "(aberto/fechado no rosto), legendas e som no volume das redes. Grátis, exceto "
+            "trilha gerada e efeitos por IA (opcionais, pagos)."
         ),
         plan=_plan_acabar,
         campos=_CAMPOS_ACABAR,
@@ -708,23 +727,33 @@ def _plan_narrar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
     specs: list[TaskSpec] = []
     speak_inputs: dict[str, Any] = {}
     speak_deps: list[str] = []
+    # Dois idiomas que não se misturam: `idioma` = da FALA do vídeo (dica para o Whisper);
+    # `idioma_voz` = da narração. Trabalho antigo só com `idioma` (que era o da voz): a voz
+    # usa ele e o Whisper detecta sozinho — dica errada estraga a transcrição.
+    idioma_voz = params.get("idioma_voz") or params.get("idioma")
+    whisper_params = _pick(params, "modelo_whisper")
+    if params.get("idioma_voz") and params.get("idioma"):
+        whisper_params["idioma"] = params["idioma"]
     if not str(params.get("texto") or "").strip():
         specs.append(
             TaskSpec(
                 key="voz/transcrever",
                 capability=Cap.TRANSCRIBE,
                 inputs={"video": source_ref},
-                params=_pick(params, "modelo_whisper", "idioma"),
+                params=whisper_params,
             )
         )
         speak_inputs["transcricao"] = ref("voz/transcrever", "transcricao")
         speak_deps.append("voz/transcrever")
+    speak_params = _pick(params, "texto", "voz", "estabilidade") | _estilo_voz(params)
+    if idioma_voz:
+        speak_params["idioma"] = idioma_voz
     specs.append(
         TaskSpec(
             key="voz/falar",
             capability=Cap.SPEECH,
             inputs=speak_inputs,
-            params=_pick(params, "texto", "voz", "idioma", "estilo", "estabilidade"),
+            params=speak_params,
             depends_on=speak_deps,
         )
     )
@@ -756,8 +785,12 @@ register(
         params_help={
             "texto": "o que a voz vai dizer; vazio = repete a fala do vídeo com a voz nova",
             "voz": "id da voz no provedor (ElevenLabs: id da voz; Gemini: Kore, Puck...)",
-            "idioma": "código do idioma da fala (ex.: pt)",
-            "estilo": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "idioma_voz": "idioma da narração (ex.: en); vazio = o de 'idioma'",
+            "idioma": "idioma da fala do VÍDEO (ex.: pt), dica para a transcrição quando "
+            "'idioma_voz' também vem; sozinho (forma antiga) vale como idioma da voz e a "
+            "transcrição detecta sozinha",
+            "estilo_voz": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "estilo": "nome antigo de estilo_voz (continua aceito)",
             "estabilidade": "ElevenLabs: estabilidade da voz, de 0 a 1 (padrão do serviço)",
             **_FINISHING_HELP,
             "legendas": "queima legendas com os tempos da voz (padrão: sim)",
@@ -822,7 +855,8 @@ register(
             "idioma_destino": "idioma da legenda (obrigatório), ex.: en, es",
             "tom": "tom da tradução, ex.: 'descontraído, rede social' (opcional)",
             "glossario": "termos fixos, ex.: {'Fábrica': 'Factory'} (opcional)",
-            "estilo": "estilo da legenda: bloco ou destaque (padrão: destaque)",
+            "estilo_legenda": "estilo da legenda: bloco ou destaque (padrão: destaque)",
+            "estilo": "nome antigo de estilo_legenda nesta receita (continua aceito)",
             "cor_destaque": _FINISHING_HELP["cor_destaque"],
             "modelo_whisper": _FINISHING_HELP["modelo_whisper"],
             "idioma": "idioma da fala original (ex.: pt); vazio = detecta sozinho",
@@ -916,8 +950,7 @@ _CAMPOS_DUBLAR = (
           "original vaza junto (ainda não separamos voz e música)."),
     Campo("legendas", "Legendas no idioma novo", "sim_nao", padrao=True, grupo=_ACABAMENTO,
           ajuda="Com os tempos da fala dublada."),
-    Campo("estilo", "Estilo da legenda", "opcao", padrao="destaque", grupo=_ACABAMENTO,
-          opcoes=("destaque", "bloco"), rotulos=("Palavra falada em amarelo", "Tudo em branco")),
+    _C_LEGENDA_ESTILO,
     Campo("som", "Acabamento de som", "sim_nao", padrao=True, grupo=_ACABAMENTO,
           ajuda="Volume no padrão das redes. Grátis."),
 )  # fmt: skip
@@ -945,7 +978,8 @@ register(
             "volume_original": "volume do som original quando mantido, de 0 a 1 (padrão: 0.15)",
             "tom": "tom da tradução, ex.: 'descontraído, rede social' (opcional)",
             "glossario": "termos fixos, ex.: {'Fábrica': 'Factory'} (opcional)",
-            "estilo": "estilo da legenda: bloco ou destaque (padrão: destaque)",
+            "estilo_legenda": "estilo da legenda: bloco ou destaque (padrão: destaque)",
+            "estilo": "nome antigo de estilo_legenda nesta receita (continua aceito)",
             "modelo_whisper": _FINISHING_HELP["modelo_whisper"],
             "idioma": "idioma da fala original (ex.: pt); vazio = detecta sozinho",
             "legendas": "legenda no idioma novo com os tempos da fala dublada (padrão: sim)",
@@ -1003,7 +1037,7 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
         raise ValueError(f"papéis inválidos para a ficha: {invalidos}")
     aparencia = str(params.get("aparencia") or "")
     base = int(params.get("semente", 2000))
-    tries = int(params.get("max_tentativas", 3))
+    tries = _inteiro(params, "max_tentativas", 3, 1, 5)
     specs: list[TaskSpec] = []
     for i, papel in enumerate(papeis):
         gen_key = f"{ficha.chave(papel)}/gerar"
@@ -1066,7 +1100,7 @@ register(
             "ficha": "imagens já existentes {papel: id do artefato}; precisa do mestre",
             "tamanho": "minima (6 imagens, padrão) ou padrao (20)",
             "limiar": "nota mínima de semelhança (padrão: o do conferente)",
-            "max_tentativas": "tentativas automáticas por imagem (padrão: 3)",
+            "max_tentativas": "tentativas automáticas por imagem, de 1 a 5 (padrão: 3)",
         },
         precisa_de_fonte=False,
     )
@@ -1156,6 +1190,7 @@ def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
             params=script_params,
             depends_on=script_deps,
             gate=bool(params.get("aprovar_roteiro", True)),
+            gate_tipo="texto",  # o fundador lê o roteiro: nunca entra no "aprovar todos"
         )
     )
     base = int(params.get("semente", 3000))
@@ -1177,6 +1212,11 @@ def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
             )
         )
         imagens.append(ref(key, "imagem"))
+    # Voz é paga: com aprovação das imagens ligada, ela só roda DEPOIS de o fundador aprovar
+    # as imagens (se ele desistir nas imagens, a voz não foi gasta à toa).
+    voz_deps = ["roteiro/escrever"]
+    if params.get("aprovar_imagens", True):
+        voz_deps += [r["task"] for r in imagens]
     specs.append(
         TaskSpec(
             key="voz/falar",
@@ -1184,8 +1224,9 @@ def _plan_criar(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
             # O JSON do roteiro traz "texto" (todas as falas): a voz lê dali, numa chamada só.
             inputs={"transcricao": roteiro},
             params={"idioma": script_params["idioma"]}
-            | _pick(params, "voz", "estilo", "estabilidade"),
-            depends_on=["roteiro/escrever"],
+            | _pick(params, "voz", "estabilidade")
+            | _estilo_voz(params),
+            depends_on=voz_deps,
         )
     )
     specs.append(
@@ -1277,9 +1318,11 @@ register(
             "estilo_visual": "estilo das imagens (padrão: foto realista de celular, 9:16)",
             "qualidade": "qualidade da imagem no provedor (OpenAI: low, medium, high...)",
             "voz": "id da voz no provedor de voz",
-            "estilo": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "estilo_voz": "Gemini: jeito de falar em texto livre; ElevenLabs: número de 0 a 1",
+            "estilo": "nome antigo de estilo_voz nesta receita (continua aceito)",
             "aprovar_roteiro": "para depois do roteiro até alguém aprovar (padrão: sim)",
-            "aprovar_imagens": "para depois das imagens até alguém aprovar (padrão: sim)",
+            "aprovar_imagens": "para depois das imagens até alguém aprovar (padrão: sim); "
+            "ligado, a voz (paga) só roda depois dessa aprovação",
             "largura": "largura do vídeo (padrão: 1080)",
             "altura": "altura do vídeo (padrão: 1920)",
             "fps": "quadros por segundo (padrão: 30)",

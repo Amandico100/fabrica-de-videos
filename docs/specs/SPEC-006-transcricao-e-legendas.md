@@ -8,12 +8,14 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, em CPU.
 
 Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em qualquer vídeo meu) e recebo o vídeo com legenda curta, 1 a 3 palavras por vez, na parte de baixo da tela, fora da área dos botões do Reels/TikTok. No estilo "destaque" a palavra falada fica amarela. Não custa nada e o áudio não sai do computador.
 
+**O que NÃO funciona hoje:** não dá para corrigir a transcrição à mão antes de legendar (palavra errada vira legenda errada); se o vídeo de origem **já tem legenda queimada**, a nossa entra por cima e fica **legenda dupla** (visto na prova com fala humana); o primeiro uso precisa de internet e baixa ~480 MB; a faixa segura de cada app não foi medida. A prova com fala humana foi feita em **inglês** (vídeo de terceiros, só régua local); em português só houve voz sintética.
+
 ## O que entra
 
 1. **Transcrição** (`audio.transcribe`) — provedor `whisper-local`: Whisper via faster-whisper em CPU, int8, modelo `small` por padrão (`tiny`/`base` aceitos em `modelo_whisper`). Devolve `transcricao.json` com idioma, duração, texto e segmentos com tempo por palavra. Rótulo `generativo` (é IA), custo 0, base do custo `cpu-local`. Vídeo sem áudio ou sem fala: transcrição vazia, sem erro.
 2. **Legendas** (`compose.captions`) — provedor `ffmpeg`: blocos de até 3 palavras / 20 caracteres seguindo o tempo das palavras; arquivo ASS nosso; fonte Arial Black (ou Segoe UI Black / Arial), contorno preto, tamanho 8,5% do menor lado, base do texto a 73% da altura. Estilos `bloco` e `destaque` (`cor_destaque`, padrão amarelo). Transcrição vazia: copia o vídeo e registra o motivo. Rótulo `montagem`.
 3. **Receitas** — `modelar` ganha `legendas` (padrão não): depois de `final/montar` entram `final/transcrever` e `final/legendar`, e a comparação usa o legendado. Receita nova `legendar`: fonte → transcrever → legendar.
-4. **Saída** — com legenda, `video.mp4` é o legendado e o montado vira `video-sem-legenda.mp4`; o painel mostra o legendado em "Vídeo novo".
+4. **Saída** — com legenda, `video.mp4` é o legendado (o último elo de acabamento pronto) e, quando existe o montado cru da `modelar`, ele vai ao lado como `video-sem-acabamento.mp4` (conferido em `fabrica/cli.py`, `_export`; o nome antigo `video-sem-legenda.mp4` não existe mais). Na `legendar`/`acabar`, que partem de um vídeo pronto, só sai `video.mp4`. O painel mostra o legendado em "Só o novo".
 5. **Painel** — caixa "Colocar legendas no vídeo novo" e escolha do estilo; rótulos "Transcrição" e "Legendas".
 
 ## O que fica de fora
@@ -22,6 +24,7 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 - Emojis, animação de entrada, caixa atrás do texto, legendas em duas linhas.
 - Tradução e dublagem (SPEC-005 cuida de voz).
 - Modelos Whisper maiores (`medium`, `large-v3`): lentos demais nesta máquina.
+- **Não funciona hoje, com todas as letras:** revisão manual da transcrição; detectar legenda já queimada no original (sai legenda dupla); uso sem internet na primeira vez (baixa ~480 MB do Hugging Face); prova com fala humana **em português** (a de fala humana foi em inglês).
 
 ## Capacidades e modelos
 
@@ -41,24 +44,54 @@ Marco "Colocar legendas no vídeo novo" (ou rodo `fabrica legendar <fonte>` em q
 | E5 | Receita `legendar` termina pelo motor e o resumo diz `generativo` | teste automático |
 | E6 | `modelar` com legendas e simulado continua `simulado`; sem legendas, plano igual ao de antes (12 etapas no clipe de teste) | teste automático |
 | E7 | Prova real: fala em português, transcrita e legendada nesta máquina | tempo medido, quadro conferido a olho |
+| E8 | Acerto em fala humana: **no máximo 3 palavras erradas a cada 100**, contra uma referência escrita por pessoa | 📊 comparação palavra a palavra |
+| E9 | Tempo de transcrição registrado por minuto de vídeo (meta nesta máquina: até 60 s por minuto no `small`) | 📊 `cost_basis.segundos_de_processamento` ÷ duração |
+| E10 | Primeiro uso: precisa de internet e baixa ~480 MB (modelo `small`); sem internet, erro em português dizendo isso | teste automático (a fazer: hoje sai o erro da biblioteca) |
 
 ## Riscos
 
 - **Tempo de CPU.** Máquina fraca; o `small` pode ficar lento em vídeo longo. Saída: `modelo_whisper=base`.
 - **Erro de transcrição em gíria e nome próprio.** Sem revisão manual nesta parte; vira legenda errada.
 - **Fonte.** Depende das fontes do Windows; em outra máquina cai para Arial/DejaVu.
+- **Legenda dupla.** Vídeo que já vem com legenda queimada fica com duas legendas (a do original e a nossa, logo acima). Saída hoje: desligar `legendas` nesse vídeo.
 - **Primeiro uso baixa o modelo** do Hugging Face (~480 MB no `small`); sem internet na primeira vez, a etapa falha com o erro da biblioteca.
 
 ## Conferência
 
-| Item | Medido? | Resultado |
+Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se aplica: custo zero) · 💭 **estimado**. **Parcial** = cumprido só com voz sintética, só com simulado ou só em parte.
+
+| Item | Situação | Resultado |
 |---|---|---|
-| E1–E6 | 📊 testes automáticos (`tests/test_acabamento.py`, 15 testes) | verdes em 2026-12-09 |
-| E7 tempo de transcrição | 📊 | `small` int8: **12,7 s para 19,7 s de fala** (voz sintética "Maria" do Windows, pt-BR), modelo já baixado. A primeira tentativa (download anônimo do modelo incluído) levou 429 s e falhou no achado abaixo; o tempo só do download não foi separado |
+| E1–E3, E5, E6 | 📊 testes automáticos (`tests/test_acabamento.py`, 15 testes) | verdes em 2026-12-09 |
+| E4 | **parcial** | só testado com transcrição **vazia injetada** no teste; um vídeo real sem fala (só música ou silêncio) não foi passado pelo Whisper |
+| E7 | **parcial** | em português, só com voz sintética do Windows (abaixo). Com fala humana: feito em inglês (prova de 2026-12-10, abaixo) — falta fala humana em português |
+| E7 tempo de transcrição (voz sintética) | 📊 | `small` int8: **12,7 s para 19,7 s de fala** (voz sintética "Maria" do Windows, pt-BR), modelo já baixado. A primeira tentativa (download anônimo do modelo incluído) levou 429 s e falhou no achado abaixo; o tempo só do download não foi separado |
 | E7 texto | 📊 | 32 palavras, idioma `pt`, sem erro de palavra; "quarenta" virou "40" |
 | E7 legenda legível e no lugar | 📊 olhado em 3 quadros (720×1280) | Arial Black, contorno preto, base a ~72% da altura; destaque amarelo na palavra certa; "Olá" com acento correto; 12 blocos |
 | E7 legendagem (ffmpeg) | 📊 | 4,8 s para 19,7 s de vídeo 720×1280 |
-| Qualidade em fala real de pessoa (não sintética) | não medido | — |
+| Prova com fala humana | 📊 `job_1c49945e27c3` (receita `acabar`, 2026-12-10), fonte `src_8f4351f43546`: short "About the memes" do canal Blender (licença CC-BY informada pelo YouTube), 77,2 s, 480×854, homem falando inglês para a câmera, com trechos de montagem de memes. Baixado pela própria fábrica como `referencia`: **só régua local**, não foi enviado a serviço nenhum e não entra no git | idioma detectado `en`; 237 palavras; 97 blocos de legenda |
+| E9 tempo por minuto (fala humana) | 📊 `cost_basis.segundos_de_processamento` | **56,8 s para 77,2 s = ~44 s por minuto de vídeo** (`small` int8, modelo já baixado). Com a voz sintética: 12,7 s para 19,7 s = ~39 s/min |
+| E8 acerto (fala humana) | 📊 comparação palavra a palavra contra a **legenda queimada pelo autor no próprio vídeo** (escrita por gente), lida em 37 quadros, um a cada 2 s: amostra de ~192 palavras (~80% do texto) | **5 divergências em ~192 palavras ≈ 2,6 a cada 100**: "a goal" → "the goal"; "And while" → "While"; "donations" → "donation"; "place" → "placed"; "on the blender.org" → "on Blender.org". Nenhuma muda o sentido. A legenda do autor pode não ser literal ("placed" parece ser o que foi dito), então é um teto, não a taxa exata. Segunda régua: a legenda **automática** do YouTube (também é máquina, não serve de verdade): 6 divergências em ~235 palavras, das quais 1 é "uh" (o Whisper omite hesitação) |
+| E8 nomes e números | 📊 | "Blender", "Blender Foundation", "Development Fund", "20 million", "1%", "2%", "200%" e "Blender.org" certos |
+| E7 legenda legível (fala humana) | 📊 olhado em 3 quadros (6,5 s, 9,0 s, 45,0 s) | legível, palavra falada em amarelo, não é ampliada no plano fechado. **Defeito:** o original já tinha legenda queimada (branca, embaixo) e a nossa ficou logo acima dela — **legenda dupla** |
+| E7 legendagem (fala humana) | 📊 | 14,8 s para 77,2 s de vídeo 480×854 |
+| E10 primeiro uso sem internet | não medido | hoje sai o erro da biblioteca, não uma mensagem nossa |
 | Faixa segura em cada app (Reels, TikTok, Shorts) | não medido; 73% é regra de mercado (💭) | — |
 
 **Achado:** o decodificador de áudio embutido do faster-whisper 1.2.1 quebra com o PyAV 19 (`metadata_errors`). O áudio passou a ser decodificado pelo nosso ffmpeg (16 kHz mono) e entregue pronto ao Whisper.
+
+## Parecer do juiz independente (2026-12-10)
+
+Nota recebida: **82/100** (meta ≥ 90).
+
+| Ponto do parecer | Como foi resolvido |
+|---|---|
+| Item 4 de "O que entra" desatualizado (`video-sem-legenda.mp4`) | Corrigido para `video-sem-acabamento.mp4`, conferido em `fabrica/cli.py` (`_export`) |
+| E4 só testado com transcrição vazia injetada | Marcado **parcial** na Conferência |
+| E7 só com voz sintética | Prova com fala humana feita (`job_1c49945e27c3`, inglês, régua local); E7 segue **parcial** até haver fala humana em português |
+| Faltava critério de acerto em fala humana | E8: no máximo 3 palavras erradas a cada 100; 📊 medido ~2,6 a cada 100 contra a legenda do autor |
+| Faltava tempo por minuto de vídeo | E9; 📊 ~44 s por minuto com fala humana |
+| Faltava dizer que o primeiro uso precisa de internet e baixa ~480 MB | Resultado, "O que fica de fora" e E10 |
+| (achado da prova) legenda dupla em vídeo que já tem legenda | Resultado, Riscos e Conferência |
+
+**Aguarda rejulgamento.**

@@ -241,23 +241,36 @@ function AbaPersonagens({ p, onMudou }: { p: ProjetoCompleto; onMudou: () => Pro
       <div>
         {p.personagens.length === 0 ? (
           <Vazio titulo="Nenhum personagem">
-            Um personagem é uma pessoa (real ou criada) que vai aparecer nos vídeos novos. Envie uma
+            Um personagem é uma pessoa que vai aparecer nos vídeos novos. Crie uma do zero ou envie uma
             foto de frente.
           </Vazio>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {p.personagens.map((c) => (
-              <CartaoPersonagem key={c.id} c={c} onMudou={onMudou} />
+              <CartaoPersonagem key={c.id} c={c} slug={p.slug} onMudou={onMudou} />
             ))}
           </ul>
         )}
       </div>
-      <NovoPersonagem slug={p.slug} onCriado={onMudou} />
+      <div className="space-y-4">
+        <section className="panel space-y-2 p-4" aria-labelledby="tit-do-zero">
+          <h2 id="tit-do-zero" className="text-lg font-semibold">
+            Personagem criada pela fábrica
+          </h2>
+          <p className="text-sm text-muted">
+            Sem foto de ninguém: você descreve a pessoa, a fábrica desenha rostos, você escolhe um e ela monta a ficha.
+          </p>
+          <Link to={`/projeto/${p.slug}/personagens/nova`} className="btn btn-primary">
+            Criar do zero
+          </Link>
+        </section>
+        <NovoPersonagem slug={p.slug} onCriado={onMudou} />
+      </div>
     </div>
   );
 }
 
-function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promise<void> }) {
+function CartaoPersonagem({ c, slug, onMudou }: { c: Personagem; slug: string; onMudou: () => Promise<void> }) {
   const [abrir, setAbrir] = useState(false);
   const [papel, setPapel] = useState("perfil");
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -291,7 +304,9 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
         )}
       </div>
       <div className="space-y-2 p-3">
-        <div className="font-semibold">{c.nome}</div>
+        <Link to={`/projeto/${slug}/personagens/${c.id}`} className="font-semibold text-accent hover:underline">
+          {c.nome}
+        </Link>
         {c.imagens.length > 1 && (
           // Ficha por papel, cada imagem com a nota de semelhança contra o mestre (SPEC-004).
           <ul className="grid grid-cols-3 gap-1.5" aria-label={`Ficha de ${c.nome}`}>
@@ -314,6 +329,9 @@ function CartaoPersonagem({ c, onMudou }: { c: Personagem; onMudou: () => Promis
         <div className="text-[0.8rem] text-muted">
           {c.imagens.length} {c.imagens.length === 1 ? "imagem" : "imagens"} de referência
         </div>
+        <Link to={`/projeto/${slug}/personagens/${c.id}`} className="btn btn-secondary btn-small mr-2">
+          {c.imagens.length === 0 ? "Continuar a criação" : "Abrir ficha"}
+        </Link>
         {!abrir ? (
           <button type="button" className="btn btn-secondary btn-small" onClick={() => setAbrir(true)}>
             Adicionar imagem

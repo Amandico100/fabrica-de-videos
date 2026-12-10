@@ -26,7 +26,7 @@ export const EXPLICA_EVIDENCIA: Record<string, string> = {
   montagem: "Só cortes e colagens, sem IA.",
   simulado: "Resultado de teste, sem IA. Não é um vídeo de verdade.",
   externo: "Contém arquivo feito fora da fábrica e enviado pronto.",
-  generativo: "Um modelo de IA de verdade transformou o vídeo.",
+  generativo: "Um modelo de IA de verdade participou (imagem, vídeo, voz, texto ou transcrição).",
   nenhuma: "Esta tentativa não produziu resultado.",
 };
 
@@ -106,6 +106,8 @@ export function rotuloEtapa(chave: string): string {
         legendar: "Legendas",
         cameras: "Jogo de câmeras",
         som: "Acabamento de som",
+        "montar-cenas": "Montagem das cenas",
+        voz: "Voz no vídeo",
       }[nome] ?? nome
     );
   }
@@ -116,6 +118,13 @@ export function rotuloEtapa(chave: string): string {
       "quadro-chave": "Quadro-chave",
       transformar: "Vídeo novo",
       ajustar: "Som e duração do original",
+      escrever: "Roteiro",
+      imagem: /^cena\d+$/.test(chave.split("/")[0] ?? "")
+        ? `Imagem da ${(chave.split("/")[0] ?? "").replace("cena", "cena ")}`
+        : "Imagem",
+      falar: "Voz",
+      traduzir: "Tradução",
+      encaixar: "Encaixe da voz",
     }[nome] ?? nome
   );
 }
@@ -236,6 +245,8 @@ export const ROTULO_RECEITA: Record<string, string> = {
   traduzir: "Legenda traduzida",
   rostos: "Rostos da personagem",
   ficha: "Ficha da personagem",
+  criar: "Vídeo do zero",
+  dublar: "Dublagem",
 };
 
 export const IDIOMAS: { valor: string; rotulo: string }[] = [
@@ -295,3 +306,47 @@ export function dia(iso: string | null | undefined): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : fmtDia.format(d);
 }
+
+// ------------------------------------------------------------------ IA, selo e custo (parecer 2026-12-10)
+
+/** Aviso fixo junto de vídeo/quadro feito com IA (SPECs 005, 007, 015). */
+export const AVISO_SELO_IA =
+  "Feito com IA. Ao publicar, marque o selo de IA da rede (YouTube: 'conteúdo alterado ou sintético'; TikTok: 'gerado por IA'; Instagram/Facebook: 'Info de IA'). Só use vídeo de quem autorizou. A marca de origem das imagens não sobrevive à montagem: o selo é com você.";
+
+/** Linha de aviso antes de criar, por receita (texto, não trava). */
+export const AVISO_ANTES_DE_CRIAR: Record<string, string> = {
+  modelar:
+    "Você confirma que tem autorização de quem aparece no vídeo de origem para trocar a pessoa, a roupa ou o cenário (ou que o vídeo é de banco com licença que permite isso), e que o personagem não é uma pessoa real sem autorização dela. Publique com o selo de IA.",
+  dublar:
+    "Você confirma que tem autorização por escrito de quem aparece no vídeo de origem para fazê-lo falar outro idioma com voz gerada por IA. Publique com o selo de IA.",
+  narrar:
+    "Você confirma que tem autorização de quem aparece no vídeo de origem para pôr uma voz gerada por IA sobre ele. Publique com o selo de IA.",
+  criar:
+    "Personagem gerado por IA: publique com o selo de IA da rede. O rosto-mestre não pode ser foto de pessoa real sem autorização dela.",
+};
+
+export const AVISO_SEM_VIDEO_IA =
+  "Sem modelo de vídeo configurado: hoje sai só a primeira imagem de cada tomada (quadro-chave). O vídeo aparece como simulação.";
+
+export type BaseCusto = "calculado" | "tabela" | "estimado" | "gratis" | "ficticio" | "";
+
+/** De onde veio o custo de uma tentativa, a partir de `cost_basis.tipo` (texto livre do provedor). */
+export function baseDoCusto(base: Record<string, unknown> | undefined, ficticio = false): BaseCusto {
+  if (ficticio) return "ficticio";
+  const tipo = String(base?.tipo ?? "").toLowerCase();
+  if (!tipo) return "";
+  if (tipo === "cpu-local" || tipo === "cota-gratuita" || tipo === "sem chamada") return "gratis";
+  if (tipo.includes("tabela") || tipo.includes("preço fixo")) return "tabela";
+  if (tipo.includes("calculado") || tipo.includes("usage") || tipo.includes("real")) return "calculado";
+  if (tipo.includes("estimado")) return "estimado";
+  return "";
+}
+
+export const ROTULO_BASE_CUSTO: Record<BaseCusto, string> = {
+  calculado: "calculado pelo uso (conferir no extrato)",
+  tabela: "pela tabela de preço (conferir no extrato)",
+  estimado: "estimado",
+  gratis: "grátis",
+  ficticio: "fictício (teste)",
+  "": "",
+};

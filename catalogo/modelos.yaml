@@ -361,6 +361,17 @@ entradas:
     limites: {max_imagens: 16}
     custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "preço por imagem não publicado para o 2.6; estimativa pela tabela de tokens dos modelos anteriores; conferido em 2026-12-09"}
 
+  - id: openai-identidade
+    capacidade: image.edit_identity
+    provedor: openai-identidade
+    modelo: OpenAI GPT Image 2.6 Sunburst (gpt-image-2.6-sunburst)
+    estado: candidato
+    licenca: modelo fechado · serviço pago
+    fonte: https://developers.openai.com/api/reference/resources/images/methods/edit
+    observacao: "Ficha de personagem: a mesma pessoa do rosto-mestre de lado, de 3/4, de meio corpo e de corpo inteiro (o rosto-mestre vai como referência de identidade). 864x1536 em qualidade medium. Manda o rosto-mestre para a OpenAI."
+    limites: {max_imagens: 16}
+    custo: {tipo: pago, usd_por_m_tokens_texto_entrada: 5, usd_por_m_tokens_imagem_entrada: 8, usd_por_m_tokens_imagem_saida: 30, nota: "mesmo preço do openai-imagem; conferido em 2026-12-09"}
+
   # ---- Voz, música e efeitos por IA (pagos). Sem campeão: a receita exige escolher. ----
 
   - id: ffmpeg-voz

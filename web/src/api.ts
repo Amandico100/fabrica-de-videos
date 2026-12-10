@@ -59,6 +59,11 @@ export interface Tarefa {
   capacidade: string;
   estado: Estado;
   portao: boolean;
+  /** Tipo do portão ("texto" = roteiro, lido antes de aprovar). Campo novo; pode não vir. */
+  gate_tipo?: string | null;
+  /** Tipo do portão: "" (imagem/quadro) ou "texto" (roteiro: leitura obrigatória). */
+  portao_tipo?: string;
+  leitura_obrigatoria?: boolean;
   aprovada: boolean;
   aguardando_aprovacao: boolean;
   nota: string;
@@ -229,8 +234,25 @@ export interface Personagem {
   id: string;
   projeto_id: string;
   nome: string;
-  ficha: unknown;
+  /** Bíblia escrita (SPEC-004); null em personagem antigo sem bíblia. */
+  ficha: Biblia | null;
   imagens: ImagemPersonagem[];
+  /** Só em GET /api/personagens/{id}: trabalhos de rostos e de ficha, o mais novo primeiro. */
+  trabalhos?: TrabalhoBreve[];
+}
+
+/** Bíblia da personagem (fabrica/ficha.py). */
+export interface Biblia {
+  aparencia?: string;
+  idade_aparente?: number;
+  profissao_declarada?: string;
+  nunca_muda?: string[];
+  pode_mudar?: string[];
+  guarda_roupa?: { nome: string; descricao: string }[];
+  nao_e_pessoa_real?: { declarado: boolean; data: string };
+  busca_reversa?: { feita: boolean; data: string };
+  ficha_aprovada?: { data: string; trabalho: string };
+  [campo: string]: unknown;
 }
 
 export type TipoReferencia = "roupa" | "cenario" | "objeto" | "produto" | "outro";
@@ -350,12 +372,26 @@ export interface Estimativa {
   gratis: string[];
   /** Etapas simuladas (custo zero porque não são de verdade). */
   simulado: string[];
-  nao_estimado: { capacidade: string; modelo?: string | null; motivo: string }[];
+  nao_estimado: {
+    capacidade: string;
+    modelo?: string | null;
+    motivo: string;
+    /** Faixa aproximada (pela duração do vídeo), quando dá para ter uma ideia. */
+    aproximado?: { usd_min: number; usd_max: number; rotulo?: string; base?: string };
+  }[];
   avisos: string[];
   teto_usd: number;
   gasto_usd: number;
   restante_usd: number;
   tem_portao: boolean;
+  /** Rostos e ficha: custo se nenhuma imagem for refeita (total_usd = todas refeitas). */
+  minimo_usd?: number;
+  /** Há etapa paga sem estimativa: o total é um piso ("a partir de"). Campo novo; pode não vir. */
+  a_partir_de?: boolean;
+  /** "ate": tudo que pode cobrar está na conta; "a_partir_de": há etapa paga fora dela. */
+  total_tipo?: "ate" | "a_partir_de";
+  /** Faixa aproximada do que ficou fora da conta, já multiplicada pelas versões. */
+  aproximado_fora_da_conta_usd?: { usd_min: number; usd_max: number; rotulo?: string } | null;
 }
 
 export interface ResumoGeral {
@@ -423,14 +459,40 @@ export interface NovoTrabalho {
   iniciar?: boolean;
 }
 
+export interface PedidoRostos {
+  quantidade: number;
+  provedor?: string;
+}
+
+export interface PedidoFicha {
+  tamanho?: "minima" | "padrao";
+  provedor?: string;
+  papeis?: string[];
+}
+
 // ------------------------------------------------------------------ transporte
 
 export class ErroApi extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Erros por campo (validação da API: `detail = [{loc: [..., campo], msg}]`). */
+  campos: Record<string, string>;
+  constructor(status: number, message: string, campos: Record<string, string> = {}) {
     super(message);
     this.status = status;
+    this.campos = campos;
   }
+}
+
+function camposDoErro(corpo: unknown): Record<string, string> {
+  const campos: Record<string, string> = {};
+  const detail = corpo && typeof corpo === "object" ? (corpo as { detail?: unknown }).detail : null;
+  if (!Array.isArray(detail)) return campos;
+  for (const d of detail) {
+    const item = d as { loc?: unknown[]; msg?: string };
+    const campo = Array.isArray(item.loc) ? String(item.loc[item.loc.length - 1] ?? "") : "";
+    if (campo && item.msg) campos[campo] = campos[campo] ? `${campos[campo]}; ${item.msg}` : item.msg;
+  }
+  return campos;
 }
 
 function mensagemDoErro(status: number, corpo: unknown): string {
@@ -471,7 +533,8 @@ async function pedir<T>(caminho: string, init?: RequestInit): Promise<T> {
       corpo = texto;
     }
   }
-  if (!resposta.ok) throw new ErroApi(resposta.status, mensagemDoErro(resposta.status, corpo));
+  if (!resposta.ok)
+    throw new ErroApi(resposta.status, mensagemDoErro(resposta.status, corpo), camposDoErro(corpo));
   return corpo as T;
 }
 
@@ -524,6 +587,34 @@ export const api = {
       body: form,
     });
   },
+
+  // ---- ficha de personagem (SPEC-004)
+  personagem: (id: string) => pedir<Personagem>(`/api/personagens/${enc(id)}`),
+  /** Personagem nova, sem foto: nasce da bíblia (conferida antes; com erro, nada é criado). */
+  criarPersonagemComBiblia: (slug: string, nome: string, biblia: Biblia) => {
+    const form = new FormData();
+    form.append("nome", nome);
+    form.append("biblia", JSON.stringify(biblia));
+    return pedir<Personagem>(`/api/projetos/${enc(slug)}/personagens`, { method: "POST", body: form });
+  },
+  salvarBiblia: (id: string, biblia: Biblia) =>
+    json<Personagem>(`/api/personagens/${enc(id)}/biblia`, "PUT", biblia),
+  estimarRostos: (id: string, body: PedidoRostos) =>
+    json<Estimativa>(`/api/personagens/${enc(id)}/rostos/estimar`, "POST", body),
+  gerarRostos: (id: string, body: PedidoRostos) =>
+    json<Trabalho>(`/api/personagens/${enc(id)}/rostos`, "POST", body),
+  escolherMestre: (id: string, trabalhoId: string, tarefa: string, aceitarSimulado = false) =>
+    json<Personagem>(`/api/personagens/${enc(id)}/mestre`, "POST", {
+      trabalho_id: trabalhoId,
+      tarefa,
+      aceitar_simulado: aceitarSimulado,
+    }),
+  estimarFicha: (id: string, body: PedidoFicha) =>
+    json<Estimativa>(`/api/personagens/${enc(id)}/ficha/estimar`, "POST", body),
+  gerarFicha: (id: string, body: PedidoFicha) =>
+    json<Trabalho>(`/api/personagens/${enc(id)}/ficha`, "POST", body),
+  aprovarFicha: (id: string, trabalhoId: string) =>
+    json<Personagem>(`/api/personagens/${enc(id)}/ficha/aprovar`, "POST", { trabalho_id: trabalhoId }),
 
   trabalhos: (projetoSlug?: string) =>
     pedir<TrabalhoBreve[]>(

@@ -11,11 +11,14 @@ import {
   type Receita,
   type Referencia,
 } from "../api";
-import EscolhaModelo, { opcoesDe, preSelecao } from "../EscolhaModelo";
+import EscolhaModelo, { opcoesDe, preSelecao, utilizavel } from "../EscolhaModelo";
 import {
+  AVISO_ANTES_DE_CRIAR,
+  AVISO_SEM_VIDEO_IA,
   IDIOMAS,
   ROTULO_TIPO_REFERENCIA,
   brl,
+  ehSimulado,
   relogio,
   rotuloCapacidade,
   usd,
@@ -58,6 +61,8 @@ function EscolhaReceita({
   const principal = receitas.find((r) => r.id === "modelar");
   const outras = receitas.filter((r) => r.id !== "modelar");
   const semVideo = projeto.fontes.length === 0;
+  const catalogo = useCarregar(() => api.catalogo(), []);
+  const semVideoIA = !!catalogo.dados && !temVideoIA(catalogo.dados);
 
   function Cartao({ r, grande }: { r: Receita; grande?: boolean }) {
     const bloqueado = r.precisa_de_fonte && semVideo;
@@ -76,6 +81,11 @@ function EscolhaReceita({
             {r.titulo}
           </span>
           <span className={`text-muted ${grande ? "max-w-[60ch] text-[0.95rem]" : "text-[0.88rem]"}`}>{r.descricao}</span>
+          {r.id === "modelar" && semVideoIA && (
+            <span className="max-w-[60ch] rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[0.85rem] font-semibold text-amber-950">
+              {AVISO_SEM_VIDEO_IA}
+            </span>
+          )}
           <span className="mt-1 text-[0.8rem] font-semibold text-accent group-disabled:text-muted">
             {bloqueado
               ? "Envie um vídeo de origem primeiro"
@@ -275,6 +285,15 @@ function Formulario({
   const versoes = Number(valores.versoes ?? 1) || 1;
   const podeCriar = pendencias.length === 0 && !erroEstimativa && !enviando;
 
+  // `modelar` sem modelo de vídeo de verdade: hoje só sai o quadro-chave; o vídeo é simulado.
+  const campoVideo = receita.campos.find((c) => c.tipo === "provedor" && c.capacidade === CAP_VIDEO);
+  const escolhidoVideo = campoVideo ? (catalogo.dados ?? []).find((o) => o.id === valores[campoVideo.nome]) : undefined;
+  const semVideoIA =
+    ehModelar &&
+    !!catalogo.dados &&
+    (!temVideoIA(catalogo.dados) || !escolhidoVideo || ehSimulado(escolhidoVideo.id, escolhidoVideo.provedor));
+  const avisoCriar = AVISO_ANTES_DE_CRIAR[receita.id];
+
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (!podeCriar) return;
@@ -320,6 +339,11 @@ function Formulario({
           </button>
           <h2 className="text-2xl font-semibold">{receita.titulo}</h2>
           <p className="max-w-[70ch] text-[0.9rem] text-muted">{receita.descricao}</p>
+          {semVideoIA && (
+            <p role="note" className="mt-2 max-w-[70ch] rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-[0.92rem] font-semibold text-amber-950">
+              {AVISO_SEM_VIDEO_IA}
+            </p>
+          )}
         </div>
 
         {receita.precisa_de_fonte && (
@@ -413,11 +437,16 @@ function Formulario({
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-16" aria-label="Custo e criação">
-        <PainelCusto estimativa={estimativa} erro={erroEstimativa} estimando={estimando} />
+        <PainelCusto estimativa={estimativa} erro={erroEstimativa} estimando={estimando} semVideoIA={semVideoIA} />
         <div className="panel space-y-2 p-4">
           <Erro>{erro}</Erro>
           {pendencias.length > 0 && (
             <p className="text-sm text-muted">Para criar: {pendencias.join("; ")}.</p>
+          )}
+          {avisoCriar && (
+            <p role="note" className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[0.82rem] leading-snug text-amber-950">
+              {avisoCriar}
+            </p>
           )}
           <button type="submit" className="btn btn-primary w-full py-2.5 text-base" disabled={!podeCriar}>
             {enviando ? "Criando…" : versoes > 1 ? `Criar ${versoes} versões` : "Criar"}
@@ -801,17 +830,34 @@ function EscolhaReferencias({
 
 // ------------------------------------------------------------------ custo
 
-function PainelCusto({
+const CAP_VIDEO = "video.replace_character";
+
+/** Existe modelo de vídeo de verdade (não simulado) que dá para usar agora? */
+function temVideoIA(catalogo: ItemCatalogo[]): boolean {
+  return opcoesDe(catalogo, CAP_VIDEO).some((o) => utilizavel(o) && !ehSimulado(o.id, o.provedor));
+}
+
+export function PainelCusto({
   estimativa: e,
   erro,
   estimando,
+  semVideoIA = false,
 }: {
   estimativa: Estimativa | null;
   erro: string | null;
   estimando: boolean;
+  /** `modelar` sem modelo de vídeo de verdade: avisa que só sai o quadro-chave. */
+  semVideoIA?: boolean;
 }) {
   const pagas = (e?.etapas ?? []).filter((x) => x.pago);
   const gratis = e?.gratis ?? [];
+  // Etapa paga sem estimativa: o total vira piso ("a partir de"). Campo novo da API, ou deduzido.
+  const aPartirDe =
+    !!e &&
+    (e.total_tipo
+      ? e.total_tipo === "a_partir_de"
+      : (e.a_partir_de ?? (e.nao_estimado.some((n) => !!n.modelo) || pagas.some((x) => !x.estimado))));
+  const fora = e?.aproximado_fora_da_conta_usd ?? null;
   return (
     <section className="panel overflow-hidden" aria-labelledby="tit-custo" aria-busy={estimando}>
       <div className="flex items-baseline justify-between gap-2 border-b border-line px-4 py-2.5">
@@ -826,13 +872,18 @@ function PainelCusto({
             <strong>Não dá para criar assim.</strong> {erro}
           </div>
         )}
+        {semVideoIA && (
+          <p role="note" className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 font-semibold text-amber-950">
+            {AVISO_SEM_VIDEO_IA}
+          </p>
+        )}
         {!e && !erro && <p className="text-muted">Calculando…</p>}
         {e && (
           <>
             <div>
               <p className="font-display text-[2rem] leading-none tabular" data-testid="custo-total">
                 {e.total_usd > 0
-                  ? `até ${usd(e.total_usd)}`
+                  ? `${aPartirDe ? "a partir de" : "até"} ${usd(e.total_usd)}`
                   : pagas.length
                     ? "não estimado"
                     : e.simulado.length
@@ -840,6 +891,21 @@ function PainelCusto({
                       : "Grátis"}
               </p>
               {e.total_usd > 0 && <p className="mt-1 text-muted tabular">cerca de {brl(e.total_brl)}</p>}
+              {aPartirDe && e.total_usd > 0 && (
+                <p className="text-[0.82rem] text-muted">Há etapa paga sem estimativa: o total pode ser maior.</p>
+              )}
+              {fora && fora.usd_max > 0 && (
+                <p className="text-[0.82rem] text-muted tabular" data-testid="custo-fora-da-conta">
+                  Fora desta conta, aproximado: de {usd(fora.usd_min)} a {usd(fora.usd_max)} (pela duração do vídeo;
+                  o valor certo só sai quando o texto existir).
+                </p>
+              )}
+              {(e.total_usd > 0 || pagas.length > 0) && (
+                <p className="mt-1 text-[0.78rem] text-muted">
+                  Estimativa pela tabela de preço, antes de rodar. Depois, cada etapa mostra o custo calculado pelo uso
+                  ou pela tabela; a cobrança de verdade é a do extrato do serviço.
+                </p>
+              )}
               {e.versoes > 1 && e.total_usd > 0 && (
                 <p className="text-muted tabular">
                   {usd(e.por_versao_usd)} por versão × {e.versoes} versões
@@ -883,6 +949,11 @@ function PainelCusto({
                   <li key={n.capacidade} className="rounded bg-paper px-2 py-1.5">
                     <span className="font-semibold">{rotuloCapacidade(n.capacidade)}:</span>{" "}
                     {n.modelo ? `não dá para estimar (${n.motivo})` : "falta escolher o modelo."}
+                    {n.aproximado && n.aproximado.usd_max > 0 && (
+                      <span className="block text-[0.8rem] text-muted tabular">
+                        Aproximado: de {usd(n.aproximado.usd_min)} a {usd(n.aproximado.usd_max)}.
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

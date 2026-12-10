@@ -107,6 +107,12 @@ def import_source(
     )
     session.add(source)
     session.flush()
+    from fabrica import procedencia
+
+    procedencia.registrar(
+        session, artifact, projeto=project.id, de="fonte", referencia=rights == Rights.REFERENCE,
+        evidencia=Evidence.EXTERNAL, direitos=rights,
+    )  # fmt: skip
     for index, (start, end) in enumerate(shots):
         session.add(
             Shot(
@@ -211,6 +217,9 @@ def add_character_asset(
                 "personagem não é uma pessoa real (campo nao_e_pessoa_real)"
             )
     artifact = artifacts.put_file(session, Path(path), meta={"personagem": character.id})
+    from fabrica import procedencia
+
+    procedencia.registrar_envio(session, artifact, character.project_id, de="personagem")
     asset = CharacterAsset(
         character_id=character.id,
         role=role,

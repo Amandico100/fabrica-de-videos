@@ -36,6 +36,15 @@ def _png(path: Path, largura: int = 360, altura: int = 640) -> Path:
     return path
 
 
+def _enviado(session, path: Path, project_id: str) -> str:
+    """Imagem do usuário com procedência registrada (o motor confere antes de mandar)."""
+    from fabrica import procedencia
+
+    artifact = artifacts.put_file(session, path)
+    procedencia.registrar_envio(session, artifact, project_id)
+    return artifact.id
+
+
 def _ligar(monkeypatch: pytest.MonkeyPatch, teto: float = 2) -> None:
     monkeypatch.setenv("FABRICA_SPEND_CAP_USD", str(teto))
     monkeypatch.setenv("OPENAI_API_KEY", CHAVE)
@@ -391,7 +400,7 @@ def test_pelo_motor_o_quadro_para_no_portao_com_custo_registrado(oa, clipe_sinte
             project_id=project.id,
             source_id=source.id,
             recipe_id="modelar",
-            params={"tomadas": [0], "referencia_artifact": artifacts.put_file(session, rosto).id},
+            params={"tomadas": [0], "referencia_artifact": _enviado(session, rosto, project.id)},
             provider_overrides={Cap.KEYFRAME: "openai-quadro", Cap.REPLACE_CHARACTER: "simulado"},
         )
         job_id = job.id
@@ -408,3 +417,32 @@ def test_pelo_motor_o_quadro_para_no_portao_com_custo_registrado(oa, clipe_sinte
             tentativa.cost_basis["estimativa_tabela_usd"]
         )
     assert len(oa.pedidos) == 1
+
+
+# ---------------------------------------------------------------- ficha de personagem (SPEC-004)
+
+
+def test_identidade_da_ficha_manda_o_mestre_como_referencia_de_personagem(oa, tmp_path):
+    """`openai-identidade` atende `image.edit_identity`: o rosto-mestre (entrada `referencia`
+    da receita `ficha`) vai como imagem de personagem, pelo mesmo caminho do openai-imagem."""
+    mestre = _png(tmp_path / "mestre.png", 864, 1536)
+    provedor = get_provider("openai-identidade")
+    ctx = _ctx(tmp_path, Cap.IMAGE_EDIT_IDENTITY, {"referencia": mestre},
+               prompt="Same person, full side profile", papel="perfil", semente=2000)  # fmt: skip
+    usd, base = provedor.estimate_cost(ctx)
+    assert base["imagens_de_entrada"] == 1 and usd > 0
+    resultado = provedor.run(ctx)
+    assert oa.ultimo.url.path == "/v1/images/edits"
+    campos, imagens = _multipart(oa.ultimo)
+    assert [i[0] for i in imagens] == ["mestre.png"]
+    assert "full side profile" in campos["prompt"]
+    assert "exactly the one shown in Image 1" in campos["prompt"]
+    assert campos["size"] == "864x1536"
+    assert resultado.evidence == Evidence.GENERATIVE
+    assert resultado.outputs["imagem"].name == "variacao.png"
+    assert resultado.cost_basis["custo_medido"] is True
+    assert "referencia" in ctx.inputs  # o contexto do motor não é alterado
+    entrada = catalog.choose(Cap.IMAGE_EDIT_IDENTITY, "openai-identidade")
+    assert entrada.raw["custo"]["tipo"] == "pago" and get_provider(entrada.provider).metered
+    with pytest.raises(ProviderError, match="não atende"):
+        provedor.run(_ctx(tmp_path, Cap.IMAGE_GENERATE, {}, prompt="x"))

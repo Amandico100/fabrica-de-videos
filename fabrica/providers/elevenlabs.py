@@ -146,6 +146,19 @@ class ElevenLabsVoz:
         texto = audio.texto_para_falar(ctx.params, ctx.inputs)
         return self.estimate(len(texto))
 
+    def entradas_do_custo(self, ctx: RunContext) -> tuple[str, ...]:
+        return audio.entradas_do_custo_da_fala(ctx.params)
+
+    def faixa_por_duracao(self, ctx: RunContext, segundos: float) -> dict[str, Any]:
+        """💭 Faixa aproximada quando o texto ainda não existe: ~10 a 18 letras por segundo."""
+        baixo, alto = audio.caracteres_aproximados(segundos)
+        return {
+            "usd_min": round(self.estimate(baixo)[0], 4),
+            "usd_max": round(self.estimate(alto)[0], 4),
+            "base": f"{baixo} a {alto} caracteres (10 a 18 por segundo de fala) × "
+            f"US$ {self.usd_por_mil[self.modelo]} por 1.000",
+        }
+
     def estimate(self, caracteres: int) -> tuple[float, dict[str, Any]]:
         preco = self.usd_por_mil[self.modelo]
         return caracteres * preco / 1000, {

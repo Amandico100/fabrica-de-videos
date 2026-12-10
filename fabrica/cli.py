@@ -31,6 +31,16 @@ def _fail(message: str) -> None:
     raise typer.Exit(1)
 
 
+def _enviar_referencia(session, path: Path, project_id: str) -> str:
+    """Imagem do personagem passada por caminho: entra no depósito como envio do usuário,
+    com procedência (projeto, "externo") para o motor poder conferir antes de mandar para fora."""
+    from fabrica import procedencia
+
+    artifact = artifacts.put_file(session, path)
+    procedencia.registrar_envio(session, artifact, project_id, de="linha de comando")
+    return artifact.id
+
+
 def _on_event(name: str, data: dict) -> None:
     if name == "tarefa_iniciou":
         _say(f"  > {data['tarefa']:<22} [{data['provedor']}]")
@@ -364,7 +374,9 @@ def modelar(
         try:
             source = services.get_source(session, fonte)
             if referencia:
-                params["referencia_artifact"] = artifacts.put_file(session, referencia).id
+                params["referencia_artifact"] = _enviar_referencia(
+                    session, referencia, source.project_id
+                )
             if personagem:
                 from fabrica import personagens
 
@@ -811,7 +823,7 @@ def criar(
                     raise services.ServiceError("a fonte é de outro projeto")
                 source_id = source.id
             if referencia:
-                params["referencia_artifact"] = artifacts.put_file(session, referencia).id
+                params["referencia_artifact"] = _enviar_referencia(session, referencia, project.id)
             if personagem:
                 from fabrica import personagens
 
@@ -878,12 +890,19 @@ def aprovar(
     ] = None,
 ) -> None:
     """Aprova quadro(s)-chave e segue para a etapa de vídeo."""
+    left_out: list[dict] = []
     with session_scope() as session:
         try:
-            approved = engine.approve_task(session, trabalho, tarefa)
+            if tarefa is None:
+                outcome = engine.approve_all(session, trabalho)
+                approved, left_out = outcome["aprovadas"], outcome["de_fora"]
+            else:
+                approved = engine.approve_task(session, trabalho, tarefa)
         except engine.EngineError as exc:
             _fail(str(exc))
-    _say(f"Aprovado: {', '.join(approved) or 'nada aguardando'}")
+    _say(f"Aprovado: {', '.join(approved) or 'nada aprovado em lote'}")
+    for item in left_out:
+        _say(f"Ficou de fora: {item['tarefa']} — {item['motivo']}")
     _run(trabalho, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, trabalho))

@@ -41,12 +41,21 @@ def _trabalho_pago(clipe: Path, tmp_path: Path, nome: str = "Projeto Pago") -> s
             recipe_id="modelar",
             params={
                 "tomadas": [0],
-                "referencia_artifact": artifacts.put_file(session, imagem).id,
+                "referencia_artifact": _enviado(session, imagem, project.id),
                 "aprovar_quadro": False,
             },
             provider_overrides={Cap.KEYFRAME: "simulado", Cap.REPLACE_CHARACTER: PAGO},
         )
         return job.id
+
+
+def _enviado(session, path: Path, project_id: str) -> str:
+    """Imagem do usuário com procedência registrada (o motor confere antes de mandar)."""
+    from fabrica import procedencia
+
+    artifact = artifacts.put_file(session, path)
+    procedencia.registrar_envio(session, artifact, project_id)
+    return artifact.id
 
 
 def _ultima(job_id: str) -> Attempt:

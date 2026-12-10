@@ -112,8 +112,27 @@ class Provider(Protocol):
     def run(self, ctx: RunContext) -> RunResult: ...
 
 
+# Rótulo único do custo "medido" (chave `custo_medido` em cost_basis): NÃO é a cobrança do
+# extrato; é o uso que o próprio serviço informou na resposta multiplicado pelo preço de tabela.
+TIPO_CUSTO_MEDIDO = "calculado pelo uso informado × tabela (conferir no extrato)"
+
+
 class ProviderError(RuntimeError):
-    """Falha esperada de um provedor (fila cheia, entrada recusada, saldo, tempo esgotado)."""
+    """Falha esperada de um provedor (fila cheia, entrada recusada, saldo, tempo esgotado).
+
+    `custo_parcial_usd`: o que o provedor JÁ sabe que foi cobrado antes de falhar (ex.: duas
+    chamadas pagas com resposta fora do formato). O motor grava o maior entre isto e a reserva.
+    """
+
+    def __init__(
+        self,
+        *args: object,
+        custo_parcial_usd: float | None = None,
+        base_custo_parcial: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(*args)
+        self.custo_parcial_usd = custo_parcial_usd
+        self.base_custo_parcial = base_custo_parcial or {}
 
 
 class NotCharged(ProviderError):

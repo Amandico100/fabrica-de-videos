@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), madrugada**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), manhã**.
 
 ## Onde estamos
 
@@ -65,14 +65,32 @@ Provas reais da onda 2 (gasto medido): `criar` `job_07d2a0bfdac3` US$ 0,14 (`dad
 
 Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instrução do quadro-chave para não aproximar a câmera; composição das cenas da `criar` deixando espaço para título e legenda.
 
-**Em andamento (lançado em 2026-12-10, só leitura):** revisor de código independente ("time vermelho") sobre tudo o que entrou desde `5ca8e4e`, e juiz para as SPECs 005, 006, 007, 010, 014 e 015. Os achados viram a próxima rodada de correções, antes de qualquer pedaço novo.
+**Onda 3 — correções da revisão independente (2026-12-10, manhã; 344 testes passando, 1 pulado; passeio pelo navegador com 17 passos passando):**
 
-**Depois da onda 2:**
-1. Corrigir os achados da revisão independente (acima).
+- **Time vermelho: 10 achados, todos corrigidos com teste** (`tests/test_revisao_nucleo.py`). Os principais: procedência de cada arquivo (`fabrica/procedencia.py`: projeto de origem, "descende de vídeo de terceiros", rótulo de evidência; o motor recusa mandar para serviço de fora arquivo de terceiros, de outro projeto ou de origem desconhecida, seja quem for o chamador); a API recusa `ficha`, `referencia_artifact` e `referencias_por_papel` vindos do cliente; falha depois de cobrança grava o custo já gasto (`ProviderError.custo_parcial_usd`); estimativa pelo pior caso; SDK da Anthropic sem repetição automática; "custo medido" só com uso completo, rótulo único "calculado pelo uso informado × tabela (conferir no extrato)" e piso; "aprovar todas" não aprova roteiro nem conferência reprovada; na `criar` a voz só é paga depois de aprovar as imagens; estimativa mostra voz sem texto como "não estimado" com faixa aproximada e diz "até" ou "a partir de"; mestre simulado contamina o resultado como simulado (`resumo.insumos` lista os insumos); coleta recusa endereços da rede interna; `max_tentativas` de 1 a 5; `idioma_voz`, `estilo_voz`, `estilo_legenda`.
+- **Juiz das SPECs: 005 (79), 006 (82), 007 (81), 010 (83), 014 (82), 015 (72) reprovadas → corrigidas**, cada uma com a seção "Parecer do juiz independente (2026-12-10)". Agora separam 📊 medido, 🧮 calculado (uso × tabela) e 💭 estimado. **Aguardam rejulgamento.**
+- **Painel:** aviso fixo de selo de IA e de autorização; "hoje sai só o quadro-chave" na `modelar` sem modelo de vídeo; vídeo da `criar` aparece; roteiro legível com botões próprios; "Aprovar todas as imagens"; origem do custo em cada tentativa; tela de personagem completa (`web/src/telas/Personagem.tsx`: bíblia → rostos → rosto-mestre → ficha com nota e barra do limiar → aprovação com as duas declarações).
+- **Primeira ficha de verdade (SPEC-004 passos 6–7):** personagem sintética "Lia" (`chr_05007785aa28`), 4 rostos (`job_eb619e2ec7d2`), ficha mínima de 5 poses (`job_f9fd5e3337e7`) com o provedor novo `openai-identidade`; as 5 passaram na 1ª tentativa na conferência local (YuNet + SFace, notas 0,58 a 0,89, limiar 0,363). Quadro-chave com a Lia: `job_a76f21330b39` (parado no portão). Imagens em `dados/insumos/prova5/`. Custo calculado US$ 0,35. **Não aprovada:** falta a busca reversa do rosto, que é do fundador. O laço de refação ainda não foi exercitado com gerador pago (nada reprovou).
+- **Primeira prova com fala humana (grátis, local):** `job_1c49945e27c3`, vídeo CC-BY de 77 s baixado como `referencia`. Transcrição: 44 s por minuto de vídeo; no máximo ~2,6 divergências a cada 100 palavras contra a legenda do autor (teto, não taxa exata). Achou dois defeitos: **cortes de câmera no meio da frase (9 de 28) — corrigido** (o corte agora prefere fim de frase, depois vírgula, depois pausa; replanejando a mesma transcrição: 3 de 23 no meio da frase, só onde a frase passa de 5 s sem vírgula); **legenda dupla quando o original já tem legenda queimada — aberto**.
+
+**Gasto acumulado do projeto: US$ 0,74 calculado (uso informado × tabela; não conferido no extrato)**; no banco estão US$ 1,07 porque as primeiras tentativas guardaram a reserva. Teto `FABRICA_SPEND_CAP_USD=5`.
+
+**Achados no caminho e ainda abertos:**
+- legenda dupla (acima): falta detectar legenda queimada ou deixar escolher a posição;
+- abaixamento da trilha fraco com voz baixa (`som.py`, limiar do `sidechaincompress` a calibrar);
+- a procedência de artefato antigo é deduzida com busca nas tentativas a cada listagem: pode ficar lento com banco grande (não medido);
+- yt-dlp pode seguir redirecionamento para a rede interna depois da conferência do endereço;
+- `gemini-voz` não marca custo calculado (fica a reserva: conservador);
+- não existe comando para apagar um vídeo baixado pela coleta;
+- as versões da `modelar` saem quase idênticas (o modelo da OpenAI não aceita semente);
+- o passeio pelo navegador precisa rodar SEM as chaves (`OPENAI_API_KEY= ANTHROPIC_API_KEY= GEMINI_API_KEY= ELEVENLABS_API_KEY= HF_TOKEN=` na frente do `fabrica servir`), porque confere que modelo pago sem chave aparece desligado.
+
+**Próximos, em ordem:**
+1. Rejulgar as seis SPECs (juiz Opus independente) e uma revisão curta e independente das correções do núcleo (procedência e custo).
 2. Juiz automático na produção (SPEC-008): `openai-juiz` conferindo o quadro-chave da `modelar` pelo laço conferir-e-refazer.
-3. Primeira ficha de personagem de verdade (SPEC-004 passos 6+) com `openai-imagem`, e a tela completa de personagem no painel.
+3. Legenda dupla; calibrar o abaixamento da trilha; variação de verdade entre versões.
 4. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
-5. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI.
+5. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI e a ficha da Lia.
 
 | # | Pedaço | Situação |
 |---|---|---|

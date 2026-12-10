@@ -48,7 +48,13 @@ from fabrica.providers._imagem_por_referencia import (
     _Referencias,
     tamanho_da_imagem,
 )
-from fabrica.providers.base import NotCharged, ProviderError, RunContext, RunResult
+from fabrica.providers.base import (
+    TIPO_CUSTO_MEDIDO,
+    NotCharged,
+    ProviderError,
+    RunContext,
+    RunResult,
+)
 
 BASE = "https://api.openai.com/v1/images"
 PRECOS_EM = "2026-12-09"
@@ -218,6 +224,20 @@ class _OpenAIImagem(_Referencias):
             ),
             "tabela_de": PRECOS_EM,
         }
+
+    @staticmethod
+    def _uso_incompleto(uso: dict[str, Any]) -> str | None:
+        """Por que o uso informado NÃO serve como custo medido (None = serve)."""
+        if not uso:
+            return "a OpenAI não informou o uso"
+        faltando = [c for c in ("input_tokens", "output_tokens") if uso.get(c) is None]
+        if faltando:
+            return f"o uso informado veio sem {', '.join(faltando)}"
+        saida = uso.get("output_tokens_details") or {}
+        imagem = saida.get("image_tokens", uso.get("output_tokens"))
+        if not int(imagem or 0):
+            return "o uso informado veio com zero tokens de imagem na saída"
+        return None
 
     def _custo_pelo_uso(self, uso: dict[str, Any]) -> tuple[float, dict[str, Any]]:
         entrada = uso.get("input_tokens_details") or {}
@@ -445,17 +465,22 @@ class _OpenAIImagem(_Referencias):
             "ajuste_de_proporcao": ajuste,
             **resumo,
         }
-        if uso:
+        falta = self._uso_incompleto(uso)
+        if not falta:
             real, detalhe = self._custo_pelo_uso(uso)
             cost_basis |= {
-                "tipo": "calculado pelo uso que a OpenAI informou (usage) x preço por token",
+                "tipo": TIPO_CUSTO_MEDIDO,
                 "pelo_uso_usd": real,
                 "uso": detalhe,
                 "custo_medido": True,
             }
             custo = real
         else:
-            cost_basis["tipo"] = "estimado (a OpenAI não informou o uso)"
+            # Uso faltando ou com saída zero: "medir" assim contaria só a entrada (centavos
+            # de menos). Fica a estimativa, e o motivo.
+            cost_basis["tipo"] = f"estimado pela tabela: {falta}"
+            if uso:
+                cost_basis["uso_informado"] = uso
             custo = estimativa
         return RunResult(
             outputs={"imagem": out},

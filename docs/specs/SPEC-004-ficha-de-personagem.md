@@ -171,3 +171,40 @@ Nota recebida: **77/100**. Bloqueadores e como foram resolvidos:
 - Menores → citações por nome de função; `image.framing` grava `medido_por`, versão e tempo e é escolhido pelo catálogo; `provider_overrides` até haver campeão; receita pura, ficha resolvida pela API/linha de comando; limiares 💭; "US$ 0 do bolso" com custo de tabela no teto; D3 com 40 pares "pessoas diferentes".
 
 **Terceiro parecer (2026-12-09): 90/100, aprovada, sem bloqueador.** Melhorias aplicadas nesta revisão: correção humana desliga o portão da conferência; a refação automática preserva a nota do fundador; medidores locais entram como `campeao`; quem grava a ficha é a ação "Aprovar ficha"; margem mínima no D6.
+
+## Conferência (2026-12-10): primeira ficha com gerador real
+
+Personagem de demonstração **Lia** (`chr_05007785aa28`, projeto `bancada`), sintética: criada só de texto, sem foto de ninguém. Tudo pela linha de comando da fábrica (trava de gasto e registro de tentativas valendo). O caminho gratuito (Hugging Face) seguia sem token; foi usado o gerador pago da OpenAI, com teto de US$ 0,90 para esta prova. Para a ficha entrou o provedor `openai-identidade` (`image.edit_identity`, mesmo modelo do `openai-imagem`, com o rosto-mestre como referência de identidade), registrado no catálogo como `candidato`.
+
+- Rostos: `job_eb619e2ec7d2`: 4 candidatos com `openai-imagem` (gpt-image-2.6-sunburst, 864×1536, qualidade medium), cerca de 10 s e US$ 0,028 cada. O escolhido foi o `rosto01`: o cabelo na altura do ombro bate com a bíblia, a pele tem textura real e o rosto está inteiro e nítido; tem leve inclinação de cabeça. Montagem: `dados/insumos/prova5/rostos.jpg`.
+- Ficha mínima: `job_f9fd5e3337e7`. Conferente YuNet + SFace local, limiar 0,363 (padrão publicado, 💭 até o D3). Montagem com as notas: `dados/insumos/prova5/ficha.jpg`.
+- Quadro-chave com a ficha em uso: `job_a76f21330b39` (clipe `src_262264050c71`, tomada t000 medida como `meio`, de frente), `openai-quadro`, 17 s, US$ 0,047. Parado no portão, sem aprovar. Como a ficha ainda não foi aprovada, entrou só o `mestre`, e o motivo ficou nos parâmetros da etapa ("a ficha não tem meio_corpo; usei mestre"): é a regra de queda para o mestre funcionando. Montagem: `dados/insumos/prova5/quadro_lia.jpg`.
+
+📊 Por papel (custo medido pelo uso informado pela OpenAI):
+
+| Papel | Tentativas | Nota (SFace) | Largura do rosto | Tempo | Custo |
+|---|---|---|---|---|---|
+| mestre (rosto01 de 4) | 1 | régua | — | 10,5 s | US$ 0,0282 |
+| tres_quartos_esq | 1 | 0,839 | 387 px | 12,8 s | US$ 0,0388 |
+| tres_quartos_dir | 1 | 0,763 | 389 px | 14,3 s | US$ 0,0388 |
+| perfil | 1 | 0,576 | 333 px | 13,4 s | US$ 0,0388 |
+| meio_corpo | 1 | 0,890 | 266 px | 12,3 s | US$ 0,0388 |
+| corpo_inteiro | 1 | 0,844 | 125 px | 11,5 s | US$ 0,0388 |
+
+Total: rostos US$ 0,113 + ficha US$ 0,194 + quadro-chave US$ 0,047 = **US$ 0,354**. A conferência rodou de verdade: 5 notas, em 0,1 a 1,8 s cada, em CPU. Nenhuma imagem foi refeita, porque todas passaram do limiar logo na primeira tentativa. Por isso o laço de refação real não chegou a ser exercitado com o gerador pago; ele já é coberto pelo D4.
+
+Olhando cada imagem ao lado do mestre: as cinco são a mesma pessoa. Sardas, brincos de argola, a pinta no pescoço, as sobrancelhas e o cabelo se mantêm. A 3/4 direita parece um pouco mais velha (mais marcas nos olhos) e com o cabelo mais avermelhado, e é a de nota mais baixa entre as de frente. O perfil tem a nota mais baixa (0,58), o que concorda com o risco "nota menos confiável em perfil": a olho é a mesma pessoa. No corpo inteiro, o rosto tem 125 px, perto do limite de medição (~112 px). Não vi defeito nas mãos: braços cruzados no meio corpo e mãos no bolso no corpo inteiro. A calça muda de cor (jeans azul no meio corpo, preto no corpo inteiro); a roupa está em "pode mudar". A nota concordou com o olho na ordem (perfil < 3/4 dir < 3/4 esq ≈ corpo < meio).
+
+Critérios, com o que foi provado de verdade:
+
+| # | Situação |
+|---|---|
+| D1 | **Parcial:** rosto-mestre escolhido dentro do motor entre candidatos `generativo` de `image.generate`, com data gravada; foram 4 candidatos, não os 8 da SPEC (economia), e por gerador pago, não gratuito |
+| D2 | **Cumprido na geração:** ficha mínima gerada pelo motor, com tentativa, modelo, versão, pedido e nota em cada tentativa. A gravação nos `CharacterAsset` espera a aprovação da ficha, que espera a caixa de busca reversa (do fundador, não marcada por mim) |
+| D3 | **Não cumprido:** vale o limiar padrão 0,363 (💭); nenhum par rotulado ainda |
+| D5 | **Parcial:** o enquadramento medido escolheu o caminho certo na tomada t000 (`meio` → `meio_corpo`, `mestre`, com a queda registrada); as 9 tomadas rotuladas à mão continuam faltando |
+| D7 | **Medido no caminho pago:** ficha mínima com 1 tentativa cada = 66,9 s de máquina e US$ 0,19 (US$ 0,31 com os 4 rostos); pior caso, se todas fossem refeitas 3 vezes, ≈ US$ 0,58 + rostos. O caminho gratuito segue sem medida (sem token) |
+| D9 | **Cumprido:** `licenca` no catálogo para YuNet/SFace, o Haar, os geradores e o `openai-identidade` |
+| D6 | Não feito (precisa de modelo de vídeo) |
+
+Tela "Personagem" no painel (passo 7): pronta, conferida com simulados pelo passeio no navegador (`web/e2e/fluxo.mjs`, passo 3b). A telinha de rótulo do D3 ainda não existe.

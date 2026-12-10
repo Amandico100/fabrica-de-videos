@@ -8,6 +8,8 @@ Orçamento: **US$ 0** — tudo roda nesta máquina, com ffmpeg em CPU.
 
 Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som" no painel) e recebo o vídeo com cara de editado: a câmera alterna entre o plano aberto e um plano fechado no rosto nos fins de frase, a legenda fica por cima sem ser aproximada junto, o volume fica no padrão das redes (−14 LUFS) e cada corte tem um "whoosh" ou "pop" discreto. Grátis, e o vídeo não sai do computador.
 
+**O que NÃO funciona hoje:** cerca de 1 em cada 3 cortes cai **no meio da frase** (na prova com fala humana, 9 de 28), porque o corte segue os pedaços do transcritor e não só os pontos finais; o foco do rosto é um só para o vídeo inteiro (não segue a pessoa); ninguém ouviu os efeitos nem a trilha; a trilha abaixar sob a voz e o rosto ficar a 40% do recorte não têm teste próprio; efeitos e música **gerados por IA** (opções pagas) não rodam hoje — a chave do ElevenLabs não tem permissão de efeitos e o Gemini está sem crédito.
+
 ## O que entra
 
 1. **Jogo de câmeras** (`compose.multicam`, provedor `ffmpeg`, rótulo `montagem`). Cortes nos fins de frase e pausas ≥ 0,25 s da transcrição; sem transcrição, partes iguais de ~3 s. Plano de 1,5 s a 5 s, começa sempre no aberto, alterna aberto/fechado, mesma semente → mesmos cortes. `zoom` 1,0–1,6 (padrão 1,25); `movimento` `corte` (padrão) ou `suave` (aproxima de 1,0× ao zoom dentro do plano fechado). Rosto achado pelo detector Haar frontal que vem dentro do `opencv-python-headless` (mediana de 8 quadros); sem rosto ou sem o pacote, usa `foco` (padrão x=0,5, y=0,38). O rosto fica a 40% da altura do recorte; o recorte nunca sai do quadro. Mesma resolução, fps e duração; áudio copiado sem recodificar. Saídas: `video` e `planos` (JSON).
@@ -15,6 +17,9 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 3. **Cadeia de acabamento** única nas receitas: `final/transcrever` → `final/cameras` → `final/legendar` → `final/som`, cada elo ligado por `cameras`, `legendas`, `som`. Receita nova `acabar` (os três ligados por padrão). `legendar` virou atalho da cadeia só com legendas. `modelar` sem os parâmetros novos tem o mesmo plano de antes.
 4. **Saída final** = último elo pronto (`engine.summarize().delivered`); a exportação chama esse vídeo de `video.mp4` e o montado cru de `video-sem-acabamento.mp4`. O painel mostra o entregue em "Só o novo".
 5. **Linha de comando e painel**: `fabrica acabar` e as opções `--cameras/--sem-cameras`, `--som/--sem-som`, `--zoom`, `--movimento`, `--efeitos`, `--trilha` (também na `modelar`); caixas "Jogo de câmeras" e "Acabamento de som".
+6. **Opções PAGAS de som por IA** (desligadas por padrão; só rodam com escolha explícita e teto de gasto):
+   - `efeitos_ia` (`--efeitos-ia`): sons de corte gerados por IA pelo ElevenLabs (`elevenlabs-efeito`, capacidade `audio.sfx`), gerados uma vez por trabalho no lugar dos sintetizados pelo ffmpeg. **Exige chave com permissão de efeitos (`sound_generation`); a chave atual não tem**, então hoje falha com o erro do serviço, sem cobrança.
+   - `trilha_descricao` (`--trilha-descricao "lo-fi calmo, sem vocal"` + `--musica-por`): música de fundo gerada por IA. **Só o Gemini (`gemini-musica`) está no catálogo, e a conta está sem crédito hoje.**
 
 ## O que fica de fora
 
@@ -22,6 +27,7 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 - Mais de um rosto / escolher quem fala; vídeo horizontal com duas pessoas.
 - Biblioteca de efeitos e músicas; escolha de efeito por cena.
 - Ajuste fino da legenda ao plano fechado (ela fica igual nos dois planos).
+- **Não funciona hoje, com todas as letras:** cortar só em fim de frase (hoje ~1/3 cai no meio); seguir o rosto; efeitos por IA (`efeitos_ia`: chave sem permissão) e música por IA (`trilha_descricao`: Gemini sem crédito); conferência de ouvido dos efeitos e da trilha.
 
 ## Aceite
 
@@ -34,6 +40,10 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 | F5 | Vídeo sem áudio não quebra câmeras nem som | teste automático |
 | F6 | Receita `acabar` termina pelo motor; entregue = `final/som`; `modelar` sem parâmetros novos = 12 etapas | teste automático |
 | F7 | Prova real com pessoa de verdade: rosto achado, plano fechado sem cortar a cabeça | quadros conferidos a olho |
+| F8 | Trilha abaixada pela voz (`sidechaincompress`): com voz, o volume da trilha cai | teste automático |
+| F9 | Rosto a 40% da altura do recorte no plano fechado | teste automático (a fazer: hoje só a constante existe) |
+| F10 | **(a fazer)** Vídeo de 60 s com câmeras, legendas e som: tempo total nesta máquina registrado | 📊 relógio |
+| F11 | **(a fazer)** Cortes em fim de frase: pelo menos 80% dos cortes caem depois de ponto final, vírgula ou pausa ≥ 0,25 s | 📊 conferência pela transcrição |
 
 ## Riscos
 
@@ -41,16 +51,46 @@ Rodo `fabrica acabar <fonte>` (ou marco "Jogo de câmeras" e "Acabamento de som"
 - **Detector Haar** erra com rosto de perfil, escuro ou pequeno; aí cai no foco padrão (registrado em `cost_basis.foco.origem`).
 - **OpenCV 5** tirou o detector Haar do pacote: a dependência está presa em `<5`.
 - **Efeito sonoro** é sintético e simples; gosto é subjetivo (dá para desligar com `efeitos=nenhum`).
+- **Direito da trilha:** a `trilha` enviada pelo fundador precisa ter direito de uso (própria, comprada com licença para redes, ou de biblioteca livre). Música protegida faz a rede **derrubar ou silenciar** o vídeo, e pode render aviso na conta. A fábrica não confere isso.
+- **Opções pagas** (`efeitos_ia`, `trilha_descricao`): custam por uso; só rodam com provedor escolhido e teto de gasto.
 
 ## Conferência
 
-| Item | Medido? | Resultado |
+Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (não se aplica: custo zero) · 💭 **estimado**. **Parcial** = cumprido só com voz sintética, só com simulado ou só em parte.
+
+| Item | Situação | Resultado |
 |---|---|---|
 | F1–F6 | 📊 testes automáticos (`tests/test_cameras_e_som.py`, 47 testes) | verdes em 2026-12-09 |
+| F7 no geral | **parcial** (era só voz sintética; agora há prova com pessoa real, ainda com ressalvas) | 1ª prova (abaixo): clipe **mudo** com voz sintética posta por cima. 2ª prova (2026-12-10, abaixo): pessoa de verdade falando, rosto achado e plano fechado sem cortar a cabeça. Fica parcial só por ser vídeo de 480×854 e de uma pessoa parada |
+| F8 trilha abaixada pela voz | **parcial** | teste com tons sintéticos incluído em 2026-12-10 (`test_trilha_abaixa_quando_ha_voz_no_acabamento_de_som`): a trilha cai nos trechos com voz. Limite achado no teste: com voz baixa, perto do limiar, a trilha cai só uns 5 dB (limiar a calibrar). Ninguém ouviu |
+| F9 rosto a 40% do recorte | **sem teste** | a constante existe no código; nenhum teste confere a posição |
 | F7 rosto | 📊 Mixkit 42323 (licenciado), 13 s, 720×1280 | achado em 8 de 8 quadros, x=0,505, y=0,287; 4,0 s para detectar |
 | F7 planos | 📊 | 4 planos pela fala (1,75 / 4,08 / 4,17 / 3,01 s) |
 | F7 enquadramento | 📊 olhado em quadros PNG | fechado 1,25× com rosto inteiro e topo do cabelo no quadro; legenda sem zoom; `suave` aproxima de 1,0× a 1,25× |
 | F7 tempos (13 s de vídeo) | 📊 | transcrever 24,3 s · câmeras 9,2 s (5,1 s só o ffmpeg; 6,8 s no `suave`) · legendar 6,2 s · som 3,2 s |
 | F7 volume | 📊 | −23,8 → −14,3 LUFS; 3 efeitos colocados |
-| Fala real de pessoa | não medido | o clipe é mudo; a voz da prova é a sintética "Maria" do Windows, posta por cima |
+| 1ª prova: fala | — | o clipe é mudo; a voz da prova é a sintética "Maria" do Windows, posta por cima |
+| 2ª prova, com fala humana | 📊 `job_1c49945e27c3` (`fabrica acabar`, padrões: câmeras + legendas + som, efeitos `sutil`, sem trilha, sem IA paga), fonte `src_8f4351f43546`: short "About the memes" do canal Blender (CC-BY informada pelo YouTube), 77,2 s, 480×854, homem falando inglês para a câmera intercalado com montagens de memes. **Vídeo de terceiros: só régua local**, baixado pela fábrica como `referencia`, não enviado a serviço nenhum, fora do git | concluído, 4/4 etapas, US$ 0 |
+| 2ª prova: rosto | 📊 `cost_basis.foco` | achado em **4 de 8 quadros** (os outros 4 caíram nas montagens de memes, sem rosto); foco x=0,541, y=0,384 |
+| 2ª prova: planos | 📊 | 29 planos pela fala (1,5 a 4,4 s), 28 cortes |
+| 2ª prova: cortes × frases | 📊 conferido pela transcrição (palavra antes do corte) | **11 em fim de frase** (ponto final), **7 em vírgula**, 1 em pausa sem pontuação, **9 no meio da frase** sem pausa (ex.: "the Blender social media account \| has started"). Causa: o corte segue o fim de cada pedaço do Whisper, que às vezes quebra no meio da frase. F11 não cumprido (19 de 28 = 68%) |
+| 2ª prova: enquadramento | 📊 olhado em 3 quadros (6,5 s aberto; 9,0 s e 45,0 s fechados) | fechado 1,25× com o rosto inteiro, topo do cabelo dentro do quadro, sem cortar a cabeça; no plano aberto das montagens não há rosto (esperado). A legenda do próprio vídeo original, queimada, é ampliada junto no plano fechado |
+| 2ª prova: volume | 📊 `loudnorm` + conferência à parte com `ebur128` | −23,1 → **−14,2 LUFS** (ebur128 independente: −14,1 LUFS, LRA 3,3 LU); 28 efeitos colocados |
+| 2ª prova: tempos (77,2 s de vídeo) | 📊 | transcrever 56,9 s · câmeras 18,4 s · legendar 14,8 s · som 17,6 s · **118 s de relógio** (107,7 s de máquina). F10 (60 s) fica coberto por este vídeo de 77 s em 480×854; em 1080×1920 não medido |
 | Gosto do whoosh/pop e da trilha ao ouvido | não medido | — |
+
+## Parecer do juiz independente (2026-12-10)
+
+Nota recebida: **82/100** (meta ≥ 90).
+
+| Ponto do parecer | Como foi resolvido |
+|---|---|
+| F7: clipe mudo com voz sintética por cima | 2ª prova com pessoa real falando (`job_1c49945e27c3`, régua local): rosto achado, plano fechado sem cortar a cabeça, volume −14,2 LUFS. Segue **parcial** (480×854, pessoa parada) |
+| "Trilha abaixada pela voz" prometida sem teste | F8: teste incluído em 2026-12-10; marcado **parcial** (limiar a calibrar, ninguém ouviu) |
+| "Rosto a 40% do recorte" sem teste | F9, dito na Conferência que só a constante existe |
+| Opções `efeitos_ia` e `trilha_descricao` não documentadas | Item 6 de "O que entra": pagas; chave do ElevenLabs sem permissão de efeitos; música só Gemini, sem crédito |
+| Direito de uso da `trilha` | Riscos: música protegida derruba ou silencia o vídeo |
+| Faltava vídeo de 60 s com tempo | F10; 📊 77 s em 118 s de relógio (480×854) |
+| (achado da prova) 9 de 28 cortes no meio da frase | Resultado, "O que fica de fora", F11 (a fazer) e Conferência |
+
+**Aguarda rejulgamento.**

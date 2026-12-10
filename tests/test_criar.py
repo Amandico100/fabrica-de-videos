@@ -266,14 +266,15 @@ def test_plano_sem_portoes_sem_personagem_e_limites():
         _criar(tema="x", personagem_id="chr_1")
 
 
-def test_com_fonte_transcreve_e_modela_o_roteiro(clipe_sintetico):
+def test_com_fonte_transcreve_e_modela_o_roteiro(clipe_sintetico, tmp_path):
     project_id = _projeto()
+    # O vídeo de terceiros é OUTRO arquivo: o mesmo conteúdo importado como "referência"
+    # contamina todas as cópias (procedência: qualquer origem "referência" vale).
+    alheio = ffmpeg.synth_test_clip(tmp_path / "alheio.mp4", seconds=4.0, cuts=1)
     with session_scope() as session:
         project = services.get_project(session, project_id)
         propria = services.import_source(session, project, clipe_sintetico, rights=Rights.OWN).id
-        terceiro = services.import_source(
-            session, project, clipe_sintetico, rights=Rights.REFERENCE
-        ).id
+        terceiro = services.import_source(session, project, alheio, rights=Rights.REFERENCE).id
     overrides = FALSOS | {Cap.TRANSCRIBE: "transcritor-falso"}
     job_id = _criar(overrides, source_id=propria, project_id=project_id, tema="curso novo",
                     cenas=2, aprovar_roteiro=False, aprovar_imagens=False, legendas=False,
@@ -418,16 +419,19 @@ def test_portoes_de_roteiro_e_de_imagens_param_e_continuam():
         tarefas = _tarefas(session, job_id)
         assert tarefas["roteiro/escrever"].status == Status.DONE
         assert all(tarefas[k].status == Status.PENDING for k in tarefas if k != "roteiro/escrever")
-        assert engine.approve_task(session, job_id) == ["roteiro/escrever"]
+        # o roteiro é de leitura obrigatória: "aprovar todos" não o aprova
+        assert engine.approve_task(session, job_id) == []
+        assert engine.approve_task(session, job_id, "roteiro/escrever") == ["roteiro/escrever"]
     assert DesenhistaFalso.pedidos == []  # nada gasto com imagem antes de aprovar o roteiro
     assert engine.run_job(job_id) == Status.WAITING
     with session_scope() as session:
         tarefas = _tarefas(session, job_id)
         assert tarefas["final/montar-cenas"].status == Status.PENDING
-        assert tarefas["voz/falar"].status == Status.DONE
+        # a voz (paga) espera a aprovação das imagens
+        assert tarefas["voz/falar"].status == Status.PENDING
         esperando = [t.key for t in engine.waiting_approval(session.get(Job, job_id))]
         assert esperando == ["cena1/imagem", "cena2/imagem"]
-        engine.approve_task(session, job_id)
+        assert engine.approve_task(session, job_id) == ["cena1/imagem", "cena2/imagem"]
     assert engine.run_job(job_id) == Status.DONE
 
 

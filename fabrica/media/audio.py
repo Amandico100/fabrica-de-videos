@@ -223,6 +223,21 @@ def montar_transcricao(
     }
 
 
+# Faixa de caracteres por segundo de fala, para a estimativa aproximada (💭) quando o texto
+# ainda não existe (vem de uma transcrição ou de um roteiro que não rodou).
+CARACTERES_POR_SEGUNDO_FAIXA = (10, 18)
+
+
+def entradas_do_custo_da_fala(params: dict) -> tuple[str, ...]:
+    """De que entrada depende o custo da fala: sem `texto`, da transcrição (ou roteiro)."""
+    return () if " ".join(str(params.get("texto") or "").split()) else ("transcricao",)
+
+
+def caracteres_aproximados(segundos: float) -> tuple[int, int]:
+    baixo, alto = CARACTERES_POR_SEGUNDO_FAIXA
+    return max(1, round(baixo * segundos)), max(1, round(alto * segundos))
+
+
 def texto_para_falar(params: dict, inputs: dict) -> str:
     """O texto pedido, ou o da transcrição de entrada ("revozear" a mesma fala)."""
     import json

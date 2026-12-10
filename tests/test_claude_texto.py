@@ -108,7 +108,7 @@ class ClaudeFalso:
     def cliente(self) -> anthropic.Anthropic:
         return anthropic.Anthropic(
             api_key=CHAVE,
-            max_retries=1,
+            max_retries=0,  # como em produção: as novas tentativas são as da fábrica
             http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(self._responder)),
         )
 
@@ -118,6 +118,7 @@ def claude(monkeypatch: pytest.MonkeyPatch) -> ClaudeFalso:
     falso = ClaudeFalso()
     _ligar(monkeypatch)
     monkeypatch.setattr(claude_texto, "_cliente", falso.cliente)
+    monkeypatch.setattr(claude_texto, "_esperar", lambda s: None)
     return falso
 
 
@@ -232,7 +233,11 @@ def test_estimativa_antes_e_custo_real_depois(claude, tmp_path):
     assert base["tokens_texto_aprox"] == math.ceil(len(texto) / 3.5)
     saida = base["saida_maxima_tokens"]
     assert 4000 < saida <= 16000
-    assert estimado == pytest.approx((base["tokens_texto_aprox"] * 2 + saida * 10) / 1e6)
+    # uma chamada; a reserva (estimado) cobre o pior caso: as 2 tentativas de formato
+    assert base["usd_uma_chamada"] == pytest.approx(
+        (base["tokens_texto_aprox"] * 2 + saida * 10) / 1e6
+    )
+    assert estimado >= 2 * base["usd_uma_chamada"]
     claude.respostas = [_traducao_ok()]
     resultado = provedor.run(ctx)
     real = (1000 * 2 + 500 * 10) / 1e6  # usage da resposta × preço do Sonnet 5.5
@@ -278,7 +283,7 @@ def test_erros_da_api_viram_mensagem_clara_e_a_chave_nunca_aparece(claude, tmp_p
         (_erro_api(500, "api_error", "falha"), ProviderError, "não sei se cobrou"),
     ]  # fmt: skip
     for resposta, tipo, texto in casos:
-        # 429 e 5xx têm UMA nova tentativa automática (max_retries=1 aqui)
+        # 429 e 529 têm UMA nova tentativa (nada foi cobrado); 5xx não (pode ter cobrado)
         claude.respostas = [resposta, resposta]
         with pytest.raises(ProviderError, match=texto) as erro:
             provedor.run(_ctx_traducao(tmp_path))

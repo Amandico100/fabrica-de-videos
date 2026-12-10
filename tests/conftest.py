@@ -18,6 +18,10 @@ def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
     monkeypatch.setenv("FABRICA_FOUNDER_TASKS_FILE", str(tmp_path / "tarefas.md"))
     monkeypatch.setenv("FABRICA_ROADMAP_FILE", str(tmp_path / "roteiro.md"))
+    # Teste nunca faz DNS: todo nome "resolve" para um IP público fixo.
+    from fabrica import coleta
+
+    monkeypatch.setattr(coleta, "_resolver", lambda host: ["93.184.215.14"])
     get_settings.cache_clear()
     catalog.load.cache_clear()
     db.reset_engine()

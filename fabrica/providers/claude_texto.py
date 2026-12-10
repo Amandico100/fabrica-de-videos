@@ -29,6 +29,7 @@ from fabrica.providers._texto_comum import (  # noqa: F401 - nomes reexportados
     CRITERIOS_PADRAO,
     LADO_MAX,
     MAX_IMAGENS,
+    TOKENS_REFORCO,
     JuizComum,
     RoteiroComum,
     TextoBase,
@@ -39,7 +40,13 @@ from fabrica.providers._texto_comum import (  # noqa: F401 - nomes reexportados
     trecho_copiado,
 )
 from fabrica.providers._texto_comum import SYSTEM_TRADUCAO as _SYSTEM_TRADUCAO  # noqa: F401
-from fabrica.providers.base import NotCharged, ProviderError, RunContext, RunResult
+from fabrica.providers.base import (
+    TIPO_CUSTO_MEDIDO,
+    NotCharged,
+    ProviderError,
+    RunContext,
+    RunResult,
+)
 
 PRECOS_EM = "2026-12-09"
 # US$ por milhão de tokens: (entrada, saída).
@@ -57,7 +64,12 @@ CHARS_POR_TOKEN = 3.5
 # Recusa do modelo principal é refeita no servidor por um modelo reserva, na mesma chamada.
 BETA_RESERVA = "server-side-fallback-2026-07-01"
 TENTATIVAS_DE_FORMATO = 2  # resposta fora do esquema: uma nova tentativa, depois erro claro
-NOVAS_TENTATIVAS_DE_REDE = 2  # 429/sobrecarga: o SDK tenta de novo, com espera curta
+# Nova tentativa SÓ quando é certo que nada foi cobrado: a conexão nem abriu (o pedido não
+# saiu daqui), limite de pedidos (429) ou sobrecarga (529). O SDK fica com max_retries=0: ele
+# não distingue "nem saiu" de "estourou o tempo depois de processado", e um pedido que estourou
+# o tempo mas foi processado podia ser cobrado até 3 vezes.
+NOVAS_TENTATIVAS_SEM_COBRANCA = 1
+ESPERA_MAX_S = 10.0
 PRAZO_S = 180.0
 
 
@@ -72,9 +84,35 @@ def _cliente() -> anthropic.Anthropic:
     key = settings.secret("anthropic_api_key")
     if not key:
         raise NotCharged("falta a chave da Anthropic: preencha ANTHROPIC_API_KEY no arquivo .env")
-    return anthropic.Anthropic(
-        api_key=key, max_retries=NOVAS_TENTATIVAS_DE_REDE, timeout=PRAZO_S
-    )
+    return anthropic.Anthropic(api_key=key, max_retries=0, timeout=PRAZO_S)
+
+
+def _esperar(segundos: float) -> None:  # separado para os testes não esperarem
+    time.sleep(segundos)
+
+
+def _nem_saiu_daqui(exc: BaseException) -> bool:
+    """Falha ao ABRIR a conexão (o pedido não foi enviado): ConnectError/ConnectTimeout."""
+    import httpx2
+
+    atual: BaseException | None = exc
+    vistos: set[int] = set()
+    while atual is not None and id(atual) not in vistos:
+        vistos.add(id(atual))
+        if isinstance(atual, httpx2.ConnectError | httpx2.ConnectTimeout):
+            return True
+        atual = atual.__cause__ or atual.__context__
+    return False
+
+
+def _espera_pedida(exc: Any) -> float:
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+    try:
+        if headers.get("retry-after-ms") is not None:
+            return float(headers["retry-after-ms"]) / 1000
+        return float(headers.get("retry-after", "1"))
+    except (TypeError, ValueError):
+        return 1.0
 
 
 def _tokens_texto(texto: str) -> int:
@@ -107,20 +145,39 @@ def _enviar(
     max_tokens: int,
     esforco: str,
 ) -> Any:
-    """Uma chamada. Recusa clara do serviço (erro HTTP) não é cobrada: `NotCharged`."""
+    """Uma chamada. Nova tentativa só quando é certo que nada foi cobrado (conexão que nem
+    abriu, 429, 529); qualquer outro erro é traduzido por `_traduzir`."""
+    for tentativa in range(NOVAS_TENTATIVAS_SEM_COBRANCA + 1):
+        ultima = tentativa == NOVAS_TENTATIVAS_SEM_COBRANCA
+        try:
+            return client.beta.messages.create(
+                model=modelo,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": conteudo}],
+                output_config={
+                    "effort": esforco,
+                    "format": {"type": "json_schema", "schema": schema},
+                },
+                betas=[BETA_RESERVA],
+                fallbacks="default",
+            )
+        except anthropic.APIStatusError as exc:
+            if ultima or exc.status_code not in (429, 529):
+                _traduzir(exc)
+            _esperar(min(max(_espera_pedida(exc), 0.0), ESPERA_MAX_S))
+        except anthropic.APIConnectionError as exc:
+            if ultima or not _nem_saiu_daqui(exc):
+                _traduzir(exc)
+            _esperar(1.0)
+    raise AssertionError("inalcançável")  # pragma: no cover
+
+
+def _traduzir(erro: Exception) -> None:
+    """Erro do SDK → erro em português. Recusa clara do serviço (4xx, 529, conexão que nem
+    abriu) não é cobrada: `NotCharged`; o resto deixa a reserva de custo."""
     try:
-        return client.beta.messages.create(
-            model=modelo,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": conteudo}],
-            output_config={
-                "effort": esforco,
-                "format": {"type": "json_schema", "schema": schema},
-            },
-            betas=[BETA_RESERVA],
-            fallbacks="default",
-        )
+        raise erro
     except anthropic.AuthenticationError:
         raise NotCharged(
             "a Anthropic não aceitou a chave ANTHROPIC_API_KEY; confira a chave no arquivo .env"
@@ -131,8 +188,8 @@ def _enviar(
         ) from None
     except anthropic.RateLimitError:
         raise NotCharged(
-            "a Anthropic pediu para esperar (limite de pedidos) mesmo depois de novas "
-            "tentativas; rode de novo em alguns minutos"
+            "a Anthropic pediu para esperar (limite de pedidos) mesmo depois de nova "
+            "tentativa; rode de novo em alguns minutos"
         ) from None
     except anthropic.BadRequestError as exc:
         if "credit balance" in str(exc.message).lower():
@@ -157,6 +214,11 @@ def _enviar(
             f"a Anthropic falhou (erro {exc.status_code}); não sei se cobrou. Tente de novo."
         ) from None
     except anthropic.APIConnectionError as exc:
+        if _nem_saiu_daqui(exc):
+            raise NotCharged(
+                f"não consegui falar com a Anthropic (a conexão nem abriu; nada foi cobrado): "
+                f"{_texto_seguro(exc)}"
+            ) from None
         raise ProviderError(
             f"a conexão com a Anthropic caiu; não sei se o pedido foi recebido: "
             f"{_texto_seguro(exc)}"
@@ -175,7 +237,7 @@ def _texto_final(resposta: Any) -> str:
 
 
 def _uso(resposta: Any, pedido: str) -> dict[str, Any]:
-    usage = resposta.usage
+    usage = getattr(resposta, "usage", None)
     entrada = int(getattr(usage, "input_tokens", 0) or 0)
     saida = int(getattr(usage, "output_tokens", 0) or 0)
     gravado = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
@@ -191,6 +253,9 @@ def _uso(resposta: Any, pedido: str) -> dict[str, Any]:
         "tokens_cache_gravado": gravado,
         "tokens_cache_lido": lido,
         "usd": round(usd, 6),
+        # Uso completo = o serviço informou entrada e saída, e a saída não é zero. Sem isso o
+        # custo "medido" seria só um pedaço do cobrado.
+        "uso_completo": entrada > 0 and saida > 0,
     }
 
 
@@ -236,28 +301,41 @@ def _pedir_json(
                 )
             except NotCharged as exc:
                 if chamadas:  # a primeira chamada já foi cobrada
-                    raise ProviderError(str(exc)) from None
+                    raise _com_custo(ProviderError(str(exc)), chamadas) from None
                 raise
+            except ProviderError as exc:
+                raise _com_custo(exc, chamadas) from None
             chamadas.append(_uso(resposta, modelo))
             if resposta.stop_reason == "refusal":
                 detalhes = getattr(resposta, "stop_details", None)
                 categoria = getattr(detalhes, "category", None) or "sem categoria"
-                raise ProviderError(
+                raise _com_custo(ProviderError(
                     f"o Claude recusou o pedido por regra de segurança ({categoria}). "
                     "Revise o conteúdo enviado; esta chamada foi cobrada."
-                )
+                ), chamadas)
             try:
                 if resposta.stop_reason == "max_tokens":
                     raise ValueError("a resposta foi cortada por tamanho; seja mais conciso")
                 return validar(json.loads(_texto_final(resposta))), chamadas
             except (ValueError, KeyError, TypeError) as exc:
                 motivo = str(exc)[:300]
-        raise ProviderError(
+        raise _com_custo(ProviderError(
             f"o Claude respondeu fora do formato esperado {TENTATIVAS_DE_FORMATO} vezes "
             f"({motivo}). Tente de novo; se repetir, troque o modelo no catálogo."
-        )
+        ), chamadas)
     finally:
         client.close()
+
+
+def _com_custo(erro: ProviderError, chamadas: list[dict[str, Any]]) -> ProviderError:
+    """Anexa ao erro o custo das chamadas que JÁ foram cobradas (o motor grava o maior)."""
+    if chamadas and not isinstance(erro, NotCharged):
+        erro.custo_parcial_usd = round(sum(c["usd"] for c in chamadas), 6)
+        erro.base_custo_parcial = {
+            "tipo": TIPO_CUSTO_MEDIDO, "tabela_de": PRECOS_EM, "chamadas": list(chamadas),
+            "uso_completo": all(c.get("uso_completo") for c in chamadas),
+        }  # fmt: skip
+    return erro
 
 
 
@@ -302,14 +380,21 @@ class _ClaudeBase(TextoBase):
         t_texto = _tokens_texto(textos)
         t_imagem = int(pedido.get("tokens_imagem", 0))
         preco = _preco(self.modelo)
-        usd = _usd(t_texto + t_imagem, pedido["max_tokens"], preco)
+        uma = _usd(t_texto + t_imagem, pedido["max_tokens"], preco)
+        # Pior caso: TODAS as tentativas de formato (a 2ª leva também o aviso do erro).
+        usd = TENTATIVAS_DE_FORMATO * uma + (TENTATIVAS_DE_FORMATO - 1) * _usd(
+            TOKENS_REFORCO, 0, preco
+        )
         return round(usd, 6), {
             "modelo": self.modelo,
             "tokens_texto_aprox": t_texto,
             "tokens_imagem_aprox": t_imagem,
             "saida_maxima_tokens": pedido["max_tokens"],
+            "chamadas_no_pior_caso": TENTATIVAS_DE_FORMATO,
+            "usd_uma_chamada": round(uma, 6),
             "usd_por_milhao": {"entrada": preco[0], "saida": preco[1]},
-            "regra": "texto ~3,5 caracteres por token; imagem ⌈l/28⌉×⌈a/28⌉; saída máxima",
+            "regra": "texto ~3,5 caracteres por token; imagem ⌈l/28⌉×⌈a/28⌉; saída máxima; "
+            f"× {TENTATIVAS_DE_FORMATO} tentativas de formato (pior caso)",
         }
 
     def _chamar(self, ctx: RunContext, pedido: dict[str, Any], validar: Any) -> tuple[Any, dict]:
@@ -325,10 +410,13 @@ class _ClaudeBase(TextoBase):
             validar=validar,
         )
         real = round(sum(c["usd"] for c in chamadas), 6)
+        completo = all(c.get("uso_completo") for c in chamadas)
         basis = {
             "plano": "Anthropic pago por token",
-            "tipo": "real, pelo usage da resposta",
-            "custo_medido": True,
+            "tipo": TIPO_CUSTO_MEDIDO if completo else (
+                "estimado (pior caso): o serviço não informou o uso completo da resposta"
+            ),
+            "custo_medido": completo,
             "tabela_de": PRECOS_EM,
             "modelo_pedido": self.modelo,
             "esforco": self.esforco,
@@ -338,7 +426,8 @@ class _ClaudeBase(TextoBase):
             "chamadas": chamadas,
             "espera_total_s": round(time.monotonic() - inicio, 1),
         }
-        return dados, {"cost_usd": real, "basis": basis, "chamadas": chamadas}
+        custo = real if completo else max(real, estimado)
+        return dados, {"cost_usd": custo, "basis": basis, "chamadas": chamadas}
 
     def _resultado(self, outputs: dict[str, Path], custo: dict, extra: dict) -> RunResult:
         servidos = sorted({c["modelo_servido"] for c in custo["chamadas"]})

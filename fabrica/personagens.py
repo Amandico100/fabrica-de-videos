@@ -230,6 +230,10 @@ def criar_ficha(
         params["semente"] = semente
     if limiar is not None:
         params["limiar"] = limiar
+    if conferente is None and (mestre.meta or {}).get("evidencia") == Evidence.SIMULATED:
+        # Mestre de teste é um retângulo, não um rosto: o medidor de verdade não tem régua.
+        # A conferência também fica simulada (e a ficha inteira, rotulada como tal).
+        conferente = "simulado-semelhanca"
     if papeis:
         params["papeis"] = list(papeis)
     try:

@@ -11,6 +11,7 @@ from fabrica.providers.ffmpeg_local import FfmpegLocal
 from fabrica.providers.gemini_audio import GeminiMusica, GeminiVoz
 from fabrica.providers.gemini_imagem import GeminiEdicao, GeminiImagem, GeminiQuadro
 from fabrica.providers.hf_spaces import HfFluxKleinKeyframe, HfWan22Animate, HfZImage
+from fabrica.providers.openai_identidade import OpenAIIdentidade
 from fabrica.providers.openai_imagem import OpenAIEdicao, OpenAIImagem, OpenAIQuadro
 from fabrica.providers.openai_texto import OpenAIJuiz, OpenAIRoteiro, OpenAITraducao
 from fabrica.providers.opencv_local import OpencvLocal
@@ -66,6 +67,7 @@ register(GeminiEdicao())
 register(OpenAIImagem())
 register(OpenAIQuadro())
 register(OpenAIEdicao())
+register(OpenAIIdentidade())
 register(ElevenLabsVoz())
 register(ElevenLabsEfeito())
 register(GeminiVoz())

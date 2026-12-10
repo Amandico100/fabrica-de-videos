@@ -26,6 +26,20 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 
 Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
 
+## [ ] Fazer a busca reversa do rosto da Lia (personagem de demonstração)
+- **Para quê:** liberar a primeira ficha de personagem feita por IA de verdade. Sem essa caixa marcada a fábrica não aprova a ficha (é regra da SPEC-004, para nenhuma personagem parecer alguém real por acaso)
+- **Custo:** R$ 0
+- **Tempo seu:** 3 minutos
+- **Quando:** quando puder; não trava o resto
+- **Minha recomendação:** fazer (nota 85)
+
+A Lia foi criada só a partir de texto. A ficha dela ficou boa (veja `dados/insumos/prova5/ficha.jpg`), mas a busca reversa é uma caixa sua: eu não marquei no seu lugar.
+
+1. Abra `dados/insumos/prova5/rostos.jpg` e olhe o primeiro rosto (rosto01), que é o rosto-mestre.
+2. Envie essa imagem em https://lens.google.com/ e em https://tineye.com/. Veja se aparece alguma pessoa real muito parecida.
+3. Se não aparecer ninguém: no painel, abra o projeto **Bancada**, depois **Personagens** e **Lia**. Lá embaixo, marque as duas caixas e clique em **Aprovar ficha**. (Ou me diga no chat "busca feita, pode aprovar".)
+4. Se aparecer alguém parecido: me avise. A gente cria outra personagem, porque o rosto-mestre não muda.
+
 ## [ ] Criar a conta gratuita do WaveSpeed (US$ 1 de crédito, sem cartão)
 - **Para quê:** ver os dois modelos abertos candidatos (Wan 2.2 Animate e SCAIL-2) trocando a pessoa em 480p, sem instalar nada
 - **Custo:** R$ 0. A conta nova ganha US$ 1 de crédito e não pede cartão: não tem como passar disso

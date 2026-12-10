@@ -282,7 +282,10 @@ def test_aprovar_sem_dizer_qual_escolhe_a_de_maior_nota():
     job_id = _job_conferencia()
     engine.run_job(job_id)
     with session_scope() as session:
-        assert engine.approve_task(session, job_id) == ["conferir"]
+        # "aprovar todos" nunca aprova conferência reprovada (revisão: achado 4)
+        assert engine.approve_task(session, job_id) == []
+        # pela chave (ação explícita naquela etapa): vale a de maior nota
+        assert engine.approve_task(session, job_id, "conferir") == ["conferir"]
         gerar = next(x for x in session.get(Job, job_id).tasks if x.key == "gerar")
         # notas falsas: 0.11, 0.12, 0.13 → a 3ª é a melhor
         assert gerar.last_good_attempt.number == 3
@@ -659,6 +662,71 @@ def test_api_passa_a_ficha_para_a_receita(clipe_sintetico: Path, tmp_path: Path)
     while runner.is_active(job_id) and time.monotonic() < fim:
         time.sleep(0.3)
     assert api.get(f"/api/trabalhos/{job_id}").json()["estado"] == "concluido"
+
+
+def test_api_da_tela_de_personagem_biblia_por_campo_trabalhos_e_custo(monkeypatch):
+    """Rotas que a tela "Personagem" do painel usa: criar com bíblia (erro por campo, nada
+    criado), trabalhos da personagem e custo antes de gerar rostos e ficha."""
+    import json
+
+    from fastapi.testclient import TestClient
+
+    from fabrica.api import app
+    from fabrica.config import get_settings
+
+    monkeypatch.setenv("FABRICA_SPEND_CAP_USD", "2")
+    get_settings.cache_clear()
+    api = TestClient(app)
+    api.post("/api/projetos", json={"nome": "Tela"})
+    ruim = api.post("/api/projetos/tela/personagens", data={
+        "nome": "Bia", "biblia": json.dumps(BIBLIA | {"idade_aparente": 19,
+                                                     "profissao_declarada": "Dra. Bia"}),
+    })  # fmt: skip
+    assert ruim.status_code == 400
+    campos = {e["loc"][-1] for e in ruim.json()["detail"]}
+    assert campos == {"idade_aparente", "profissao_declarada"}
+    assert api.get("/api/projetos/tela").json()["personagens_total"] == 0  # nada criado
+    pessoa = api.post("/api/projetos/tela/personagens",
+                      data={"nome": "Bia", "biblia": json.dumps(BIBLIA)}).json()  # fmt: skip
+    assert pessoa["ficha"]["idade_aparente"] == 30 and pessoa["imagens"] == []
+    sem_traco = api.put(f"/api/personagens/{pessoa['id']}/biblia", json=BIBLIA | {"nunca_muda": []})
+    assert sem_traco.status_code == 400
+    assert sem_traco.json()["detail"][0]["loc"] == ["body", "nunca_muda"]
+
+    # custo antes de gerar: simulado não custa e aparece como simulação; nada fica gravado
+    custo = api.post(f"/api/personagens/{pessoa['id']}/rostos/estimar",
+                     json={"quantidade": 3, "provedor": "simulado"}).json()  # fmt: skip
+    assert custo["total_usd"] == 0 and custo["simulado"] == [Cap.IMAGE_GENERATE]
+    pago = api.post(f"/api/personagens/{pessoa['id']}/rostos/estimar",
+                    json={"quantidade": 3, "provedor": "openai-imagem"}).json()  # fmt: skip
+    assert pago["etapas"][0]["quantidade"] == 3 and pago["total_usd"] > 0
+    assert api.get(f"/api/personagens/{pessoa['id']}").json()["trabalhos"] == []
+    # a ficha só se estima com mestre; sem ele, o erro diz o que fazer
+    sem_mestre = api.post(f"/api/personagens/{pessoa['id']}/ficha/estimar", json={})
+    assert sem_mestre.status_code == 400 and "rosto-mestre" in sem_mestre.json()["detail"]
+
+    rostos = api.post(f"/api/personagens/{pessoa['id']}/rostos",
+                      json={"quantidade": 1, "provedor": "simulado",
+                            "iniciar": False}).json()  # fmt: skip
+    assert engine.run_job(rostos["id"]) == Status.DONE
+    api.post(f"/api/personagens/{pessoa['id']}/mestre", json={
+        "trabalho_id": rostos["id"], "tarefa": "rosto01", "aceitar_simulado": True})  # fmt: skip
+    ficha_custo = api.post(f"/api/personagens/{pessoa['id']}/ficha/estimar",
+                           json={"provedor": "openai-identidade"}).json()  # fmt: skip
+    # mestre de teste (simulado) não serve de régua para o medidor real: conferente simulado
+    conferencia = next(e for e in ficha_custo["etapas"] if e["capacidade"] == Cap.FACE_SIMILARITY)
+    assert conferencia["modelo_id"] == "simulado-semelhanca"
+    assert Cap.FACE_SIMILARITY in ficha_custo["simulado"]
+    gerar = next(e for e in ficha_custo["etapas"] if e["capacidade"] == Cap.IMAGE_EDIT_IDENTITY)
+    assert gerar["quantidade"] == len(ficha.FICHA_MINIMA) and gerar["pago"]
+    # "até" = todas refeitas 3 vezes; o mínimo é uma tentativa cada
+    assert ficha_custo["total_usd"] == pytest.approx(3 * ficha_custo["minimo_usd"], abs=1e-3)
+    vista = api.get(f"/api/personagens/{pessoa['id']}").json()
+    assert [t["receita"] for t in vista["trabalhos"]] == ["rostos"]  # a estimativa não gravou
+    # pedido de outro site é recusado (proteção de origem)
+    fora = api.post(f"/api/personagens/{pessoa['id']}/ficha/estimar", json={},
+                    headers={"Origin": "https://site-estranho.example"})  # fmt: skip
+    assert fora.status_code == 403
 
 
 # ------------------------------------------------------------------ medidor real (opcional)

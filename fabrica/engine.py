@@ -21,7 +21,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fabrica import artifacts, catalog, gastos, locks
+from fabrica import artifacts, catalog, gastos, locks, procedencia
 from fabrica.config import get_settings
 from fabrica.db import (
     Artifact,
@@ -98,6 +98,17 @@ def create_job(
         if spec.confere and spec.confere not in spec.depends_on:
             # Sem a dependência, a conferência poderia rodar antes de existir o que conferir.
             raise EngineError(f"{spec.key} confere {spec.confere} mas não depende dela")
+        try:
+            tentativas = int(spec.max_tentativas)
+        except (TypeError, ValueError):
+            tentativas = 0
+        if not MIN_TENTATIVAS <= tentativas <= MAX_TENTATIVAS:
+            # Cada refação automática é uma chamada (às vezes paga): sem teto, 50 tentativas
+            # virariam 50 cobranças antes de alguém olhar.
+            raise EngineError(
+                f"max_tentativas de {spec.key} precisa ser de {MIN_TENTATIVAS} a "
+                f"{MAX_TENTATIVAS} (veio {spec.max_tentativas!r})"
+            )
         session.add(
             Task(
                 job_id=job.id,
@@ -109,13 +120,17 @@ def create_job(
                 inputs=spec.inputs,
                 depends_on=spec.depends_on,
                 gate=spec.gate,
+                gate_tipo=spec.gate_tipo if spec.gate else "",
                 provider_override=overrides.get(spec.capability),
                 confere=spec.confere,
-                max_tentativas=max(1, int(spec.max_tentativas)),
+                max_tentativas=tentativas,
             )
         )
     session.flush()
     return job
+
+
+MIN_TENTATIVAS, MAX_TENTATIVAS = 1, 5
 
 
 # ---------------------------------------------------------------- executar
@@ -196,20 +211,59 @@ def _worst(found: set[str] | dict[str, int]) -> str:
     return Evidence.DETERMINISTIC
 
 
-def _upstream_evidence(tasks: dict[str, Task], task: Task) -> str:
-    """Pior rótulo entre todas as etapas que alimentam esta (direta ou indiretamente)."""
-    found: set[str] = set()
+def _upstream_tasks(tasks: dict[str, Task], task: Task) -> list[Task]:
+    """Todas as etapas que alimentam esta, direta ou indiretamente."""
     seen: set[str] = set()
+    found: list[Task] = []
     stack = list(task.depends_on)
     while stack:
         key = stack.pop()
         if key in seen:
             continue
         seen.add(key)
-        upstream = tasks[key]
-        if upstream.last_good_attempt is not None:
-            found.add(upstream.last_good_attempt.evidence)
-        stack.extend(upstream.depends_on)
+        found.append(tasks[key])
+        stack.extend(tasks[key].depends_on)
+    return found
+
+
+def _artifact_inputs(task: Task) -> set[str]:
+    """Ids dos arquivos que entram direto na etapa ({"artifact": id}), fora as saídas de etapa."""
+    ids: set[str] = set()
+    for value in (task.inputs or {}).values():
+        for item in value if isinstance(value, list) else [value]:
+            if isinstance(item, dict) and item.get("artifact"):
+                ids.add(str(item["artifact"]))
+    return ids
+
+
+def _insumos(session: Session, chain: list[Task]) -> dict[str, str]:
+    """Rótulo de origem de cada arquivo que entra direto nas etapas `chain` (achado 6).
+
+    Decisão (documentada): insumo "externo" (a fonte do usuário, a foto enviada do
+    personagem) ou "generativo" NÃO rebaixa o resultado — o resultado continua com o rótulo
+    das etapas que o fizeram, e o insumo aparece à parte (`insumos` no resumo). Insumo
+    "simulado" (ex.: rosto-mestre de teste) ou de rótulo desconhecido SEMPRE contamina: o
+    resultado fica "simulado".
+    """
+    ids: set[str] = set()
+    for task in chain:
+        ids |= _artifact_inputs(task)
+    return {aid: procedencia.evidencia_de_origem(session, aid) for aid in sorted(ids)}
+
+
+def _contaminates(evidence: str) -> bool:
+    return evidence == Evidence.SIMULATED or evidence not in _KNOWN_EVIDENCE
+
+
+def _upstream_evidence(session: Session, tasks: dict[str, Task], task: Task) -> str:
+    """Pior rótulo entre todas as etapas que alimentam esta (direta ou indiretamente).
+
+    Arquivo de entrada simulado (direto nesta etapa ou nas anteriores) também conta.
+    """
+    chain = _upstream_tasks(tasks, task)
+    found = {t.last_good_attempt.evidence for t in chain if t.last_good_attempt is not None}
+    if any(_contaminates(e) for e in _insumos(session, [task, *chain]).values()):
+        found.add(Evidence.SIMULATED)
     return _worst(found)
 
 
@@ -223,6 +277,8 @@ class _Prepared:
     input_ids: set[str]
     metered: bool
     judged_attempt_id: str | None = None  # conferência: a tentativa da etapa conferida
+    project_id: str = ""
+    source_reference: bool = False  # a fonte do trabalho é "referência" (vídeo de terceiros)
 
 
 def _prepare(job_id: str, task_id: str) -> _Prepared:
@@ -248,6 +304,14 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
                 "fonte própria, licenciada ou sintética, ou um modelo que rode nesta máquina."
             )
         inputs, input_ids = _resolve_inputs(session, tasks, task.inputs)
+        if getattr(provider, "externo", False):
+            # Vale para QUALQUER chamador (API, linha de comando, MCP): cada arquivo que vai
+            # sair desta máquina precisa ser deste projeto e não descender de vídeo de
+            # terceiros. Procedência desconhecida também não sai.
+            for artifact_id in sorted(input_ids):
+                motivo = procedencia.motivo_para_nao_enviar(session, artifact_id, job.project_id)
+                if motivo:
+                    raise EngineError(f"{entry.provider} manda arquivos para fora, mas {motivo}")
         number = len(task.attempts) + 1
         attempt = Attempt(
             id=new_id("att"),
@@ -266,7 +330,7 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             workdir=workdir,
             note=task.note,
             entry=dict(entry.raw),
-            upstream_evidence=_upstream_evidence(tasks, task),
+            upstream_evidence=_upstream_evidence(session, tasks, task),
             attempt=number,
         )
         judged_id = None
@@ -309,6 +373,8 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             input_ids=input_ids,
             metered=metered,
             judged_attempt_id=judged_id,
+            project_id=job.project_id,
+            source_reference=third_party,
         )
 
 
@@ -337,10 +403,20 @@ MAYBE_CHARGED = "falhou depois de enviado ao provedor; pode ter sido cobrado —
 
 
 def _fail_attempt(
-    attempt_id: str, task_id: str, error: str, elapsed: float, *, charged: bool = True
+    attempt_id: str,
+    task_id: str,
+    error: str,
+    elapsed: float,
+    *,
+    charged: bool = True,
+    partial: tuple[float, dict[str, Any]] | None = None,
 ) -> None:
     """Fecha a tentativa como falha. Em provedor pago, a reserva de custo só é zerada quando
-    a falha aconteceu com certeza antes da cobrança (`charged=False`)."""
+    a falha aconteceu com certeza antes da cobrança (`charged=False`).
+
+    `partial`: custo que o provedor JÁ mediu antes de falhar (ex.: duas chamadas cobradas).
+    Fica o MAIOR entre ele e a reserva: a conta do teto nunca registra menos que o cobrado.
+    """
     with session_scope() as session:
         attempt = session.get(Attempt, attempt_id)
         task = session.get(Task, task_id)
@@ -349,7 +425,16 @@ def _fail_attempt(
         attempt.error = get_settings().scrub(error)
         attempt.finished_at = now()
         attempt.duration_s = round(elapsed, 3)
-        if attempt.cost_usd:
+        if charged and partial is not None and partial[0] > 0:
+            usd, basis = partial
+            extra = {"custo_parcial_usd": round(usd, 6), "base_custo_parcial": basis,
+                     "aviso": MAYBE_CHARGED}  # fmt: skip
+            if usd > (attempt.cost_usd or 0.0):
+                extra["reservado_usd"] = attempt.cost_usd
+                extra["aviso"] += "; o já medido passou da reserva e foi o que ficou"
+                attempt.cost_usd = round(usd, 6)
+            attempt.cost_basis = {**attempt.cost_basis, **extra}
+        elif attempt.cost_usd:
             if charged:
                 attempt.cost_basis = {**attempt.cost_basis, "aviso": MAYBE_CHARGED}
             else:
@@ -365,12 +450,29 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
         task = session.get(Task, task_id)
         assert attempt is not None and task is not None
         outputs: dict[str, str] = {}
+        # Procedência gravada no nascimento (achados 1 e 6): projeto, se descende de vídeo de
+        # terceiros (fonte do trabalho ou qualquer arquivo de entrada) e o rótulo de origem
+        # (simulado se algo simulado alimentou esta etapa).
+        reference = prepared.source_reference or any(
+            procedencia.descende_de_referencia(procedencia.origens(session, aid))
+            for aid in prepared.input_ids
+        )
+        origin_evidence = (
+            Evidence.SIMULATED
+            if _contaminates(prepared.ctx.upstream_evidence)
+            else result.evidence
+        )
         for name, path in result.outputs.items():
             meta: dict[str, Any] = {"job": job_id, "tarefa": prepared.task_key, "saida": name}
             if artifacts.kind_of(path) == "video":
                 info = ffmpeg.probe(path)
                 meta |= {"duration": info.duration, "width": info.width, "height": info.height}
-            outputs[name] = artifacts.put_file(session, path, meta=meta, move=True).id
+            stored = artifacts.put_file(session, path, meta=meta, move=True)
+            procedencia.registrar(
+                session, stored, projeto=prepared.project_id, de="tarefa",
+                referencia=reference, evidencia=origin_evidence, trabalho=job_id,
+            )  # fmt: skip
+            outputs[name] = stored.id
         main = {outputs[k] for k in ("video", "imagem") if k in outputs}
         if result.evidence == Evidence.GENERATIVE and main & prepared.input_ids:
             raise EngineError(
@@ -383,8 +485,27 @@ def _store_result(job_id: str, task_id: str, prepared: _Prepared, result: Any, e
         attempt.model = result.model or attempt.model
         attempt.model_version = result.model_version
         # Custo MEDIDO: o provedor calculou pelo uso que o próprio serviço devolveu na resposta
-        # (tokens, caracteres cobrados). Só vale se vier maior que zero; aí troca a reserva.
+        # (tokens, caracteres cobrados) × preço de tabela. Só vale se vier maior que zero; aí
+        # troca a reserva. Nunca abaixo do piso que o provedor declarar (preço publicado por
+        # imagem, por exemplo); acima da reserva, fica como veio e com aviso.
         medido = bool(result.cost_basis.get("custo_medido")) and (result.cost_usd or 0.0) > 0
+        piso = result.cost_basis.get("piso_usd")
+        if medido and isinstance(piso, int | float) and result.cost_usd < float(piso):
+            result.cost_basis = {
+                **result.cost_basis,
+                "custo_informado_usd": result.cost_usd,
+                "aviso": "o uso informado deu menos que o preço publicado (piso); vale o piso",
+            }
+            result.cost_usd = round(float(piso), 6)
+        if prepared.metered and (result.cost_usd or 0.0) > (attempt.cost_usd or 0.0) > 0:
+            aviso = (
+                f"passou da estimativa: reservado US$ {attempt.cost_usd:.4f}, "
+                f"registrado US$ {result.cost_usd:.4f}"
+            )
+            antigo = result.cost_basis.get("aviso")
+            result.cost_basis = {
+                **result.cost_basis, "aviso": f"{antigo}; {aviso}" if antigo else aviso
+            }  # fmt: skip
         if prepared.metered and not medido and (result.cost_usd or 0.0) < attempt.cost_usd:
             # Provedor pago que informou menos que a reserva (ou nada), sem medição do serviço:
             # fica a reserva. A conta do teto erra para cima, nunca para baixo.
@@ -494,12 +615,16 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool:
         result = prepared.provider.run(prepared.ctx)
     except Exception as exc:  # noqa: BLE001 - qualquer falha de provedor vira tentativa falha
         error = f"{type(exc).__name__}: {exc}\n{traceback.format_exc(limit=4)}"
+        partial = None
+        if isinstance(exc, ProviderError) and exc.custo_parcial_usd:
+            partial = (float(exc.custo_parcial_usd), dict(exc.base_custo_parcial))
         _fail_attempt(
             prepared.attempt_id,
             task_id,
             error,
             time.monotonic() - started,
             charged=not isinstance(exc, NotCharged),
+            partial=partial,
         )
         emit("tarefa_falhou", {"tarefa": prepared.task_key, "erro": error.splitlines()[0]})
         return False
@@ -796,27 +921,67 @@ def retry_failed(session: Session, job_id: str) -> list[str]:
     return [t.key for t in failed]
 
 
-def approve_task(session: Session, job_id: str, task_key: str | None = None) -> list[str]:
-    """Aprova um portão (ou todos os que estão aguardando). Devolve as chaves aprovadas."""
+GATE_TEXT = "texto"  # portão de leitura obrigatória (ex.: roteiro)
+
+
+def _left_out_reason(task: Task) -> str | None:
+    """Por que este portão NÃO entra no "aprovar todos" (None = entra)."""
+    if task.confere:
+        return (
+            "conferência parada (reprovada ou sem medida): olhe as tentativas e use \"aprovar "
+            "a melhor mesmo assim\" nesta etapa"
+        )
+    if task.gate_tipo == GATE_TEXT:
+        return "precisa ser lido antes de aprovar (ex.: o roteiro): aprove esta etapa sozinha"
+    return None
+
+
+def approve_all(session: Session, job_id: str) -> dict[str, Any]:
+    """"Aprovar todos": só portões comuns de quadro/imagem que estão aguardando.
+
+    Nunca aprova em lote conferência reprovada (exige "aprovar a melhor", por etapa) nem
+    portão de leitura obrigatória (roteiro). Diz quantos aprovou e quais ficaram de fora.
+    """
     job = session.get(Job, job_id)
     if job is None:
         raise EngineError(f"trabalho {job_id} não existe")
-    pending = waiting_approval(job)
-    if task_key is not None:
-        pending = [t for t in pending if t.key == task_key]
-        if not pending:
-            raise EngineError(f"'{task_key}' não está aguardando aprovação no trabalho {job_id}")
-    for task in pending:
-        if task.confere:
-            # Conferência reprovada aprovada "no atacado": vale a tentativa de maior nota.
-            try:
-                approve_best(session, job_id, task.key)
-                continue
-            except EngineError:
-                pass
+    approved: list[str] = []
+    left_out: list[dict[str, str]] = []
+    for task in waiting_approval(job):
+        reason = _left_out_reason(task)
+        if reason:
+            left_out.append({"tarefa": task.key, "motivo": reason})
+            continue
         task.approved = True
+        approved.append(task.key)
     session.flush()
-    return [t.key for t in pending]
+    return {"aprovadas": approved, "quantidade_aprovadas": len(approved), "de_fora": left_out}
+
+
+def approve_task(session: Session, job_id: str, task_key: str | None = None) -> list[str]:
+    """Aprova UM portão (pela chave) ou, sem chave, faz o "aprovar todos" (`approve_all`).
+
+    Devolve as chaves aprovadas. Uma conferência reprovada aprovada pela chave (ação explícita
+    naquela etapa) vale a tentativa de maior nota, como "aprovar a melhor".
+    """
+    if task_key is None:
+        return approve_all(session, job_id)["aprovadas"]
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    pending = [t for t in waiting_approval(job) if t.key == task_key]
+    if not pending:
+        raise EngineError(f"'{task_key}' não está aguardando aprovação no trabalho {job_id}")
+    task = pending[0]
+    if task.confere:
+        try:
+            approve_best(session, job_id, task.key)
+            return [task.key]
+        except EngineError:
+            pass
+    task.approved = True
+    session.flush()
+    return [task.key]
 
 
 # ---------------------------------------------------------------- contabilizar
@@ -836,6 +1001,9 @@ class JobSummary:
     cost_brl: float
     simulated_cost_usd: float  # custo de mentira das etapas simuladas (testa a conta)
     evidence: dict[str, int]
+    # Rótulo de origem dos arquivos que entraram direto no trabalho (fonte, fotos do personagem,
+    # referências): {rótulo: quantos}. "simulado" aqui contamina o resultado (worst_evidence).
+    insumos: dict[str, int]
     outputs: dict[str, str]
     delivered: str | None  # tarefa cujo vídeo é o entregue (ex.: "final/som")
     output_seconds: float
@@ -856,6 +1024,9 @@ def summarize(session: Session, job_id: str) -> JobSummary:
     for attempt in attempts:
         if attempt.id in current:
             evidence[attempt.evidence] = evidence.get(attempt.evidence, 0) + 1
+    insumos: dict[str, int] = {}
+    for label in _insumos(session, list(job.tasks)).values():
+        insumos[label] = insumos.get(label, 0) + 1
     outputs: dict[str, str] = {}
     output_seconds = 0.0
     for task in job.tasks:
@@ -889,6 +1060,7 @@ def summarize(session: Session, job_id: str) -> JobSummary:
         cost_brl=cost_brl,
         simulated_cost_usd=fake,
         evidence=evidence,
+        insumos=insumos,
         outputs=outputs,
         delivered=delivered,
         output_seconds=output_seconds,
@@ -900,9 +1072,14 @@ def worst_evidence(summary: JobSummary) -> str:
     """Rótulo honesto do resultado: vale o pior rótulo entre as etapas que o compõem.
 
     Basta uma etapa simulada para o vídeo ser 'simulado'; basta um arquivo externo para ele
-    ser 'externo', mesmo que o vídeo tenha saído de um modelo de verdade.
+    ser 'externo', mesmo que o vídeo tenha saído de um modelo de verdade. Insumo simulado
+    (ex.: rosto-mestre de teste) também deixa o vídeo 'simulado'; insumo externo ou
+    generativo fica só em `insumos` (ver `_insumos`).
     """
-    return _worst(summary.evidence)
+    found = dict(summary.evidence)
+    if any(_contaminates(label) and n for label, n in (summary.insumos or {}).items()):
+        found[Evidence.SIMULATED] = found.get(Evidence.SIMULATED, 0) + 1
+    return _worst(found)
 
 
 def find_job(session: Session, job_id: str) -> Job:

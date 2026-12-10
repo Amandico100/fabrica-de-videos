@@ -225,6 +225,9 @@ class Task(Base):
     note: Mapped[str] = mapped_column(Text, default="")  # pedido de correção do revisor
     # Portão: quem depende desta tarefa só roda depois de um humano aprovar o resultado.
     gate: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Tipo do portão: "" = comum (quadro/imagem, entra no "aprovar todos"); "texto" = leitura
+    # obrigatória (ex.: roteiro): nunca é aprovado em lote, só um a um.
+    gate_tipo: Mapped[str] = mapped_column(String, default="")
     approved: Mapped[bool] = mapped_column(Boolean, default=False)
     # Conferência (SPEC-004): esta etapa dá nota à etapa `confere` e manda refazê-la até
     # `max_tentativas` vezes antes de parar para o fundador.
@@ -374,6 +377,7 @@ _NEW_COLUMNS = [
     ("tasks", "max_tentativas", "INTEGER NOT NULL DEFAULT 3"),
     ("tasks", "rodadas_auto", "INTEGER NOT NULL DEFAULT 0"),
     ("tasks", "escolhida", "VARCHAR"),
+    ("tasks", "gate_tipo", "VARCHAR NOT NULL DEFAULT ''"),
     ("attempts", "veredito", "JSON"),
 ]
 

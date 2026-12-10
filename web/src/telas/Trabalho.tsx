@@ -4,9 +4,12 @@ import { api, type ItemCatalogo, type Tarefa, type TomadaFonte, type Trabalho } 
 import { ComparadorImagens, ComparadorVideos } from "../Comparar";
 import { opcoesDe } from "../EscolhaModelo";
 import {
+  AVISO_SELO_IA,
   EXPLICA_EVIDENCIA,
   EXPLICA_QUADRO_CHAVE,
+  ROTULO_BASE_CUSTO,
   ROTULO_RECEITA,
+  baseDoCusto,
   brl,
   data,
   duracao,
@@ -43,6 +46,7 @@ export default function TrabalhoTela() {
 
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [avisoAprovar, setAvisoAprovar] = useState<string | null>(null);
 
   // Atualiza sozinho a cada ~2 s enquanto o trabalho está na fila ou rodando.
   const definir = trabalho.definir;
@@ -71,6 +75,7 @@ export default function TrabalhoTela() {
   async function agir(fn: () => Promise<Trabalho>) {
     setOcupado(true);
     setErroAcao(null);
+    setAvisoAprovar(null);
     try {
       definir(await fn());
     } catch (e) {
@@ -99,10 +104,38 @@ export default function TrabalhoTela() {
   const simulado = t.resumo.evidencia === "simulado";
   const r = t.resumo;
   const conferencias = t.tarefas.filter((x) => x.reprovada_pelo_conferente);
-  // Trabalho sem vídeo de origem (rostos, ficha): as imagens geradas, etapa por etapa.
+  // Trabalho sem vídeo de origem (rostos, ficha, criar): as imagens geradas, etapa por etapa.
   const imagensSemTomada = t.tarefas.filter(
     (x) => x.tomada == null && !x.chave.startsWith("final/") && x.resultado.imagem,
   );
+  // Portões de texto (roteiro da `criar`): lidos e aprovados um a um, nunca no "aprovar todas".
+  const portoesTexto = t.tarefas.filter(ehPortaoTexto);
+  // Imagens/quadros esperando aprovação (sem roteiro e sem conferência reprovada).
+  const imagensAguardando = t.tarefas.filter(ehImagemAguardando);
+  // Selo de IA: alguma etapa gerou conteúdo por IA (transcrição sozinha não conta: só vira legenda).
+  const temIA = t.tarefas.some(
+    (x) =>
+      x.capacidade !== "audio.transcribe" &&
+      x.tentativas.some((a) => a.evidencia === "generativo" && a.estado === "concluido"),
+  );
+  const custoBase = resumoBaseCusto(t.tarefas);
+
+  async function aprovarTodasImagens() {
+    if (!t) return;
+    const antes = imagensAguardando.length;
+    setOcupado(true);
+    setErroAcao(null);
+    setAvisoAprovar(null);
+    try {
+      const novo = await api.aprovar(t.id);
+      definir(novo);
+      setAvisoAprovar(resumoAprovacao(novo, antes));
+    } catch (e) {
+      setErroAcao(mensagem(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   return (
     <div className="space-y-4">
@@ -114,7 +147,10 @@ export default function TrabalhoTela() {
               ‹ Voltar ao projeto
             </Link>
             <h1 className="truncate text-2xl font-semibold">
-              {t.fonte_titulo || TITULO_SEM_FONTE[t.receita] || "Vídeo sem título"}
+              {t.fonte_titulo ||
+                (t.receita === "criar" && typeof t.params.tema === "string" && t.params.tema) ||
+                TITULO_SEM_FONTE[t.receita] ||
+                "Vídeo sem título"}
             </h1>
             <p className="text-[0.85rem] text-muted">
               {ROTULO_RECEITA[t.receita] ?? t.receita}
@@ -151,7 +187,11 @@ export default function TrabalhoTela() {
         )}
 
         <dl className="panel flex flex-wrap divide-x divide-line">
-          <Metrica rotulo="Custo" valor={brl(r.cost_brl)} extra={usd(r.cost_usd)} />
+          <Metrica
+            rotulo="Custo"
+            valor={brl(r.cost_brl)}
+            extra={custoBase ? `${usd(r.cost_usd)}, ${custoBase}` : usd(r.cost_usd)}
+          />
           <Metrica rotulo="Tempo de máquina" valor={duracao(r.compute_seconds)} extra={`${r.attempts} tentativas`} />
           <Metrica rotulo="Versão" valor={String(t.versao + 1)} extra={t.versao > 0 ? `${t.versao} correção(ões)` : "primeira"} />
           <Metrica
@@ -179,21 +219,37 @@ export default function TrabalhoTela() {
         />
       ))}
 
+      {/* -------- roteiro (portão de texto): ler antes de aprovar */}
+      {portoesTexto.map((p) => (
+        <PortaoRoteiro
+          key={p.chave}
+          tarefa={p}
+          ocupado={ocupado || ativo}
+          onAprovar={() => agir(() => api.aprovar(t.id, p.chave))}
+          onCorrigir={(nota) => agir(() => api.refazer(t.id, p.chave, nota))}
+        />
+      ))}
+
       {/* -------- avisos de ação */}
-      {t.aguardando.length > conferencias.length && (
+      {imagensAguardando.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-300 bg-violet-50 px-4 py-3">
           <div className="flex-1 text-sm text-violet-950">
             <strong>
-              {t.aguardando.length === 1
-                ? "1 quadro-chave espera sua aprovação."
-                : `${t.aguardando.length} quadros-chave esperam sua aprovação.`}
+              {imagensAguardando.length === 1
+                ? "1 imagem espera sua aprovação."
+                : `${imagensAguardando.length} imagens esperam sua aprovação.`}
             </strong>{" "}
-            {EXPLICA_QUADRO_CHAVE} Aprove nas tomadas abaixo ou de uma vez.
+            {porTomada.length > 0 ? `${EXPLICA_QUADRO_CHAVE} ` : ""}Aprove uma a uma abaixo ou todas de uma vez.
           </div>
-          <button type="button" className="btn btn-approve" disabled={ocupado} onClick={() => agir(() => api.aprovar(t.id))}>
-            Aprovar todos ({t.aguardando.length})
+          <button type="button" className="btn btn-approve" disabled={ocupado} onClick={aprovarTodasImagens}>
+            Aprovar todas as imagens ({imagensAguardando.length})
           </button>
         </div>
+      )}
+      {avisoAprovar && (
+        <p role="status" className="rounded-md border border-line bg-paper px-4 py-2 text-sm">
+          {avisoAprovar}
+        </p>
       )}
       {(falhas.length > 0 || t.estado === "falhou") && !ativo && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3">
@@ -222,19 +278,41 @@ export default function TrabalhoTela() {
                 x.tentativas.find((a) => a.numero === x.escolhida) ?? x.tentativas[x.tentativas.length - 1];
               const v = valendo?.veredito;
               return (
-                <li key={x.chave} className="panel overflow-hidden text-sm">
-                  <img src={x.resultado.imagem ?? ""} alt={x.chave} className="aspect-[3/4] w-full object-cover" />
-                  <div className="space-y-0.5 p-2">
-                    <div className="font-medium">{x.chave}</div>
+                <li
+                  key={x.chave}
+                  className={`panel overflow-hidden text-sm ${x.aguardando_aprovacao ? "border-violet-400 ring-2 ring-violet-200" : ""}`}
+                >
+                  <a href={x.resultado.imagem ?? ""} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
+                    <img src={x.resultado.imagem ?? ""} alt={rotuloEtapa(x.chave)} className="aspect-[3/4] w-full object-cover" />
+                  </a>
+                  <div className="space-y-1 p-2">
+                    <div className="font-medium">{rotuloEtapa(x.chave)}</div>
                     <div className="text-[0.8rem] text-muted">
-                      {v ? (v.nota != null ? `nota ${v.nota.toFixed(2)}` : "sem nota") : rotuloEstado(x.estado)}
+                      {x.aguardando_aprovacao
+                        ? "Esperando sua aprovação"
+                        : v
+                          ? v.nota != null
+                            ? `nota ${v.nota.toFixed(2)}`
+                            : "sem nota"
+                          : rotuloEstado(x.estado)}
                       {x.tentativas.length > 1 && ` · ${x.tentativas.length} tentativas`}
                     </div>
+                    {ehImagemAguardando(x) && (
+                      <button
+                        type="button"
+                        className="btn btn-approve btn-small"
+                        disabled={ocupado}
+                        onClick={() => agir(() => api.aprovar(t.id, x.chave))}
+                      >
+                        Aprovar imagem
+                      </button>
+                    )}
                   </div>
                 </li>
               );
             })}
           </ul>
+          {temIA && <AvisoSeloIA />}
         </section>
       )}
 
@@ -242,10 +320,19 @@ export default function TrabalhoTela() {
       {t.lote.length > 1 && <Versoes atual={t.id} lote={t.lote} />}
 
       {/* -------- quadro-chave: antes e depois */}
-      <QuadrosAntesDepois porTomada={porTomada} />
+      <QuadrosAntesDepois porTomada={porTomada} temIA={temIA} simulado={simulado} />
 
-      {/* -------- palco */}
-      {t.fonte_id && <Palco videos={t.videos} entregue={t.resumo.delivered} ativo={ativo} estado={t.estado} />}
+      {/* -------- palco: com vídeo de origem, ou sempre que houver vídeo final (ex.: `criar`) */}
+      {(t.fonte_id || videoEntregue(t.videos, t.resumo.delivered) || t.receita === "criar") && (
+        <Palco
+          videos={t.videos}
+          entregue={t.resumo.delivered}
+          ativo={ativo}
+          estado={t.estado}
+          temIA={temIA}
+          simulado={simulado}
+        />
+      )}
 
       {/* -------- tomadas */}
       <section aria-labelledby="tit-tomadas" className={porTomada.length > 0 ? "space-y-3" : "hidden"}>
@@ -301,7 +388,257 @@ export default function TrabalhoTela() {
 const TITULO_SEM_FONTE: Record<string, string> = {
   rostos: "Rostos da personagem",
   ficha: "Ficha da personagem",
+  criar: "Vídeo do zero",
 };
+
+/** Portão de texto (roteiro): pelo campo novo da API, ou pela chave da etapa enquanto ele não vem. */
+function ehPortaoTexto(x: Tarefa): boolean {
+  return (
+    x.portao &&
+    (x.leitura_obrigatoria === true ||
+      x.portao_tipo === "texto" ||
+      x.gate_tipo === "texto" ||
+      x.chave === "roteiro/escrever")
+  );
+}
+
+/** Imagem ou quadro-chave esperando aprovação (fora roteiro e conferência reprovada). */
+function ehImagemAguardando(x: Tarefa): boolean {
+  return x.aguardando_aprovacao && !ehPortaoTexto(x) && !x.confere && !x.reprovada_pelo_conferente;
+}
+
+const CURTO_BASE: Record<string, string> = {
+  calculado: "calculado pelo uso",
+  tabela: "pela tabela de preço",
+  estimado: "estimado",
+};
+
+/** De onde vem o custo do trabalho: uso informado pelo serviço, tabela de preço ou estimativa. */
+function resumoBaseCusto(tarefas: Tarefa[]): string {
+  const tipos = new Set<string>();
+  for (const x of tarefas)
+    for (const a of x.tentativas) {
+      if (a.custo_usd <= 0 || a.ficticio) continue;
+      const b = baseDoCusto(a.base_custo);
+      if (b in CURTO_BASE) tipos.add(b);
+    }
+  if (tipos.size === 0) return "";
+  const ordem = ["calculado", "tabela", "estimado"].filter((b) => tipos.has(b));
+  const texto = ordem.map((b) => CURTO_BASE[b]).join(" + ");
+  return tipos.has("calculado") || tipos.has("tabela") ? `${texto} (conferir no extrato)` : texto;
+}
+
+/** O que o "Aprovar todas as imagens" fez: usa o que a API devolver; senão, conta aqui. */
+function resumoAprovacao(novo: Trabalho, antes: number): string {
+  const corpo = novo as unknown as Record<string, unknown>;
+  const fonte =
+    corpo.aprovacao && typeof corpo.aprovacao === "object" ? (corpo.aprovacao as Record<string, unknown>) : corpo;
+  const contar = (v: unknown): number | null =>
+    typeof v === "number" ? v : Array.isArray(v) ? v.length : null;
+  const aprovadas =
+    contar(fonte.aprovadas ?? fonte.aprovados) ??
+    Math.max(0, antes - novo.tarefas.filter(ehImagemAguardando).length);
+  const fora =
+    contar(fonte.ficaram_de_fora ?? fonte.nao_aprovadas ?? fonte.de_fora) ??
+    novo.tarefas.filter((x) => x.aguardando_aprovacao && !ehImagemAguardando(x)).length;
+  return (
+    `Aprovei ${aprovadas} ${aprovadas === 1 ? "imagem" : "imagens"}.` +
+    (fora > 0
+      ? ` Ficaram de fora ${fora} (roteiro ou conferência reprovada não entram no "aprovar todas"): decida cada um acima.`
+      : "")
+  );
+}
+
+interface CenaRoteiro {
+  numero?: number;
+  fala?: string;
+  duracao_s?: number;
+  descricao_visual?: string;
+  texto_de_tela?: string;
+}
+
+interface RoteiroLido {
+  cenas?: CenaRoteiro[];
+  chamada_final?: string;
+  duracao_total_s?: number;
+  base?: string;
+}
+
+/** Portão do roteiro: o texto legível, com aprovar e pedir correção só dele. */
+function PortaoRoteiro({
+  tarefa,
+  ocupado,
+  onAprovar,
+  onCorrigir,
+}: {
+  tarefa: Tarefa;
+  ocupado: boolean;
+  onAprovar: () => void;
+  onCorrigir: (nota: string) => void;
+}) {
+  const url = tarefa.resultado.roteiro ?? Object.values(tarefa.resultado).find((v) => !!v) ?? null;
+  const [roteiro, setRoteiro] = useState<RoteiroLido | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [corrigindo, setCorrigindo] = useState(false);
+  const [nota, setNota] = useState("");
+
+  useEffect(() => {
+    if (!url) {
+      setRoteiro(null);
+      return;
+    }
+    let vivo = true;
+    fetch(url)
+      .then((r) => {
+        if (!r.ok) throw new Error(`a fábrica respondeu ${r.status}`);
+        return r.json() as Promise<RoteiroLido>;
+      })
+      .then((j) => {
+        if (!vivo) return;
+        setRoteiro(j);
+        setErro(null);
+      })
+      .catch((e: unknown) => {
+        if (vivo) setErro(`Não consegui ler o roteiro (${e instanceof Error ? e.message : String(e)}).`);
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [url]);
+
+  const esperando = tarefa.aguardando_aprovacao;
+  if (!url) {
+    return tarefa.estado === "rodando" ? (
+      <p className="panel px-4 py-3 text-sm text-muted">Escrevendo o roteiro…</p>
+    ) : null;
+  }
+
+  const cenas = roteiro?.cenas ?? [];
+  const corpo = (
+    <div className="space-y-3">
+      <Erro>{erro}</Erro>
+      {!roteiro && !erro && <p className="text-sm text-muted">Abrindo o roteiro…</p>}
+      {cenas.length > 0 && (
+        <ol className="space-y-2">
+          {cenas.map((c, i) => (
+            <li key={i} className="flex gap-3 rounded-md border border-line bg-white px-3 py-2.5">
+              <span
+                aria-hidden="true"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-semibold text-white"
+              >
+                {c.numero ?? i + 1}
+              </span>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="sr-only">Cena {c.numero ?? i + 1}. </span>
+                  <p className="text-[0.98rem] leading-snug">“{c.fala}”</p>
+                  {typeof c.duracao_s === "number" && (
+                    <span className="text-[0.78rem] text-muted tabular">~{duracao(c.duracao_s)}</span>
+                  )}
+                </div>
+                {c.descricao_visual && (
+                  <p className="text-[0.84rem] text-muted">
+                    <span className="font-semibold text-ink">Imagem:</span> {c.descricao_visual}
+                  </p>
+                )}
+                {c.texto_de_tela && (
+                  <p className="text-[0.84rem] text-muted">
+                    <span className="font-semibold text-ink">Texto na tela:</span> {c.texto_de_tela}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {roteiro?.chamada_final && (
+        <p className="text-sm">
+          <span className="font-semibold">Chamada final:</span> {roteiro.chamada_final}
+        </p>
+      )}
+      <a href={url} target="_blank" rel="noreferrer" className="inline-block text-[0.8rem] text-muted underline">
+        Abrir o arquivo do roteiro
+      </a>
+    </div>
+  );
+
+  const infos = [
+    cenas.length ? `${cenas.length} cenas` : "",
+    typeof roteiro?.duracao_total_s === "number" ? `cerca de ${duracao(roteiro.duracao_total_s)} de fala` : "",
+    roteiro?.base ? (roteiro.base === "do zero" ? "escrito do zero" : "a partir da estrutura do vídeo original") : "",
+  ].filter(Boolean);
+
+  if (!esperando) {
+    return (
+      <details className="panel">
+        <summary className="cursor-pointer px-4 py-3 text-sm">
+          <span className="font-display text-lg font-semibold">Roteiro</span>{" "}
+          <span className="text-muted">
+            ({tarefa.aprovada ? "aprovado" : rotuloEstado(tarefa.estado).toLowerCase()}
+            {infos.length ? `, ${infos.join(", ")}` : ""})
+          </span>
+        </summary>
+        <div className="border-t border-line p-4">{corpo}</div>
+      </details>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="tit-roteiro"
+      className="space-y-3 rounded-md border-2 border-violet-300 bg-violet-50 px-4 py-3"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="tit-roteiro" className="text-xl font-semibold text-violet-950">
+          Roteiro: leia antes de aprovar
+        </h2>
+        {infos.length > 0 && <span className="text-[0.82rem] text-violet-900">{infos.join(" · ")}</span>}
+      </div>
+      <p className="text-sm text-violet-950">
+        Aprovar o roteiro libera as imagens de cada cena, que são pagas. Se algo estiver errado, peça a correção agora:
+        refazer o roteiro custa centavos.
+      </p>
+      {corpo}
+      <div className="flex flex-wrap items-end gap-2 border-t border-violet-200 pt-3">
+        <button type="button" className="btn btn-approve" disabled={ocupado} onClick={onAprovar}>
+          Aprovar roteiro
+        </button>
+        {!corrigindo ? (
+          <button type="button" className="btn btn-secondary" disabled={ocupado} onClick={() => setCorrigindo(true)}>
+            Pedir correção
+          </button>
+        ) : (
+          <>
+            <label className="flex min-w-[16rem] flex-1 flex-col text-sm">
+              <span className="field-label">O que mudar no roteiro</span>
+              <input
+                className="input"
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+                placeholder="ex.: gancho mais forte, tirar a cena 3, chamada para o link da bio"
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={ocupado || !nota.trim()}
+              onClick={() => {
+                onCorrigir(nota.trim());
+                setCorrigindo(false);
+                setNota("");
+              }}
+            >
+              Enviar correção
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => setCorrigindo(false)}>
+              Cancelar
+            </button>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 /** Conferência reprovada em todas as tentativas: o fundador aprova uma, pede correção ou desiste. */
 function ConferenciaReprovada({
@@ -382,20 +719,31 @@ function Metrica({ rotulo, valor, extra }: { rotulo: string; valor: string; extr
   );
 }
 
+/** Vídeo entregue: o último elo de acabamento pronto (som, legenda, câmeras); senão, o montado. */
+function videoEntregue(videos: Trabalho["videos"], entregue: string | null | undefined): string | null {
+  const todos = videos as Record<string, string | null | undefined>;
+  const nome = entregue?.split("/")[1] ?? "montar";
+  return todos[nome] ?? todos.montar ?? todos["montar-cenas"] ?? null;
+}
+
 function Palco({
   videos,
   entregue,
   ativo,
   estado,
+  temIA,
+  simulado,
 }: {
   videos: Trabalho["videos"];
   entregue: string | null | undefined;
   ativo: boolean;
   estado: string;
+  temIA: boolean;
+  simulado: boolean;
 }) {
-  // O vídeo entregue é o último elo de acabamento pronto (som, legenda, câmeras); senão, o montado.
-  const nomeEntregue = (entregue?.split("/")[1] ?? "montar") as keyof Trabalho["videos"];
-  const novo = videos[nomeEntregue] ?? videos.montar;
+  const novo = videoEntregue(videos, entregue);
+  // Sem vídeo original (ex.: `criar`): só o vídeo novo, sem barra de comparação.
+  const semOriginal = !videos.original && !videos.comparar;
   const fontes: Record<Modo, string | null | undefined> = {
     arrastar: videos.original && novo ? novo : null,
     comparar: videos.comparar,
@@ -407,12 +755,14 @@ function Palco({
   const efetivo: Modo =
     fontes[modo] ? modo : (["arrastar", "comparar", "novo", "original"] as Modo[]).find((m) => fontes[m]) ?? modo;
   const src = fontes[efetivo];
-  const botoes: { id: Modo; rotulo: string }[] = [
-    { id: "arrastar", rotulo: "Antes e depois" },
-    { id: "comparar", rotulo: "Lado a lado" },
-    { id: "novo", rotulo: "Só o novo" },
-    { id: "original", rotulo: "Só o original" },
-  ];
+  const botoes: { id: Modo; rotulo: string }[] = (
+    [
+      { id: "arrastar", rotulo: "Antes e depois" },
+      { id: "comparar", rotulo: "Lado a lado" },
+      { id: "novo", rotulo: "Só o novo" },
+      { id: "original", rotulo: "Só o original" },
+    ] as { id: Modo; rotulo: string }[]
+  ).filter((b) => !semOriginal || b.id === "novo");
 
   return (
     <section aria-label="Vídeo" className="overflow-hidden rounded-lg bg-stage">
@@ -455,16 +805,43 @@ function Palco({
         ) : (
           <p className="max-w-md px-4 py-10 text-center text-slate-300">
             {ativo
-              ? "O vídeo aparece aqui quando todas as tomadas estiverem prontas."
+              ? "O vídeo aparece aqui quando todas as etapas estiverem prontas."
               : estado === "aguardando"
-                ? "O vídeo será feito depois que você aprovar os quadros-chave."
+                ? "O vídeo será feito depois que você aprovar o que está esperando acima."
                 : estado === "falhou"
                   ? "O vídeo não ficou pronto porque uma etapa deu erro."
                   : "Ainda não há vídeo para mostrar."}
           </p>
         )}
       </div>
+      {novo && (
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-stage-line px-3 py-2.5">
+          <a
+            href={novo}
+            download
+            className="btn btn-secondary btn-small shrink-0"
+            title={simulado ? "Vídeo de teste: tem partes simuladas, não é de verdade" : undefined}
+          >
+            Baixar vídeo novo{simulado ? " (simulado)" : ""}
+          </a>
+          {temIA && <AvisoSeloIA escuro />}
+        </div>
+      )}
     </section>
+  );
+}
+
+/** Aviso fixo junto de vídeo/quadro feito com IA: o selo da rede é com o fundador. */
+function AvisoSeloIA({ escuro = false }: { escuro?: boolean }) {
+  return (
+    <p
+      role="note"
+      className={`min-w-[16rem] flex-1 rounded px-2.5 py-1.5 text-[0.8rem] leading-snug ${
+        escuro ? "bg-amber-400/15 text-amber-100" : "border border-amber-300 bg-amber-50 text-amber-950"
+      }`}
+    >
+      <strong className="font-semibold">Selo de IA.</strong> {AVISO_SELO_IA}
+    </p>
   );
 }
 
@@ -513,7 +890,15 @@ function Versoes({ atual, lote }: { atual: string; lote: Trabalho["lote"] }) {
 }
 
 /** Quadro original × quadro-chave de cada tomada, com a barra de arrastar. */
-function QuadrosAntesDepois({ porTomada }: { porTomada: [number, Map<string, Tarefa>][] }) {
+function QuadrosAntesDepois({
+  porTomada,
+  temIA,
+  simulado,
+}: {
+  porTomada: [number, Map<string, Tarefa>][];
+  temIA: boolean;
+  simulado: boolean;
+}) {
   const pares = porTomada
     .map(([indice, tarefas]) => ({
       indice,
@@ -551,6 +936,12 @@ function QuadrosAntesDepois({ porTomada }: { porTomada: [number, Map<string, Tar
       </div>
       <div className="p-3">
         <ComparadorImagens key={par.indice} antes={par.antes} depois={par.depois} titulo={`Tomada ${par.indice + 1}`} />
+      </div>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2 border-t border-stage-line px-3 py-2.5">
+        <a href={par.depois} download className="btn btn-secondary btn-small shrink-0">
+          Baixar quadro novo{simulado ? " (simulado)" : ""}
+        </a>
+        {temIA && <AvisoSeloIA escuro />}
       </div>
     </section>
   );
@@ -945,8 +1336,8 @@ function Historico({ tarefas }: { tarefas: Tarefa[] }) {
                         title={
                           typeof a.base_custo?.aviso === "string"
                             ? a.base_custo.aviso
-                            : a.pago
-                              ? "Provedor pago por uso (valor estimado pela tabela de preço)"
+                            : typeof a.base_custo?.tipo === "string" && a.pago
+                              ? `Base do custo: ${a.base_custo.tipo}`
                               : undefined
                         }
                       >
@@ -959,6 +1350,11 @@ function Historico({ tarefas }: { tarefas: Tarefa[] }) {
                           <>
                             {brl(a.custo_brl)}
                             <div className="text-muted">{usd(a.custo_usd)}</div>
+                            {a.custo_usd > 0 && ROTULO_BASE_CUSTO[baseDoCusto(a.base_custo)] && (
+                              <div className="whitespace-nowrap text-[0.72rem] text-muted">
+                                {ROTULO_BASE_CUSTO[baseDoCusto(a.base_custo)]}
+                              </div>
+                            )}
                           </>
                         )}
                       </td>

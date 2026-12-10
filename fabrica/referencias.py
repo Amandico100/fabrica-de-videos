@@ -50,6 +50,9 @@ def adicionar(
             "usa mais antes de enviar outra."
         )
     artifact = artifacts.put_file(session, Path(path), meta={"referencia_projeto": project.id})
+    from fabrica import procedencia
+
+    procedencia.registrar_envio(session, artifact, project.id, de="biblioteca")
     ref = Referencia(
         project_id=project.id,
         tipo=tipo,

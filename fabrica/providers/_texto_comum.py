@@ -75,6 +75,10 @@ class TextoBase:
 
 CPS_LEGENDA = 17  # caracteres por segundo de fala: régua comum de legenda curta
 MIN_CARACTERES = 12
+# Faixa de caracteres por segundo de fala para a estimativa aproximada (💭) sem transcrição.
+CARACTERES_POR_SEGUNDO_FAIXA = (10, 18)
+# Tokens a mais na nova tentativa de formato (o aviso "a resposta anterior foi recusada...").
+TOKENS_REFORCO = 150
 
 SYSTEM_TRADUCAO = """Você traduz legendas de vídeos curtos de rede social (Reels, TikTok, Shorts).
 
@@ -155,6 +159,22 @@ class TraducaoComum(TextoBase):
 
     def _saida_maxima_traducao(self, texto: str) -> int:  # pragma: no cover - abstrato
         raise NotImplementedError
+
+    def entradas_do_custo(self, ctx: RunContext) -> tuple[str, ...]:
+        return ("transcricao",)
+
+    def faixa_por_duracao(self, ctx: RunContext, segundos: float) -> dict[str, Any]:
+        """💭 Faixa aproximada quando a transcrição ainda não existe (pela duração da fala)."""
+        valores = []
+        for cps in CARACTERES_POR_SEGUNDO_FAIXA:
+            # O pedido leva a fala em JSON por segmento (tempo, limite): ~2× o texto puro.
+            texto = "x" * max(1, round(cps * segundos * 2))
+            pedido = {"system": SYSTEM_TRADUCAO, "conteudo": [self._bloco_texto(texto)],
+                      "max_tokens": self._saida_maxima_traducao(texto)}  # fmt: skip
+            valores.append(self._estimativa(pedido)[0])
+        return {"usd_min": round(valores[0], 6), "usd_max": round(valores[1], 6),
+                "base": "fala de 10 a 18 caracteres por segundo, em JSON por segmento, pior "
+                "caso das tentativas de formato"}  # fmt: skip
 
     def _pedido(self, ctx: RunContext) -> dict[str, Any]:
         destino = str(ctx.params.get("idioma_destino") or "").strip()
@@ -345,6 +365,24 @@ class RoteiroComum(TextoBase):
 
     capability = Cap.SCRIPT
     max_tokens: int
+
+    def entradas_do_custo(self, ctx: RunContext) -> tuple[str, ...]:
+        return ("transcricao",) if "transcricao" in ctx.inputs else ()
+
+    def faixa_por_duracao(self, ctx: RunContext, segundos: float) -> dict[str, Any]:
+        """💭 Faixa aproximada quando a transcrição do vídeo original ainda não existe."""
+        sem = RunContext(capability=ctx.capability, params=ctx.params, inputs={},
+                         workdir=ctx.workdir, note=ctx.note, entry=ctx.entry)  # fmt: skip
+        base = self._pedido(sem)
+        valores = []
+        for cps in CARACTERES_POR_SEGUNDO_FAIXA:
+            # As falas vão em JSON com início e fim: ~1,5× o texto puro.
+            falas = self._bloco_texto("x" * max(1, round(cps * segundos * 1.5)))
+            pedido = base | {"conteudo": [*base["conteudo"], falas]}
+            valores.append(self._estimativa(pedido)[0])
+        return {"usd_min": round(valores[0], 6), "usd_max": round(valores[1], 6),
+                "base": "pedido sem a transcrição + fala de 10 a 18 caracteres por segundo, "
+                "pior caso das tentativas de formato"}  # fmt: skip
 
     def _numero_de_cenas(self, ctx: RunContext) -> int | None:
         """`cenas`: número exato de cenas exigido (receita `criar`); vazio = livre."""

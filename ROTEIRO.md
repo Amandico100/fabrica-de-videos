@@ -44,10 +44,10 @@ O trabalho já está criado. Com o token no lugar é clicar em "Tentar de novo",
 ## Ficha de personagem
 - **Situação:** em andamento
 - **Entrega:** a mesma pessoa de frente, de lado e de corpo inteiro, com nota de semelhança em cada imagem; cada tomada usa a imagem que combina com o enquadramento
-- **Tamanho:** falta 2 a 3 dias (gerar a primeira ficha de verdade e a tela completa no painel)
+- **Tamanho:** falta cerca de 1 dia (calibrar a nota com o seu olho e medir em vídeo)
 - **Documento:** SPEC-004 (aprovada por juiz independente, 90/100)
 
-Pronto e testado: os dados do personagem (com as regras de não ser pessoa real, maior de 21 anos e sem título profissional), a conferência automática de semelhança que manda refazer sozinha a imagem ruim e para em você se não resolver, e o medidor de rosto local. Medido em rostos de verdade: mesma pessoa dá nota de 0,65 a 0,82; pessoas diferentes, perto de zero. Falta gerar a primeira ficha com imagem de IA de verdade (agora dá, com a chave da OpenAI) e a tela para fazer tudo pelo painel.
+Pronto e testado: os dados do personagem (com as regras de não ser pessoa real, maior de 21 anos e sem título profissional), a conferência automática de semelhança que manda refazer sozinha a imagem ruim e para em você se não resolver, e o medidor de rosto local. **Primeira ficha de verdade feita (10/12/2026):** a personagem de demonstração "Lia", 4 rostos gerados por IA, 1 escolhido, e as 5 imagens da ficha mínima, todas aprovadas pelo conferente na primeira tentativa (notas de 0,58 no perfil a 0,89 no meio corpo), por US$ 0,31. Veja `dados/insumos/prova5/ficha.jpg`. **A tela "Personagem" no painel está pronta**: criar do zero, gerar rostos, escolher o rosto-mestre, montar e aprovar a ficha, com o custo antes. Falta: você fazer a busca reversa do rosto da Lia (ver "Preciso de você"), calibrar o limiar da nota com o seu olho (D3) e medir a ficha em vídeo (D6, precisa de modelo de vídeo).
 
 ## Criar por referência, no estilo Genjutsu
 - **Situação:** em andamento
@@ -88,7 +88,7 @@ Já funciona nesta máquina, de graça: a fábrica ouve o vídeo, escreve o que 
 - **Entrega:** um vídeo de câmera única passa a alternar plano aberto e plano fechado no rosto, com corte nos fins de frase; volume no padrão das redes, efeitos sonoros nos cortes e trilha de fundo que abaixa sozinha quando há fala
 - **Documento:** SPEC-014
 
-Roda nesta máquina, de graça (13 s de vídeo ficam prontos em menos de 1 minuto). Prova feita com rosto de pessoa de verdade e voz sintética. Falta: você ouvir os efeitos e dizer se gosta, e testar com fala de gente de verdade. No painel, são as caixas "Jogo de câmeras" e "Acabamento de som" ao criar um trabalho.
+Roda nesta máquina, de graça (13 s de vídeo ficam prontos em menos de 1 minuto). Provas feitas com voz sintética e, em 10/12, com fala de gente de verdade (vídeo de 77 s): os cortes agora preferem o fim da frase. Falta: você ouvir os efeitos e dizer se gosta; e resolver a legenda dupla quando o vídeo original já vem com legenda. No painel, são as caixas "Jogo de câmeras" e "Acabamento de som" ao criar um trabalho.
 
 ## Roteiro novo e chamada final
 - **Situação:** em andamento

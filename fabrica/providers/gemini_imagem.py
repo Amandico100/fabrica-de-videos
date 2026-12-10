@@ -37,7 +37,13 @@ from fabrica.providers._imagem_por_referencia import (
     _Referencias,
     tamanho_da_imagem,
 )
-from fabrica.providers.base import NotCharged, ProviderError, RunContext, RunResult
+from fabrica.providers.base import (
+    TIPO_CUSTO_MEDIDO,
+    NotCharged,
+    ProviderError,
+    RunContext,
+    RunResult,
+)
 
 __all__ = ["KEYFRAME_PROMPT", "GeminiEdicao", "GeminiImagem", "GeminiQuadro"]
 
@@ -138,6 +144,24 @@ class _GeminiImagem(_Referencias):
             "margem_entrada_e_pensamento_usd": self.margem_entrada_pensamento,
             "tabela_de": PRECOS_EM,
         }
+
+    @staticmethod
+    def _uso_incompleto(uso: dict[str, Any]) -> str | None:
+        """Por que o uso informado NÃO serve como custo medido (None = serve)."""
+        if not uso:
+            return "o Gemini não informou o uso"
+        faltando = [c for c in ("promptTokenCount", "candidatesTokenCount") if uso.get(c) is None]
+        if faltando:
+            return f"o uso informado veio sem {', '.join(faltando)}"
+        if not int(uso.get("candidatesTokenCount") or 0):
+            return "o uso informado veio com zero tokens de saída"
+        detalhes = uso.get("candidatesTokensDetails")
+        if detalhes is not None and not any(
+            str(d.get("modality", "")).upper() == "IMAGE" and int(d.get("tokenCount") or 0)
+            for d in detalhes
+        ):
+            return "o uso informado não traz tokens de imagem na saída"
+        return None
 
     def _custo_pelo_uso(self, uso: dict[str, Any], tamanho: str) -> tuple[float, dict[str, Any]]:
         entrada = int(uso.get("promptTokenCount") or 0)
@@ -323,17 +347,25 @@ class _GeminiImagem(_Referencias):
         }
         if texto:
             cost_basis["texto_do_modelo"] = _texto(texto)
-        if uso:
+        falta = self._uso_incompleto(uso)
+        if not falta:
             real, detalhe = self._custo_pelo_uso(uso, resumo["tamanho"])
+            piso = self.precos[resumo["tamanho"]]
             cost_basis |= {
-                "tipo": "calculado pelo uso que o Gemini informou (usageMetadata)",
+                "tipo": TIPO_CUSTO_MEDIDO,
                 "pelo_uso_usd": real,
                 "uso": detalhe,
                 "custo_medido": True,
+                # Preço publicado por imagem: o custo nunca fica abaixo dele.
+                "piso_usd": piso,
             }
-            custo = real
+            custo = max(real, piso)
         else:
-            cost_basis["tipo"] = "estimado pela tabela de preço (o Gemini não informou o uso)"
+            # Uso faltando ou sem tokens de saída: "medir" assim contaria só a entrada
+            # (~US$ 0,0004 no lugar de ~US$ 0,04). Fica a estimativa, e o motivo.
+            cost_basis["tipo"] = f"estimado pela tabela de preço: {falta}"
+            if uso:
+                cost_basis["uso_informado"] = uso
             custo = estimativa
         return RunResult(
             outputs={"imagem": out},

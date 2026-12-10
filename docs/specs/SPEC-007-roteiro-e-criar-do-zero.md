@@ -10,6 +10,8 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 
 É **um vídeo de imagens geradas por IA com movimento de câmera feito na montagem**. Não é vídeo com movimento gerado por IA (não há modelo de vídeo disponível hoje), e a boca não acompanha a fala.
 
+**O que NÃO funciona hoje:** movimento de verdade por IA; boca acompanhando a fala; desenhar as imagens pelo Gemini (sem crédito; só testado sem rede); roteiro e juiz pelo Claude (sem saldo); trilha gerada. **E hoje a voz é paga ANTES de você aprovar as imagens** — se reprovar as imagens, a voz já foi cobrada (centavos); a ordem está sendo corrigida (ver Z6).
+
 ## O que entra
 
 1. **Receita `criar`** (`precisa_de_fonte = False`, aceita fonte opcional). Etapas:
@@ -31,6 +33,7 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 - **Modelar roteiro de vídeo de terceiros**: fonte marcada como `referencia` é barrada pelo motor em qualquer etapa que manda dados para fora (o texto da transcrição iria para o roteirista). Para liberar com segurança seria preciso resumir a estrutura **nesta máquina** (ex.: só tempos, número de falas e função de cada trecho — gancho, prova, chamada — sem nenhuma frase do original) e mandar só esse resumo; isso pede um modelo de texto local e uma regra nova no motor para dizer que "estrutura" não é "conteúdo".
 - Personagem com várias imagens por cena (só o rosto-mestre vai como referência).
 - Escolha de voz/estilo por cena; trilha gerada (Gemini sem crédito hoje).
+- **Não funciona hoje, com todas as letras:** `gemini-imagem` e `claude-roteiro` nunca rodaram com chamada real; nenhum teto de custo por vídeo além do teto geral; a marca de origem C2PA das imagens da OpenAI some na montagem; a fábrica não marca o selo de IA na rede (é o fundador quem marca ao publicar).
 
 ## Aceite
 
@@ -41,9 +44,11 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 | Z3 | Cada imagem recebe a descrição da SUA cena, o estilo e a referência do personagem | teste automático (mesmo código dos provedores reais) |
 | Z4 | Duração de cada cena segue os tempos da fala; proporcional quando não dá para casar, com o caminho registrado | teste automático |
 | Z5 | Vídeo final na resolução, qps e duração pedidas; áudio = narração; cenas diferentes diferem; há movimento dentro da cena | teste com ffmpeg |
-| Z6 | Portões de roteiro e de imagens param e continuam; nada gasto em imagem antes de aprovar o roteiro | teste automático |
+| Z6 | Portões de roteiro e de imagens param e continuam; nada gasto em imagem antes de aprovar o roteiro; **regra nova: nada gasto em voz antes de aprovar as imagens** (a voz passa a depender da aprovação das imagens) — corrigido em 2026-12-10 | teste automático |
 | Z7 | Sem escolher provedor → erro claro com as opções (motor e linha de comando); roteiro com nº de cenas errado → erro claro | teste automático |
 | Z8 | Prova real paga: mesma pessoa nas cenas, cena combina com a fala, legenda e texto de tela legíveis sem sobrepor, custo dentro do teto | quadros olhados + transcrição do áudio final |
+| Z9 | **(a fazer)** Teto de custo por vídeo: o trabalho recusa começar se a estimativa passar do teto do vídeo, e para se o gasto registrado passar; tempo total registrado | teste automático + 📊 tempo de relógio do trabalho |
+| Z10 | **(a fazer)** Se a montagem (ou legenda/som) falhar, "Tentar de novo" refaz só as etapas locais: roteiro, imagens e voz já pagos **não são cobrados de novo** | teste automático |
 
 ## Riscos
 
@@ -52,12 +57,19 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 - **Roteiro com promessa indevida**: as regras do roteirista proíbem "garantido", depoimento inventado e número sem fonte; o portão de roteiro é a segunda trava.
 - **Imagem 864×1536 ampliada** para 1080×1920 e aproximada até 10%: fica um pouco mais macia que uma foto nativa em 1080p (dá para pedir `tamanho=2K`, custa mais).
 - **Máquina fraca**: a montagem com `perspective` em 1080×1920 leva da ordem de um minuto para 20 s de vídeo.
+- **Pessoa fotorrealista gerada por IA falando:** publicar com o selo de IA da rede. As imagens da OpenAI saem com C2PA, mas a montagem com ffmpeg apaga essa marca. O rosto-mestre não pode ser foto de pessoa real sem autorização dela. (O painel mostra o aviso antes de criar e junto do vídeo.)
 
 ## Conferência
 
-| Item | Medido? | Resultado |
+Legenda: 📊 **medido** (um instrumento mediu) · 🧮 **calculado** (uso informado pelo serviço × preço de tabela; **não** é a cobrança do extrato — conferir no extrato) · 💭 **estimado** (tabela de preço ou conta nossa). **Parcial** = cumprido só com simulado, só com um dos provedores ou só em parte.
+
+| Item | Situação | Resultado |
 |---|---|---|
-| Z1–Z7 | 📊 testes automáticos (`tests/test_criar.py`, 10 testes) | verdes em 2026-12-10; imagem/texto existentes (`test_openai_imagem`, `test_gemini_imagem`, `test_openai_texto`, `test_claude_texto`) seguem verdes |
+| Z1, Z2, Z4, Z5, Z7 | 📊 testes automáticos (`tests/test_criar.py`, 10 testes) | verdes em 2026-12-10; imagem/texto existentes (`test_openai_imagem`, `test_gemini_imagem`, `test_openai_texto`, `test_claude_texto`) seguem verdes |
+| Z3 | **parcial** | o pedido real (pago) de imagem por cena só foi exercitado com `openai-imagem`; com `gemini-imagem` na cena há teste com serviço falso desde 2026-12-10 (`tests/test_revisao_nucleo.py::test_cena_da_criar_com_gemini_imagem_monta_o_pedido_certo`), mas nenhuma chamada de verdade (conta sem crédito) |
+| Z6 | **cumprido com serviços falsos** | portão do roteiro segura as imagens; desde 2026-12-10 a voz só roda depois de as imagens serem aprovadas (`test_criar_voz_paga_so_depois_de_aprovar_as_imagens`), e o "aprovar todas" não aprova o roteiro (`test_aprovar_todos_nao_aprova_o_roteiro_da_criar`). A prova paga de 2026-12-10 foi feita ANTES dessa correção, com a ordem antiga |
+| Z9 teto por vídeo | **a fazer** | só existe o teto geral (`FABRICA_SPEND_CAP_USD`) |
+| Z10 montagem falhou | **a fazer** (como teste) | o motor reaproveita as tentativas concluídas ao "Tentar de novo"; falta o teste específico da `criar` provando que nada pago é refeito |
 | Z8 trabalho | 📊 `job_07d2a0bfdac3` (projeto bancada, 3 cenas, personagem sintético `pablo_base_0.png`, sem portões) | concluído na 1ª tentativa, 8/8 etapas |
 | Z8 vídeo | 📊 ffprobe | 1080×1920, 30 qps, 19,83 s, com áudio |
 | Z8 tempos das cenas | 📊 | "pela fala", 100% das palavras casadas: 6,66 / 5,94 / 7,22 s; movimentos deslizar-esquerda, aproximar, deslizar-direita |
@@ -65,6 +77,25 @@ Rodo `fabrica criar --projeto <p> --tema "..." --roteiro-por openai-roteiro --im
 | Z8 cena × fala | 📊 olhado | cena 2 (tripé na altura dos olhos) e 3 (aponta para a lente) combinam; cena 1 ("de frente para a luz") mostra a janela AO LADO, luz lateral — combina pela metade |
 | Z8 textos | 📊 olhado | título e legenda legíveis e sem se sobrepor; o título (14% da altura) cobre o alto do cabelo nas cenas em plano médio |
 | Z8 áudio final | 📊 whisper-local (small), 17,4 s | igual ao roteiro, palavra por palavra (só vírgulas e "debaixo") |
-| Z8 tempos de etapa | 📊 | roteiro 5,6 s · imagens 12,6 / 17,3 / 12,0 s · voz 6,7 s · montagem 73,4 s · legenda 15,6 s · som 4,9 s |
-| Z8 custo | 📊 estimado × registrado (medido pelo uso que o serviço devolveu) | roteiro 0,3622 × 0,0127 (483 + 344 tokens) · imagens 3 × 0,0611 × 0,0357/0,0358/0,0358 · voz 0,0226 × 0,0226 (282 caracteres; tabela) · **total US$ 0,1426** (estimado 0,57) |
+| Z8 tempos de etapa | 📊 durações das tentativas no banco | roteiro 5,6 s · imagens 12,6 / 17,3 / 12,0 s · voz 6,7 s · montagem 73,4 s · legenda 15,6 s · som 4,9 s |
+| Z8 tempo total | 📊 relógio do banco (início da 1ª tentativa → fim da última) | **150 s (~2,5 min)** para 19,8 s de vídeo com 3 cenas; 94 s em etapas locais, 54 s em chamadas pagas |
+| Z8 custo do roteiro e das imagens | 🧮 calculado: uso informado pela OpenAI (tokens) × preço de tabela por token. **O preço por imagem não é publicado para o gpt-image-2.6**, então a estimativa antes de rodar erra para cima | roteiro US$ 0,0127 (483 + 344 tokens; estimado antes 0,3622) · imagens 0,0357 / 0,0358 / 0,0358 (estimado antes 0,0611 cada) |
+| Z8 custo da voz | 💭 pela tabela de preço (282 caracteres × preço; o ElevenLabs não devolve o valor) — conferir no extrato | US$ 0,0226 |
+| Z8 custo total | 🧮 + 💭 | **US$ 0,1426** registrado (estimado antes 0,57); dentro do teto da prova (0,60). Não é o extrato |
 | Gosto do movimento e da voz, ao assistir | não medido | quadros parados não mostram tremor; precisa assistir |
+
+## Parecer do juiz independente (2026-12-10)
+
+Nota recebida: **81/100** (meta ≥ 90), com um bloqueador.
+
+| Ponto do parecer | Como foi resolvido |
+|---|---|
+| Bloqueador: pessoa fotorrealista por IA, selo, C2PA e rosto-mestre | Riscos: parágrafo novo (selo de IA; C2PA da OpenAI some na montagem; rosto-mestre não pode ser pessoa real sem autorização). No painel: linha "Personagem gerado por IA: publique com o selo de IA" antes de criar, e aviso fixo junto do vídeo |
+| Z8: custo descrito como "medido" | Separado: 🧮 roteiro e imagens (uso × tabela; preço por imagem do gpt-image-2.6 não publicado), 💭 voz (tabela) |
+| Z3: só exercitado com `openai-imagem` | Marcado **parcial**; teste com serviço falso incluído em 2026-12-10 |
+| Z6: voz paga antes de aprovar as imagens | Regra nova escrita no Z6 e no Resultado; corrigido no motor com teste em 2026-12-10 |
+| Faltava teto por vídeo e tempo total | Z9 (a fazer); 📊 tempo total da prova: 150 s |
+| Faltava o que acontece se a montagem falhar | Z10 (a fazer): nada pago é cobrado de novo |
+| Painel não mostrava o roteiro no portão | Tela do trabalho mostra o roteiro (cenas, fala, imagem, texto de tela, duração, chamada final) com "Aprovar roteiro" e "Pedir correção" próprios; o vídeo final da `criar` passou a aparecer |
+
+**Aguarda rejulgamento.**

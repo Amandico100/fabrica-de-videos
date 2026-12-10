@@ -9,6 +9,7 @@ import TrabalhoTela from "./telas/Trabalho";
 import Catalogo from "./telas/Catalogo";
 import PrecisoDeVoce from "./telas/PrecisoDeVoce";
 import OQueFalta from "./telas/OQueFalta";
+import PersonagemTela, { NovaPersonagemTela } from "./telas/Personagem";
 
 function linkNav({ isActive }: { isActive: boolean }) {
   return `flex items-center gap-2 rounded-md px-3 py-1.5 text-[0.92rem] font-semibold ${
@@ -75,6 +76,8 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Inicio />} />
             <Route path="/projeto/:slug/fontes/enviar" element={<EnviarFonte />} />
+            <Route path="/projeto/:slug/personagens/nova" element={<NovaPersonagemTela />} />
+            <Route path="/projeto/:slug/personagens/:id" element={<PersonagemTela />} />
             <Route path="/projeto/:slug/:aba?" element={<ProjetoTela />} />
             <Route path="/trabalho/:id" element={<TrabalhoTela />} />
             <Route path="/catalogo" element={<Catalogo />} />

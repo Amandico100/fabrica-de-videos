@@ -5,6 +5,7 @@ Rodar: `fabrica servir` → http://127.0.0.1:8600  (documentação automática e
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import logging
 import queue
@@ -276,6 +277,10 @@ def _task(task: Task) -> dict[str, Any]:
         "capacidade": task.capability,
         "estado": task.status,
         "portao": task.gate,
+        # "" = portão comum (entra no "aprovar todos"); "texto" = leitura obrigatória (ex.:
+        # roteiro): o painel mostra o texto (em `resultado`) e só aprova esta etapa sozinha.
+        "portao_tipo": task.gate_tipo or "",
+        "leitura_obrigatoria": bool(task.gate and task.gate_tipo == engine.GATE_TEXT),
         "aprovada": task.approved,
         "aguardando_aprovacao": task.gate and task.status == Status.DONE and not task.approved,
         "nota": task.note,
@@ -665,15 +670,20 @@ def criar_personagem(
     nome: str = Form(...),
     imagem: UploadFile | None = File(None),
     papel: str = Form("frente"),
+    biblia: str | None = Form(None),
 ) -> dict[str, Any]:
     """Com imagem: personagem com foto (papel antigo `frente`). Sem imagem: personagem nova,
-    que nasce da bíblia escrita e dos rostos gerados (SPEC-004)."""
+    que nasce da bíblia escrita e dos rostos gerados (SPEC-004). `biblia` (JSON, opcional):
+    conferida ANTES de criar; com erro, nada é criado e cada erro vem com o seu campo."""
+    bible = _biblia_valida(_ler_biblia(biblia)) if biblia else None
     temp = _save_image(imagem) if imagem is not None else None
     try:
         with session_scope() as session:
             project = services.get_project(session, slug)
             images = {papel: temp} if temp is not None else None
             character = services.create_character(session, project, nome, images=images)
+            if bible is not None:
+                personagens.salvar_biblia(session, character, bible)
             session.refresh(character)
             return _character(character)
     except services.ServiceError as exc:
@@ -734,14 +744,48 @@ def _character_action(character_id: str, action) -> dict[str, Any]:
         return _character(character)
 
 
+def _ler_biblia(texto: str) -> dict[str, Any]:
+    import json
+
+    try:
+        data = json.loads(texto)
+    except ValueError:
+        raise HTTPException(400, "a bíblia não veio num formato que eu entenda (JSON)") from None
+    if not isinstance(data, dict):
+        raise HTTPException(400, "a bíblia precisa ser um objeto (campos e valores)")
+    return data
+
+
+def _biblia_valida(biblia: dict[str, Any], *, para_aprovar: bool = False) -> dict[str, Any]:
+    """Recusa a bíblia com um erro POR CAMPO, no formato dos erros de validação da API
+    (`[{loc: ["body", campo], msg}]`), para o painel pôr cada aviso embaixo do campo certo."""
+    from fabrica import ficha
+
+    erros = ficha.erros_por_campo(biblia, para_aprovar=para_aprovar)
+    if erros:
+        raise HTTPException(
+            400, [{"loc": ["body", campo], "msg": msg, "type": "biblia"} for campo, msg in erros]
+        )
+    return biblia
+
+
 @app.get("/api/personagens/{character_id}")
 def ver_personagem(character_id: str) -> dict[str, Any]:
+    """A personagem e os trabalhos de rostos e de ficha dela (o mais novo primeiro)."""
     with session_scope() as session:
-        return _character(_or_404(session.get(Character, character_id), "personagem"))
+        character = _or_404(session.get(Character, character_id), "personagem")
+        jobs = session.scalars(
+            select(Job)
+            .where(Job.project_id == character.project_id, Job.recipe.in_(("rostos", "ficha")))
+            .order_by(Job.created_at.desc())
+        ).all()
+        mine = [j for j in jobs if (j.params or {}).get("personagem_id") == character.id]
+        return _character(character) | {"trabalhos": [_job_brief(session, j) for j in mine]}
 
 
 @app.put("/api/personagens/{character_id}/biblia")
 def salvar_biblia(character_id: str, biblia: dict[str, Any]) -> dict[str, Any]:
+    _biblia_valida(biblia)
     return _character_action(
         character_id, lambda s, c: personagens.salvar_biblia(s, c, biblia)
     )
@@ -790,6 +834,65 @@ def gerar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
             semente=body.semente, limiar=body.limiar, papeis=body.papeis,
         ),  # fmt: skip
         body.iniciar,
+    )
+
+
+def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, Any]:
+    """Custo ANTES de gerar rostos ou ficha: monta o plano como na criação, estima cada etapa
+    paga e desfaz tudo (nada fica gravado). Mesmo formato de POST /api/trabalhos/estimar."""
+    with session_scope() as session:
+        character = _or_404(session.get(Character, character_id), "personagem")
+        try:
+            job = create(session, character)
+        except (services.ServiceError, catalog.CatalogError) as exc:
+            raise HTTPException(400, str(exc)) from exc
+        session.flush()
+        tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
+        # Refação automática (conferente reprovou) repete a etapa conferida: pior caso.
+        repete = {t.confere: t.max_tentativas for t in job.tasks if t.confere}
+        maximo = sum(
+            item.get("usd", 0.0) * repete.get(t.key, 1)
+            for t, item in zip(job.tasks, tarefas, strict=True)
+            if item["estimado"]
+        )
+        gasto = gastos.gasto_pago_usd(session, metered_ids())
+        session.rollback()
+    resultado = _resumir_estimativa(receita, tarefas, gasto, rights="", versoes=1)
+    resultado["minimo_usd"] = resultado["total_usd"]
+    if maximo > resultado["total_usd"] + 1e-9:
+        # "até": se todas as imagens forem refeitas até o limite de tentativas.
+        resultado["total_usd"] = round(maximo, 4)
+        resultado["total_brl"] = _brl(maximo)
+        if resultado["etapas"] and any(e["pago"] for e in resultado["etapas"]):
+            restante = resultado["restante_usd"]
+            if resultado["teto_usd"] > 0 and maximo > restante + 1e-9:
+                resultado["avisos"].append(
+                    f"No pior caso (todas refeitas), passa do que resta do teto de gasto "
+                    f"(US$ {restante:.2f}). A fábrica para sozinha quando chegar no teto."
+                )
+    return resultado
+
+
+@app.post("/api/personagens/{character_id}/rostos/estimar")
+def estimar_rostos(character_id: str, body: NovosRostos) -> dict[str, Any]:
+    return _estimar_personagem(
+        character_id,
+        lambda s, c: personagens.criar_rostos(
+            s, c, quantidade=body.quantidade, semente=body.semente, provedor=body.provedor
+        ),
+        "rostos",
+    )
+
+
+@app.post("/api/personagens/{character_id}/ficha/estimar")
+def estimar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
+    return _estimar_personagem(
+        character_id,
+        lambda s, c: personagens.criar_ficha(
+            s, c, tamanho=body.tamanho, provedor=body.provedor, conferente=body.conferente,
+            semente=body.semente, limiar=body.limiar, papeis=body.papeis,
+        ),  # fmt: skip
+        "ficha",
     )
 
 
@@ -914,6 +1017,8 @@ MAX_VERSOES = 4
 # provedores de imagem por referência (Gemini: 14; OpenAI: 16).
 LIMITE_IMAGENS_PADRAO = 14
 _PAPEIS_IMAGEM = ("quadro", "personagem", *referencias.TIPOS)
+# Parâmetros com id de artefato que só o servidor preenche (achado 1 da revisão).
+_PARAMS_SO_DO_SERVIDOR = frozenset({"ficha", "referencia_artifact", "referencias_por_papel"})
 
 
 def _pedido_do_trabalho(
@@ -936,6 +1041,16 @@ def _pedido_do_trabalho(
     else:
         raise HTTPException(400, "escolha o vídeo de origem (fonte_id) ou o projeto")
     params = dict(body.params)
+    # Ids de artefato só entram pelo servidor (a partir de personagem_id e referencias, que
+    # conferem projeto e procedência). Vindos direto do cliente, passariam sem conferência.
+    proibidas = sorted(set(params) & _PARAMS_SO_DO_SERVIDOR)
+    if proibidas:
+        raise HTTPException(
+            400,
+            f"o pedido não pode trazer {', '.join(proibidas)}: esses campos são preenchidos "
+            "pela fábrica. Escolha o personagem (personagem_id) e as imagens da biblioteca "
+            "do projeto (referencias); uma imagem nova entra pela biblioteca de referências.",
+        )
     try:
         versoes = int(params.pop("versoes", 1) or 1)
     except (TypeError, ValueError):
@@ -1087,6 +1202,32 @@ def _caminho_para_estimar(session: Session, value: Any) -> Path | list[Path]:
     return paths if isinstance(value, list) else paths[0]
 
 
+def _itens(value: Any) -> list[dict[str, Any]]:
+    return [i for i in (value if isinstance(value, list) else [value]) if isinstance(i, dict)]
+
+
+def _entradas_que_ainda_nao_existem(task: Task) -> set[str]:
+    """Entradas da etapa que são saída de outra etapa (na estimativa, nada rodou ainda)."""
+    return {
+        nome for nome, value in (task.inputs or {}).items()
+        if _itens(value) and all("task" in i for i in _itens(value))
+    }  # fmt: skip
+
+
+def _segundos_para_aproximar(task: Task) -> float | None:
+    """Duração em que a faixa aproximada se baseia: o roteiro lê a fala da fonte (duração da
+    fonte); a voz lê o roteiro (duração alvo) ou a fala da fonte."""
+    job = task.job
+    fonte = float((job.source.probe or {}).get("duration") or 0) if job.source else 0.0
+    alvo = next(
+        (float(t.params["duracao_alvo_s"]) for t in job.tasks if t.params.get("duracao_alvo_s")),
+        0.0,
+    )
+    if task.capability == Cap.SCRIPT:
+        return fonte or None
+    return alvo or fonte or None
+
+
 def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
     """Custo previsto de uma etapa, sem chamar nada pago."""
     try:
@@ -1117,6 +1258,29 @@ def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
         workdir=get_settings().work_dir / "estimativa",
         entry=dict(entry.raw),
     )
+    ainda_nao = _entradas_que_ainda_nao_existem(task)
+    depende = getattr(provider, "entradas_do_custo", None)
+    falta = sorted(set(depende(ctx)) & ainda_nao) if callable(depende) else []
+    if falta:
+        # O custo depende de um texto que só existe depois de outra etapa rodar (ex.: a voz
+        # lê a transcrição ou o roteiro). Estimar com o arquivo ausente daria US$ 0,00
+        # "estimado": fica fora da conta, com o motivo e, se der, uma faixa aproximada.
+        origem = next(
+            (item.get("task") for item in _itens(task.inputs[falta[0]]) if "task" in item), "?"
+        )
+        out = info | {
+            "estimado": False,
+            "motivo": f"o custo depende de '{falta[0]}', que só existe depois da etapa "
+            f"{origem}; o valor exato aparece quando ela rodar",
+        }
+        segundos = _segundos_para_aproximar(task)
+        faixa = getattr(provider, "faixa_por_duracao", None)
+        if segundos and callable(faixa):
+            with contextlib.suppress(Exception):  # sem faixa, fica só o motivo
+                out["aproximado"] = faixa(ctx, segundos) | {
+                    "segundos_base": round(segundos, 1), "rotulo": "💭 aproximado"
+                }  # fmt: skip
+        return out
     try:
         usd, base = provider.estimate_cost(ctx)  # type: ignore[attr-defined]
     except Exception as exc:  # noqa: BLE001 - estimativa que não fecha vira motivo escrito
@@ -1137,7 +1301,14 @@ def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
 def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
     """Custo ANTES de gerar: monta o plano como na criação, estima cada etapa paga e desfaz
     tudo (nada fica gravado). Mesmo corpo de POST /api/trabalhos."""
-    settings = get_settings()
+    if body.personagem_id and body.fonte_id:
+        # Fonte antiga sem enquadramento medido: a medição (lenta) fica gravada numa sessão
+        # própria ANTES do plano. Sem isso, o rollback do fim a descartava e cada estimativa
+        # (a cada tecla no painel) media tudo de novo.
+        with session_scope() as session:
+            source = session.get(Source, body.fonte_id)
+            if source is not None:
+                services.ensure_framing(session, source)
     with session_scope() as session:
         project_id, source, params, versoes = _pedido_do_trabalho(session, body)
         first = _params_das_versoes(params, versoes)[0]
@@ -1147,6 +1318,19 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
         gasto = gastos.gasto_pago_usd(session, metered_ids())
         session.rollback()  # o plano foi só para a conta: nada fica no banco
+    return _resumir_estimativa(body.receita, tarefas, gasto, rights=rights, versoes=versoes)
+
+
+def _resumir_estimativa(
+    receita: str | None,
+    tarefas: list[dict[str, Any]],
+    gasto: float,
+    *,
+    rights: str,
+    versoes: int,
+) -> dict[str, Any]:
+    """Agrupa as etapas estimadas por capacidade e modelo, soma e escreve os avisos."""
+    settings = get_settings()
     grupos: dict[tuple[str, str | None], dict[str, Any]] = {}
     for item in tarefas:
         key = (item["capacidade"], item.get("modelo_id"))
@@ -1156,9 +1340,17 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         if not item["estimado"]:
             grupo["estimado"] = False
             grupo["motivo"] = item.get("motivo", "")
+        if item.get("aproximado"):
+            soma = grupo.setdefault(
+                "aproximado_total", {**item["aproximado"], "usd_min": 0.0, "usd_max": 0.0}
+            )
+            soma["usd_min"] = round(soma["usd_min"] + item["aproximado"].get("usd_min", 0.0), 4)
+            soma["usd_max"] = round(soma["usd_max"] + item["aproximado"].get("usd_max", 0.0), 4)
     etapas = [g | {"usd_cada": g.pop("usd", 0.0)} for g in grupos.values()]
     por_versao = round(sum(e["usd_total"] for e in etapas if e["estimado"]), 4)
     total = round(por_versao * versoes, 4)
+    fora = [e for e in etapas if not e["estimado"]]
+    aprox = [e["aproximado_total"] for e in fora if e.get("aproximado_total")]
     teto = settings.spend_cap_usd
     restante = round(max(0.0, teto - gasto), 4)
     pagas = [e for e in etapas if e["pago"]]
@@ -1187,7 +1379,7 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
             "FABRICA_SPEND_CAP_USD no .env."
         )
     return {
-        "receita": body.receita,
+        "receita": receita,
         "versoes": versoes,
         "etapas": etapas,
         "por_versao_usd": por_versao,
@@ -1200,9 +1392,19 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         # Simulação: custo zero porque não é de verdade (nunca aparece como "grátis").
         "simulado": sorted({e["capacidade"] for e in etapas if e.get("tipo_custo") == "ficticio"}),
         "nao_estimado": [
-            {"capacidade": e["capacidade"], "modelo": e.get("modelo"), "motivo": e["motivo"]}
+            {"capacidade": e["capacidade"], "modelo": e.get("modelo"), "motivo": e["motivo"],
+             **({"aproximado": e["aproximado_total"]} if e.get("aproximado_total") else {})}
             for e in etapas if not e["estimado"]
         ],  # fmt: skip
+        # "ate": tudo que pode cobrar está na conta; "a_partir_de": há etapa fora da conta
+        # (ver nao_estimado), então o total é o mínimo, não o teto.
+        "total_tipo": "a_partir_de" if fora else "ate",
+        # 💭 Faixa aproximada do que ficou fora da conta (pela duração), já × versões.
+        "aproximado_fora_da_conta_usd": (
+            {"usd_min": round(sum(a["usd_min"] for a in aprox) * versoes, 4),
+             "usd_max": round(sum(a["usd_max"] for a in aprox) * versoes, 4),
+             "rotulo": "💭 aproximado"} if aprox else None
+        ),  # fmt: skip
         "avisos": list(dict.fromkeys(avisos)),
         "teto_usd": teto,
         "gasto_usd": round(gasto, 4),
@@ -1240,12 +1442,23 @@ def aprovar(job_id: str, body: Aprovar) -> dict[str, Any]:
         if not engine.waiting_approval(job):
             raise HTTPException(409, "não há nada aguardando aprovação neste trabalho")
         try:
-            engine.approve_task(session, job_id, body.tarefa)
+            if body.tarefa is None:
+                # "Aprovar todos": só portões comuns de quadro/imagem (achado 4).
+                aprovacao = engine.approve_all(session, job_id)
+            else:
+                aprovadas = engine.approve_task(session, job_id, body.tarefa)
+                aprovacao = {"aprovadas": aprovadas, "quantidade_aprovadas": len(aprovadas),
+                             "de_fora": []}  # fmt: skip
         except engine.EngineError as exc:
             raise HTTPException(409, str(exc)) from exc
+        if not aprovacao["aprovadas"]:
+            motivos = "; ".join(f"{d['tarefa']}: {d['motivo']}" for d in aprovacao["de_fora"])
+            raise HTTPException(
+                409, f"nada foi aprovado em lote. Cada uma destas precisa da sua ação: {motivos}"
+            )
     runner.submit(job_id)
     with session_scope() as session:
-        return _job_detail(session, session.get(Job, job_id))
+        return _job_detail(session, session.get(Job, job_id)) | {"aprovacao": aprovacao}
 
 
 @app.post("/api/trabalhos/{job_id}/aprovar-melhor")

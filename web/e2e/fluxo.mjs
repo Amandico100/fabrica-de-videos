@@ -42,7 +42,7 @@ async function aprovarAteFicarPronto() {
   while (Date.now() < fim) {
     if (await seloPronto().isVisible()) return;
     if (await pagina.getByText("Deu erro").first().isVisible()) throw new Error("o trabalho deu erro");
-    const todos = pagina.getByRole("button", { name: /Aprovar todos/ });
+    const todos = pagina.getByRole("button", { name: /Aprovar tod(os|as)/ });
     if ((await todos.isVisible()) && (await todos.isEnabled())) await todos.click().catch(() => {});
     await pagina.waitForTimeout(1500);
   }
@@ -90,6 +90,65 @@ try {
   await pagina.getByText("1 imagem de referência").waitFor({ timeout: LENTO });
   await foto("personagem-criado");
 
+  // 3b. Personagem criada pela fábrica (SPEC-004), só com simulados: bíblia com erro no
+  //     campo certo → rostos → rosto-mestre de teste → ficha → aprovar a ficha.
+  await pagina.getByRole("link", { name: "Criar do zero" }).click();
+  await pagina.getByRole("heading", { name: "Personagem nova" }).waitFor();
+  await pagina.getByLabel("Nome").fill("Lia de teste");
+  await pagina.getByLabel("Aparência").fill("mulher de 28 anos, cabelo castanho ondulado, olhos castanhos");
+  await pagina.getByLabel("Idade aparente").fill("19");
+  await pagina.getByLabel("O que nunca muda").fill("olhos castanhos\npinta no queixo");
+  await pagina.getByRole("button", { name: "Criar personagem" }).click();
+  await pagina.locator("#erro-idade_aparente").waitFor(); // erro embaixo do campo da idade
+  await foto("biblia-com-erro");
+  // a recusa da bíblia (erro 400) era esperada: não conta como erro de tela
+  for (let i = errosDeTela.length - 1; i >= 0; i--) if (/status of 400/.test(errosDeTela[i])) errosDeTela.splice(i, 1);
+  await pagina.getByLabel("Idade aparente").fill("28");
+  await pagina.getByText("Declaro que esta personagem não é uma pessoa real").click();
+  await pagina.getByRole("button", { name: "Criar personagem" }).click();
+  await pagina.getByRole("heading", { name: "Lia de teste" }).waitFor({ timeout: LENTO });
+  await pagina.locator('input[name="qtd-rostos"][value="3"]').check({ force: true });
+  if (!(await pagina.locator('input[name="prov-rostos"][value="openai-imagem"]').isDisabled())) {
+    throw new Error("gerador pago sem chave deveria aparecer desligado");
+  }
+  await pagina.locator('input[name="prov-rostos"][value="simulado-rosto"]').check();
+  await pagina.getByText("recalculando…").waitFor({ state: "hidden", timeout: LENTO });
+  const custoRostos = await pagina.getByTestId("custo-total").innerText();
+  if (!/simulação/.test(custoRostos)) throw new Error(`rostos simulados deveriam custar zero: ${custoRostos}`);
+  await pagina.getByRole("button", { name: "Gerar 3 rostos" }).click();
+  const usarMestre = pagina.getByRole("button", { name: "Usar como rosto-mestre de teste" });
+  await usarMestre.nth(2).waitFor({ timeout: LENTO * 2 });
+  await foto("rostos-candidatos");
+  await usarMestre.first().click();
+  await pagina.locator('input[name="prov-ficha"][value="simulado-identidade"]').check({ timeout: LENTO });
+  await pagina.getByText("recalculando…").waitFor({ state: "hidden", timeout: LENTO });
+  await foto("ficha-antes-de-montar");
+  await pagina.getByRole("button", { name: "Montar a ficha" }).last().click();
+  {
+    // o conferente simulado reprova algumas: aprova a melhor de cada uma até a ficha terminar
+    const fim = Date.now() + LENTO * 3;
+    let fotoReprovada = false;
+    while (!(await pagina.getByRole("heading", { name: "Aprovar a ficha" }).isVisible())) {
+      if (Date.now() > fim) throw new Error("a ficha não terminou a tempo");
+      if (await pagina.getByText("Deu erro").first().isVisible()) throw new Error("a ficha deu erro");
+      const melhor = pagina.getByRole("button", { name: "Aprovar a melhor mesmo assim" }).first();
+      if ((await melhor.isVisible()) && (await melhor.isEnabled())) {
+        if (!fotoReprovada) await foto("ficha-reprovada-pelo-conferente");
+        fotoReprovada = true;
+        await melhor.click().catch(() => {});
+      }
+      await pagina.waitForTimeout(1500);
+    }
+  }
+  await pagina.getByText(/Simulação/).first().waitFor();
+  await foto("ficha-montada");
+  await pagina.getByText("Fiz a busca reversa").click();
+  await pagina.getByRole("button", { name: "Aprovar ficha" }).click();
+  await pagina.getByText(/Ficha aprovada em/).first().waitFor({ timeout: LENTO });
+  await foto("ficha-aprovada");
+  await pagina.getByRole("link", { name: "‹ Personagens" }).click();
+  await pagina.getByRole("heading", { name: "Novo personagem" }).waitFor();
+
   // 4. Biblioteca de referências: uma roupa
   await pagina.getByRole("link", { name: "Referências" }).click();
   await pagina.getByRole("heading", { name: "Nova referência" }).waitFor();
@@ -128,7 +187,7 @@ try {
 
   // 6. Portão: o vídeo só sai depois de aprovar o quadro-chave; as duas versões aparecem
   await pagina.getByRole("heading", { name: "Versões deste pedido" }).waitFor({ timeout: LENTO });
-  const aprovarTodos = pagina.getByRole("button", { name: /Aprovar todos/ });
+  const aprovarTodos = pagina.getByRole("button", { name: /Aprovar tod(os|as)/ });
   await aprovarTodos.waitFor({ timeout: LENTO });
   // comparação antes/depois do quadro: a barra anda pelo teclado
   const barra = pagina.getByRole("slider", { name: /mover a barra/ }).first();
