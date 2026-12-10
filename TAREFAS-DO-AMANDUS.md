@@ -9,6 +9,24 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora (10/12/2026, noite):** RunPod US$ 5,96 (hoje à noite: US$ 1,05 nas provas da rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2 e US$ 1,14 na rodada 3) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04. Você disse que não põe mais dinheiro agora: eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
+## [ ] Amanhã (11/12): pôr US$ 10 no RunPod (2 minutos)
+- **Para quê:** você avisou que vai depositar US$ 10 (não os 15 que recomendei). Com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
+- **Custo:** US$ 10
+- **Tempo seu:** 2 minutos (runpod.io → Billing → Add credits)
+- **Quando:** amanhã, 11/12
+- **Minha recomendação:** fazer (nota 90)
+
+## [ ] Liberar a troca de voz na chave do ElevenLabs (3 minutos)
+- **Para quê:** você pediu para testar a troca de voz também com IA paga. A chave que temos só permite "texto para fala"; o ElevenLabs recusou a troca de voz (sem cobrar). Serve como régua de qualidade contra o modelo aberto, que já funciona e custa quase nada
+- **Custo:** nada para liberar; o teste gasta cerca de US$ 0,10 da cota (o ElevenLabs cobra perto de US$ 0,12 por minuto de áudio; o modelo aberto, centavos por hora de áudio)
+- **Tempo seu:** 3 minutos
+- **Quando:** quando puder; enquanto isso a voz segue pelo modelo aberto
+- **Minha recomendação:** fazer com uma chave NOVA só da fábrica (nota 75), para não mexer na chave do AutoBrokers
+
+1. Entre em elevenlabs.io → foto do perfil → **API Keys** → **Create API Key**.
+2. Marque as permissões: **Text to Speech**, **Speech to Speech**, **Sound Effects**, **Voices (leitura)** e **User (leitura)**.
+3. Copie a chave e troque o valor de `ELEVENLABS_API_KEY` no arquivo `.env`. Me avise no chat (sem colar a chave).
+
 ## [ ] Ouvir a sua voz na fala do Dr. Renan e ver os 3 vídeos da rodada 3 (5 minutos)
 - **Para quê:** a troca de voz funcionou nas medidas (semelhança com a sua voz 0,81 a 0,85; duração idêntica à original), mas ruído, sotaque e "cara de robô" só o seu ouvido pega. E preciso da sua opinião sobre a boca a 24 quadros por segundo
 - **Custo:** R$ 0 (a rodada custou US$ 1,14 do saldo e já está paga)
@@ -23,47 +41,18 @@ Arquivos em `dados/insumos/prova18/`:
 3. `a/medico_24qps_lado.mp4` — o médico a 24 quadros por segundo (original à esquerda). A boca convence mais que a de ontem?
 4. `a/medico_bar_scail2_lado.mp4` — o modelo concorrente no bar de praia.
 
-## [ ] Decidir: abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
+## [ ] Amanhã (11/12): abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
 - **Para quê:** a boca só fica fiel gerando 24 quadros por segundo, e isso custa R$ 5 por minuto de vídeo na placa do RunPod que conseguimos alugar (a opção barata do RunPod não tinha placa em nenhuma das 3 tentativas). No Vast.ai as placas mais rápidas (RTX 5090 e 4090) custam cerca de metade: a estimativa é R$ 2,5 por minuto, e R$ 1,3 a 1,7 com os ajustes de velocidade. Relatório: `docs/pesquisa/R18-placa-barata-e-confiavel.md`
 - **Custo:** cerca de US$ 5 de depósito (o mínimo exato aparece na hora do cadastro)
 - **Tempo seu:** 5 minutos: criar a conta em vast.ai, depositar e colar a chave de API no arquivo `.env` com o nome `VAST_API_KEY`
 - **Quando:** nos próximos dias; enquanto isso eu meço a velocidade dessas placas no próprio RunPod, com o saldo que já existe
 - **Minha recomendação:** fazer (nota 80). Efeito: abre o caminho mais provável para chegar perto dos R$ 2 por minuto com boca fiel. Sem a conta, fico restrito ao RunPod: boca fiel a R$ 4 a 5 por minuto, ou boca mediana a R$ 2,6
 
-## [ ] Assistir os 5 vídeos da rodada 2 e dar nota (5 minutos)
-- **Para quê:** você deu nota 6 ao médico no escritório e pediu boca mais fiel, cenário com vida, outros personagens e custo menor. A rodada 2 testou isso com o modelo aberto na placa alugada. Você pediu para avaliarmos juntos antes de mudar qualquer coisa: preciso do seu olho
-- **Custo:** R$ 0 (a rodada custou US$ 0,85 do saldo do RunPod e já está paga)
-- **Tempo seu:** 5 minutos
-- **Quando:** quando puder; enquanto isso eu só pesquiso, não mudo a fábrica
-- **Minha recomendação:** fazer (nota 98)
+## [x] Decidido em 10/12: selo "feito com IA" nas publicações
+A etapa de publicação terá no painel a opção de informar ou não à rede social, **ligada por padrão**. Entra no desenho da publicação.
 
-Os vídeos estão em `dados/insumos/prova17/` (original à esquerda, IA à direita):
-
-1. `medico_bar_v2_480_4p_lado.mp4` — o médico num bar de praia.
-2. `medico_ny_v2_480_4p_lado.mp4` — o médico na Times Square.
-3. `lia_v2_480_4p_lado.mp4` — a Lia no lugar da Maiara.
-4. `medico_v2_480_4p_30qps_lado.mp4` — o médico com a boca a 30 quadros por segundo.
-5. `medico_v2_480_4p_sr1080.mp4` — o médico ampliado para Full HD.
-
-Me diga no chat, para cada um: nota de 0 a 10 e o que mais incomoda (boca, rosto, pele, fundo parado, mãos). E qual dos três cenários você usaria de verdade.
-
-**O que eu medi:** a boca passou no meu critério na Lia e no médico a 30 quadros; reprovou nos outros três. O fundo dos cenários novos se mexe pouco (o modelo anima a pessoa, não o lugar). Custo: R$ 2,9 a 3,1 por minuto de vídeo em 480p; a versão a 30 quadros custa R$ 12,9 e a ampliação soma R$ 3,7 — as duas ainda precisam baratear.
-
-## [ ] Decidir: os vídeos publicados levam o selo "feito com IA" da rede social? (1 minuto)
-- **Para quê:** Instagram, TikTok e YouTube pedem que vídeo realista feito com IA seja marcado como tal na hora de postar. Isso não muda o vídeo (a meta "sem dar para dizer que é IA" continua sendo a régua de qualidade); muda só uma caixinha marcada na publicação. Preciso saber a sua regra para desenhar a etapa de publicação
-- **Custo:** R$ 0
-- **Tempo seu:** 1 minuto
-- **Quando:** antes de a fábrica começar a publicar (não trava nada agora)
-- **Minha recomendação:** marcar o selo da rede em toda publicação (nota 88). Efeito: protege as contas de punição ou queda de alcance por omissão; o vídeo em si não muda. A outra opção, não marcar, deixa as contas expostas a remoção de vídeo e bloqueio quando a rede detectar
-
-Me responda no chat: "marcar" ou "não marcar".
-
-## [ ] Decidir: pôr mais crédito no RunPod para as próximas rodadas? (2 minutos)
-- **Para quê:** cada rodada de teste na placa custa de US$ 1 a 2,50. O saldo é US$ 5,96 depois da rodada 3; depois da rodada 4 devem sobrar uns US$ 4. As rodadas seguintes (trecho longo de 30 a 60 s com várias tomadas, e o primeiro vídeo completo) pedem mais
-- **Custo:** US$ 10 a 20 (você escolhe)
-- **Tempo seu:** 2 minutos
-- **Quando:** nos próximos dias; eu aviso quando o saldo chegar perto de US$ 2
-- **Minha recomendação:** depositar US$ 15 (nota 82). Efeito: garante umas 8 a 10 rodadas, sem interrupção. Sem depósito, eu paro os testes pagos quando o saldo chegar a US$ 1 e sigo só no que é grátis (pesquisa, medidores, código da fábrica)
+## [x] Respondido em 10/12: vídeos da rodada 2
+"Estão bons, mas precisam melhorar." Segue a minha recomendação: boca a 24 quadros por segundo, cenário vivo em camadas, voz do personagem e custo menor.
 
 ## [ ] Assistir a versão nova do seu vídeo e escolher qual rosto "é você" (5 minutos) — função secundária, sem pressa
 - **Para quê:** você deu nota 4 de 10 ao teste de ontem. Refiz o mesmo trecho com modelo melhor, com as suas fotos como fonte do rosto e com um plano mais fechado. Preciso do seu olho em duas coisas que nenhuma medição decide: **o rosto é você?** e **a boca convence?**
