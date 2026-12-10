@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), manhã**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), 09:40**.
 
 ## Onde estamos
 
@@ -104,6 +104,18 @@ Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instr
 - botão de apagar vídeo baixado ainda não existe no painel;
 - com `rosto+ia`, "aprovar a melhor" compara notas de escalas diferentes; a refação automática aparece no painel como "1 correção";
 - teto por vídeo na `criar` (Z9); prova com fala humana em português (E11).
+
+**Onda 5 — em andamento (2026-12-10, manhã, depois da mensagem do fundador com o `HF_TOKEN`):**
+
+- **Pedido dele (vale daqui em diante):** não pausar por causa da janela de 5 h ("se acabar, paciência"); acelerar; ficha completa com vários ângulos e corpo inteiro; dentes bonitos e naturais por padrão; cenário padrão do projeto trocável por vídeo; postagem de tempos em tempos; modelar qualquer vídeo com qualidade Genjutsu. Ele viu `prova5`, `prova6` e `prova7` e disse "estão boas, no caminho".
+- **Primeiro vídeo transformado de ponta a ponta (grátis):** `job_0ed37645a3d7`, `hf-wan22-animate`, 102 s de placa. Movimento e boca bons, MAS este Space só troca o ROSTO (máscara retangular): roupa e cenário do quadro-chave não passam. Ver `dados/insumos/prova8/primeiro_video.jpg` e `mascara_fundo_resultado.jpg`.
+- **JoyAI (grátis, Space `Spider-8251/jdopensource-joyai-video-edit`, variável `FABRICA_HF_JOYAI_SPACE` no `.env`):** provedor `hf-joyai-video-edit` construído (18 testes). Prova `job_56f6e9adf6f8`: trocou roupa e cenário, manteve movimento; NÃO trocou a pessoa (pesos 0804, não os 1.1); só 4 s por chamada. Ver `dados/insumos/prova9/joyai_folha.jpg`. Não há Space grátis de Wan corpo inteiro nem de SCAIL-2.
+- **Cascata JoyAI → Wan-rosto (ideia do coordenador):** fonte `src_d98c71a9aaf9` (saída do JoyAI) e trabalho `job_4fb65af93ae5` criados; parou porque a **cota gratuita do Hugging Face do dia acabou** (volta por volta das 09:30 de 2026-12-11). Retomar com `fabrica continuar job_4fb65af93ae5`, olhar o quadro, `fabrica aprovar job_4fb65af93ae5`.
+- **Dentes:** regra no pedido do quadro (`DENTES_PROMPT`, parâmetro `dentes`) e critério próprio no juiz (commit `6c0d5dd`). Prova paga `job_ced28a89fc61` (US$ 0,18 🧮): 1ª tentativa sem espaço nos dentes mas reprovada por expressão (6,6); refeita sozinha, aprovada (7,4) com a linha entre os incisivos de volta → corrigida a frase de correção (não copia mais dentes do original) e o juiz deixou de cobrar o cabelo do original; correção ainda NÃO provada com chamada paga. `dados/insumos/prova8/dentes_lia.jpg`.
+- **Pesquisas novas:** `docs/pesquisa/R7-modelos-de-video-dez-2026.md` (JoyAI-Video-Edit 1.1 é o candidato aberto para personagem+roupa+objeto+cenário+vídeo longo, só em placa alugada; Wan 2.2 Animate segue campeão por chamada no WaveSpeed; fal tira o Wan em 2027-01-04) e `R8-ficha-consistencia-e-agendamento.md` (ficha completa de 32 imagens; agendadores).
+- **Pareceres:** `docs/specs/pareceres/2026-12-10-terceiro-julgamento.md` (005: 87, 006: 85, 007: 84, 008: 78 com bloqueador "falta time vermelho", 014: 80, 015: 84) e `2026-12-10-specs-009-011-016.md` (016: 76, 009: 74, 011: 79). Custo refeito pelo juiz: vídeo de 2 min por API US$ 5,76–11,52; 200/dia por placa alugada ≈ US$ 460–650/dia (💭).
+- **Agentes lançados nesta onda:** ficha completa v2 (32 imagens, grupos, versão, bíblia com dentes/roupa/cenário/voz), consertos do terceiro parecer (`tests/test_parecer3.py`), reescrita das SPECs 009/011/016. Ao voltarem: suíte inteira, passeio pelo navegador sem chaves, commit, time vermelho do juiz + ficha, rejulgamento.
+- **Gasto acumulado: ≈ US$ 1,21 calculado** (teto 5).
 
 **Lição de uso (2026-12-10):** a janela de 5 h do Claude estourou por volta das 02:00 depois de 3 agentes Opus grandes seguidos de mais 4. Regra: 2 ou 3 agentes por vez, em escada; agente que parou por limite se retoma com SendMessage. Nesta janela (aberta às 02:50) já rodaram 4 agentes (~1,05 milhão de tokens): **não lançar agente grande antes das 07:50**.
 

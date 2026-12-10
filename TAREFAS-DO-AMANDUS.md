@@ -9,6 +9,19 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora: US$ 10 no total** (você me disse em 09/12/2026). **Não deposite ainda.** As quatro primeiras contas abaixo são gratuitas e cobrem toda a primeira rodada de testes; os US$ 10 entram só na tarefa do RunPod, quando eu avisar que chegou a hora.
 
+## [ ] Trocar o token do Hugging Face por um só de leitura (2 minutos)
+- **Para quê:** o token que você mandou em 10/12/2026 tem todas as permissões e foi usado em dois serviços de terceiros (cópias não oficiais dos modelos). Não há prova de vazamento, mas esses serviços recebem o token junto com o pedido. Um token só de leitura não deixa ninguém escrever nem mexer em nada seu
+- **Custo:** R$ 0
+- **Tempo seu:** 2 minutos
+- **Quando:** hoje, se puder
+- **Minha recomendação:** fazer (nota 90)
+
+1. Abra https://huggingface.co/settings/tokens e apague o token `VideoFactory`.
+2. Clique em **Create new token**, escolha o tipo **Read** (não o "Fine-grained"), nome `fabrica-leitura`, **Create token**, **Copy**.
+3. No VS Code, abra o arquivo `.env` e troque o valor depois de `HF_TOKEN=` pelo novo. Salve. (Ou me mande no chat.)
+
+Enquanto você não troca, eu não chamo serviço de terceiros com o token.
+
 ## [x] Criar o token gratuito do Hugging Face
 - **Feito em 10/12/2026:** você mandou o token; está guardado só no `.env`. O quadro-chave do trabalho parado já saiu com ele.
 - **Para quê:** destrava o primeiro vídeo realmente transformado (o trabalho já está criado, parado por falta de cota)
@@ -26,6 +39,30 @@ O Hugging Face empresta alguns minutos de placa de vídeo por dia para contas gr
 5. Me diga no chat: "token pronto". Eu rodo, confiro o quadro e gero o vídeo.
 
 Se quiser ver acontecer você mesmo: dê dois cliques em `ABRIR-PAINEL.bat`, entre no projeto **Bancada**, abra o trabalho que está com "Deu erro" e clique em **Tentar de novo**. Em cerca de 20 segundos aparece o quadro-chave para você aprovar; depois de aprovar, o vídeo leva uns 2 minutos.
+
+## [ ] Responder 10 perguntas rápidas sobre padrões, lote e postagem
+- **Para quê:** são as escolhas de negócio das três especificações aprovadas pelo juiz em 10/12/2026 (padrões do projeto, fila em lote, revisão e publicação). Enquanto você não responde, eu construo com a minha recomendação e tudo fica trocável depois
+- **Custo:** R$ 0
+- **Tempo seu:** 5 minutos
+- **Quando:** quando puder; não trava nada
+- **Minha recomendação:** responder (nota 85). Pode ser só "concordo com tudo" ou "muda a 3 e a 7"
+
+| # | Pergunta | Minha recomendação | Nota |
+|---|---|---|---|
+| 1 | Roupa padrão do personagem | a roupa assinatura da ficha (trocável por vídeo) | 75 |
+| 2 | Cenário | um cenário fixo do projeto, trocando por vídeo quando você quiser | 80 |
+| 3 | Teto de gasto por vídeo | US$ 0,50 | 70 |
+| 4 | Teto de gasto por dia | US$ 1 por enquanto | 75 |
+| 5 | Quadro aprovado pelo juiz segue sozinho no lote? | sim, com juiz de rosto, e 1 em cada 10 para você olhar | 70 |
+| 6 | Caminho para 200 vídeos por dia | decidir depois de medir o degrau de 30 por dia; a tendência é placa alugada | 80 |
+| 7 | Como publicar | pasta pronta + agenda agora (você posta à mão); serviço Upload-Post (US$ 24/mês) depois, se ele repassar o selo de IA nas três redes | 72 |
+| 8 | Por onde começar | 1 marca, 3 redes, 3 posts por dia por conta | 75 |
+| 9 | Escrever "Conteúdo feito com IA." na descrição, além do selo oficial | sim | 70 |
+| 10 | Nas 2 primeiras semanas, publicar só o que você assistiu inteiro | sim | 75 |
+
+Os detalhes e o efeito de cada opção estão em `docs/specs/SPEC-016-padroes-do-projeto.md`, `SPEC-009-fila-em-lote.md` e `SPEC-011-revisao-e-publicacao.md`, seção "Perguntas para o fundador".
+
+**Um número para você ter em mente (conta do juiz, estimativa):** um vídeo de 2 minutos refeito com personagem custa de US$ 5,76 a 11,52 pelo preço por chamada. Duzentos por dia dariam mais de US$ 1.100 por dia por chamada, ou cerca de US$ 460 a 650 por dia com placa alugada. Trinta por dia: cerca de US$ 70 a 100 por dia com placa alugada. Nada disso foi medido ainda; mede-se no primeiro lote de verdade.
 
 ## [ ] Fazer a busca reversa do rosto da Lia (personagem de demonstração)
 - **Para quê:** liberar a primeira ficha de personagem feita por IA de verdade. Sem essa caixa marcada a fábrica não aprova a ficha (é regra da SPEC-004, para nenhuma personagem parecer alguém real por acaso)
@@ -121,6 +158,17 @@ Um detalhe: a chave do ElevenLabs é do tipo restrito e não deixa ver o saldo d
 1. **Imagem:** abra `dados/insumos/prova2/comparar_quadros_openai.jpg`. Da esquerda para a direita: o vídeo original (licenciado), a foto do personagem de teste e dois quadros novos feitos pela fábrica com a sua chave da OpenAI. Me diga: o rosto convence? O que incomoda?
 2. **Voz:** abra `dados/saidas/job_54370517386a/v0/video.mp4`. É um clipe licenciado com narração nova do ElevenLabs, legenda e som acabados. Me diga se a voz está natural. (A voz é uma das prontas do ElevenLabs; a boca da pessoa não acompanha a fala, porque isso depende do modelo de vídeo.)
 
+## [ ] Ver os dois primeiros vídeos com movimento por IA e ouvir os efeitos (5 minutos, sem custo)
+- **Para quê:** só o seu olho e o seu ouvido dizem se o movimento convence e se os sons de corte agradam. O juiz independente cobrou (10/12/2026) que ninguém ouviu ainda os efeitos e a trilha
+- **Custo:** R$ 0
+- **Tempo seu:** 5 minutos
+- **Quando:** quando der; não trava nada
+- **Minha recomendação:** fazer (nota 85)
+
+1. **Troca só de rosto (Wan, grátis):** abra `dados/saidas/job_0ed37645a3d7/v0/comparacao.mp4`. O movimento e a boca acompanham? (Roupa e cenário não mudam nesse modelo gratuito: é limitação conhecida.)
+2. **Troca de roupa e cenário (JoyAI, grátis):** abra `dados/insumos/prova9/joyai_folha.jpg` e o vídeo em `dados/saidas/job_56f6e9adf6f8/v2/comparacao.mp4`. A roupa e a cozinha convencem? (A pessoa ainda não é o personagem: falta a versão 1.1 do modelo, em placa alugada.)
+3. **Sons de corte e volume:** abra `dados/saidas/job_b9236a081c5f/v0/video.mp4` com som. Os efeitos nos cortes agradam ou incomodam? O volume está bom?
+
 ## [ ] Opcional: crédito nas contas do Gemini e do Claude
 - **Para quê:** música de fundo gerada (Gemini), uma segunda opção de imagem e de voz (Gemini) e uma segunda opção de roteiro, tradução e juiz (Claude)
 - **Custo:** mínimo de cada serviço (cerca de US$ 5 cada). **Não é necessário agora**
@@ -150,12 +198,14 @@ A chave atual só tem permissão para voz. No site do ElevenLabs: **Developers �
 2. Crie uma chave de API e copie. Se pedir cartão, **não cadastre** e me avise.
 3. No `.env`, cole depois de `VIGGLE_API_KEY=`. Salve e me avise.
 
-## [ ] Gravar 2 clipes seus de 10 a 15 segundos
-- **Para quê:** material 100% seu para testar casos difíceis sem risco de direito autoral
+## [ ] Gravar 2 clipes seus de 10 a 15 segundos, falando em português
+- **Para quê:** material 100% seu para testar casos difíceis sem risco de direito autoral. O juiz independente (10/12/2026) apontou que ainda não existe nenhuma prova com **fala humana em português**: é o que falta para fechar a transcrição, as legendas e a dublagem (SPEC-005 e SPEC-006)
 - **Custo:** R$ 0
 - **Tempo seu:** 10 minutos
-- **Quando:** opcional
-- **Minha recomendação:** fazer quando sobrar tempo (nota 70)
+- **Quando:** quando puder; não trava o resto
+- **Minha recomendação:** fazer (nota 80)
+
+Fale em português, frases normais, e salve os dois arquivos na pasta `dados/insumos/meus-clipes/` (ou me mande pelo chat). Ao me entregar, diga "pode usar minha voz e imagem nos testes".
 
 1. Celular em pé (vertical), boa luz, você falando para a câmera, da cintura para cima.
 2. Clipe 1: fala normal, gesticulando.
