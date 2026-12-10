@@ -1,6 +1,6 @@
 # Fábrica de vídeos — instruções para o Claude
 
-Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo comando.
+Comece sempre por [docs/VISAO-DO-DONO.md](docs/VISAO-DO-DONO.md) (o que o produto é e a ordem de prioridade; vale mais que qualquer fila herdada) e depois [ESTADO.md](ESTADO.md) (onde paramos e qual é o próximo comando).
 
 ## Quem manda e como falar
 
@@ -20,13 +20,13 @@ Comece sempre por [ESTADO.md](ESTADO.md): diz onde paramos e qual é o próximo 
 - **Vídeos de terceiros** (`VIDEOS EXEMPLOS/`, tudo que é minerado): nunca entram no git e nunca são publicados como estão. Decisão do dono em 2026-12-10: podem ir para placa alugada e para serviços de geração quando isso melhora a qualidade (só o trecho necessário). No motor a trava continua fechada até a SPEC-017 trazer a chave por projeto; até lá, provas com vídeo de terceiros em serviço de fora não rodam pelo motor.
 - **Vídeo do próprio dono** (`VIDEOS EXEMPLOS/VIDEO TESTE/`): é dele, entra como fonte `proprio` e pode ir a qualquer serviço que ele autorizou; também não entra no git.
 
-## Régua de qualidade e de custo (pedido do dono em 2026-12-10, corrigido por ele na noite do mesmo dia)
+## Régua de qualidade e de custo (palavras do dono em 2026-12-10; detalhe em `docs/VISAO-DO-DONO.md`)
 
-- **As duas coisas juntas, e o preço é obrigatório:** o produto é qualidade nível Higgsfield Genjutsu / Google Flow / Seedance 2.5 ("não dá para dizer que é IA") **custando R$ 2,50 a R$ 3 por minuto de vídeo**. Se for para custar o preço de uma API de ponta, o cliente contrata o Higgsfield direto: aí não existe produto.
-- **Produção é código aberto em placa alugada:** o vídeo de produção sai de modelo de pesos abertos rodando em placa paga por tempo, com otimização (menos passos, resolução menor + ampliação, lote). Serviço pago por segundo de vídeo (Kling, Seedance, Pruna, Wan por API) entra **só como régua de comparação**, em teste pequeno e rotulado; nunca vira campeão de produção no catálogo.
-- **Toda recomendação de modelo mostra o custo por minuto ao lado da qualidade.** Acima de R$ 3 por minuto não é candidato a produção, por melhor que fique.
-- **Onde centavos pagos ainda valem:** custo de uma vez por projeto ou por personagem (ficha, imagem-base reaproveitada em muitos vídeos, mockup do produto) e custo de teste. Custo que se repete em todo vídeo precisa caber na meta.
-- **Vídeo meia-boca não engaja:** barato e ruim também não serve. O trabalho de engenharia é chegar na qualidade da régua pelo preço da meta.
+- **O produto é modelar vídeos de especialistas em massa** (trocar personagem, roupa, voz, cenário, objeto, chamada final) com qualidade nível Higgsfield Genjutsu / Google Flow, "sem dar para dizer que é IA", **a preço de custo**. A prova de qualidade se faz primeiro neste tipo de vídeo (pessoa falando de perto), não em casos laterais.
+- **Produção é código aberto em placa alugada por tempo**, com otimização (menos passos, resolução menor + ampliação, lote) e centavos de API só onde mudam muito a qualidade. Serviço cobrado por segundo de vídeo no preço das plataformas (Kling, Seedance, Higgsfield) entra **só como régua de comparação**, em teste pequeno e rotulado; nunca vira campeão de produção no catálogo.
+- **Não há teto fixo de preço.** Referência dele: cerca de R$ 2 por minuto; R$ 3 a 4 se ficar maravilhoso; vídeo ruim "não vale nem um real". Toda recomendação de modelo mostra qualidade e custo por minuto aprovado lado a lado.
+- **Onde centavos pagos valem:** custo de uma vez por projeto ou por personagem (ficha, imagem-base, mockup) e custo de teste. Custo que se repete em todo vídeo precisa caber no preço de custo.
+- **Vídeo meia-boca não engaja:** barato e ruim também não serve.
 - **Aproveitar o que existe:** preferir estruturas prontas e completas de código aberto e melhorar em cima, em vez de reinventar.
 - **Perguntas e tarefas do dono vão escritas no chat** (com recomendação e nota), além de `TAREFAS-DO-AMANDUS.md`.
 - **GitHub:** repositório privado `Amandico100/fabrica-de-videos`. Enviar (`git push`) depois de cada commit conferido.

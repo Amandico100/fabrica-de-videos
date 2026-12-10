@@ -1,0 +1,71 @@
+# O que o dono quer (leia antes de qualquer trabalho)
+
+Escrito em 2026-12-10 a partir do pedido original do Amandus (`docs/origem/MEU PEDIDO PARA O ASTRA 6.2.txt`), de todas as mensagens dele nos dois primeiros chats e da pasta `VIDEOS EXEMPLOS/`. Existe porque uma troca de chat perdeu a visão do produto e o chat seguinte trabalhou fora do rumo. **Todo chat novo lê este arquivo inteiro antes de decidir o que fazer.** Se uma fila herdada contradiz este arquivo, vale este arquivo.
+
+## 1. O produto em uma frase
+
+Um "Higgsfield Genjutsu / Google Flow próprio, a preço de custo": pegar vídeos que já existem e já viralizaram e refazê-los **em massa** com outro personagem, outra roupa, outra voz, outro cenário, outro objeto na mão e outra chamada final, com realismo tão alto que ninguém percebe que é IA.
+
+## 2. O uso principal: modelar vídeos de especialistas
+
+Palavras dele: "meu objetivo principal é conseguir modelar qualquer vídeo do mundo"; "eu vou usar muito mais a modelagem do que criar do zero".
+
+1. Ele cria um **projeto** por nicho (saúde, finanças, religião...) com um ou mais **personagens próprios** (ex.: "Pablo Fernandez", "Samanta Ramos", "Dr. João"), cada um com ficha, voz, cenários padrão, produto, mockup e chamada final.
+2. Ele aponta **10 a 20 perfis** de influenciadores reais do nicho (ex.: Dr. Renan Botelho, Thiago Nigro, Maiara Vitta) ou manda arquivos e links.
+3. A fábrica escolhe os vídeos que mais se destacaram em cada perfil, baixa e **refaz cada um**: o especialista vira o personagem do projeto, com a voz dele, no cenário dele, com a roupa dele, vendendo o produto dele. O conteúdo falado é o mesmo (ou adaptado: nome do produto, chamada final, idioma).
+4. Ele revisa em lote (ou deixa automático) e a fábrica **publica** nas redes do personagem, espaçando as postagens.
+
+Por que modelar e não criar do zero: "quando pegamos um vídeo de uma pessoa real e colocamos o nosso influencer no lugar, tudo fica mais realista e imperceptível". A atuação (gestos, ritmo, expressão) vem pronta de um humano.
+
+**Como são esses vídeos de entrada (medido no R11):** vertical 720×1280, pessoa falando de perto para a câmera, rosto ocupando 17% a 40% da altura da tela, mãos gesticulando perto da lente, objetos na mão, cortes a cada 3 a 8 segundos, legenda queimada palavra por palavra, cenas de apoio por cima. É para ESTE tipo de vídeo que a qualidade precisa ser provada primeiro.
+
+## 3. O que muda num vídeo modelado
+
+Personagem (rosto, cabelo, corpo, dentes bons) · roupa · cenário e luz · objeto e produto na mão (com o mockup do projeto) · voz (nível do melhor ElevenLabs, com a entonação do original, sem sotaque de robô) · idioma (PT-BR, ES, EN e outros, com boca sincronizada) · chamada final e legenda (produto e link do projeto, não os do original) · opcional: várias câmeras (lateral, drone, costas), som ambiente e efeitos.
+
+O que **não** pode acontecer: cara de IA; dentes feios ou espaçados; personagem que muda de um vídeo para outro (o vídeo 500 tem a mesma pessoa do vídeo 1); boca fora de sincronia; palavra com acento errado ou fala fria; legenda antiga deformada; erro de escrita em texto na tela.
+
+## 4. A régua de qualidade
+
+Higgsfield Genjutsu (vídeo + até 30 referências + texto; modos "transferir o movimento" e "trocar um objeto") e Google Flow. Os vídeos de `VIDEOS EXEMPLOS/` são a régua visual:
+
+| Vídeo | O que mostra |
+|---|---|
+| DR RENAN INFLUENCER, TIAGO NIGRO EXEMPLOO, MAIARA EXEMPLO | **Alvos para modelar** (o tipo de vídeo que entra na fábrica) |
+| RUYTER EXEMPLO 1, VIDEO TRANSFORMAÇÃO REALISTA, MUDAR PERSOONAGEM OBJETOS NA MÃO | Pessoa trocada por outro personagem enquanto fala (o resultado que ele quer) |
+| MUDAR DETALHES ROUPAS CENARIO PERSONAGEM COMPARAÇÃO, MUDAR ROUPAS CENARIO ETC | Troca de roupa, cenário e detalhes |
+| EXEMPLO MAQUIAGEM E CENARIO | A própria pessoa melhorada (maquiagem, cenário) |
+| VIDEO INCLUIR PERSONAGEM | Personagem incluído ao lado de pessoa real |
+| EXEMPLO INFLUENCER DE IA REALISTA | Influenciador 100% IA |
+| RUYTER EXEMPLO HISTORINHA ANIMADA | Animação (formato futuro) |
+
+## 5. Custo
+
+- O diferencial comercial é **preço de custo**: placa alugada por tempo + modelos de código aberto + centavos de API só onde mudam muito a qualidade. "Hoje as pessoas não criam no Higgsfield porque é caríssimo."
+- **Não existe teto fixo.** Referências que ele deu: "em torno de R$ 2 o minuto"; "se ficar maravilhoso, vale pagar 3, talvez 4 reais"; "se ficar ruim, não vale nem um real"; "se custar 5 e vender dez vezes mais, eu escolho o de 5". Exemplo dele: 100 vídeos de 1 minuto por uns R$ 200.
+- O que **não** serve: produção em API cobrada por segundo no preço das plataformas (Kling, Seedance, Higgsfield: dezenas de reais por minuto). "Aí é melhor contratar direto o Higgsfield."
+- Custo de uma vez por projeto (ficha, imagem-base de cenário, mockup) e custo de teste podem ser gastos. Custo que se repete em todo vídeo precisa caber no preço de custo.
+- Ele tem pouco caixa: avisar antes de cada gasto, menor teste útil, só o saldo que existe.
+- Toda comparação de modelos mostra **qualidade e custo por minuto aprovado** lado a lado.
+
+## 6. Escala e automação
+
+Ambição de 200 vídeos por dia "na mesma qualidade de um vídeo só". Vídeos de 30 s a 3–5 min (a maioria de 1 a 2 min). O mais automático possível, da busca do vídeo à postagem. Modo normal e modo "triplo A" (gera, avalia, ajusta, refaz até passar). Trocar de modelo quando sair um melhor tem que ser fácil (catálogo).
+
+## 7. Ordem de prioridade (decisão do líder técnico, a partir do que ele pediu)
+
+1. **Qualidade da modelagem num vídeo de especialista**: personagem + cenário + roupa trocados, boca certa, mãos certas, sem cara de IA, com modelo aberto em placa alugada. Enquanto isto não estiver nota 8+ para ele, nada mais importa.
+2. **Voz do personagem** sobre a fala original (mesma entonação) e, depois, outros idiomas.
+3. **Consistência**: ficha do personagem e padrões do projeto valendo em todas as tomadas e em todos os vídeos.
+4. **Vídeo inteiro** (1 a 2 min, várias tomadas, legenda e chamada final do projeto).
+5. **Massa**: sessão de placa em lote, fila, custo por minuto medido.
+6. Coleta dos perfis, revisão em lote e publicação.
+7. Outras funções pedidas, sem perder o foco: transformar o próprio vídeo (a pessoa melhorada, em outro lugar: pedido de 2026-12-10), criar do zero, várias câmeras, VSL, YouTube, podcast, animação, conector (MCP), instalação para clientes.
+
+## 8. Negócio (depois que funcionar para ele)
+
+Primeiro funciona para ele. Depois ele instala a mesma estrutura para quem "quer ganhar dinheiro na internet com vídeo em massa": cobra a instalação e uma taxa de atualização; o cliente paga a própria placa e as próprias chaves, a preço de custo. Painel organizado por projetos; arquitetura que aceita aplicativos novos.
+
+## 9. Como trabalhar com ele
+
+Não é desenvolvedor. Português simples. Perguntas e tarefas escritas no chat, com recomendação e nota de 0 a 100. Notícias curtas enquanto o trabalho anda. Ele quer velocidade, mas nota 90+ em tudo. Quando um vídeo de teste sair, mostrar; nota baixa dele é informação, não ofensa. Vídeos públicos de terceiros podem ir para placa alugada e serviços de geração (decisão dele); nunca para o git e nunca publicados como estão.
