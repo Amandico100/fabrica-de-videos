@@ -85,10 +85,25 @@ Ajustes feitos depois das provas e ainda NÃO conferidos com chamada real: instr
 - as versões da `modelar` saem quase idênticas (o modelo da OpenAI não aceita semente);
 - o passeio pelo navegador precisa rodar SEM as chaves (`OPENAI_API_KEY= ANTHROPIC_API_KEY= GEMINI_API_KEY= ELEVENLABS_API_KEY= HF_TOKEN=` na frente do `fabrica servir`), porque confere que modelo pago sem chave aparece desligado.
 
+**Rodada em andamento (2026-12-10, depois das 02:50; a janela de uso do Claude estourou por volta das 02:00 e os agentes foram retomados com SendMessage):**
+
+- **Rejulgamento das SPECs (feito, commit `294e263`):** 010 **aprovada (90)**; 005 = 88, 006 = 84, 007 = 83 (bloqueador: texto atrás do código), 014 = 76 (bloqueador: descrevia a regra antiga de cortes), 015 = 82 (bloqueador: pagar por versões iguais sem aviso). Os pontos foram respondidos em cada SPEC ("Segundo parecer…"). **Falta o terceiro julgamento das cinco.** Aberto: licença do Mixkit para troca de rosto não conferida (SPEC-015).
+- **Segunda revisão independente do núcleo (feita, só leitura, sobre `39a52cb`):** a procedência no motor se manteve (nenhum caminho leva arquivo de terceiros, de outro projeto ou sem origem a serviço de fora). Provas em `scratchpad\revisao2\test_furos.py`. **Achados a corrigir:**
+  1. (alto) ficha com conferente simulado grava a imagem como "aprovada" e `generativo` com nota inventada (`personagens.py:286-311`): somar a evidência da conferência ao rótulo ou recusar conferente simulado com gerador real;
+  2. (médio) `POST /api/trabalhos/estimar` com `receita=ficha` ignora as refações e diz "até" (`api.py:1300-1321`): levar a conta do `repete` para qualquer receita com `confere`;
+  3. (médio) refazer uma imagem da `criar` paga a voz de novo (`recipes.py:1217`, `engine._downstream`): separar "espera aprovação" de "usa o resultado";
+  4. (médio) coleta: nome com IP público + interno passa; nome que não resolve passa → **com o construtor dos defeitos**;
+  5. (baixo) "aprovar todos" aprova roteiro de trabalho ANTIGO (migração grava `gate_tipo` vazio; `db.py:380`): marcar `roteiro/escrever` como texto na migração;
+  6. (baixo) falha ao guardar o resultado registra só a reserva (`engine.py:640`): passar o custo parcial;
+  7. (baixo) listagem de trabalhos faz varredura com `LIKE` por arquivo de entrada → **com o construtor dos defeitos**; e `_prepare` confere a procedência com a trava de gasto na mão (conferir antes de pegar a trava);
+  8. (baixo) `services.measure_framing` não recusa provedor `externo` em fonte `referencia` (hoje o campeão é local); parâmetro `trilha` sem procedência.
+  Os itens 1, 2, 3, 5, 6, 7 (trava) e 8 ficam para depois que o construtor do juiz automático devolver `engine.py`/`recipes.py`/`api.py`.
+- **Rodando:** construtor do juiz automático (SPEC-008: `juiz` = nenhum | rosto | ia na `modelar`, `aprovar_sozinho`, painel, prova paga com teto de US$ 0,40) e construtor dos defeitos abertos (legenda dupla, abaixamento da trilha, apagar o que a coleta baixou, redirecionamento/DNS na coleta, desempenho da procedência). Mudança minha ainda sem commit: ajuda do campo "Quantas versões" em `recipes.py` (avisa que cada versão é cobrada e que saem quase iguais).
+
 **Próximos, em ordem:**
-1. Rejulgar as seis SPECs (juiz Opus independente) e uma revisão curta e independente das correções do núcleo (procedência e custo).
-2. Juiz automático na produção (SPEC-008): `openai-juiz` conferindo o quadro-chave da `modelar` pelo laço conferir-e-refazer.
-3. Legenda dupla; calibrar o abaixamento da trilha; variação de verdade entre versões.
+1. Receber os dois construtores; corrigir os achados 1, 2, 3, 5, 6, 7 e 8 da segunda revisão; suíte inteira, passeio pelo navegador (sem chaves), commit.
+2. Terceiro julgamento das SPECs 005, 006, 007, 014, 015 e primeiro da 008 (juiz Opus; ~150 mil tokens).
+3. Variação de verdade entre versões (H10 da SPEC-015); teto por vídeo na `criar` (Z9); prova com fala humana em português (E11).
 4. SPEC-003 passos 3–5; fila em lote (SPEC-009); revisão e publicação (SPEC-011).
 5. Assim que houver modelo de vídeo (`HF_TOKEN` ou WaveSpeed): o primeiro vídeo transformado de ponta a ponta com quadro da OpenAI e a ficha da Lia.
 
