@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), noite, rodada 4 em andamento**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), fim da noite, rodada 4 fechada**.
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
 
@@ -25,16 +25,21 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 - **Custo:** a nuvem comunitária do RunPod não teve placa em 3 tentativas. O R18 aponta Vast.ai (5090 a ~US$ 0,71/h) e acelerações (SageAttention). Decisão do dono pendente: abrir conta no Vast.ai.
 - **Os dois medidores de boca andam juntos** (caseiro = ritmo do queixo contra o original; SyncNet = som contra boca) e nenhum aprova sozinho: a Lia passa no caseiro e reprova no SyncNet; os corretores passam no SyncNet e reprovam no olho.
 
-**6. Em andamento (rodada 4, `dados/insumos/prova19/`, teto US$ 2,20):** (a) velocidade real do vídeo de 24 qps numa RTX 5090, com e sem SageAttention; (b) cenário vivo em camadas no bar de praia: placa de fundo animada a partir de `fundo_bar_limpo.png`, recorte do personagem, ampliador rápido, composição local por `bancada/compor_camadas.py`.
+**6. Rodada 4 fechada (📊 `dados/insumos/prova19/`, US$ 1,01; R15 seção 9):**
+- **Velocidade:** RTX 5090 + SageAttention 2.2 faz 5 s de vídeo a 24 qps em **138 s** (A6000: 386 s), sem perder boca (LSE-C 6,18 a 6,44; original 6,43). No RunPod SECURE (US$ 1,39/h) dá R$ 3,63/min; a US$ 0,71/h (Vast.ai, 🧮) dá **R$ 1,86/min**. O preço da hora da placa é o que falta resolver.
+- **Cenário vivo em camadas funciona a olho** (barman, pessoas, ondas e palmeiras se mexem; borda invisível), mas a medida de movimento ficou em 2,80 (meta 4). Defeitos: fundo aos trancos (16 qps repetidos), cena de só 5 s, personagem mais macio que o fundo. Vídeo: `dados/insumos/prova19/medico_bar_camadas.mp4`.
+- **Custos das camadas (🧮):** placa de fundo R$ 0,35 uma vez por cenário; recorte SAM + BiRefNet 2048 R$ 1,85/min (caro: reduzir); **FlashVSR não é barato** (R$ 4,36/min): ampliação segue em aberto.
+- **Voz de IA do personagem:** amostra de texto para fala do ElevenLabs (voz "George") como alvo do Seed-VC: semelhança 0,95, duração idêntica; vídeo a 24 qps com a voz de IA dá LSE-C 6,35 contra 6,98 do controle. Vídeo: `dados/insumos/prova19/voz/medico_24qps_voz_ia.mp4`. Falta o ouvido do dono.
+- **Ainda não existe o vídeo integrado** (24 qps no bar + camadas + voz de IA): `v_bar_24qps.mp4` e `camadas/bruto/fundo_s42.mp4` já estão gerados; falta só o recorte do personagem novo.
 
 **7. Próximos passos, em ordem:**
-1. Fechar a rodada 4, medir com os dois medidores e enviar os vídeos ao dono.
-2. Rodada 5: juntar tudo num vídeo só (24 qps + voz do personagem + camadas + ampliação barata) e num trecho longo de 15 a 30 s com várias tomadas.
+1. Rodada 5 (uma pergunta por sessão paga, critério escrito antes — regra do dono): **vídeo integrado** = personagem a 24 qps + recorte + fundo vivo interpolado + voz de IA, gravado na cadência nativa (sem `fps=30` repetindo quadros). Tentar primeiro de graça o recorte em CPU local.
+2. Depois: medir a geração no Vast.ai (conta do dono em 11/12) com SageAttention pré-compilado; trecho longo de 15 a 30 s com várias tomadas; ampliação barata (só o rosto, ou gerar em 576).
 3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; medidores como alerta automático; Kling fica no catálogo só como régua.
 4. Reescrever a SPEC-019 (reprovada: juiz 79, time vermelho 72; 11 bloqueadores em `docs/specs/pareceres/`) com o passo de vídeo pela sessão de placa; julgar de novo com juiz e time vermelho NOVOS.
 5. Fila antiga: construir a SPEC-017; produto de demonstração; SPEC-006.
 
-**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 5,82 antes da rodada 4** (zero máquinas e volumes ao fim de cada sessão, conferido pela API); WaveSpeed US$ 0,04; OpenAI ≈ US$ 5,77 (🧮). Sem depósitos novos agora; pedido ao dono em `TAREFAS-DO-AMANDUS.md` (US$ 15 no RunPod, nota 82; conta no Vast.ai com ~US$ 5, nota 80). Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
+**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 4,94 depois da rodada 4** (zero máquinas e volumes, conferido pela API às 21:05); WaveSpeed US$ 0,04; OpenAI ≈ US$ 5,77 (🧮). O dono avisou que deposita US$ 10 no RunPod e abre a conta do Vast.ai em 11/12 (tarefas em `TAREFAS-DO-AMANDUS.md`). Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
 
 **Ferramentas de bancada:** placa `bancada/placa/runpod_sessao.py` (liga com hora de desligar, apaga, confere zero); provas `bancada/placa/wananimate17_prova.py` e `bancada/placa/latentsync_prova.py`; imagem-base `bancada/endpoint_runpod.py`; medidores `bancada/medir_boca.py` (precisa de `--with mediapipe`) e `bancada/medir_identidade.py`.
 

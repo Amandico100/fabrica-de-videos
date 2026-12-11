@@ -187,3 +187,70 @@ Os dois medidores discordam aqui, e a discordância ensina: **os corretores acer
 2. Voz: Seed-VC v1 entra na receita.
 3. Fundo com vida: camadas (R17), variante com placa de vídeo real.
 4. Ampliação: trocar o SeedVR2 por ampliador rápido e ampliar só a camada do personagem.
+
+## 9. Rodada 4 (`prova19`, 2026-12-10, fim da noite): placa rápida, cenário vivo em camadas e voz de IA
+
+Regra nova do dono aplicada: **uma pergunta por sessão paga, com critério escrito antes**. Duas placas, duas perguntas. Gasto total 📊 **US$ 1,01** (saldo de US$ 5,957 para US$ 4,942; teto anunciado US$ 2,20): imagem do fundo limpo US$ 0,14, sessão de velocidade US$ 0,54, sessão de camadas US$ 0,33. Mais cerca de US$ 0,03 🧮 da cota do ElevenLabs para a amostra de voz. Câmbio usado: 5,73.
+
+### 9.1 Pergunta A: quanto custa a boca fiel (24 qps) numa placa rápida?
+
+RTX 5090 SECURE do RunPod (US$ 1,39/h; a comunitária de US$ 0,69/h não apareceu), mesmo fluxo, mesma semente, 121 quadros a 24 qps, 480×832, 4 passos. Nada transbordou para a memória comum (pico de 28 a 29 GB dos 32).
+
+| Rodada | 📊 Tempo | 🧮 R$/min na placa usada | 📊 Identidade | 📊 Queixo / lábios (caseiro) | 📊 LSE-C (original 6,43) |
+|---|---|---|---|---|---|
+| A6000, rodada 3 (US$ 0,69/h) | 386 s | 5,05 | 0,83 | 0,67 / 0,86 | 6,36 |
+| 5090 sem acelerador, quente | 166 s | 4,37 | 0,82 | 0,58 / 0,86 | 6,35 |
+| 5090 + SageAttention 2.2, 1ª rodada | 152 s | 4,00 | 0,82 | 0,62 / 0,87 | 6,44 |
+| **5090 + SageAttention 2.2, quente** | **138 s** | **3,63** | 0,82 | 0,60 / 0,85 | 6,18 |
+| idem, sobreposição de janelas pedida 16 | 138 s | 3,63 | 0,82 | 0,64 / 0,86 | 6,27 |
+| bar de praia, 5090 + Sage | 137 s | 3,62 | 0,83 | 0,53 / 0,80 | 5,43 (a 16 qps era 3,56) |
+
+- **A 5090 é 2,3 vezes mais rápida que a A6000; com SageAttention, 2,8 vezes.** O acelerador corta 17% e não muda rosto nem boca (LSE-C 6,18 a 6,44 contra 6,35 sem ele: dentro da variação entre rodadas). Compilar o SageAttention na placa levou cerca de 7 minutos: tem de ir pronto na imagem.
+- **O preço da hora decide.** O mesmo tempo (138 s por 5 s de vídeo = 27,4 s de placa por segundo de vídeo) custa 🧮: R$ 3,63/min a US$ 1,39/h (RunPod SECURE); **R$ 1,86/min a US$ 0,71/h (5090 típica do Vast.ai)**; R$ 1,80 a US$ 0,69/h (RunPod comunitária, quando houver); R$ 0,65 a US$ 0,25/h (Salad, interrompível). Falta medir fora do RunPod.
+- A "sobreposição 16" não mudou nada em 5 s: as janelas continuam as mesmas duas. Só importa em vídeo longo.
+- O medidor caseiro do queixo dá 0,53 a 0,64 na 5090 contra 0,67 na A6000 com a mesma semente (o modelo em int8 varia um pouco de placa para placa); o SyncNet não vê diferença. Nenhum dos dois aprova sozinho.
+- Não rodou: `torch.compile` (acabou o prazo).
+- Erros de processo corrigidos nos scripts: regra de escolha pegou uma A6000 na 1ª tentativa (apagada em 1,3 min, US$ 0,015); teste de importação do SageAttention deu falso negativo por rodar de dentro da pasta do código; medidas automáticas chamavam o `bash` errado no Windows.
+
+### 9.2 Pergunta B: o fundo ganha vida em camadas?
+
+A40 SECURE (US$ 0,59/h), 33,3 min. Receita: fundo sem o personagem (imagem, US$ 0,14, uma vez) → placa de vídeo do fundo com Wan 2.2 I2V + LoRA de 4 passos, 720×1280, 81 quadros → recorte do personagem e da mesa (SAM 3.1 por texto + BiRefNet em 2048) → composição local em CPU (`bancada/compor_camadas.py`: mede o balanço da câmera no vídeo do personagem e aplica na placa, iguala cor e nitidez, grão).
+
+| Medida | Um modelo só (rodada 2) | Camadas |
+|---|---|---|
+| 📊 Movimento próprio do fundo (mesma base, 16 qps) | 1,54 | **2,80** (meta era ≥ 4: **não batida**; a placa sozinha mede 2,97) |
+| 📊 Identidade | 0,838 | 0,825 |
+| 📊 Queixo / lábios (caseiro) | 0,63 / 0,80 | 0,65 / 0,79 |
+
+- **A olho (quadros em tamanho cheio):** o barman trabalha e muda de lugar, a moça bebe, as ondas quebram, as palmeiras balançam. Borda do recorte invisível no cabelo, na mão borrada e na mesa — porque atrás da pessoa está a mesma cena. O balanço da câmera colou (até 59 px, 0,6°, 4,7% de aproximação).
+- **O que ainda denuncia:** o fundo anda aos trancos (16 qps repetidos para 30); o movimento é moderado; a cena tem só 5 s (laço não testado); o personagem ampliado por método simples fica mais macio que o fundo.
+- A semente 7 do fundo desobedeceu "câmera parada" (a câmera andou de lado) e foi descartada: **placa de fundo precisa de conferência automática de câmera parada.**
+- Os três recortes (SAM, SAM + RVM, SAM + BiRefNet) ficaram quase iguais; a diferença só aparece na mão borrada.
+
+| Camada | 📊 Tempo para 5 s | 🧮 Custo |
+|---|---|---|
+| Placa de fundo (Wan 2.2 I2V) | 318 s | uma vez por cenário: R$ 0,35 |
+| Recorte SAM (homem + mesa) + BiRefNet 2048 | 32 + 21 + 89 s | R$ 1,85/min |
+| Recorte RVM (reserva; GPL-3) | 6,5 s | R$ 0,08/min |
+| Ampliação do personagem com FlashVSR v1.1 | 335 s | R$ 4,36/min |
+| Composição | 148 s em CPU local | ≈ 0 |
+
+- **FlashVSR v1.1 não é o ampliador barato que o R17 estimava:** estourou a memória na primeira tentativa, funcionou com atenção em pedaços e levou 335 s (SeedVR2: 286 s). Sem o kernel esparso (só há versão pronta para Windows) fica caro. Qualidade boa (pele e cabelo nítidos sem exagerar rugas). A ampliação continua sem solução barata.
+- **O recorte fino também pesa** (R$ 1,85/min). Caminhos: BiRefNet em 1024, recorte só por SAM, ou rodar o recorte na mesma placa logo depois da geração (o modelo é pequeno).
+
+### 9.3 Voz de IA para o personagem
+
+Pedido do dono: "recriar o áudio com alguma IA que tenha bom desempenho e seja muito realista". A chave do ElevenLabs só tem texto para fala; a troca de voz deles foi recusada (sem cobrar). Solução: amostra de 21 s da voz "George" por texto para fala (343 caracteres, ≈ US$ 0,03) usada como voz-alvo no Seed-VC v1 sobre a fala do Dr. Renan.
+
+- 📊 Duração idêntica à entrada (220.500 e 1.323.000 amostras); 78 s de placa para os dois trechos (5 s e 30 s).
+- 📊 Semelhança com a voz-alvo: 0,62 / 0,65 antes → **0,92 (5 s) / 0,95 (30 s)**; teto 0,95. Medida otimista (compara com a mesma amostra usada na conversão).
+- 📊 Sincronia: o vídeo ORIGINAL com a voz de IA dá LSE-C 6,98 (voz limpa sobe a nota; com a voz do dono dava 4,91). O vídeo gerado a 24 qps com a voz de IA dá **6,35**: 0,63 abaixo do controle, dentro da regra (até 1,0).
+- Falta o ouvido do dono.
+
+### 9.4 O que fica decidido para a rodada 5
+
+1. **Geração:** 5090 + SageAttention a 24 qps é a configuração; a conta fecha em placa de até cerca de US$ 0,75/h. Próxima medida paga é no Vast.ai (conta do dono em 11/12), com SageAttention pré-compilado.
+2. **Cenário vivo:** camadas aprovadas como arquitetura. Melhorias sem custo novo: interpolar só o fundo para a cadência final; laço mais longo; conferência de câmera parada; testar placa de vídeo real de banco livre (V1 do R17).
+3. **Vídeo integrado (ainda não existe):** personagem a 24 qps no bar (`v_bar_24qps`, já gerado) + recorte + placa de fundo já gerada (`fundo_s42`) + voz de IA. Só o recorte precisa de placa (cerca de 2,5 min).
+4. **Ampliação:** em aberto. Candidatos: ampliar só o rosto; gerar o personagem em 576 e ampliar por método simples; FlashVSR com kernel esparso compilado.
+5. **Entrega:** gravar na cadência nativa (24 ou 25 qps) em vez de `fps=30` com quadros repetidos.

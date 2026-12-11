@@ -19,9 +19,11 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 
 **Rodada 3 — boca, voz e concorrente (US$ 1,14):** em `dados/insumos/prova18/`. 📊 **Boca fiel está resolvida gerando 24 quadros por segundo** (empata com o vídeo original no medidor padrão), mas hoje custa R$ 5 por minuto. **A troca de voz funcionou** (a fala do Dr. Renan na sua voz, mesmo ritmo; falta o seu ouvido). Os corretores de boca acertam o som mas deixam marca no rosto. O concorrente SCAIL-2 não é melhor. Nenhum modelo sozinho dá vida ao fundo.
 
-**Rodada 4 (em andamento, teto US$ 2,20):** cenário vivo em camadas no bar de praia (fundo com movimento gerado uma vez + personagem recortado + montagem) e a velocidade real numa placa mais rápida, para baratear a boca fiel.
+**Rodada 4 — placa rápida, cenário vivo e voz de IA (US$ 1,01):** em `dados/insumos/prova19/`. 📊 A placa rápida com acelerador gera a boca fiel 2,8 vezes mais depressa: R$ 3,63 por minuto no RunPod e cerca de **R$ 1,9 por minuto** numa placa de preço Vast.ai (calculado). **O fundo ganhou vida** montando em camadas (barman, pessoas, ondas e palmeiras se mexem atrás do personagem), ainda com pequenos trancos e só 5 segundos. **A voz de IA do personagem funcionou** (semelhança 0,95 com a voz-alvo, mesmo ritmo da fala original). O ampliador "barato" testado saiu caro: Full HD barato continua em aberto.
 
-**O que ainda falta para "nível Genjutsu":** baratear a boca fiel (placa mais barata e mais rápida), fundo com movimento de verdade, Full HD barato, juntar tudo num vídeo só, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
+**Rodada 5 (próxima):** juntar tudo num vídeo só — boca fiel + voz de IA + cenário vivo — e depois um trecho longo com várias tomadas.
+
+**O que ainda falta para "nível Genjutsu":** alugar a placa rápida pelo preço certo (conta no Vast.ai), fundo vivo mais longo e sem trancos, Full HD barato, juntar tudo num vídeo só, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
 
 ## Motor da fábrica
 - **Situação:** pronto
