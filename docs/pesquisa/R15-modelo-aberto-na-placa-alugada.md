@@ -254,3 +254,43 @@ Pedido do dono: "recriar o áudio com alguma IA que tenha bom desempenho e seja 
 3. **Vídeo integrado (ainda não existe):** personagem a 24 qps no bar (`v_bar_24qps`, já gerado) + recorte + placa de fundo já gerada (`fundo_s42`) + voz de IA. Só o recorte precisa de placa (cerca de 2,5 min).
 4. **Ampliação:** em aberto. Candidatos: ampliar só o rosto; gerar o personagem em 576 e ampliar por método simples; FlashVSR com kernel esparso compilado.
 5. **Entrega:** gravar na cadência nativa (24 ou 25 qps) em vez de `fps=30` com quadros repetidos.
+
+## 10. Rodada 5A (`prova20`, 2026-12-10, noite): primeiro vídeo integrado — não passou no critério, e o motivo foi achado de graça
+
+**Pergunta (escrita antes, `dados/insumos/prova20/criterio.txt`):** juntando boca fiel (24 qps), cenário vivo e voz de IA num vídeo só, ele passa nos medidores e não tem cara de montagem? Nada novo foi gerado: personagem `v_bar_24qps` e placa de fundo `fundo_s42` da rodada 4; a placa de fundo foi interpolada de 16 para 24 qps na CPU local (ffmpeg `minterpolate`, 45 s, quadros limpos). A sessão paga fez só o recorte.
+
+| Item do critério | 📊 Número | Resultado |
+|---|---|---|
+| SyncNet, atraso ≤ ±2 quadros | −2 | passou no limite (ver "cadência" abaixo) |
+| SyncNet, LSE-C ≥ 5,98 | **5,36** | **não passou** |
+| Identidade ≥ 0,80 | 0,832 | passou |
+| Movimento do fundo ≥ 2,8 | **2,35** | **não passou** (medida por quadro: a 24 qps o mesmo fundo dá número menor que a 16; o critério estava mal escrito, a medida tem de ser por segundo) |
+| 24 qps nativos sem quadro repetido | 120 quadros, 0 repetidos | passou |
+| Nenhuma borda visível | cabelo, mão e mesa limpos | passou |
+
+Sessão 📊: US$ 0,115 (teto 0,35). A RTX 4090 comunitária (US$ 0,34/h) ficou 7 min em "starting" e nunca respondeu (US$ 0,04 perdidos); a A40 SECURE fez tudo em 7,5 min. A trava de prazo do contêiner apaga a máquina exatamente no prazo: o arquivo do BiRefNet 2048 se perdeu no meio do download (o tempo dele ficou medido).
+
+**Custo do recorte (📊 tempo para 121 quadros na A40; 🧮 a US$ 0,59/h):** SAM "homem" 46,5 s (R$ 0,52/min); SAM "mesa" 34,4 s (R$ 0,38); BiRefNet 1024 44,2 s (R$ 0,49); BiRefNet 2048 132,5 s (R$ 1,48); RVM 21,8 s (R$ 0,24). **Padrão: SAM + BiRefNet 1024 = R$ 1,39/min** (antes R$ 2,38 com 2048); a olho os três recortes ficam quase iguais. Próximo corte: SAM a cada N quadros.
+
+### 10.1 Diagnóstico de graça (SyncNet local): quem derruba a boca no bar?
+
+| Vídeo | 📊 LSE-C | Atraso |
+|---|---|---|
+| bar 24 qps, voz original (arquivo a 30 qps) | 5,43 | 0 |
+| bar 24 qps, **voz de IA** (30 qps) | 5,64 | 0 |
+| bar 24 qps bruto, voz original (arquivo a 24 qps) | 5,68 | −2 |
+| **integrado**, voz original (24 qps) | 5,72 | −2 |
+| integrado, voz de IA (24 qps) | 5,36 | −2 |
+| integrado, voz de IA, cópia a 25 qps / a 30 qps | 5,06 / 5,22 | −2 / 0 |
+| referência: escritório 24 qps | 6,18 a 6,44 | 0 |
+
+- **Nem a voz de IA nem a montagem em camadas derrubam a boca.** Todas as variantes do bar ficam entre 5,1 e 5,7 (ruído da medida ±0,2 a 0,3 conforme cadência e tamanho do arquivo). O bar já nasce cerca de 0,8 abaixo do escritório.
+- **O "atraso de −2 quadros" é do medidor:** o mesmo vídeo dá 0 em arquivo de 30 qps e −2 em 24 ou 25 qps. Regra: comparar sempre na mesma cadência de arquivo (30 qps, como o original).
+- **Causa provável (medida de graça com o MediaPipe):** a imagem-base do bar tem a **boca fechada** (abertura 0,018; queixo 0,013) e o primeiro quadro do original tem a boca aberta (0,076; 0,121). A imagem do escritório, que dá boca boa, bate com o original (0,070; 0,156). A do bar foi feita por edição da do escritório com "mouth slightly open" no pedido — o editor fechou a boca e ninguém mediu.
+- **Regra nova da receita (grátis):** antes de gastar vídeo, medir a abertura da boca da imagem-base contra o primeiro quadro do original; fora da faixa, refazer a imagem.
+
+### 10.2 Preparação da rodada 5B (US$ 0,28 em duas imagens, 📊)
+
+- `dados/insumos/prova21/base_medico_bar_so_boca.png`: edição só da boca sobre a imagem antiga do bar (mesma cena). Abertura 0,098; identidade 0,88 contra a antiga. É o teste limpo.
+- `dados/insumos/prova21/base_medico_bar_boca.png`: pedido refeito a partir do escritório com instrução forte de boca. Abertura 0,077, mas o editor mudou a cena inteira (outro bar). Fica como segundo caso.
+- Lição de precisão: para testar uma variável, editar só essa variável; o pedido "refaça a cena mantendo a boca" troca duas coisas ao mesmo tempo.
