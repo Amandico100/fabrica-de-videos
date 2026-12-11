@@ -1,6 +1,6 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), fim da noite, rodada 4 fechada**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), fim da noite, rodadas 4, 5A e 5B fechadas**.
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
 
@@ -30,16 +30,19 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 - **Cenário vivo em camadas funciona a olho** (barman, pessoas, ondas e palmeiras se mexem; borda invisível), mas a medida de movimento ficou em 2,80 (meta 4). Defeitos: fundo aos trancos (16 qps repetidos), cena de só 5 s, personagem mais macio que o fundo. Vídeo: `dados/insumos/prova19/medico_bar_camadas.mp4`.
 - **Custos das camadas (🧮):** placa de fundo R$ 0,35 uma vez por cenário; recorte SAM + BiRefNet 2048 R$ 1,85/min (caro: reduzir); **FlashVSR não é barato** (R$ 4,36/min): ampliação segue em aberto.
 - **Voz de IA do personagem:** amostra de texto para fala do ElevenLabs (voz "George") como alvo do Seed-VC: semelhança 0,95, duração idêntica; vídeo a 24 qps com a voz de IA dá LSE-C 6,35 contra 6,98 do controle. Vídeo: `dados/insumos/prova19/voz/medico_24qps_voz_ia.mp4`. Falta o ouvido do dono.
-- **Ainda não existe o vídeo integrado** (24 qps no bar + camadas + voz de IA): `v_bar_24qps.mp4` e `camadas/bruto/fundo_s42.mp4` já estão gerados; falta só o recorte do personagem novo.
+- **Rodadas 5A e 5B (📊 US$ 0,115 + 0,28 de imagens + 0,19; R15 seções 10 e 11):** o **vídeo integrado existe** (24 qps + fundo vivo + voz de IA, 1080×1920, sem borda): `dados/insumos/prova20/medico_bar_integrado.mp4` (v1) e `dados/insumos/prova21/medico_bar_integrado_v2.mp4` (v2, imagem-base com a boca corrigida). **Não passou no critério de boca** (5,46 ± 0,05; meta 5,98). Enviados ao dono; falta a nota dele.
+- **O SyncNet oscila em trechos de 5 s (desvio 0,05 a 0,18).** Regra: toda nota é **média de cinco cópias** (`bancada/medir_sincronia_repetida.py`); diferença menor que 0,35 é ruído. Com isso: composição e voz de IA **não** derrubam a boca; corrigir só a boca da imagem-base **não** muda o SyncNet (muda o medidor caseiro); a **cena B** (`prova21/base_medico_bar_boca.png`, rosto com luz uniforme) dá 6,21, nível do escritório (6,38). Hipótese aberta: luz do rosto na imagem-base.
+- **Recorte padrão:** SAM 3.1 (homem + mesa) + BiRefNet 1024 = R$ 1,39/min (🧮 a US$ 0,59/h). Fundo interpolado de 16 para 24 qps de graça na CPU (ffmpeg `minterpolate`).
+- **RunPod comunitária:** quando há placa, pode ficar presa em "starting" (7 min perdidos na 5A). A trava de prazo apaga a máquina exatamente no prazo: baixar cada saída assim que fica pronta.
 
 **7. Próximos passos, em ordem:**
-1. Rodada 5 (uma pergunta por sessão paga, critério escrito antes — regra do dono): **vídeo integrado** = personagem a 24 qps + recorte + fundo vivo interpolado + voz de IA, gravado na cadência nativa (sem `fps=30` repetindo quadros). Tentar primeiro de graça o recorte em CPU local.
-2. Depois: medir a geração no Vast.ai (conta do dono em 11/12) com SageAttention pré-compilado; trecho longo de 15 a 30 s com várias tomadas; ampliação barata (só o rosto, ou gerar em 576).
+1. **Esperar a nota do dono** nos vídeos integrados v1 e v2 e na voz de IA (tarefa no topo de `TAREFAS-DO-AMANDUS.md`). Não gastar mais em décimos de medidor antes disso.
+2. Próximas perguntas pagas, uma por sessão, critério em média de cinco cópias: (a) integrado sobre a cena B (precisa de placa de fundo nova, ≈ US$ 0,30 no total); (b) luz do rosto na imagem-base, mudando só a luz; (c) geração no Vast.ai com SageAttention pré-compilado, quando o dono abrir a conta (11/12); (d) trecho longo de 15 a 30 s com várias tomadas (também dá medida de sincronia mais estável); (e) ampliação barata.
 3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; medidores como alerta automático; Kling fica no catálogo só como régua.
 4. Reescrever a SPEC-019 (reprovada: juiz 79, time vermelho 72; 11 bloqueadores em `docs/specs/pareceres/`) com o passo de vídeo pela sessão de placa; julgar de novo com juiz e time vermelho NOVOS.
 5. Fila antiga: construir a SPEC-017; produto de demonstração; SPEC-006.
 
-**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 4,94 depois da rodada 4** (zero máquinas e volumes, conferido pela API às 21:05); WaveSpeed US$ 0,04; OpenAI ≈ US$ 5,77 (🧮). O dono avisou que deposita US$ 10 no RunPod e abre a conta do Vast.ai em 11/12 (tarefas em `TAREFAS-DO-AMANDUS.md`). Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
+**Contas e saldos (📊 2026-12-10, noite):** RunPod **US$ 4,36 depois da rodada 5B** (zero máquinas e volumes, conferido pela API às 22:35); WaveSpeed US$ 0,04; OpenAI ≈ US$ 5,77 (🧮). O dono avisou que deposita US$ 10 no RunPod e abre a conta do Vast.ai em 11/12 (tarefas em `TAREFAS-DO-AMANDUS.md`). Os gastos de bancada ficam fora do teto do motor e estão nos `sessao.json` de cada pasta de prova.
 
 **Ferramentas de bancada:** placa `bancada/placa/runpod_sessao.py` (liga com hora de desligar, apaga, confere zero); provas `bancada/placa/wananimate17_prova.py` e `bancada/placa/latentsync_prova.py`; imagem-base `bancada/endpoint_runpod.py`; medidores `bancada/medir_boca.py` (precisa de `--with mediapipe`) e `bancada/medir_identidade.py`.
 

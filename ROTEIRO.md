@@ -21,7 +21,9 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 
 **Rodada 4 — placa rápida, cenário vivo e voz de IA (US$ 1,01):** em `dados/insumos/prova19/`. 📊 A placa rápida com acelerador gera a boca fiel 2,8 vezes mais depressa: R$ 3,63 por minuto no RunPod e cerca de **R$ 1,9 por minuto** numa placa de preço Vast.ai (calculado). **O fundo ganhou vida** montando em camadas (barman, pessoas, ondas e palmeiras se mexem atrás do personagem), ainda com pequenos trancos e só 5 segundos. **A voz de IA do personagem funcionou** (semelhança 0,95 com a voz-alvo, mesmo ritmo da fala original). O ampliador "barato" testado saiu caro: Full HD barato continua em aberto.
 
-**Rodada 5 (próxima):** juntar tudo num vídeo só — boca fiel + voz de IA + cenário vivo — e depois um trecho longo com várias tomadas.
+**Rodada 5 — o primeiro vídeo completo (US$ 0,59 no total):** em `dados/insumos/prova20/` e `prova21/`. 📊 Já existe o vídeo que junta tudo: personagem novo com boca a 24 quadros por segundo, bar de praia com fundo vivo e voz de IA, em Full HD, sem borda de recorte. **Ainda não passou no meu critério de boca** (5,5; a meta é 6,0). Descobri de graça que o medidor oscila alguns décimos em trechos de 5 segundos e passei a usar a média de cinco medidas. Com isso ficou claro: a montagem e a voz de IA não atrapalham a boca; o que pesa é a imagem-base — uma segunda imagem do bar, com luz mais uniforme no rosto, deu boca de nível igual ao do escritório (6,2).
+
+**Rodada 6 (próxima, depende da sua nota nos vídeos):** montar o vídeo completo sobre a imagem-base boa, medir a geração numa placa de preço Vast.ai e fazer um trecho longo com várias tomadas.
 
 **O que ainda falta para "nível Genjutsu":** alugar a placa rápida pelo preço certo (conta no Vast.ai), fundo vivo mais longo e sem trancos, Full HD barato, juntar tudo num vídeo só, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
 

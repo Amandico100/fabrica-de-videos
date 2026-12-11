@@ -7,7 +7,7 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,94 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3 e US$ 1,01 na rodada 4) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
 ## [ ] Amanhã (11/12): pôr US$ 10 no RunPod (2 minutos)
 - **Para quê:** você avisou que vai depositar US$ 10 (não os 15 que recomendei). Com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
@@ -27,21 +27,22 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 2. Marque as permissões: **Text to Speech**, **Speech to Speech**, **Sound Effects**, **Voices (leitura)** e **User (leitura)**.
 3. Copie a chave e troque o valor de `ELEVENLABS_API_KEY` no arquivo `.env`. Me avise no chat (sem colar a chave).
 
-## [ ] Ver e ouvir a rodada 4: voz de IA e cenário vivo (5 minutos)
-- **Para quê:** os números passaram (voz de IA com semelhança 0,95 com a voz-alvo e duração idêntica; fundo com movimento próprio 2,8 contra 1,5 da versão antiga), mas "parece real?" só o seu olho e o seu ouvido decidem. A sua resposta define a rodada 5 (o vídeo integrado: boca fiel + voz de IA + cenário vivo)
-- **Custo:** R$ 0 (a rodada custou US$ 1,01 do saldo e já está paga)
+## [ ] Ver o primeiro vídeo completo e ouvir a voz de IA (5 minutos)
+- **Para quê:** pela primeira vez existe um vídeo com tudo junto: personagem novo, boca a 24 quadros por segundo, bar de praia com fundo vivo e voz de IA, em Full HD. No meu medidor a boca ainda não passou (5,5; a meta é 6,0), mas o medidor oscila e não substitui o seu olho. A sua nota decide onde gasto o próximo teste: boca, voz, fundo ou nitidez
+- **Custo:** R$ 0 (as rodadas 4 e 5 custaram US$ 1,60 do saldo e já estão pagas)
 - **Tempo seu:** 5 minutos
 - **Quando:** quando puder
-- **Minha recomendação:** fazer (nota 96)
+- **Minha recomendação:** fazer (nota 97)
 
-Arquivos em `dados/insumos/prova19/` (também enviados no chat):
+Arquivos (também enviados no chat):
 
-1. `voz/medico_24qps_voz_ia.mp4` — personagem novo, cenário novo e **voz de IA** (voz "George", gerada por IA, aplicada sobre a fala do Dr. Renan mantendo ritmo e entonação). A voz parece gente? Combina com o rosto?
-2. `voz/renan30_voz_ia.wav` — 30 segundos da mesma fala na voz de IA, para ouvir com calma. Tem chiado, sotaque estranho, trecho robótico?
-3. `medico_bar_camadas.mp4` — **cenário vivo**: barman, pessoas, ondas e palmeiras se mexem sozinhos atrás do personagem. Dá para perceber que é montagem? (Neste teste o personagem ainda é o antigo, de boca menos fiel, e a voz é a original.)
-4. `medico_bar_camadas_lado.mp4` — original | versão antiga de fundo parado | camadas.
+1. `dados/insumos/prova21/medico_bar_integrado_v2.mp4` — **o vídeo completo, versão 2**. Dê uma nota de 0 a 10 e diga o que mais denuncia: boca, voz, fundo, nitidez do rosto ou outra coisa.
+2. `dados/insumos/prova21/medico_bar_integrado_v2_lado.mp4` — o mesmo, com o original ao lado.
+3. `dados/insumos/prova20/medico_bar_integrado.mp4` — versão 1 (imagem-base antiga). A boca da versão 2 convence mais?
+4. `dados/insumos/prova19/voz/renan30_voz_ia.wav` — 30 segundos da fala na voz de IA. Parece gente? Tem chiado, sotaque estranho, trecho robótico?
+5. `dados/insumos/prova21/b_bar_boca_24qps_lado.mp4` — outra imagem do bar (luz mais uniforme no rosto), que deu a melhor nota de boca. Ainda sem fundo vivo e com a voz original. Você prefere este visual?
 
-Da rodada 3, se ainda não viu: `dados/insumos/prova18/b/renan30_voz_dono_seedvc.wav` (a fala na SUA voz) e `dados/insumos/prova18/a/medico_24qps_lado.mp4` (boca a 24 quadros por segundo).
+Da rodada 3, se ainda não viu: `dados/insumos/prova18/b/renan30_voz_dono_seedvc.wav` (a fala na SUA voz).
 
 ## [ ] Amanhã (11/12): abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
 - **Para quê:** a boca só fica fiel gerando 24 quadros por segundo. Na rodada 4 medi a placa rápida (RTX 5090) com acelerador: 138 segundos para 5 segundos de vídeo. No RunPod essa placa só aparece na opção cara (US$ 1,39 por hora), o que dá R$ 3,63 por minuto de vídeo; no Vast.ai a mesma placa custa cerca de US$ 0,71 por hora, o que dá perto de **R$ 1,9 por minuto** (calculado, falta medir lá). Relatório: `docs/pesquisa/R18-placa-barata-e-confiavel.md`

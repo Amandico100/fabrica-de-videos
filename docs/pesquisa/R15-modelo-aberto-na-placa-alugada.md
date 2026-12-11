@@ -294,3 +294,41 @@ Sessão 📊: US$ 0,115 (teto 0,35). A RTX 4090 comunitária (US$ 0,34/h) ficou 
 - `dados/insumos/prova21/base_medico_bar_so_boca.png`: edição só da boca sobre a imagem antiga do bar (mesma cena). Abertura 0,098; identidade 0,88 contra a antiga. É o teste limpo.
 - `dados/insumos/prova21/base_medico_bar_boca.png`: pedido refeito a partir do escritório com instrução forte de boca. Abertura 0,077, mas o editor mudou a cena inteira (outro bar). Fica como segundo caso.
 - Lição de precisão: para testar uma variável, editar só essa variável; o pedido "refaça a cena mantendo a boca" troca duas coisas ao mesmo tempo.
+
+## 11. Rodada 5B (`prova21`, 2026-12-10, fim da noite) e o ruído do medidor
+
+**Pergunta (escrita antes, `dados/insumos/prova21/criterio.txt`):** com a imagem-base de boca igual à do primeiro quadro do original, o vídeo do bar a 24 qps recupera a boca fiel e o integrado passa? Uma placa (A40 SECURE, 19,1 min, 📊 **US$ 0,19**; teto 0,50): geração A (mesma cena, só a boca editada), geração B (cena de bar diferente, boca certa) e o recorte de A; composição e medidas na CPU local. Mais US$ 0,28 das duas imagens (seção 10.2).
+
+**Resultado pelo critério, medida única (como estava escrito):** A = 5,83 (meta 6,0: **não passou**); identidade 0,838 (passou); integrado de A com voz de IA = 5,18 (meta 5,98: **não passou**); bordas limpas (passou); B = 6,11 (informativo).
+
+### 11.1 O medidor oscila: toda nota passa a ser média de cinco cópias
+
+As medidas únicas se contradiziam (a composição "tirava 0,4" na 5B e "não tirava nada" na 5A). Medi o ruído de graça com `bancada/medir_sincronia_repetida.py`: cinco cópias equivalentes de cada vídeo (540, 480, 720 px, corte de 6% na borda, brilho levemente alterado), todas a 30 qps.
+
+| Vídeo (voz original, salvo indicação) | 📊 LSE-C média ± desvio (n=5) | de — a |
+|---|---|---|
+| original do Dr. Renan | 6,45 ± 0,08 | 6,37 — 6,57 |
+| escritório, 24 qps | 6,38 ± 0,16 | 6,10 — 6,48 |
+| bar, imagem-base antiga (boca fechada) | 5,36 ± 0,12 | 5,26 — 5,56 |
+| **bar A** (mesma cena, só a boca corrigida) | 5,47 ± 0,18 | 5,29 — 5,76 |
+| **bar B** (outra cena de bar, boca certa) | **6,21 ± 0,12** | 6,05 — 6,38 |
+| integrado 5A (imagem antiga) | 5,25 ± 0,10 | 5,10 — 5,33 |
+| integrado 5B (imagem A) | 5,60 ± 0,13 | 5,46 — 5,76 |
+| integrado 5B com voz de IA | 5,46 ± 0,05 | 5,41 — 5,54 |
+| controle: original com voz de IA | 6,98 ± 0,06 | 6,91 — 7,06 |
+
+- **Ruído de uma medida em trecho de 5 s: desvio de 0,05 a 0,18.** Diferença menor que cerca de 0,35 entre dois vídeos não é diferença. Vários "achados" de décimos das seções 7 a 10 estão dentro do ruído (por exemplo SageAttention, sobreposição, voz de IA no arquivo de 480).
+- **Corrigir só a boca da imagem-base não muda o SyncNet** (5,47 contra 5,36: dentro do ruído). A hipótese da seção 10.1 **não se confirmou neste medidor**. No medidor caseiro (pontos do rosto) a correção aparece: amplitude dos lábios 0,66 → 1,03 e correlação 0,80 → 0,87; a boca passa a abrir tanto quanto a do original.
+- **A cena B dá boca de nível escritório (6,21).** B difere de A na luz do rosto (luz uniforme, sol por trás, contra luz dourada lateral forte em A) e no enquadramento. Hipótese nova, a testar com uma variável só: **a luz do rosto na imagem-base** pesa na boca gerada — ou pesa no próprio medidor (o SyncNet lê o recorte da boca; sombra dura pode baixar a nota sem a boca estar pior). Os dois medidores discordam sobre A; só o olho do dono desempata.
+- **A composição em camadas não derruba a boca** (5,25 contra 5,36 e 5,60 contra 5,47: dentro do ruído). **A voz de IA também não** em valor absoluto (5,46 contra 5,60); mas o controle com voz de IA sobe para 6,98 (voz limpa), então a regra "até 1,0 abaixo do controle" fica mais dura com voz trocada.
+
+### 11.2 Regras de medida que ficam (grátis)
+
+1. Nota de sincronia = **média de cinco cópias** a 30 qps; critério escrito como média, com o desvio ao lado. Diferença menor que 0,35 não justifica teste pago.
+2. Imagem-base: medir antes do vídeo a abertura da boca contra o primeiro quadro do original (melhora a amplitude da boca) e preferir rosto com luz uniforme (a cena B deu +0,85).
+3. Para testar uma causa, mudar uma coisa só. A rodada 5B fez isso (A) e por isso a hipótese pôde ser descartada por US$ 0,19 em vez de virar regra errada.
+4. O medidor não substitui o olho: A melhora num medidor e não no outro.
+
+### 11.3 Situação do vídeo integrado
+
+Existe (versões 1 e 2 em `dados/insumos/prova20/` e `prova21/`): personagem a 24 qps, fundo vivo, voz de IA, 1080×1920, 24 qps nativos, sem borda. Pela regra do controle com voz de IA (6,98 − 1,0 = 5,98) ainda **não passa** com a cena A (5,46). Com a cena B a geração pura dá 6,21: um integrado sobre a cena B passaria, mas exige placa de fundo da cena B (imagem limpa US$ 0,14 + placa de vídeo ≈ US$ 0,06 + recorte ≈ US$ 0,05). Decisão: esperar o olho do dono nas versões 1 e 2 antes de gastar.
