@@ -9,11 +9,19 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Amanhã (11/12): pôr US$ 10 no RunPod (2 minutos)
-- **Para quê:** você avisou que vai depositar US$ 10 (não os 15 que recomendei). Com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
+## [ ] Ler o plano da máquina de vendas e responder as decisões (30 a 40 minutos)
+- **Para quê:** em 11/12 você pediu um plano profundo para a máquina completa de vendas (descobrir produto → criar vídeos em massa → postar → medir). O plano fica em `docs/PLANO-MAQUINA-DE-VENDAS.md` e as decisões que são suas vêm escritas no chat, cada uma com recomendação e nota. Enquanto você lê, eu sigo no que não depende de você
+- **Custo:** R$ 0
+- **Tempo seu:** 30 a 40 minutos
+- **Quando:** assim que eu avisar no chat que o plano passou pelos juízes
+- **Minha recomendação:** fazer (nota 98)
+
+## [ ] Depois do plano: pôr US$ 10 no RunPod (2 minutos)
+- **Nota de 11/12/2026:** você disse que deposita depois de receber o plano. Combinado.
+- **Para quê:** com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
 - **Custo:** US$ 10
 - **Tempo seu:** 2 minutos (runpod.io → Billing → Add credits)
-- **Quando:** amanhã, 11/12
+- **Quando:** depois de ler o plano
 - **Minha recomendação:** fazer (nota 90)
 
 ## [ ] Liberar a troca de voz na chave do ElevenLabs (3 minutos)
@@ -27,7 +35,8 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 2. Marque as permissões: **Text to Speech**, **Speech to Speech**, **Sound Effects**, **Voices (leitura)** e **User (leitura)**.
 3. Copie a chave e troque o valor de `ELEVENLABS_API_KEY` no arquivo `.env`. Me avise no chat (sem colar a chave).
 
-## [ ] Ver o primeiro vídeo completo e ouvir a voz de IA (5 minutos)
+## [x] Ver o primeiro vídeo completo e ouvir a voz de IA (5 minutos)
+- **Respondido em 11/12/2026:** o vídeo completo "ficou bom, estamos num nível muito melhor"; os comparados "estão bons"; a voz de IA "parece gente, está humanizada", só "um pouco rouca, meio falhada". Você pediu muitas vozes, humanização e idiomas: entra no plano da máquina de vendas.
 - **Para quê:** pela primeira vez existe um vídeo com tudo junto: personagem novo, boca a 24 quadros por segundo, bar de praia com fundo vivo e voz de IA, em Full HD. No meu medidor a boca ainda não passou (5,5; a meta é 6,0), mas o medidor oscila e não substitui o seu olho. A sua nota decide onde gasto o próximo teste: boca, voz, fundo ou nitidez
 - **Custo:** R$ 0 (as rodadas 4 e 5 custaram US$ 1,60 do saldo e já estão pagas)
 - **Tempo seu:** 5 minutos
@@ -44,7 +53,8 @@ Arquivos (também enviados no chat):
 
 Da rodada 3, se ainda não viu: `dados/insumos/prova18/b/renan30_voz_dono_seedvc.wav` (a fala na SUA voz).
 
-## [ ] Amanhã (11/12): abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
+## [ ] Depois do plano: abrir conta no Vast.ai e pôr cerca de US$ 5 (5 minutos)
+- **Nota de 11/12/2026:** você disse que faz depois de receber o plano. Combinado.
 - **Para quê:** a boca só fica fiel gerando 24 quadros por segundo. Na rodada 4 medi a placa rápida (RTX 5090) com acelerador: 138 segundos para 5 segundos de vídeo. No RunPod essa placa só aparece na opção cara (US$ 1,39 por hora), o que dá R$ 3,63 por minuto de vídeo; no Vast.ai a mesma placa custa cerca de US$ 0,71 por hora, o que dá perto de **R$ 1,9 por minuto** (calculado, falta medir lá). Relatório: `docs/pesquisa/R18-placa-barata-e-confiavel.md`
 - **Custo:** cerca de US$ 5 de depósito (o mínimo exato aparece na hora do cadastro)
 - **Tempo seu:** 5 minutos: criar a conta em vast.ai, depositar e colar a chave de API no arquivo `.env` com o nome `VAST_API_KEY`

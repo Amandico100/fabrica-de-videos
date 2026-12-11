@@ -4,6 +4,15 @@ Esta lista aparece no painel em **O que falta**. Quem atualiza é o Claude, ao f
 Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 "Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
 
+## Plano da máquina completa de vendas
+- **Situação:** em andamento
+- **Entrega:** o plano que você pediu em 11/12/2026: onde estamos e quanto custa cada tipo de vídeo, por onde o dinheiro entra primeiro, quais formatos construir e em que ordem, como o painel se organiza (projeto, produto, personagem, formato, variações), de onde vêm os produtos e vídeos para modelar, como ficam contas, postagem, métricas, vozes e idiomas, e o que copiar de quem já faz
+- **Depende de:** nada para eu terminar; depois, de você ler e responder as decisões
+- **Tamanho:** seis pesquisas em paralelo (R19 a R24), síntese, um juiz e um time vermelho independentes, correção e entrega
+- **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão registrada na seção 0 de `docs/VISAO-DO-DONO.md`
+
+Enquanto o plano não fecha, a rodada 6 de testes fica pausada (pedido seu). Nada do que já foi feito se perde: o vídeo de especialista modelado é o formato 1 da máquina.
+
 ## Modelar vídeo de especialista com qualidade (o coração do produto)
 - **Situação:** em andamento
 - **Entrega:** pegar um vídeo de especialista (Dr. Renan, Maiara, Thiago Nigro) e devolver o mesmo vídeo com o nosso personagem, outra roupa, outro cenário e a voz do personagem, sem dar para dizer que é IA, a preço de custo (referência R$ 2 por minuto; 3 a 4 se ficar maravilhoso)
@@ -23,7 +32,9 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 
 **Rodada 5 — o primeiro vídeo completo (US$ 0,59 no total):** em `dados/insumos/prova20/` e `prova21/`. 📊 Já existe o vídeo que junta tudo: personagem novo com boca a 24 quadros por segundo, bar de praia com fundo vivo e voz de IA, em Full HD, sem borda de recorte. **Ainda não passou no meu critério de boca** (5,5; a meta é 6,0). Descobri de graça que o medidor oscila alguns décimos em trechos de 5 segundos e passei a usar a média de cinco medidas. Com isso ficou claro: a montagem e a voz de IA não atrapalham a boca; o que pesa é a imagem-base — uma segunda imagem do bar, com luz mais uniforme no rosto, deu boca de nível igual ao do escritório (6,2).
 
-**Rodada 6 (próxima, depende da sua nota nos vídeos):** montar o vídeo completo sobre a imagem-base boa, medir a geração numa placa de preço Vast.ai e fazer um trecho longo com várias tomadas.
+**Sua nota (11/12/2026):** "ficou bom, estamos num nível muito melhor"; a voz "parece gente", um pouco rouca.
+
+**Rodada 6 (pausada por você em 11/12 até o plano da máquina de vendas fechar):** montar o vídeo completo sobre a imagem-base boa, medir a geração numa placa de preço Vast.ai e fazer um trecho longo com várias tomadas.
 
 **O que ainda falta para "nível Genjutsu":** alugar a placa rápida pelo preço certo (conta no Vast.ai), fundo vivo mais longo e sem trancos, Full HD barato, juntar tudo num vídeo só, trecho longo com várias tomadas (15 a 60 s) e depois levar tudo para dentro da fábrica (sessão de placa da SPEC-003 + receita `modelar`).
 

@@ -2,6 +2,33 @@
 
 Escrito em 2026-12-10 a partir do pedido original do Amandus (`docs/origem/MEU PEDIDO PARA O ASTRA 6.2.txt`), de todas as mensagens dele nos dois primeiros chats e da pasta `VIDEOS EXEMPLOS/`. Existe porque uma troca de chat perdeu a visão do produto e o chat seguinte trabalhou fora do rumo. **Todo chat novo lê este arquivo inteiro antes de decidir o que fazer.** Se uma fila herdada contradiz este arquivo, vale este arquivo.
 
+## 0. A virada de 2026-12-11: máquina completa de vendas (vale por cima do resto deste arquivo)
+
+Em 11/12/2026, depois de ver o primeiro vídeo completo ("ficou bom", "estamos num nível muito melhor") e a voz de IA ("parece gente", só "um pouco rouca, meio falhada"), o dono ampliou o produto. Palavras dele:
+
+- "Não somos o Higgsfield. Somos uma **máquina completa de vendas** que cria vídeos da qualidade do Higgsfield em massa, em vários idiomas."
+- "Eu quero ter meu próprio Higgsfield e Google Flow **focado em vendas de produtos e monetização de vídeos** de vários formatos em várias plataformas."
+- "A plataforma não é para ser vendida depois cobrando por vídeo. Eu vou usar, vai funcionar para mim, e aí vou querer vender essa estrutura de preço de custo para pessoas que quiserem vender na internet também. **Meu foco é ganhar dinheiro.**"
+- "O que fizemos até agora é parte do que vamos criar a partir de agora. Uma coisa não impede a outra; elas se completam."
+
+**O que a máquina faz, de ponta a ponta:** descobre produtos, perfis e vídeos que estão vendendo ou viralizando (um agente que traz sugestões certeiras do que criar) → o dono cria o projeto → a máquina cria os vídeos em massa, baratos e com qualidade → posta sozinha (ou com revisão) em Instagram, TikTok, Kwai, YouTube, Facebook e nas lojas (TikTok Shop, Shopee, Shein), com conta própria por projeto, link e chamada final → mede o que funcionou e faz mais disso. No Brasil e no mundo (em dólar), em vários idiomas. Tudo feito e acompanhado pelo painel; automático, mas com o dono podendo mexer em qualquer configuração.
+
+**Como ele quer ganhar dinheiro:** (1) vídeos curtos que vendem produtos no TikTok Shop, Shopee e Shein (afiliado ou produto próprio); (2) perfis de especialista, estilo Dr. Renan, que vendem ebook ou aplicativo com link na bio; (3) monetização das próprias plataformas por visualização.
+
+**Os três formatos que ele descreveu** (e pediu mais cinco fáceis):
+
+1. **Especialista modelado** (Dr. Renan): o que já provamos; agora com chamada para ação e link na bio.
+2. **Manequim que vende roupa** (plus size, moda praia, fitness masculina): com ou sem rosto, simples ou glamouroso; opção de carrossel (vídeo + 3 fotos "de revista").
+3. **Produto físico em foco** (perfume árabe, utensílio, eletrônico): mãos e narração, com ou sem rosto. **O produto não pode mudar**; mudam cenário, mãos, voz, cor de pele, bancada. Variações baratas do mesmo vídeo (ideia dele: o primeiro custa R$ 1,50 e cada variação R$ 0,20).
+
+**Outros pedidos dele:** muitas vozes, humanizadas, e idiomas; ganchos virais (testar versões com e sem, trocando os 3 primeiros segundos); variações para cada vídeo ser único; contas por projeto com as configurações que ajudam a viralizar; métricas ("por que este viralizou? faça mais"); aproveitar o que já funciona no GitHub em vez de criar do zero; estrutura sem retrabalho (ele pensava em "aplicativo → projeto → vídeos" e pediu que o líder técnico decida a melhor).
+
+**Como ele quer o trabalho:** o líder técnico decide a sequência, leva as ideias dele (que ele mesmo dá nota 40 a 50) para 95 ou mais, copia o que já dá certo no mundo, corta o que não vale e traz mastigado, com pesquisa profunda, juízes e time vermelho. Depósitos novos só depois do plano. **Rodada 6 de testes pausada** até o plano fechar.
+
+**Material de referência novo** (de uma amiga que vende no TikTok Shop; nunca entra no git): `VIDEOS EXEMPLOS/APRESENTANDO PRODUTOS VARIADOS/` e `VIDEOS EXEMPLOS/ESTILO MANEQUIM/`. 📊 Nos prints dela (novembro/2026): R$ 74,5 mil vendidos por vídeos, 1,1 milhão de visualizações, R$ 6,1 mil de comissão; **um único vídeo de 9 segundos fez R$ 51,8 mil** (772 mil visualizações, 859 peças), e esse vídeo tem o selo "gerado por IA" do TikTok.
+
+**O plano que responde a tudo isso:** `docs/PLANO-MAQUINA-DE-VENDAS.md` (pesquisas R19 a R24 em `docs/pesquisa/`). As seções abaixo continuam valendo como a régua de qualidade e de custo do formato 1.
+
 ## 1. O produto em uma frase
 
 Um "Higgsfield Genjutsu / Google Flow próprio, a preço de custo": pegar vídeos que já existem e já viralizaram e refazê-los **em massa** com outro personagem, outra roupa, outra voz, outro cenário, outro objeto na mão e outra chamada final, com realismo tão alto que ninguém percebe que é IA.

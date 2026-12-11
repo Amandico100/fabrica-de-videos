@@ -1,8 +1,15 @@
 # Estado do projeto
 
-Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-10 (quinta), fim da noite, rodadas 4, 5A e 5B fechadas**.
+Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualização: **2026-12-11 (sexta), tarde: virada para "máquina completa de vendas"; plano em pesquisa; rodada 6 pausada pelo dono**.
 
 ## Retomada rápida (leia isto primeiro; o resto do arquivo é histórico)
+
+**0. A virada de 11/12 (vale por cima dos itens abaixo).** O dono viu o vídeo integrado v2 ("ficou bom, estamos num nível muito melhor") e a voz de IA ("parece gente", um pouco rouca) e ampliou o produto: **máquina completa de vendas** (descobrir produto e vídeo vencedor → criar vídeos em massa em vários formatos e idiomas → postar em várias redes com conta por projeto → medir → fazer mais do que vende). Está tudo na **seção 0 de `docs/VISAO-DO-DONO.md`**. Ele pediu um plano profundo, com pesquisadores, juiz e time vermelho, **antes** de novos depósitos, e mandou **pausar a rodada 6**. O que está em andamento:
+- Pesquisas em `docs/pesquisa/`: **R19** monetização e nichos, **R20** mineração de produtos e vídeos, **R21** contas, postagem e regras das plataformas, **R22** formatos de vídeo e produção barata, **R23** viralização, variações, vozes e idiomas, **R24** quem já faz e o que copiar.
+- Síntese: `docs/PLANO-MAQUINA-DE-VENDAS.md` (do líder técnico), julgada por um juiz NOVO e um time vermelho NOVO (PROTOCOLO), corrigida e entregue ao dono no chat com as decisões dele (recomendação + nota).
+- Material novo do dono (terceiros, fora do git): `VIDEOS EXEMPLOS/APRESENTANDO PRODUTOS VARIADOS/` e `VIDEOS EXEMPLOS/ESTILO MANEQUIM/` (prints de uma afiliada do TikTok Shop: R$ 74,5 mil vendidos por vídeos em nov/2026, um vídeo de 9 s com selo de IA fez R$ 51,8 mil).
+- Limites que o líder técnico mantém e explica no plano: não automatizar criação de contas nem burlar detecção das redes; personagens originais (não sósias de famosos); personagem de IA não se apresenta como médico; vídeo de terceiros nunca republicado.
+- Gasto deste bloco: US$ 0. Depois do plano aprovado pelo dono, a fila técnica abaixo (item 7) é reordenada pelo plano.
 
 **1. Leia `docs/VISAO-DO-DONO.md` antes de tudo.** O produto é **modelar em massa vídeos virais de especialistas** (Dr. Renan, Thiago Nigro, Maiara): trocar personagem, roupa, voz, cenário, objeto e chamada final, nível Higgsfield Genjutsu / Google Flow, "sem dar para dizer que é IA", **a preço de custo**. "Transformar o próprio vídeo" e "criar do zero" são funções secundárias. Em 10/12 o dono ficou indignado porque a passagem de chat não trouxe essa visão: não repetir.
 
@@ -35,8 +42,8 @@ Ponto de retomada. Atualizado ao fim de cada bloco de trabalho. Última atualiza
 - **Recorte padrão:** SAM 3.1 (homem + mesa) + BiRefNet 1024 = R$ 1,39/min (🧮 a US$ 0,59/h). Fundo interpolado de 16 para 24 qps de graça na CPU (ffmpeg `minterpolate`).
 - **RunPod comunitária:** quando há placa, pode ficar presa em "starting" (7 min perdidos na 5A). A trava de prazo apaga a máquina exatamente no prazo: baixar cada saída assim que fica pronta.
 
-**7. Próximos passos, em ordem:**
-1. **Esperar a nota do dono** nos vídeos integrados v1 e v2 e na voz de IA (tarefa no topo de `TAREFAS-DO-AMANDUS.md`). Não gastar mais em décimos de medidor antes disso.
+**7. Próximos passos, em ordem (fila de antes da virada; o plano da máquina de vendas reordena):**
+1. ~~Esperar a nota do dono~~ **Respondido em 11/12:** vídeos bons, voz humana mas um pouco rouca. Rodada 6 pausada até o plano fechar.
 2. Próximas perguntas pagas, uma por sessão, critério em média de cinco cópias: (a) integrado sobre a cena B (precisa de placa de fundo nova, ≈ US$ 0,30 no total); (b) luz do rosto na imagem-base, mudando só a luz; (c) geração no Vast.ai com SageAttention pré-compilado, quando o dono abrir a conta (11/12); (d) trecho longo de 15 a 30 s com várias tomadas (também dá medida de sincronia mais estável); (e) ampliação barata.
 3. Levar a receita para o motor: sessão de placa da SPEC-003 (passos 3 a 5) + receita `modelar` no modo "animar a imagem-base"; medidores como alerta automático; Kling fica no catálogo só como régua.
 4. Reescrever a SPEC-019 (reprovada: juiz 79, time vermelho 72; 11 bloqueadores em `docs/specs/pareceres/`) com o passo de vídeo pela sessão de placa; julgar de novo com juiz e time vermelho NOVOS.
