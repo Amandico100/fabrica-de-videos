@@ -95,13 +95,17 @@ if __name__ == "__main__":
         fundo(Path(sys.argv[2]), Path(sys.argv[3]))
 
 
-def bordas(saida: Path, quadros: list[int], videos: list[tuple[str, Path]], sam_man: Path) -> None:
+def bordas(saida: Path, quadros: list[int], videos: list[tuple[str, Path]], sam_man: Path, sam_mesa: Path | None = None, cheio: bool = False) -> None:
     """Folha de bordas: para cada método, recortes ampliados 2× do topo da cabeça (cabelo) e da mão mais perto da lente."""
     import av
     import cv2
     import numpy as np
     d = np.load(sam_man)
     m = max((d[k] for k in d.files), key=lambda x: (x > 127).mean())
+    mesa = None
+    if sam_mesa is not None:
+        dm = np.load(sam_mesa)
+        mesa = max((dm[k] for k in dm.files), key=lambda x: (x > 127).mean())
     linhas = []
     for t in quadros:
         mk = cv2.resize(m[t], (1080, 1920)) > 127
@@ -115,6 +119,11 @@ def bordas(saida: Path, quadros: list[int], videos: list[tuple[str, Path]], sam_
             i = np.argmax(xs[sel] + 0.3 * ys[sel])
             hx, hy = int(xs[sel][i]), int(ys[sel][i])
             caixas["mao"] = (min(1080 - 320, max(0, hx - 220)), min(1920 - 240, max(0, hy - 160)), 320, 240)
+        if mesa is not None:  # borda de cima da mesa, a 15% da largura (ao lado do braço)
+            mm = cv2.resize(mesa[t], (1080, 1920)) > 127
+            col = np.nonzero(mm[:, 160])[0]
+            if len(col):
+                caixas["mesa"] = (0, max(0, min(1920 - 240, int(col.min()) - 120)), 320, 240)
         linha = []
         for rot, v in videos:
             with av.open(str(v)) as c:
@@ -126,9 +135,10 @@ def bordas(saida: Path, quadros: list[int], videos: list[tuple[str, Path]], sam_
                 img = cv2.resize(img, (1080, 1920))
             pecas = []
             for nome, (x, y, w, h) in caixas.items():
-                p = cv2.resize(img[y:y + h, x:x + w], (w * 2 // 2 * 1, h * 2 // 2 * 1), interpolation=cv2.INTER_NEAREST)
-                p = cv2.resize(p, (480, 360), interpolation=cv2.INTER_CUBIC)
-                cv2.putText(p, f"{rot} | {nome} | q{t}", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 0), 2)
+                p = img[y:y + h, x:x + w].copy()
+                if not cheio:  # cheio = pixels 1:1, sem ampliar
+                    p = cv2.resize(p, (480, 360), interpolation=cv2.INTER_CUBIC)
+                cv2.putText(p, f"{rot} | {nome} | q{t}", (6, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (255, 255, 0), 2)
                 pecas.append(p)
             linha.append(np.vstack(pecas))
         linhas.append(np.hstack(linha))
@@ -139,5 +149,9 @@ def bordas(saida: Path, quadros: list[int], videos: list[tuple[str, Path]], sam_
 
 
 if __name__ == "__main__" and sys.argv[1] == "bordas":
-    # bordas <saida.jpg> <sam_man.npz> <q1,q2> <rot1=video1> <rot2=video2> ...
-    bordas(Path(sys.argv[2]), [int(x) for x in sys.argv[4].split(",")], [(x.split("=", 1)[0], Path(x.split("=", 1)[1])) for x in sys.argv[5:]], Path(sys.argv[3]))
+    # bordas <saida.jpg> <sam_man.npz> <q1,q2> <rot1=video1> ... [--mesa sam_mesa.npz] [--cheio]
+    args = sys.argv[5:]
+    mesa_npz = Path(args[args.index("--mesa") + 1]) if "--mesa" in args else None
+    vids = [x for i, x in enumerate(args) if "=" in x and not (i > 0 and args[i - 1] == "--mesa")]
+    bordas(Path(sys.argv[2]), [int(x) for x in sys.argv[4].split(",")], [(x.split("=", 1)[0], Path(x.split("=", 1)[1])) for x in vids],
+           Path(sys.argv[3]), mesa_npz, "--cheio" in args)

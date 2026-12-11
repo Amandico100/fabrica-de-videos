@@ -15,7 +15,8 @@ Passos:
      semelhança RANSAC acumulada e suavizada; aplicada na placa (com a ampliação mínima para não aparecer borda, até 15%);
   4. cor da placa puxada para a do fundo original (média/desvio em Lab, 60%), desfoque da placa até a nitidez do fundo original,
      "light wrap" (a luz do fundo borrado entra 2-6 px na borda), composição;
-  5. saída 1080×1920 a 30 qps (repetição de quadro, como a versão de um modelo só), grão igual por cima de tudo, voz original.
+  5. saída 1080×1920 a 30 qps (repetição de quadro, como a versão de um modelo só) ou, com --qps N, na cadência nativa N
+     sem repetir quadro (a placa é lida 1:1; se tiver menos quadros, o último é segurado); grão igual por cima de tudo; voz.
 Uso: python -m uv run --extra bancada python bancada/compor_camadas.py --personagem P.mp4 --placa F.mp4 --biref B.npz \
         --sam-man S1.npz --sam-mesa S2.npz --audio O.mp4 --saida X.mp4 [--metodo sam_biref|sam_rvm|sam] [--rvm R.npz]
 """
@@ -254,6 +255,7 @@ def main() -> None:
     ap.add_argument("--grao", type=float, default=5.0, help="força do grão (filtro noise do FFmpeg, luma)")
     ap.add_argument("--suavizar", type=float, default=1.0, help="sigma (quadros) da suavização do balanço medido")
     ap.add_argument("--desfoque", type=float, default=-1, help="sigma do desfoque da placa; -1 = automático (iguala a nitidez)")
+    ap.add_argument("--qps", type=int, default=0, help="cadência nativa (ex.: 24): grava nela, sem repetir quadro; 0 = como antes (16 qps -> 30 por repetição)")
     ap.add_argument("--salvar-alfa", default="", help="grava o alfa final como .npz (para folhas)")
     a = ap.parse_args()
     info: dict = {"args": vars(a)}
@@ -318,8 +320,9 @@ def main() -> None:
     info["desfoque_placa_sigma"] = sig
 
     saida = Path(a.saida)
-    tmp = saida.with_name(saida.stem + "_16qps.mp4")
-    cmd = [str(FF / "ffmpeg.exe"), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{LW}x{LH}", "-r", "16",
+    qps_in = a.qps or 16
+    tmp = saida.with_name(saida.stem + f"_{qps_in}qps.mp4")
+    cmd = [str(FF / "ffmpeg.exe"), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{LW}x{LH}", "-r", str(qps_in),
            "-i", "-", "-c:v", "libx264", "-crf", "10", "-preset", "medium", "-pix_fmt", "yuv420p", str(tmp)]
     pr = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     for t in range(n):
@@ -338,8 +341,10 @@ def main() -> None:
         pr.stdin.write(np.clip(comp, 0, 255).astype(np.uint8).tobytes())
     pr.stdin.close()
     pr.wait()
-    # 16 -> 30 qps por repetição (sem inventar quadro), grão temporal igual nas duas camadas, voz original
-    vf = f"fps=30,noise=c0s={a.grao:g}:c0f=t+u:c1s={a.grao / 3:g}:c1f=t+u:c2s={a.grao / 3:g}:c2f=t+u" if a.grao > 0 else "fps=30"
+    # (sem --qps) 16 -> 30 qps por repetição (sem inventar quadro), grão temporal igual nas duas camadas, voz original
+    ruido = f"noise=c0s={a.grao:g}:c0f=t+u:c1s={a.grao / 3:g}:c1f=t+u:c2s={a.grao / 3:g}:c2f=t+u" if a.grao > 0 else ""
+    # com --qps: cadência nativa, nenhum quadro repetido nem inventado
+    vf = (ruido or "null") if a.qps else "fps=30" + ("," + ruido if ruido else "")
     subprocess.run([str(FF / "ffmpeg.exe"), "-y", "-loglevel", "error", "-i", str(tmp), "-i", a.audio, "-map", "0:v:0", "-map", "1:a:0",
                     "-vf", vf, "-c:v", "libx264", "-crf", "16", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                     "-shortest", str(saida)], check=True)
