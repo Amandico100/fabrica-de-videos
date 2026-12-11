@@ -51,9 +51,12 @@ def grafo(a):
         "40": {"class_type": "KSamplerSelect", "inputs": {"sampler_name": a.sampler}},
     }
     base = ["30", 0]
+    if a.compilar:  # torch.compile do modelo (o ganho só aparece da 2ª execução em diante)
+        g["47"] = {"class_type": "TorchCompileModel", "inputs": {"model": ["30", 0], "backend": "inductor"}}
+        base = ["47", 0]
     if a.janelas:  # como no fluxo oficial: janelas de 21 latentes, sobreposição 8, "standard_static" (o cache exige estático)
         g["46"] = {"class_type": "ContextWindowsManual",
-                   "inputs": {"model": ["30", 0], "context_length": 21, "context_overlap": 8, "context_schedule": "standard_static",
+                   "inputs": {"model": base, "context_length": 21, "context_overlap": a.sobreposicao, "context_schedule": "standard_static",
                               "context_stride": 1, "closed_loop": False, "fuse_method": "pyramid", "dim": 2, "freenoise": True,
                               "cond_retain_index_list": "0", "split_conds_to_windows": False, "latent_retain_index_list": "",
                               "causal_window_fix": True}}
@@ -90,6 +93,8 @@ def main():
     ap.add_argument("--cfg", type=float, default=1.0)
     ap.add_argument("--sampler", default="lcm")
     ap.add_argument("--esperar-flag", default="V2_PESO_OK", help="arquivo em /root/prova que avisa que o peso chegou")
+    ap.add_argument("--sobreposicao", type=int, default=8, help="sobreposição das janelas, em latentes (1 latente = 4 quadros)")
+    ap.add_argument("--compilar", action="store_true", help="torch.compile (TorchCompileModel, inductor)")
     ap.add_argument("--janelas", action="store_true", help="janelas de contexto (vídeo maior que 81 quadros)")
     ap.add_argument("--fps", type=int, default=16, help="qps gravado no mp4 (o do vídeo-guia)")
     ap.add_argument("--texto", default="", help="arquivo com o texto do personagem/cenário")

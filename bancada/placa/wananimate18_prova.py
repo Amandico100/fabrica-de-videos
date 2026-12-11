@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -50,8 +52,10 @@ def medir(nome: str, par: str, ref: Path, ref2: Path | None = None) -> subproces
     guia = GUIA_MED if par == "medico" else GUIA_LIA
     # caminhos relativos à raiz: o bash chamado pelo Python não abre caminhos com acento ("VÍDEOS")
     rel = [str(Path(x).relative_to(RAIZ).as_posix()) for x in (MEDIR, P, guia, ref)] + ([Path(ref2).relative_to(RAIZ).as_posix()] if ref2 else [])
-    cmd = ["bash", rel[0], rel[1], nome, *rel[2:]]
-    return subprocess.Popen(cmd, cwd=str(RAIZ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # o "bash" sozinho, chamado pelo Python no Windows, abre o bash do WSL (System32); usar o do Git pelo caminho
+    cmd = [shutil.which("bash") or "bash", rel[0], rel[1], nome, *rel[2:]]
+    env = {**os.environ, "PY": sys.executable}  # o bash chamado pelo Python não acha o python no PATH
+    return subprocess.Popen(cmd, cwd=str(RAIZ), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def nota_boca(arq: Path) -> float | None:
