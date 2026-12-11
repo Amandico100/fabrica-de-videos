@@ -43,6 +43,16 @@ Em 11/12/2026, depois de ver o primeiro vídeo completo ("ficou bom", "estamos n
 - **Sem documento:** "não quero ter que abrir documento. Escreva no chat para eu ler; quando precisar copiar um prompt, eu só clico em copiar e colar."
 - **Personagem parecido com famosa:** "vou pensar nisso ainda; não será agora"; ele quer explorar personagens originais "muito parecidos" com famosos. O líder técnico respondeu uma vez: mesmo tipo, sim; feito para ser confundido com a pessoa real, não.
 
+**Bronca e ajustes dele (11/12/2026, mais tarde na noite):**
+- "Você está focado demais na minha amiga. Precisa ser tudo baseado nos números dela ou você tem inteligência do mercado? Tem milhares de vídeos de TikTok Shop que viralizam. Podemos ver o dela também, mas precisamos de inteligência maior; ela é fraca e está começando."
+- "Quero saber o que estão buscando mais, o que estão vendendo mais. Não dá pra integrar uma ferramenta de mineração ou espionagem para fazer uma varredura boa uma ou duas vezes por dia? Saber o que está funcionando em tempo real é importante. Se for de graça, melhor; se não, podemos pagar uma depois."
+- "As redes sociais precisam estar integradas no dashboard. Não quero ter que ver números toda hora: quero que apareça no dashboard, vídeo ABC tem X visualizações, vendas. Todas as contas: TikTok, Instagram, Kwai, YouTube, Facebook. Pode ser para leitura apenas, ou leitura e coisas que não têm perigo de bloqueio. Precisamos fazer postagens via dashboard se for possível. O dashboard precisa ser uma máquina de administração de contas, de postagens, de criação de vídeos."
+- "Você parece muito engessado, só escutando passivamente. Precisa ajudar mais, pensar nos nichos além de um só e fazer sugestões sempre, trazer tendências que estão funcionando. Você não pode deixar que eu pense em tudo. Pense como negócio. Use pessoas que ganham dinheiro como exemplo." "Nicho é escolha minha, mas pode ser do sistema também."
+- "Quero poder criar vários tipos de aplicativos/formatos de vídeo depois, onde eu possa ter estratégia de vendas dentro dele. Um formato tem que ter uma estratégia de vendas. E aí eu posso replicar isso."
+- "Não quero pensar em criar um vídeo de um produto e nossa plataforma não criar. Precisamos fazer o que o Google Flow faz e o Genjutsu faz." Variedade dentro dos formatos, qualquer nicho.
+- Triplo A: "talvez seja interessante sempre criar as fichas com um triplo A; esse looping até atingir a versão ideal seja ideal para fazer no início de cada projeto. Garanta o melhor nível, mas não podemos jogar dinheiro fora. Juiz, melhorias, até atingir o triplo A com bastante exigência. Superproduções a nível cinematográfico."
+- "Eu não vou conseguir criar as contas agora. Vá construindo todo o projeto até tudo ficar pronto, e aí eu crio. Quando uma pessoa já tiver contas, ela só insere no projeto." O passo a passo precisa cobrir todas as plataformas.
+
 **O plano que responde a tudo isso:** `docs/PLANO-MAQUINA-DE-VENDAS.md` (pesquisas R19 a R24 em `docs/pesquisa/`). As seções abaixo continuam valendo como a régua de qualidade e de custo do formato 1.
 
 ## 1. O produto em uma frase
