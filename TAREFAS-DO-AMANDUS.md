@@ -34,6 +34,13 @@ As 13 decisões, em uma linha cada (o detalhe está na seção 13 do plano):
 | 12 | Contador | opcional (entendi o "sem burocracia" como valendo aqui também); não trava nada | — |
 | 13 | Lista de congelados | aprovar: carrossel, apresentador do zero, idiomas, biblioteca de vozes, agente de inteligência e postagem automática esperam o primeiro dinheiro | 88 |
 
+## [ ] Liberar as duas provas que servem ao vídeo modelado, com o saldo que já existe (1 minuto)
+- **Para quê:** são as duas provas que melhoram direto o que você mais quer. A de **voz** escolhe uma voz em português que não soe rouca. A de **fala nova** responde se dá para pôr um texto diferente na boca do personagem modelado (roteiro adaptado em vez da fala igual à do original)
+- **Custo:** US$ 1,60 a 2,90 no total, com teto de US$ 3,50. Sai do saldo de US$ 4,36 que já está no RunPod; **não precisa de depósito**
+- **Tempo seu:** responder "pode" no chat; depois, ouvir e ver o resultado (10 minutos)
+- **Quando:** quando puder. Uma pergunta por sessão, critério escrito antes, aviso antes de cada uma e digo quanto custou
+- **Minha recomendação:** liberar (nota 90). Se não liberar, eu sigo só no que não gasta: ligar a placa alugada ao motor e a receita de modelar
+
 ## [ ] Primeira semana, se você aprovar a decisão 1 (cerca de 5 horas no total)
 - **Para quê:** pôr os primeiros 20 a 30 vídeos no ar e abordar os primeiros lojistas. A agenda dia a dia está na seção 12.4 do plano
 - **Custo:** R$ 200 a 500 em amostras; contador R$ 0 a 300 (pode ser grátis pelo Sebrae)
