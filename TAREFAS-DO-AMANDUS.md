@@ -26,12 +26,12 @@ As 13 decisões, em uma linha cada (o detalhe está na seção 13 do plano):
 | 4 | Parceria com a sua amiga do TikTok Shop | conversar esta semana, com acordo escrito e no máximo 1 vídeo nosso a cada 2 dias na conta dela | 85 |
 | 5 | Contas | você cria as suas agora, com o kit que eu entrego; robô de contas eu não construo | 90 |
 | 6 | Depósitos e teto das provas | US$ 10 no RunPod, cerca de US$ 5 no Vast.ai, teto de US$ 8 para as quatro provas | 90 |
-| 7 | Vídeo de especialista: de onde vem a atuação | uma pessoa autorizada (você, um ator) grava o roteiro reescrito e a máquina transforma no personagem | 90 |
+| 7 | Vídeo de especialista: de onde vem a atuação | **respondida em 11/12:** você quer modelar vídeos de terceiros, sem burocracia; é o padrão | — |
 | 8 | Nicho do especialista | nicho sem jaleco (cozinha, organização, idiomas, pets, uso de IA no trabalho) | 80 |
 | 9 | Modelo parecida com atriz famosa | não; personagens originais | 95 |
 | 10 | Crédito de IA quando o saldo da OpenAI acabar | decidir na hora, com o gasto real na mão (previsão de US$ 5 a 10 por mês) | 80 |
-| 11 | Advogado | uma consulta antes de publicar vídeo de especialista feito sobre a atuação de outra pessoa | 90 |
-| 12 | Contador | 30 minutos antes da primeira venda a lojista | 85 |
+| 11 | Advogado | **respondida em 11/12:** sem consulta agora; você vê depois, com calma | — |
+| 12 | Contador | opcional (entendi o "sem burocracia" como valendo aqui também); não trava nada | — |
 | 13 | Lista de congelados | aprovar: carrossel, apresentador do zero, idiomas, biblioteca de vozes, agente de inteligência e postagem automática esperam o primeiro dinheiro | 88 |
 
 ## [ ] Primeira semana, se você aprovar a decisão 1 (cerca de 5 horas no total)
@@ -44,7 +44,7 @@ As 13 decisões, em uma linha cada (o detalhe está na seção 13 do plano):
 1. Criar as contas com o kit que eu entrego: TikTok, Instagram, YouTube, Shopee e os cadastros de afiliado da Shopee e do Mercado Livre.
 2. Escolher 3 a 5 produtos da lista que eu entrego e comprar as amostras.
 3. Conversar com a sua amiga (o modelo de acordo eu entrego) e mandar a mensagem a 3 lojistas (o modelo eu entrego).
-4. Marcar 30 minutos com um contador (ou com o Sebrae) antes de fechar o primeiro pacote.
+4. Opcional: 30 minutos com um contador (ou com o Sebrae) antes de fechar o primeiro pacote.
 5. Quando as amostras chegarem: filmar cada produto de 20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela.
 6. Revisar os vídeos que eu montar e postar 2 por dia, anotando os números na planilha.
 

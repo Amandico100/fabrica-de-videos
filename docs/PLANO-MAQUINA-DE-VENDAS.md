@@ -24,11 +24,11 @@ Gasto até aqui: US$ 0.
 2. **O dinheiro provado está em afiliado do TikTok Shop Brasil** (moda feminina/plus size, casa e cozinha). A sua amiga fez 📊 R$ 6,1 mil de comissão estimada em novembro, com um vídeo de 9 segundos, rotulado como IA, respondendo por 70% das vendas. É um ponto só, de uma conta já estabelecida.
 3. **Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo** (de R$ 350 a 1.000 💭, ou até 1.300 contando contador e formalização), se a única fonte for conta nova de afiliado. Uma conta nova provavelmente não chega ao número de seguidores que libera o carrinho do TikTok Shop nesse prazo. A seção 3 mostra a conta e os marcos.
 4. **Por isso a ordem muda:** primeiro duas semanas produzindo e postando à mão, com o que já existe, e oferecendo pacotes de vídeos a lojistas (a única fonte com dinheiro em 1 a 3 semanas). Enquanto isso, eu começo só a parte da fatia 1 que já sabemos que vai doer (oferta, pasta pronta e planilha de números); o resto da fatia 1 espera o que as duas semanas mostrarem.
-5. **Decisão principal: parar de afunilar o vídeo do especialista** e pôr a máquina para rodar com os formatos mais baratos. O especialista segue em trilha paralela, com testes pequenos (seção 2.4).
+5. **Decisão principal: parar de afunilar o vídeo do especialista** e pôr a máquina para rodar com os formatos mais baratos. Modelar vídeos, que você reafirmou em 11/12 como o que mais quer ("ficam muito mais realistas do que criar do zero"), entra no motor logo na fatia 2 (seções 5.6 e 12.2).
 6. **Poucos vídeos fazem quase todo o resultado** (cerca de 5% passam de 10 vezes a mediana da conta, R23; mediana é o valor do meio: metade dos vídeos fica acima, metade abaixo). O que dá para garantir é o número de tentativas bem medidas, nunca qual vídeo estoura.
 7. **O que limita a escala são as contas e as regras das redes, não o custo do vídeo.** O teto seguro é de 1 a 3 vídeos por dia por conta 💭. Cada meta de renda pede um número de contas reais, de pessoas reais (seção 4.3).
 8. **Organização do painel:** o seu "aplicativo" vira **Formato**. No topo fica o **Projeto** (o negócio), com contas, ofertas e personagens (seção 6).
-9. **Quatro coisas que eu não vou construir, e o que entra no lugar** (seção 11): robô que cria contas, sósia de famoso, "doutor" de IA em saúde e reaproveitamento de cenas ou de atuação de vídeo dos outros sem autorização.
+9. **Três coisas que eu não vou construir, e o que entra no lugar** (seção 11): robô que cria contas, sósia de famoso e "doutor" de IA em saúde. Também não republico as imagens nem a voz gravada de outra pessoa. **Modelar a atuação de vídeos virais continua no centro do produto, por decisão sua de 11/12** (seção 5.6).
 10. **Dinheiro para começar:** os depósitos que você já tinha previsto (US$ 10 no RunPod e cerca de US$ 5 no Vast.ai), R$ 200 a 500 em amostras, R$ 0 a 300 de contador e formalização 💭 e, principalmente, **o seu tempo: de 4 a 6 horas por mês para cada 60 vídeos** 💭. As suas decisões estão na seção 13 e a agenda da primeira semana na 12.4.
 
 ---
@@ -220,7 +220,7 @@ Dificuldade para a IA: 0 = fácil, 100 = muito difícil (R22). "Ordem" é a orde
 | 7 | Receita curta com o utensílio | mãos cozinhando com o produto | como o 5 💭 | 55 | congelado |
 | 8 | Mascote ou animal falante (pet) | personagem claramente não humano | R$ 0,30 a 2,80 por 20 s 💭 | 60 | congelado |
 | 9 | Apresentador de IA criado do zero (é aqui que entra o "UGC") | pessoa falando para a câmera com o produto | R$ 0,30 a 2,80 por 20 s 🧮 | 75 | congelado; prova P4 |
-| 10 | **SEU FORMATO 1 — Especialista** | o nosso personagem com a atuação de uma pessoa autorizada | R$ 0,84 a 2,86 por 15 s 🧮 | 65 | trilha paralela (seção 5.5) |
+| 10 | **SEU FORMATO 1 — Especialista modelado** | o nosso personagem com a atuação de um vídeo viral (ou de uma pessoa gravando) | R$ 0,84 a 2,86 por 15 s 🧮 | 65 | prioridade sua: entra no motor na fatia 2 (seção 5.6) |
 
 Os "cinco formatos fáceis a mais" que você pediu são os de ordem 1, 2, 3, 4 e 7 (e ainda o 8). Dois outros ficam como serviço: dublar vídeos campeões de lojistas para espanhol e inglês, e vídeos para negócios locais.
 
@@ -319,7 +319,14 @@ A pesquisa de direitos (R20, seção 6.2) trouxe um ponto que mexe no coração 
 
 O caminho A custa cerca de 1 minuto de gravação por minuto de vídeo. Uma pessoa grava dezenas de roteiros numa tarde. O movimento continua humano, que é o que dá realismo.
 
-**O que continua valendo:** os testes de bancada com vídeos de especialistas (são estudo, não publicação) e toda a receita técnica. O que muda é de onde vem a atuação nos vídeos publicados. **Esta é a primeira pergunta para o advogado**, e até ele responder só o caminho A (ou o B, se a prova passar) vai ao ar.
+**Decisão do dono (11/12/2026, depois de ler o plano):** modelar vídeos de terceiros continua sendo o uso principal, sem consulta a advogado agora. Palavras dele: "Não quero burocracia. Quero criar as coisas e pronto. Depois vejo com calma. Se não puder, eu paro de usar e uso só as coisas que puderem. Quero modelar vídeos porque eles ficam muito mais realistas do que criar do zero com IA." O risco descrito acima fica registrado e é dele; eu sigo a decisão e não volto ao assunto a cada vídeo.
+
+**Como a máquina modela, daqui em diante (caminho C como padrão; A e B como opções):**
+- Nenhuma imagem e nenhum som gravado do original vão para o vídeo final: personagem, voz, cenário, roupa, produto, legenda e chamada são do projeto.
+- Menções do original (nome, produto, @, preço, cupom) são trocadas pelas do projeto.
+- **Roteiro adaptado com palavras novas** vira o padrão assim que a prova P4 (fala nova com a boca certa) passar. Até lá, o que está provado é a mesma fala na voz do personagem.
+- **Espelhar o vídeo** (o que é esquerdo vira direito), que ele citou como último passo: é grátis e entra como opção por projeto, aplicada na atuação antes de gerar. Muda a aparência; não muda a situação de direitos.
+- Se o dono de um vídeo reclamar ou uma rede avisar, o projeto tem um botão de parar e a lista do que saiu daquela fonte, para tirar do ar depressa.
 
 **Em nicho de saúde:** personagem de IA sem jaleco, sem consultório, sem título e sem conselho de tratamento (seção 11).
 
@@ -508,7 +515,7 @@ Você pediu fazer e acompanhar tudo pelo painel. As telas, por ordem de importâ
 | Configurações "para viralizar" e aquecimento por robô | sem base oficial; automação proibida | lista de conferência por rede; foco no vídeo |
 | Modelo "muito parecida" com atriz famosa | no Brasil, uso comercial de imagem identificável gera indenização sem provar prejuízo (Código Civil art. 20; Súmula 403 do STJ, texto a conferir); nos EUA, "lembrar" a pessoa basta; Meta e YouTube comparam rostos com famosos (R23) | personagens originais com estilo definido, conferidos por busca reversa |
 | "Dr." de IA em saúde | YouTube não monetiza persona de IA dando conselho de saúde ou finanças 📊; TikTok Shop proíbe "médico" de IA (EUA) 📊; a Anvisa alertou em 21/07/2026 sobre médicos fictícios 📊; quem se diz médico sem ser cai no Código do Consumidor e pode cair no Código Penal | o mesmo formato em nicho sem jaleco (cozinha, organização, idiomas, pets, uso de IA no trabalho). Em saúde: personagem sem título, sem jaleco, sem consultório e sem conselho de tratamento |
-| Publicar com a fala e a atuação de um especialista sem autorização | a fala é protegida; a atuação usada como guia é adaptação ou zona cinzenta (R20) | atuação de pessoa autorizada sobre roteiro reescrito (seção 5.6) |
+| Republicar as imagens ou a voz gravada de um especialista | é reprodução direta do vídeo dele | modelar: personagem, voz, cenário, produto e chamada do projeto, sem nenhuma imagem nem som do original (decisão do dono, seção 5.6) |
 | Reaproveitar cenas do vídeo de outro afiliado | reprodução sem autorização; conteúdo não original | filmagem própria da amostra |
 | Mudanças invisíveis para o vídeo "parecer único" | o YouTube nomeia como violação; Instagram e TikTok rebaixam | variação criativa de verdade, com teto por conta |
 | Depoimento de personagem ("eu usei e amei") | experiência inventada é publicidade enganosa (CDC art. 37) | personagem apresenta o produto sem fingir experiência |
@@ -537,11 +544,11 @@ Os vídeos saem das peças que já existem; no motor entra só o mínimo (oferta
 | Fatia | O que entrega | Tamanho 💭 |
 |---|---|---|
 | **1. Tirar o trabalho braçal da etapa 0** | Oferta e Conta no projeto (com prova de origem, música por rede, titular); formatos 1 a 3 como receitas; lote de 10; revisão em lote com aprovação registrada; pasta pronta com agenda e um arquivo por rede; métricas digitadas ou importadas; conferência de trechos repetidos entre vídeos | 3 a 4 semanas |
-| **2. Formatos da loja** (só o que passar nas provas) | placa alugada dentro do motor; produto na mão; manequim; conferência automática do rótulo; variações em camadas com teto por conta | 2 a 3 semanas |
+| **2. Modelar dentro do motor e formatos da loja** | placa alugada dentro do motor; **receita de modelar** (especialista, e roupa a partir de um vídeo de provador) com a opção de espelhar; produto na mão e manequim, se passarem nas provas; conferência automática do rótulo; variações em camadas com teto por conta | 3 a 4 semanas |
 | *Daqui para baixo: congelado até entrar o primeiro dinheiro* | | |
 | 3. Aprender sozinho | campanha e experimento; "faça mais disto"; agente de inteligência com histórico diário; telas Hoje e Sugestões; kit de conta no painel | 2 semanas |
 | 4. Postar sozinho | serviço de postagem aprovado; métricas por API; calendário; saúde das contas | 1 a 2 semanas |
-| 5. Gente falando | especialista dentro do motor pelo caminho A; apresentador do zero; biblioteca de vozes; idiomas | 3 semanas |
+| 5. Mais gente falando | roteiro adaptado e idiomas no vídeo modelado (depende da P4); apresentador do zero; biblioteca de vozes | 3 semanas |
 | 6. Preparar a venda da estrutura | biblioteca compartilhada, exportar e importar projeto, instalação para cliente | 1 a 2 semanas |
 
 Por que 3 a 4 semanas na fatia 1, e não 2: só a fila em lote e a revisão somam de 7 a 9 dias no ROTEIRO, e a máquina local é lenta para testar.
@@ -555,7 +562,7 @@ Por que 3 a 4 semanas na fatia 1, e não 2: só a fila em lote e a revisão soma
 | P3 Vozes | teste cego em português e conserto da rouquidão | US$ 1 a 2 | segue o ElevenLabs para amostras, centavos por voz |
 | P4 Fala nova | sobre um vídeo modelado nosso, um áudio novo fica com a boca certa? E um apresentador do zero de 20 segundos? | US$ 0,60 a 0,90 | fala nova só pelo caminho A (pessoa grava) |
 
-**Total previsto: US$ 3,6 a 5,1.** Sessões falham: no histórico, cada sessão gasta de 7 a 40 minutos só para ligar, e já tivemos provas em que 3 de 4 sessões deram errado. **Teto pedido: US$ 8.** O saldo no RunPod é US$ 4,36. Ordem: a P3 (vozes) roda primeiro, no dia 3, porque não depende de amostra; a P1 e a P2, que decidem os seus formatos 3 e 2, rodam assim que chegarem a primeira filmagem e as fotos das peças; a P4 por último. Aviso antes de cada sessão e digo quanto custou.
+**Total previsto: US$ 3,6 a 5,1.** Sessões falham: no histórico, cada sessão gasta de 7 a 40 minutos só para ligar, e já tivemos provas em que 3 de 4 sessões deram errado. **Teto pedido: US$ 8.** O saldo no RunPod é US$ 4,36. Ordem: a P3 (vozes) roda primeiro, no dia 3, porque não depende de amostra; a P1 e a P2, que decidem os seus formatos 3 e 2, rodam assim que chegarem a primeira filmagem e as fotos das peças; a P4 (fala nova) sobe para logo depois da P3, porque libera o roteiro adaptado no vídeo modelado. Aviso antes de cada sessão e digo quanto custou.
 
 ### 12.4 A sua primeira semana, dia a dia
 
@@ -563,7 +570,7 @@ Por que 3 a 4 semanas na fatia 1, e não 2: só a fila em lote e a revisão soma
 |---|---|---|
 | 1 | Lê este plano e responde as decisões da seção 13. Faz os dois depósitos | Entrego o kit de conta (nomes, bio, foto, lista de conferência), a lista de 10 produtos candidatos de casa e cozinha e, para cada um, a loja que vende (esses vendedores são os primeiros lojistas a abordar) |
 | 2 | Cria as contas com o kit (TikTok, Instagram, YouTube e a conta da Shopee, que serve para o Shopee Vídeo) e os cadastros de afiliado da Shopee e do Mercado Livre. Escolhe 3 a 5 produtos e compra as amostras | Roteiros e ganchos de cada produto; modelo de mensagem para lojistas e de acordo para a parceira; modelo simples de contrato do pacote (uma página: o lojista posta com selo de IA e responde pelo que anuncia; não é parecer jurídico) |
-| 3 | Conversa com a sua amiga (seção 12.5). Manda a mensagem a 3 lojistas. Marca 30 minutos com um contador antes de fechar o primeiro pacote | Prova P3 (vozes), que não depende de amostra nem de filmagem, com aviso antes. A P1 roda quando a primeira filmagem chegar; a P2, com as fotos de três peças escolhidas com a sua amiga |
+| 3 | Conversa com a sua amiga (seção 12.5). Manda a mensagem a 3 lojistas. Se quiser, marca 30 minutos com um contador antes de fechar o primeiro pacote (opcional) | Prova P3 (vozes), que não depende de amostra nem de filmagem, com aviso antes. A P1 roda quando a primeira filmagem chegar; a P2, com as fotos de três peças escolhidas com a sua amiga |
 | 4 a 5 | Quando as amostras chegarem: filma cada produto (20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela) e grava as narrações | Monto os primeiros 10 vídeos e a pasta pronta com a agenda |
 | 6 | Revisa os 10 vídeos (10 minutos) e posta os 2 primeiros | Ajusto o que você reprovar; começo a parte mínima da fatia 1 (oferta, pasta pronta, planilha) |
 | 7 | Posta 2; anota os números de ontem na planilha que eu entrego | Leitura dos primeiros números; próximos 10 vídeos |
@@ -611,12 +618,12 @@ Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada di
 | 4 | Parceria com a sua amiga | **Conversar esta semana, com acordo escrito e as regras da 12.5 (85)** | Sem ela: o plano segue igual, com o carrinho do TikTok Shop mais longe |
 | 5 | Contas | **Você cria as próprias agora, com o kit (90)**; conta de outra pessoa só com acordo e participação dela | Robô de contas: eu não construo |
 | 6 | Depósitos e teto das provas | **US$ 10 no RunPod, cerca de US$ 5 no Vast.ai, teto de US$ 8 para as quatro provas (90)** | Sem depósito: o saldo cobre só parte das provas |
-| 7 | Formato do especialista: de onde vem a atuação | **Caminho A: pessoa autorizada grava o roteiro reescrito (90)** | Caminho C, atuação do especialista como guia (45): só depois de um advogado |
+| 7 | Formato do especialista: de onde vem a atuação | **Respondida em 11/12: modelar vídeos de terceiros (caminho C) é o padrão.** A minha recomendação era o caminho A (90), que fica como opção | O risco de direitos da seção 5.6 fica com o dono; se alguém reclamar, ele para de usar |
 | 8 | Nicho do especialista | **Nicho sem jaleco (80)** | Saúde (35): só sem título, sem jaleco, sem consultório e sem conselho de tratamento |
 | 9 | Modelo parecida com famosa | **Não; personagens originais (95)** | Sósia: risco de indenização e de perder a conta |
 | 10 | Crédito de IA quando o saldo da OpenAI acabar | **Decidir na hora, com o gasto real na mão; previsão de US$ 5 a 10 por mês 💭 (80)** | Sem crédito: o agente de inteligência não lê vídeos |
-| 11 | Advogado | **Uma consulta antes de publicar qualquer vídeo de especialista feito sobre a atuação de terceiros (90).** Perguntas, em ordem: (1) usar a atuação como guia de movimento; (2) roteiro reescrito. O contrato do pacote não espera o advogado: sai do modelo de uma página do dia 2 e é levado a ele na primeira consulta | Sem consulta: só o caminho A vai ao ar |
-| 12 | Contador | **30 minutos antes da primeira venda a lojista e do acordo com a parceira (85):** como emitir e declarar | Deixar para depois (40): problema quando o dinheiro entrar |
+| 11 | Advogado | **Respondida em 11/12: sem consulta agora; ele vê depois, com calma.** A minha recomendação era: uma consulta antes de publicar qualquer vídeo de especialista feito sobre a atuação de terceiros (90). Perguntas, em ordem: (1) usar a atuação como guia de movimento; (2) roteiro reescrito. O contrato do pacote não espera o advogado: sai do modelo de uma página do dia 2 e é levado a ele na primeira consulta | Sem consulta: segue pela decisão 7 |
+| 12 | Contador | **30 minutos antes da primeira venda a lojista (85):** como emitir e declarar. Entendi o seu "sem burocracia" como valendo aqui também: fica opcional e não trava nada | Deixar para depois: resolver quando o primeiro dinheiro entrar |
 | 13 | A lista de congelados | **Aprovar (88):** formatos 4 e 7 a 9, fatias 3 a 6, idiomas, biblioteca de vozes, ferramenta paga de dados e link rastreado esperam o primeiro dinheiro | Fazer tudo junto (40): espalha o esforço |
 
 ---
@@ -696,6 +703,8 @@ Resposta aos pareceres do juiz (J) e do time vermelho (V):
 **Conferência do conserto por juiz novo (11/12/2026):** 84 de 100, reprovado por 4 bloqueadores de texto, sem nenhum de dinheiro ou de regra: (1) contradição sobre quando a construção começa; (2) contador, MEI e contrato do pacote fora da conta e da agenda; (3) dois números divergentes; (4) faltava o cenário "nenhum vídeo estourou". Os quatro textos pedidos foram aplicados ao pé da letra, junto com as melhorias: Shein e Facebook, agenda sem perguntas e origem das notas, feitas; especialista contra a régua de preço, feita em parte (o tempo de ligar a placa e o Full HD bom seguem fora da soma, porque não foram medidos); jargão, feita em parte.
 
 **Regra do laço:** esta foi a segunda reprovação com bloqueador. O protocolo manda parar, trocar a estratégia e registrar. A troca: em vez de um terceiro julgamento do plano inteiro, um conferente novo verificou só esses quatro pontos (resultado abaixo), e o plano vai ao dono com a nota verdadeira à vista: **84, não 90**.
+
+**Depois da entrega (11/12/2026, noite):** o dono respondeu as decisões 7 e 11: modelar vídeos de terceiros continua sendo o padrão e não haverá consulta a advogado agora. As seções 1, 5.1, 5.6, 11, 12.2, 12.3 e 13 foram ajustadas a essa decisão; esse ajuste não passou por juiz.
 
 **Conferência dos quatro pontos (11/12/2026, conferente novo, só leitura):** os quatro bloqueadores estão fechados e as contas refeitas por ele fecham (3.2, 4.2, 4.3 e 12.6). Ele achou ainda cinco restos de texto (uma frase sem limite na agenda, a ordem das provas, o contador fora do resumo, a marca 💭 na coluna "Bom" e a lista de pareceres), todos corrigidos em seguida.
 

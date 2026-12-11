@@ -27,6 +27,8 @@ Em 11/12/2026, depois de ver o primeiro vídeo completo ("ficou bom", "estamos n
 
 **Material de referência novo** (de uma amiga que vende no TikTok Shop; nunca entra no git): `VIDEOS EXEMPLOS/APRESENTANDO PRODUTOS VARIADOS/` e `VIDEOS EXEMPLOS/ESTILO MANEQUIM/`. 📊 Nos prints dela (novembro/2026): R$ 74,5 mil vendidos por vídeos, 1,1 milhão de visualizações, R$ 6,1 mil de comissão; **um único vídeo de 9 segundos fez R$ 51,8 mil** (772 mil visualizações, 859 peças), e esse vídeo tem o selo "gerado por IA" do TikTok.
 
+**Resposta dele ao plano (11/12/2026, noite), sobre a consulta a advogado antes de publicar vídeo modelado:** "Não quero burocracia. Quero criar as coisas e pronto. Depois vejo com calma. Se não puder, eu paro de usar e uso só as coisas que puderem. Mas quero poder modelar vídeos. Na verdade quero modelar vídeos porque eles ficam muito mais realistas do que criar do zero com IA. Então preciso fazer isso. Posso mudar alguma coisa, às vezes inverter o vídeo para tudo o que for esquerdo passar a ser direito. Mas isso seria a última coisa, depois de tudo feito." **Modelar vídeos de terceiros continua no centro do produto.** O risco de direitos foi dito a ele uma vez (plano, seção 5.6) e a decisão é dele: não repetir o aviso a cada vídeo, não condicionar o trabalho a advogado, contador ou contrato. Espelhar o vídeo é opção do fim da fila.
+
 **O plano que responde a tudo isso:** `docs/PLANO-MAQUINA-DE-VENDAS.md` (pesquisas R19 a R24 em `docs/pesquisa/`). As seções abaixo continuam valendo como a régua de qualidade e de custo do formato 1.
 
 ## 1. O produto em uma frase

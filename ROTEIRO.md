@@ -34,6 +34,13 @@ O que o plano decide, em resumo: parar de afunilar o vídeo do especialista e p�
 - **Tamanho:** 3 a 4 semanas
 - **Documento:** plano, seção 12.2; SPEC-009, SPEC-011 e SPEC-017
 
+## Fatia 2 da máquina: modelar dentro do painel e formatos da loja
+- **Situação:** a fazer
+- **Entrega:** a placa alugada ligada ao motor e a receita `modelar` (você escolhe o vídeo, o personagem, a roupa, o cenário e a voz, e o painel devolve o vídeo modelado), com a opção de espelhar o vídeo; depois os formatos de loja (produto na mão, manequim) que passarem nas provas
+- **Depende de:** nada seu para começar. Sua decisão de 11/12 ("quero poder modelar vídeos, sem burocracia") fez este item subir na fila: modelar vídeos de terceiros é o padrão, sem consulta a advogado
+- **Tamanho:** 3 a 4 semanas
+- **Documento:** plano, seções 5.6 e 12.2; SPEC-003
+
 ## Modelar vídeo de especialista com qualidade (o coração do produto)
 - **Situação:** em andamento
 - **Entrega:** pegar um vídeo de especialista (Dr. Renan, Maiara, Thiago Nigro) e devolver o mesmo vídeo com o nosso personagem, outra roupa, outro cenário e a voz do personagem, sem dar para dizer que é IA, a preço de custo (referência R$ 2 por minuto; 3 a 4 se ficar maravilhoso)
