@@ -12,6 +12,8 @@ Escrito em 2026-12-11 pelo líder técnico (Claude), a pedido do Amandus. Respon
 
 Gasto até aqui: US$ 0.
 
+> **⚠️ Respostas do dono às 13 decisões (11/12/2026, noite): valem por cima deste plano onde houver conflito.** Ele mandou **construir a todo vapor** (a ordem "duas semanas à mão + só o mínimo em paralelo" das seções 3.1, 12.1 e 12.2 deixou de valer; **não há mais lista de congelados**), quer os formatos de loja prontos (manequim, produto sendo usado, achadinhos, UGC) com casa e cozinha primeiro e nicho livre por projeto, modelar vídeos de terceiros como padrão sem advogado, qualquer funil de especialista (modelando ou criando do zero), três níveis de qualidade (Rascunho, Padrão, Máximo), painel em modo escuro, e nada de burocracia (sem acordo escrito com a amiga, sem contador). Pacotes a lojistas ficaram como opção. O resumo fiel está no item 00 do `ESTADO.md` e na seção 0 do `docs/VISAO-DO-DONO.md`. O resto do plano (custos, regras das redes, formatos, estrutura, provas) continua valendo como referência.
+
 **Como ler os números:** 📊 medido ou publicado · 🧮 calculado (a conta está aqui ou no relatório citado) · 💭 estimativa. Câmbio das nossas medidas: R$ 5,73 por dólar.
 
 **Limite desta versão:** a cota de buscas na web das pesquisas acabou no meio. O que ficou sem confirmar está na seção 14. Várias regras de loja citadas são dos EUA ou do Reino Unido e vêm marcadas assim; a regra brasileira pode ser mais leve hoje e endurecer depois.
@@ -703,6 +705,8 @@ Resposta aos pareceres do juiz (J) e do time vermelho (V):
 **Conferência do conserto por juiz novo (11/12/2026):** 84 de 100, reprovado por 4 bloqueadores de texto, sem nenhum de dinheiro ou de regra: (1) contradição sobre quando a construção começa; (2) contador, MEI e contrato do pacote fora da conta e da agenda; (3) dois números divergentes; (4) faltava o cenário "nenhum vídeo estourou". Os quatro textos pedidos foram aplicados ao pé da letra, junto com as melhorias: Shein e Facebook, agenda sem perguntas e origem das notas, feitas; especialista contra a régua de preço, feita em parte (o tempo de ligar a placa e o Full HD bom seguem fora da soma, porque não foram medidos); jargão, feita em parte.
 
 **Regra do laço:** esta foi a segunda reprovação com bloqueador. O protocolo manda parar, trocar a estratégia e registrar. A troca: em vez de um terceiro julgamento do plano inteiro, um conferente novo verificou só esses quatro pontos (resultado abaixo), e o plano vai ao dono com a nota verdadeira à vista: **84, não 90**.
+
+**Respostas às 13 decisões (11/12/2026, noite, segunda mensagem):** o dono respondeu todas. A decisão 1 saiu diferente da minha recomendação: construir a todo vapor, sem lista de congelados, com prazo de mostrar o máximo no domingo 13/12. As demais estão no aviso do topo deste arquivo. As seções 3.1, 12.1, 12.2 e 13 ficam como registro do que foi recomendado; não foram reescritas.
 
 **Depois da entrega (11/12/2026, noite):** o dono respondeu as decisões 7 e 11: modelar vídeos de terceiros continua sendo o padrão e não haverá consulta a advogado agora. As seções 1, 5.1, 5.6, 11, 12.2, 12.3 e 13 foram ajustadas a essa decisão; esse ajuste não passou por juiz.
 

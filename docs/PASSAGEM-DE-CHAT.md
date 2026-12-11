@@ -4,7 +4,48 @@ Este documento é para o **próximo chat do Claude** que assumir a fábrica de v
 
 Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
 
-## ⚠️⚠️ Atualização de 2026-12-11 — vale mais que tudo abaixo, inclusive a atualização de 10/12 à noite
+## ⚠️⚠️⚠️ Atualização de 2026-12-11, noite — vale mais que tudo abaixo
+
+**O dono respondeu as 13 decisões e mandou construir a todo vapor, com o máximo pronto no domingo 13/12** (reunião dele com a amiga que entende de TikTok Shop). Leia, nesta ordem, antes de qualquer ação:
+
+1. `CLAUDE.md`.
+2. `ESTADO.md`, **item 00** (as respostas dele e o que cada frente de construção já entregou).
+3. `docs/VISAO-DO-DONO.md`, seção 0 (as palavras dele).
+4. `docs/PLANO-MAQUINA-DE-VENDAS.md` só como referência (custos, regras das redes, formatos, estrutura). **A ordem "duas semanas à mão + só o mínimo" e a lista de congelados do plano não valem mais.**
+
+**Como falar com ele:** tudo escrito no chat, resumido; ele não abre arquivo. Texto para copiar vai em bloco de código. Sem burocracia: risco se diz uma vez e segue a decisão dele.
+
+**Frentes abertas em 11/12 à noite (uma por agente, arquivos separados):** painel escuro com navegação nova (`web/`); estrutura: ofertas, contas, formatos, níveis de qualidade, campanha e lote (`fabrica/ofertas.py`, `contas.py`, `formatos.py`, `campanhas.py`, `api_maquina.py`, contrato em `docs/specs/SPEC-020-estrutura-da-maquina.md`); formatos de loja: `produto_narrado`, `achadinhos`, copy e variações (`fabrica/receitas_loja.py`, `fabrica/media/montagem_produto.py`); modelar no motor com placa alugada (`fabrica/providers/runpod_placa.py`, parte `modelar` de `fabrica/recipes.py`); provas pagas P3 (voz) e P4 (fala nova) em `dados/insumos/prova22/` e `prova23/`. **Confira no item 00 do `ESTADO.md` e no `git log` o que de fato entrou**; o que não estiver commitado não foi conferido.
+
+**O que não refazer:** pesquisas R19 a R24; o julgamento do plano; o passo a passo das contas (já entregue ao dono no chat em 11/12).
+
+**Limites que o líder técnico mantém:** sem robô de contas, sem disfarce de aparelho ou rede, sem rosto feito para ser confundido com pessoa real, sem "Dr." de IA em saúde, sem republicar imagens de terceiros, sem mudança invisível para enganar detector, sem depoimento falso.
+
+**Texto de abertura para o dono colar no chat novo:** está no fim do último relatório do chat de 11/12 (em bloco de código) e repetido aqui:
+
+```
+Continue a fábrica de vídeos (máquina de vendas). Você é o líder técnico e dono do código; eu sou o Amandus, fundador, não sou desenvolvedor.
+
+Antes de qualquer ação, leia nesta ordem: CLAUDE.md; o item 00 do ESTADO.md; a seção 0 de docs/VISAO-DO-DONO.md; o começo de docs/PASSAGEM-DE-CHAT.md. O plano (docs/PLANO-MAQUINA-DE-VENDAS.md) é só referência: a ordem "duas semanas à mão" e a lista de congelados não valem mais.
+
+O que eu quero, sem interpretação:
+1. Uma máquina completa de vendas: criar vídeos em massa, com qualidade nível Higgsfield / Google Flow, sem parecer IA, a preço de custo, o mais automático possível. Eu preciso ganhar dinheiro com isso.
+2. Formatos: modelar vídeos de especialistas e influencers que já existem (é o padrão; trocar personagem, roupa, cenário, voz, chamada; posso espelhar o vídeo), criar do zero com roteiro, manequim vendendo roupa, produto sendo usado (mãos e narração), achadinhos, UGC. Quero ter meus próprios influencers postando todo dia.
+3. Nicho é escolha minha por projeto, a qualquer hora. Começamos por casa e cozinha.
+4. Três níveis de qualidade por vídeo: Rascunho, Padrão e Máximo, com o preço na tela antes de gerar. O piso de qualidade é o vídeo do Dr. Renan e da Lia de 10/12.
+5. Painel em modo escuro, com cara e usabilidade das ferramentas famosas. Tudo se faz pelo painel.
+6. Construa a todo vapor, com vários agentes em paralelo (você coordena). Não pare para me esperar.
+
+Como trabalhar comigo:
+- Escreva tudo no chat, resumido e em português simples. Eu não abro documento. Texto para eu copiar vem em bloco de código.
+- Sem burocracia: risco de regra ou de direitos você diz uma vez e segue a minha decisão. Nada de advogado, contador ou contrato travando.
+- Dinheiro: avise antes de cada gasto, com teto, e diga depois quanto foi. Use o saldo que existe.
+- Perguntas para mim: no chat, com recomendação e nota de 0 a 100.
+
+Comece conferindo o que as frentes abertas em 11/12 entregaram (git log e item 00 do ESTADO.md), rode os testes, e siga a construção de onde parou. Me diga no chat, em poucas linhas, o que já funciona, o que falta e o que você vai fazer agora.
+```
+
+## ⚠️⚠️ Atualização de 2026-12-11 (tarde) — continua valendo no que não contradiz a da noite
 
 **O produto foi ampliado pelo dono em 11/12: de "fábrica de vídeos de especialista" para "máquina completa de vendas".** Leia, nesta ordem, antes de qualquer ação:
 

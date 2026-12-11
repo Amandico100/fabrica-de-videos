@@ -29,6 +29,20 @@ Em 11/12/2026, depois de ver o primeiro vídeo completo ("ficou bom", "estamos n
 
 **Resposta dele ao plano (11/12/2026, noite), sobre a consulta a advogado antes de publicar vídeo modelado:** "Não quero burocracia. Quero criar as coisas e pronto. Depois vejo com calma. Se não puder, eu paro de usar e uso só as coisas que puderem. Mas quero poder modelar vídeos. Na verdade quero modelar vídeos porque eles ficam muito mais realistas do que criar do zero com IA. Então preciso fazer isso. Posso mudar alguma coisa, às vezes inverter o vídeo para tudo o que for esquerdo passar a ser direito. Mas isso seria a última coisa, depois de tudo feito." **Modelar vídeos de terceiros continua no centro do produto.** O risco de direitos foi dito a ele uma vez (plano, seção 5.6) e a decisão é dele: não repetir o aviso a cada vídeo, não condicionar o trabalho a advogado, contador ou contrato. Espelhar o vídeo é opção do fim da fila.
 
+**Respostas dele às 13 decisões (11/12/2026, noite; valem por cima do plano onde houver conflito):**
+- "O projeto é promissor. Mesmo que demore pra vender, quero construir e aproveitar o pacote do plano Max do Claude Code para ir executando o projeto, e vamos melhorando os vídeos." → **construir a todo vapor; sem lista de congelados.**
+- "Quero casa e cozinha, mas quero os formatos prontos, os formatos que tem na pasta que eu mandei. Quero que a estrutura crie bem os vídeos dos manequins, vídeos de casa e cozinha com melhores copys, às vezes no formato de achadinhos da Shopee, com várias coisinhas que viralizam. Precisamos ter vídeos bons do produto sendo usado, bem feitos, estilo esses que eu coloquei na pasta, mas ainda melhores."
+- "Quero poder escolher os nichos a qualquer hora: moda fitness, biquíni, plus size. Podemos começar com casa e cozinha, mas no outro dia já temos que construir vários outros, sem parar."
+- "Quero poder criar qualquer tipo de funil de especialista que eu quiser. Quero que a nossa estrutura consiga criar qualquer formato de vídeo, seja criar do zero vídeos inéditos com roteiro, seja modelar vídeos de especialistas que já existem." Sem "Dr." nem o que não é permitido: "existem formas permitidas".
+- "Quero ter meus próprios influencers e criar conteúdos todos os dias deles e vender produtos e infoprodutos o máximo que eu conseguir."
+- "Preciso ganhar dinheiro e ir construindo as coisas pra ganhar dinheiro com os vídeos de extrema qualidade, muito baratos e o mais automático possível." "A mesma potência e qualidade como se fosse o Higgsfield ou o Google Flow fazendo os vídeos UGC." "Precisamos da qualidade do vídeo de ontem do Dr. Renan e da Lia, no mínimo; dali para mais, e o custo ir caindo."
+- **Triplo A:** "se for ideal, quero ter a opção de gerar triplo A; às vezes o custo é 30% a mais e a qualidade absurdamente melhor"; também nas fichas dos personagens. → níveis Rascunho, Padrão e Máximo.
+- **Painel:** "UX e UI das ferramentas famosas, usabilidade top, layout top, principalmente dark mode, por ser coisa de criatividade e a parte visual conta demais."
+- **Prazo:** "Hoje é sexta. Quero o máximo pronto para fazer vídeos, para usar o dashboard, a estrutura já bem adiantada no domingo", quando tem reunião com a amiga que entende de TikTok Shop.
+- **Sem burocracia:** sem acordo escrito com a amiga ("é minha grande amiga; ela fará o que for"), sem advogado, contador "eu vejo depois; só resuma os motivos".
+- **Sem documento:** "não quero ter que abrir documento. Escreva no chat para eu ler; quando precisar copiar um prompt, eu só clico em copiar e colar."
+- **Personagem parecido com famosa:** "vou pensar nisso ainda; não será agora"; ele quer explorar personagens originais "muito parecidos" com famosos. O líder técnico respondeu uma vez: mesmo tipo, sim; feito para ser confundido com a pessoa real, não.
+
 **O plano que responde a tudo isso:** `docs/PLANO-MAQUINA-DE-VENDAS.md` (pesquisas R19 a R24 em `docs/pesquisa/`). As seções abaixo continuam valendo como a régua de qualidade e de custo do formato 1.
 
 ## 1. O produto em uma frase

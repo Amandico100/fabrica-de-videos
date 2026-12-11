@@ -9,59 +9,45 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Ler o plano da máquina de vendas e responder as 13 decisões (40 minutos)
-- **Para quê:** é o plano que você pediu em 11/12. Está em `docs/PLANO-MAQUINA-DE-VENDAS.md`. Passou por seis pesquisas, um juiz, um time vermelho e um segundo juiz. A nota final foi **84 de 100** (o protocolo pede 90); os ajustes que o segundo juiz pediu já estão aplicados. As decisões são suas e estão na seção 13, cada uma com recomendação, nota e efeito
-- **Custo:** R$ 0
-- **Tempo seu:** 40 minutos para ler; pode responder só "concordo com tudo" ou "muda a 2 e a 7"
-- **Quando:** quando puder; enquanto isso eu preparo o que não gasta nada (kit de conta, lista de produtos, modelos de mensagem e de acordo)
-- **Minha recomendação:** fazer (nota 98)
-
-As 13 decisões, em uma linha cada (o detalhe está na seção 13 do plano):
-
-| # | Decisão | Minha recomendação | Nota |
-|---|---|---|---|
-| 1 | A ordem do plano | duas semanas postando à mão com o que já existe + oferecer pacotes de vídeos a lojistas + eu construo só o mínimo em paralelo | 90 |
-| 2 | Primeiro nicho e quem filma | casa e cozinha, 3 a 5 amostras de R$ 30 a 120, você filma no celular | 88 |
-| 3 | Vender pacotes de vídeos a lojistas | sim, já: 10 vídeos por R$ 500 de entrada | 85 |
-| 4 | Parceria com a sua amiga do TikTok Shop | conversar esta semana, com acordo escrito e no máximo 1 vídeo nosso a cada 2 dias na conta dela | 85 |
-| 5 | Contas | você cria as suas agora, com o kit que eu entrego; robô de contas eu não construo | 90 |
-| 6 | Depósitos e teto das provas | US$ 10 no RunPod, cerca de US$ 5 no Vast.ai, teto de US$ 8 para as quatro provas | 90 |
-| 7 | Vídeo de especialista: de onde vem a atuação | **respondida em 11/12:** você quer modelar vídeos de terceiros, sem burocracia; é o padrão | — |
-| 8 | Nicho do especialista | nicho sem jaleco (cozinha, organização, idiomas, pets, uso de IA no trabalho) | 80 |
-| 9 | Modelo parecida com atriz famosa | não; personagens originais | 95 |
-| 10 | Crédito de IA quando o saldo da OpenAI acabar | decidir na hora, com o gasto real na mão (previsão de US$ 5 a 10 por mês) | 80 |
-| 11 | Advogado | **respondida em 11/12:** sem consulta agora; você vê depois, com calma | — |
-| 12 | Contador | opcional (entendi o "sem burocracia" como valendo aqui também); não trava nada | — |
-| 13 | Lista de congelados | aprovar: carrossel, apresentador do zero, idiomas, biblioteca de vozes, agente de inteligência e postagem automática esperam o primeiro dinheiro | 88 |
-
-## [ ] Liberar as duas provas que servem ao vídeo modelado, com o saldo que já existe (1 minuto)
-- **Para quê:** são as duas provas que melhoram direto o que você mais quer. A de **voz** escolhe uma voz em português que não soe rouca. A de **fala nova** responde se dá para pôr um texto diferente na boca do personagem modelado (roteiro adaptado em vez da fala igual à do original)
-- **Custo:** US$ 1,60 a 2,90 no total, com teto de US$ 3,50. Sai do saldo de US$ 4,36 que já está no RunPod; **não precisa de depósito**
-- **Tempo seu:** responder "pode" no chat; depois, ouvir e ver o resultado (10 minutos)
-- **Quando:** quando puder. Uma pergunta por sessão, critério escrito antes, aviso antes de cada uma e digo quanto custou
-- **Minha recomendação:** liberar (nota 90). Se não liberar, eu sigo só no que não gasta: ligar a placa alugada ao motor e a receita de modelar
-
-## [ ] Primeira semana, se você aprovar a decisão 1 (cerca de 5 horas no total)
-- **Para quê:** pôr os primeiros 20 a 30 vídeos no ar e abordar os primeiros lojistas. A agenda dia a dia está na seção 12.4 do plano
-- **Custo:** R$ 200 a 500 em amostras; contador R$ 0 a 300 (pode ser grátis pelo Sebrae)
-- **Tempo seu:** criar contas (1 hora), filmar (2 horas), revisar e postar (cerca de 20 minutos por dia)
-- **Quando:** depois de responder as decisões
-- **Minha recomendação:** fazer (nota 90)
-
-1. Criar as contas com o kit que eu entrego: TikTok, Instagram, YouTube, Shopee e os cadastros de afiliado da Shopee e do Mercado Livre.
-2. Escolher 3 a 5 produtos da lista que eu entrego e comprar as amostras.
-3. Conversar com a sua amiga (o modelo de acordo eu entrego) e mandar a mensagem a 3 lojistas (o modelo eu entrego).
-4. Opcional: 30 minutos com um contador (ou com o Sebrae) antes de fechar o primeiro pacote.
-5. Quando as amostras chegarem: filmar cada produto de 20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela.
-6. Revisar os vídeos que eu montar e postar 2 por dia, anotando os números na planilha.
-
-## [ ] Depois do plano: pôr US$ 10 no RunPod (2 minutos)
-- **Nota de 11/12/2026:** você disse que deposita depois de receber o plano. O plano está entregue; é a decisão 6.
-- **Para quê:** com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
+## [ ] Pôr US$ 10 no RunPod hoje à noite (2 minutos)
+- **Para quê:** é o que paga os testes de vídeo deste fim de semana (manequim, produto na mão, o primeiro vídeo modelado feito pelo painel). Você disse em 11/12 que deposita hoje à noite
 - **Custo:** US$ 10
 - **Tempo seu:** 2 minutos (runpod.io → Billing → Add credits)
-- **Quando:** depois de ler o plano
+- **Quando:** hoje, 11/12. Me avise no chat quando cair
+- **Minha recomendação:** fazer (nota 95). Sem o depósito, eu sigo só no que não gasta
+
+## [ ] Mandar os vídeos de casa e cozinha e de achadinhos que você quer como modelo (5 minutos)
+- **Para quê:** você disse que ia anexar; ainda não chegaram. Na pasta só há os de 11/12 ao meio-dia (perfume, roupa, beleza, manequim). São eles que mostram o estilo que eu tenho de igualar e passar
+- **Custo:** R$ 0
+- **Tempo seu:** 5 minutos: crie uma pasta nova dentro de `VIDEOS EXEMPLOS` e solte os vídeos lá
+- **Quando:** antes de domingo, se der
 - **Minha recomendação:** fazer (nota 90)
+
+## [ ] Escolher três produtos para a demonstração de domingo (5 minutos)
+- **Para quê:** para os vídeos da demonstração serem de produtos de verdade. Mande no chat o link de cada um (Shopee, TikTok Shop ou Mercado Livre) e, se tiver, fotos. Para o manequim: fotos de 3 peças de roupa
+- **Custo:** R$ 0
+- **Tempo seu:** 5 minutos
+- **Quando:** até sábado à noite
+- **Minha recomendação:** fazer (nota 85). Se não mandar, eu escolho pelos exemplos da pasta
+
+## [ ] Criar as contas do primeiro projeto com o passo a passo (cerca de 1 hora)
+- **Para quê:** TikTok, Instagram, YouTube, Shopee e os cadastros de afiliado. Precisa ser uma pessoa; robô de conta eu não faço. O passo a passo vai escrito no chat
+- **Custo:** R$ 0
+- **Tempo seu:** cerca de 1 hora
+- **Quando:** quando puder; quanto antes criar, antes a conta "amadurece"
+- **Minha recomendação:** fazer (nota 90)
+
+## [ ] Reunião de domingo com a sua amiga: o que pedir a ela
+- **Para quê:** ela tem a conta com o carrinho do TikTok Shop liberado e sabe o que vende
+- **O que pedir:** (1) mostrar por dentro o que vende: produtos, comissões, como pede amostra, quais vídeos deram dinheiro; (2) postar vídeos nossos na conta dela, começando com 1 a cada 2 dias; (3) passar os números de cada vídeo nosso; (4) pedir amostras pela conta dela
+- **O que ela ganha:** vídeos prontos, a ferramenta de graça e parte da comissão dos vídeos nossos (minha sugestão: meio a meio; você define)
+- **Sem acordo escrito**, como você pediu
+
+## [x] Responder as 13 decisões do plano
+- **Respondidas em 11/12/2026, à noite.** Resumo: construir a todo vapor (sem lista de congelados); casa e cozinha primeiro, com nicho livre por projeto; formatos de loja prontos (manequim, produto sendo usado, achadinhos); modelar vídeos é o padrão, sem advogado; qualquer funil de especialista; três níveis de qualidade (Rascunho, Padrão, Máximo); painel escuro; sem acordo escrito, sem contador; personagem parecido com famosa fica para depois. Pacotes a lojistas: opcional, expliquei no chat.
+
+## [x] Liberar as provas de voz e de fala nova com o saldo que já existe
+- **Liberado em 11/12/2026.** Teto de US$ 3,50 do saldo de US$ 4,36. Eu digo no chat quanto custou.
 
 ## [ ] Liberar a troca de voz na chave do ElevenLabs (3 minutos)
 - **Para quê:** você pediu para testar a troca de voz também com IA paga. A chave que temos só permite "texto para fala"; o ElevenLabs recusou a troca de voz (sem cobrar). Serve como régua de qualidade contra o modelo aberto, que já funciona e custa quase nada

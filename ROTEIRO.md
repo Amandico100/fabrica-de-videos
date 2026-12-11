@@ -4,42 +4,33 @@ Esta lista aparece no painel em **O que falta**. Quem atualiza é o Claude, ao f
 Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 "Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
 
+## Fim de semana de 12 e 13/12: construir a todo vapor (você pediu o máximo pronto até domingo)
+- **Situação:** em andamento
+- **Entrega:** seis frentes ao mesmo tempo, cada uma com um agente: (1) painel em modo escuro, com navegação nova (Início, Criar, Projetos, Biblioteca, Formatos, Produção); (2) estrutura do projeto: ofertas, contas, formatos como cartões, níveis de qualidade, campanha e lote; (3) formatos de loja: produto com narração, achadinhos, gerador de copy e variações; (4) modelar dentro do motor, com a placa alugada, os três níveis de qualidade e a opção de espelhar; (5) provas pagas de voz e de fala nova; (6) passo a passo das contas
+- **Depende de:** US$ 10 no RunPod (hoje à noite), os vídeos de casa e cozinha que você ia anexar e três produtos para a demonstração
+- **Tamanho:** o que couber até domingo; eu digo no chat o que ficou pronto e o que não ficou
+- **Documento:** suas respostas estão no item 00 do `ESTADO.md`
+
 ## Plano da máquina completa de vendas
-- **Situação:** esperando você
-- **Entrega:** o plano que você pediu em 11/12/2026: onde estamos e quanto custa cada tipo de vídeo, por onde o dinheiro entra primeiro, quais formatos e em que ordem, como o painel se organiza, de onde vêm os produtos, contas, postagem, métricas, vozes e idiomas, e o que copiar de quem já faz
-- **Depende de:** você ler e responder as 13 decisões (seção 13 do plano; resumo em "Preciso de você")
+- **Situação:** pronto
+- **Entrega:** o plano que você pediu em 11/12/2026, com as suas 13 respostas da noite de 11/12. O que você mudou: construir a todo vapor (sem lista de congelados), nicho livre por projeto, modelar vídeos como padrão sem advogado, três níveis de qualidade, painel escuro, sem burocracia
+- **Depende de:** nada
 - **Tamanho:** entregue. Seis pesquisas (R19 a R24), um juiz (71), um time vermelho (48), versão 2, segundo juiz (84), ajustes aplicados
-- **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão registrada na seção 0 de `docs/VISAO-DO-DONO.md`; pareceres em `docs/specs/pareceres/`
+- **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão na seção 0 de `docs/VISAO-DO-DONO.md`
 
-O que o plano decide, em resumo: parar de afunilar o vídeo do especialista e pôr a máquina para rodar com os formatos mais baratos; duas semanas postando à mão com o que já existe e oferecendo pacotes de vídeos a lojistas; construir só o que a prática pedir. Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo. A rodada 6 como estava escrita foi descartada; no lugar entram quatro provas pequenas (produto colado de volta, manequim, vozes, fala nova).
-
-## Etapa 0: duas semanas rodando à mão
-- **Situação:** esperando você
-- **Entrega:** 20 a 30 vídeos de produto (casa e cozinha, filmagem própria + texto + música ou narração) postados em TikTok, Reels, Shorts e Shopee Vídeo, com links de afiliado da Shopee e do Mercado Livre; 3 lojistas abordados com oferta de pacote de vídeos
-- **Depende de:** você aprovar a decisão 1, criar as contas, comprar e filmar as amostras
-- **Tamanho:** 2 semanas
-- **Documento:** plano, seções 12.1 e 12.4
-
-## Provas dos formatos novos (no lugar da rodada 6)
-- **Situação:** esperando você
-- **Entrega:** quatro respostas, uma por sessão de placa: o produto real colado de volta fica sem costura? o manequim sai com a peça fiel? qual voz aberta em português não soa rouca? a boca acompanha uma fala nova?
-- **Depende de:** depósitos (decisão 6) e, para duas delas, da primeira filmagem e das fotos de três peças
-- **Tamanho:** cerca de US$ 3,6 a 5,1, com teto de US$ 8
+## Provas pagas dos formatos (no lugar da rodada 6)
+- **Situação:** em andamento
+- **Entrega:** quatro respostas, uma por sessão de placa. **Voz** (qual voz aberta em português não soa rouca) e **fala nova** (a boca acompanha um texto diferente): liberadas por você em 11/12, rodando com o saldo que já existe (teto US$ 3,50). **Produto colado de volta** e **manequim**: depois do depósito e das fotos
+- **Depende de:** o depósito e as fotos de três peças e de três produtos
+- **Tamanho:** cerca de US$ 3,6 a 5,1 no total, com teto de US$ 8
 - **Documento:** plano, seção 12.3
 
-## Fatia 1 da máquina: tirar o trabalho braçal
-- **Situação:** a fazer
-- **Entrega:** oferta e conta no projeto, formatos de produto como receitas, lote de 10, revisão em lote, pasta pronta com agenda e um arquivo por rede, métricas por vídeo
-- **Depende de:** o que a etapa 0 mostrar; nas duas primeiras semanas eu construo só oferta, pasta pronta e planilha
-- **Tamanho:** 3 a 4 semanas
-- **Documento:** plano, seção 12.2; SPEC-009, SPEC-011 e SPEC-017
-
-## Fatia 2 da máquina: modelar dentro do painel e formatos da loja
-- **Situação:** a fazer
-- **Entrega:** a placa alugada ligada ao motor e a receita `modelar` (você escolhe o vídeo, o personagem, a roupa, o cenário e a voz, e o painel devolve o vídeo modelado), com a opção de espelhar o vídeo; depois os formatos de loja (produto na mão, manequim) que passarem nas provas
-- **Depende de:** nada seu para começar. Sua decisão de 11/12 ("quero poder modelar vídeos, sem burocracia") fez este item subir na fila: modelar vídeos de terceiros é o padrão, sem consulta a advogado
-- **Tamanho:** 3 a 4 semanas
-- **Documento:** plano, seções 5.6 e 12.2; SPEC-003
+## Postar e medir
+- **Situação:** esperando você
+- **Entrega:** os primeiros vídeos no ar em TikTok, Reels, Shorts e Shopee Vídeo, com links de afiliado; os números de cada vídeo voltando para a máquina
+- **Depende de:** você criar as contas (passo a passo no chat) e a conversa de domingo com a sua amiga
+- **Tamanho:** começa assim que houver vídeo bom
+- **Documento:** plano, seções 7.2 a 7.4
 
 ## Modelar vídeo de especialista com qualidade (o coração do produto)
 - **Situação:** em andamento
