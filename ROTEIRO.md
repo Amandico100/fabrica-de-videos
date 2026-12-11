@@ -5,13 +5,34 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 "Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
 
 ## Plano da máquina completa de vendas
-- **Situação:** em andamento
-- **Entrega:** o plano que você pediu em 11/12/2026: onde estamos e quanto custa cada tipo de vídeo, por onde o dinheiro entra primeiro, quais formatos construir e em que ordem, como o painel se organiza (projeto, produto, personagem, formato, variações), de onde vêm os produtos e vídeos para modelar, como ficam contas, postagem, métricas, vozes e idiomas, e o que copiar de quem já faz
-- **Depende de:** nada para eu terminar; depois, de você ler e responder as decisões
-- **Tamanho:** seis pesquisas em paralelo (R19 a R24), síntese, um juiz e um time vermelho independentes, correção e entrega
-- **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão registrada na seção 0 de `docs/VISAO-DO-DONO.md`
+- **Situação:** esperando você
+- **Entrega:** o plano que você pediu em 11/12/2026: onde estamos e quanto custa cada tipo de vídeo, por onde o dinheiro entra primeiro, quais formatos e em que ordem, como o painel se organiza, de onde vêm os produtos, contas, postagem, métricas, vozes e idiomas, e o que copiar de quem já faz
+- **Depende de:** você ler e responder as 13 decisões (seção 13 do plano; resumo em "Preciso de você")
+- **Tamanho:** entregue. Seis pesquisas (R19 a R24), um juiz (71), um time vermelho (48), versão 2, segundo juiz (84), ajustes aplicados
+- **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão registrada na seção 0 de `docs/VISAO-DO-DONO.md`; pareceres em `docs/specs/pareceres/`
 
-Enquanto o plano não fecha, a rodada 6 de testes fica pausada (pedido seu). Nada do que já foi feito se perde: o vídeo de especialista modelado é o formato 1 da máquina.
+O que o plano decide, em resumo: parar de afunilar o vídeo do especialista e pôr a máquina para rodar com os formatos mais baratos; duas semanas postando à mão com o que já existe e oferecendo pacotes de vídeos a lojistas; construir só o que a prática pedir. Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo. A rodada 6 como estava escrita foi descartada; no lugar entram quatro provas pequenas (produto colado de volta, manequim, vozes, fala nova).
+
+## Etapa 0: duas semanas rodando à mão
+- **Situação:** esperando você
+- **Entrega:** 20 a 30 vídeos de produto (casa e cozinha, filmagem própria + texto + música ou narração) postados em TikTok, Reels, Shorts e Shopee Vídeo, com links de afiliado da Shopee e do Mercado Livre; 3 lojistas abordados com oferta de pacote de vídeos
+- **Depende de:** você aprovar a decisão 1, criar as contas, comprar e filmar as amostras
+- **Tamanho:** 2 semanas
+- **Documento:** plano, seções 12.1 e 12.4
+
+## Provas dos formatos novos (no lugar da rodada 6)
+- **Situação:** esperando você
+- **Entrega:** quatro respostas, uma por sessão de placa: o produto real colado de volta fica sem costura? o manequim sai com a peça fiel? qual voz aberta em português não soa rouca? a boca acompanha uma fala nova?
+- **Depende de:** depósitos (decisão 6) e, para duas delas, da primeira filmagem e das fotos de três peças
+- **Tamanho:** cerca de US$ 3,6 a 5,1, com teto de US$ 8
+- **Documento:** plano, seção 12.3
+
+## Fatia 1 da máquina: tirar o trabalho braçal
+- **Situação:** a fazer
+- **Entrega:** oferta e conta no projeto, formatos de produto como receitas, lote de 10, revisão em lote, pasta pronta com agenda e um arquivo por rede, métricas por vídeo
+- **Depende de:** o que a etapa 0 mostrar; nas duas primeiras semanas eu construo só oferta, pasta pronta e planilha
+- **Tamanho:** 3 a 4 semanas
+- **Documento:** plano, seção 12.2; SPEC-009, SPEC-011 e SPEC-017
 
 ## Modelar vídeo de especialista com qualidade (o coração do produto)
 - **Situação:** em andamento

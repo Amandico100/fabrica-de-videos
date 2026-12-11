@@ -8,7 +8,7 @@ Escrito em 2026-12-11 pelo líder técnico (Claude), a pedido do Amandus. Respon
 2. Versão 1 escrita pelo líder técnico.
 3. Versão 1 **reprovada** por um juiz novo (71 de 100, 6 bloqueadores) e por um time vermelho novo (48 de 100, 23 achados). Pareceres: `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-juiz.md` e `...-time-vermelho.md`.
 4. Esta versão responde aos dois pareceres. A seção 16 lista o que mudou.
-5. Conferência do conserto por um juiz novo: resultado anotado no fim da seção 16.
+5. Um segundo juiz novo conferiu o conserto: **84 de 100**, os 6 bloqueadores do primeiro juiz fechados, nenhum achado do time vermelho aberto, e 4 bloqueadores novos, todos de texto (`...-juiz-do-conserto.md`). Os 4 textos foram aplicados nesta versão e conferidos por um conferente novo (os quatro fechados); das cinco melhorias, três foram feitas por inteiro e duas em parte. Como foi a segunda reprovação, o protocolo manda parar o laço e registrar: o detalhe está no fim da seção 16. **A nota 90 não foi alcançada num julgamento completo.**
 
 Gasto até aqui: US$ 0.
 
@@ -22,14 +22,14 @@ Gasto até aqui: US$ 0.
 
 1. **A máquina inteira que você descreveu não existe pronta.** Quem gera vídeo não posta nem mede; quem posta não gera (R24). No vídeo de pessoa falando, os concorrentes cobram de R$ 10 a 94 por minuto 🧮 e a sua meta é de R$ 2 a 4. Nos formatos simples de produto essa vantagem de preço é pequena: ali o que vale é o ciclo completo, e não o custo do vídeo.
 2. **O dinheiro provado está em afiliado do TikTok Shop Brasil** (moda feminina/plus size, casa e cozinha). A sua amiga fez 📊 R$ 6,1 mil de comissão estimada em novembro, com um vídeo de 9 segundos, rotulado como IA, respondendo por 70% das vendas. É um ponto só, de uma conta já estabelecida.
-3. **Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo** (de R$ 250 a 1.000 💭), se a única fonte for conta nova de afiliado. Uma conta nova provavelmente não chega ao número de seguidores que libera o carrinho do TikTok Shop nesse prazo. A seção 3 mostra a conta e os marcos.
-4. **Por isso a ordem muda:** primeiro duas semanas produzindo e postando à mão, com o que já existe, e oferecendo pacotes de vídeos a lojistas (a única fonte com dinheiro em 1 a 3 semanas). Só depois se constrói, e só o que a prática mostrar que dói.
+3. **Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo** (de R$ 350 a 1.000 💭, ou até 1.300 contando contador e formalização), se a única fonte for conta nova de afiliado. Uma conta nova provavelmente não chega ao número de seguidores que libera o carrinho do TikTok Shop nesse prazo. A seção 3 mostra a conta e os marcos.
+4. **Por isso a ordem muda:** primeiro duas semanas produzindo e postando à mão, com o que já existe, e oferecendo pacotes de vídeos a lojistas (a única fonte com dinheiro em 1 a 3 semanas). Enquanto isso, eu começo só a parte da fatia 1 que já sabemos que vai doer (oferta, pasta pronta e planilha de números); o resto da fatia 1 espera o que as duas semanas mostrarem.
 5. **Decisão principal: parar de afunilar o vídeo do especialista** e pôr a máquina para rodar com os formatos mais baratos. O especialista segue em trilha paralela, com testes pequenos (seção 2.4).
-6. **Poucos vídeos fazem quase todo o resultado** (cerca de 5% passam de 10 vezes a mediana da conta, R23). O que dá para garantir é o número de tentativas bem medidas, nunca qual vídeo estoura.
+6. **Poucos vídeos fazem quase todo o resultado** (cerca de 5% passam de 10 vezes a mediana da conta, R23; mediana é o valor do meio: metade dos vídeos fica acima, metade abaixo). O que dá para garantir é o número de tentativas bem medidas, nunca qual vídeo estoura.
 7. **O que limita a escala são as contas e as regras das redes, não o custo do vídeo.** O teto seguro é de 1 a 3 vídeos por dia por conta 💭. Cada meta de renda pede um número de contas reais, de pessoas reais (seção 4.3).
 8. **Organização do painel:** o seu "aplicativo" vira **Formato**. No topo fica o **Projeto** (o negócio), com contas, ofertas e personagens (seção 6).
 9. **Quatro coisas que eu não vou construir, e o que entra no lugar** (seção 11): robô que cria contas, sósia de famoso, "doutor" de IA em saúde e reaproveitamento de cenas ou de atuação de vídeo dos outros sem autorização.
-10. **Dinheiro para começar:** os depósitos que você já tinha previsto (US$ 10 no RunPod e cerca de US$ 5 no Vast.ai), R$ 200 a 500 em amostras e, principalmente, **o seu tempo: de 4 a 6 horas por mês para cada 60 vídeos** 💭. As suas decisões estão na seção 13 e a agenda da primeira semana na 12.4.
+10. **Dinheiro para começar:** os depósitos que você já tinha previsto (US$ 10 no RunPod e cerca de US$ 5 no Vast.ai), R$ 200 a 500 em amostras, R$ 0 a 300 de contador e formalização 💭 e, principalmente, **o seu tempo: de 4 a 6 horas por mês para cada 60 vídeos** 💭. As suas decisões estão na seção 13 e a agenda da primeira semana na 12.4.
 
 ---
 
@@ -74,7 +74,7 @@ Totais por vídeo 🧮, **só máquina**, sem o fundo (pago uma vez por cenário
 | 1 minuto, 4 tomadas, cena interna | 3,63 + 3,20 = **R$ 6,83** | 1,86 + 0,04 a 0,40 = **R$ 1,90 a 2,26** |
 | 15 segundos, 2 tomadas, cena externa | 0,91 + 0,35 + 1,60 = **R$ 2,86** | 0,47 + 0,35 + 0,02 a 0,20 = **R$ 0,84 a 1,02** |
 
-A coluna da direita depende de duas coisas ainda não medidas: a placa no preço do Vast.ai e a imagem-base por modelo aberto.
+A coluna da direita depende de duas coisas ainda não medidas: a placa no preço do Vast.ai e a imagem-base por modelo aberto. **Contra a sua régua:** com 30% de refações, o minuto barato em cena externa vai a R$ 4,28 a 4,75 🧮, acima dos "R$ 3 a 4 se ficar maravilhoso"; em cena interna fica em R$ 2,47 a 2,94 🧮. Ainda faltam nessa conta o tempo fixo de ligar a placa a cada sessão e o Full HD bom.
 
 ### 2.3 Quanto custam os outros formatos
 
@@ -106,7 +106,7 @@ Você disse do vídeo completo: "ficou bom, estamos num nível muito melhor". N�
 1. **O dinheiro provado está em formatos mais simples** que o do especialista: vídeo de roupa e de produto, de 9 a 25 segundos.
 2. **O que decide é o número de tentativas bem medidas.** Com cerca de 5% de vídeos vencedores, são precisos uns 45 vídeos para ter 90% de chance de achar um (R23 🧮). Isso pede postar e medir, que é o que ainda não fazemos.
 3. **As regras das redes só se aprendem com conta real.** Selo de IA, variação e limite por conta precisam ser testados na prática antes de virar código.
-4. **Construir antes de rodar é o erro clássico.** Duas semanas à mão mostram o que vale automatizar primeiro.
+4. **Construir antes de rodar é o erro clássico.** Duas semanas à mão mostram o que vale automatizar primeiro. Por isso, nas duas primeiras semanas eu construo só oferta, pasta pronta e planilha; lote, revisão em lote e receitas novas esperam o dia 15.
 
 **O que eu descarto:** a rodada 6 como estava escrita (mais décimos de boca na mesma fala).
 
@@ -114,16 +114,18 @@ Você disse do vídeo completo: "ficou bom, estamos num nível muito melhor". N�
 
 Cenário: uma conta nova por rede, 1 a 2 vídeos por dia, mediana de 500 visualizações por vídeo 💭.
 
-| | Pessimista | Provável 💭 | Bom |
+| | Pessimista 💭 | Provável 💭 | Bom 💭 |
 |---|---|---|---|
 | Seguidores no TikTok no dia 90 | 135 a 340 🧮 (parecer do time vermelho) | 300 a 800 | passa de 1.000 (um vídeo estourou) |
 | Carrinho do TikTok Shop liberado? | não | não, ou no fim | sim |
 | Comissão de afiliado em 90 dias | R$ 0 | R$ 0 a 300 (links de Shopee e Mercado Livre) | R$ 500 a 3.000 |
 | Venda de pacotes de vídeos a lojistas | R$ 0 | R$ 500 a 1.500 (1 a 3 lojistas × 10 vídeos × R$ 50 💭) | R$ 3.000 ou mais |
-| Gastos (depósitos, amostras, IA, produção) | R$ 350 a 1.000 | R$ 350 a 800 | R$ 350 a 800 |
-| **Saldo no dia 90** 🧮 | **−R$ 350 a −1.000** | **−R$ 300 a +1.450** | positivo |
+| Gastos (depósitos, amostras, IA, produção, contador e formalização) | R$ 350 a 1.300 | R$ 350 a 1.100 | R$ 350 a 1.100 |
+| **Saldo no dia 90** 🧮 | **−R$ 350 a −1.300** | **−R$ 600 a +1.450** | positivo 💭 |
 
-O carrinho do TikTok Shop pede um mínimo de seguidores (relatos falam em 1.000; o número oficial do Brasil não foi confirmado). A comissão ainda demora de 30 a 45 dias para cair depois da venda 💭.
+**O lado positivo do "provável" depende de vender pelo menos um pacote a lojista. Sem nenhum pacote vendido, o provável é prejuízo.**
+
+O carrinho do TikTok Shop pede um mínimo de seguidores (relatos falam em 1.000; alguns guias, em 2.000 ou 5.000; o número oficial do Brasil não foi confirmado). A comissão ainda demora de 30 a 45 dias para cair depois da venda 💭.
 
 ### 3.3 Marcos que não são dinheiro, com data, e quando parar
 
@@ -143,7 +145,7 @@ O carrinho do TikTok Shop pede um mínimo de seguidores (relatos falam em 1.000;
 
 | # | Fonte | Nota | Primeiro real 💭 | O que você fornece | Risco principal |
 |---|---|---|---|---|---|
-| 1 | **Vender pacotes de vídeos para lojistas** (Brasil agora; em dólar depois) | **80** | 1 a 3 semanas | definir preço, abordar 3 lojistas | cliente usar o vídeo de forma enganosa (contrato resolve) |
+| 1 | **Vender pacotes de vídeos para lojistas** (Brasil agora; em dólar depois) | **80** (o R19 deu 75; subi porque é a única fonte que não depende de seguidores) | 1 a 3 semanas | definir preço, abordar 3 lojistas | cliente usar o vídeo de forma enganosa (contrato resolve) |
 | 2 | **Links de afiliado da Shopee e do Mercado Livre** nos mesmos vídeos (Reels, Shorts, Kwai, Shopee Vídeo) | **70** | 4 a 8 semanas | cadastros de afiliado no seu CPF | comissão menor; link fora do aplicativo converte menos |
 | 3 | **Afiliado TikTok Shop Brasil**: moda feminina e plus size, casa e cozinha | **82 no médio prazo** | 2 a 4 meses em conta nova; antes disso só em conta que já vende | conta com o mínimo de seguidores, material real dos produtos | produto no vídeo diferente do real; conta nova sem carrinho |
 | 4 | Infoproduto próprio com personagem em nicho sem jaleco (cozinha, organização, idiomas, uso de IA no trabalho, pets) | 65 | 4 a 8 semanas | tema, conta na Kiwify ou Hotmart, revisar o ebook | página prometer demais |
@@ -153,6 +155,8 @@ O carrinho do TikTok Shop pede um mínimo de seguidores (relatos falam em 1.000;
 | 8 | Monetização das plataformas (YouTube, TikTok) | 35 | 3 a 6 meses | contas | paga pouco e pune canal "em massa" |
 
 A ordem 1, 2, 3 é a ordem de quando o dinheiro chega, não do tamanho. O TikTok Shop é a maior, e a mais lenta para conta nova.
+
+**Shein:** você citou; o programa de afiliados dela não foi confirmado na pesquisa (R19) e fica para a segunda rodada.
 
 **Fica fora por enquanto:** afiliado do TikTok Shop nos EUA e no Reino Unido (não dá sem morar lá), loja própria e dropshipping, Kwai como foco (histórico de "missões" de apostas ilegais na central do criador, R19, e regras de publicação não confirmadas) e monetização por visualização como objetivo (o YouTube Shorts paga cerca de R$ 0,25 por mil visualizações no Brasil 🧮).
 
@@ -168,6 +172,8 @@ A ordem 1, 2, 3 é a ordem de quando o dinheiro chega, não do tamanho. O TikTok
 
 O custo de máquina cabe em qualquer meta. O tempo de gente e o número de contas, não necessariamente.
 
+**Se nenhum vídeo estourar,** a média fica perto da mediana (cerca de 500 visualizações). Aí a meta de R$ 5 mil pede de 1.800 a 4.500 vídeos por mês e de 20 a 150 contas 🧮; a de R$ 20 mil, de 7.200 a 18.000 vídeos. É por isso que a meta grande depende de vídeos que estouram, e isso não dá para prometer.
+
 ### 4.3 Quantas contas cada meta pede, e de quem
 
 Uma conta a 1 a 3 vídeos por dia faz de 30 a 90 vídeos por mês.
@@ -175,7 +181,8 @@ Uma conta a 1 a 3 vídeos por dia faz de 30 a 90 vídeos por mês.
 | Meta por mês só com afiliado | Contas com carrinho 🧮 | Quem são os titulares |
 |---|---|---|
 | R$ 5 mil | 4 a 25 | várias pessoas |
-| R$ 20 mil | 13 a 100 | uma operação com equipe |
+| R$ 20 mil | 14 a 100 | uma operação com equipe |
+| R$ 100 mil | 67 a 500 | uma empresa com equipe |
 
 Relatos indicam que o cadastro de afiliado é preso ao CPF (R21; não confirmado). **Regra deste plano para conta de outra pessoa:** cada conta pertence a uma pessoa real, que sabe, concorda por escrito, opera ou aprova as postagens e recebe a parte dela. Nada de conta em nome de parente sem participação: isso é o comportamento que as redes punem em cadeia.
 
@@ -256,7 +263,7 @@ O vídeo campeão da sua amiga é desse tipo e tem o selo de IA, então funciona
 - As regras dos EUA e do Reino Unido já proíbem a IA de "alterar os atributos do produto" 📊. A do Brasil pede o produto "claramente" e sem "inconsistência" 📊 (R19). O manequim gerado está dentro da regra só se a peça sair igual à real. Por isso a prova P2 mede fidelidade de cor e estampa, e todo vídeo de roupa passa por conferência lado a lado com as fotos reais.
 - Os provadores virtuais famosos proíbem uso comercial. O caminho com licença limpa existe no papel (R22) e nunca foi testado por nós.
 
-**Se a prova P2 falhar:** a roupa fica nos formatos 3 (peça real dobrada) e 1 (peça real filmada no cabide ou no corpo de uma pessoa que autorizou). A outra saída é um serviço pago de provador, cerca de R$ 0,86 por vídeo de 10 segundos 📊; como é cobrança por vídeo, vira uma decisão sua.
+**Se a prova P2 falhar:** a roupa fica nos formatos 3 (peça real dobrada) e 1 (peça real filmada no cabide ou no corpo de uma pessoa que autorizou). A outra saída é um serviço pago de provador, cerca de R$ 0,86 por vídeo de 10 segundos em resolução baixa (480p) 📊. Como é cobrança por vídeo, seria uma exceção à regra "serviço por vídeo é só régua": vira uma decisão sua.
 
 ### 5.4 Variações: a sua conta de R$ 1,50 e R$ 0,20
 
@@ -379,9 +386,11 @@ Formato novo entra como um cartão a mais. Personagem, voz e cenário são feito
 | 1 | o nível 0 mais uma ferramenta de dados do TikTok Shop e um serviço de coleta terceirizado | cerca de R$ 280 🧮 |
 | 2 | duas ferramentas cruzadas, Brasil e EUA | cerca de R$ 1.370 🧮 |
 
-Ler um vídeo vencedor custa de US$ 0,001 a 0,009 🧮. **De onde sai esse crédito:** do saldo da OpenAI que já existe (cerca de US$ 5,77). As contas do Gemini e do Claude estão sem crédito, e o agente não usa cobrança extra do Claude. Quando o saldo acabar, eu aviso antes (decisão 10).
+Os valores dos níveis 1 e 2 foram calculados no R20 com o dólar a R$ 5,40.
 
-**Limites:** raspar as redes viola os termos delas; o agente usa API oficial e serviço terceirizado, nunca a conta que posta nem a internet da sua casa. De perfis de outras pessoas guarda só dados públicos necessários, por 90 dias 💭 (LGPD).
+Ler um vídeo vencedor custa centavos: de US$ 0,001 a 0,009 🧮 pelo preço publicado do Gemini. **De onde sai esse crédito:** começo com o saldo da OpenAI que já existe (cerca de US$ 5,77), onde o preço pode ser um pouco diferente; eu informo o custo real. As contas do Gemini e do Claude estão sem crédito, e o agente não usa cobrança extra do Claude. Quando o saldo acabar, eu aviso antes (decisão 10).
+
+**Limites:** raspar as redes viola os termos delas; o agente usa API oficial (a porta que a própria rede oferece para programas) e serviço terceirizado, nunca a conta que posta nem a internet da sua casa. De perfis de outras pessoas guarda só dados públicos necessários, por 90 dias 💭 (por causa da LGPD, a lei de proteção de dados).
 
 ### 7.2 Contas: o que é automático e o que é seu (R21)
 
@@ -404,7 +413,8 @@ Ler um vídeo vencedor custa de US$ 0,001 a 0,009 🧮. **De onde sai esse créd
 - **Selo de IA ligado por padrão** (sua decisão). Em conta de loja (TikTok Shop, Shopee) o selo é exigência da própria loja: na Shopee, postar sem ele custa 12 pontos e com 15 a conta perde vídeos e comissão 📊 (regra de Singapura; a brasileira não foi confirmada). Recomendo que nessas contas o painel não ofereça desligar. Não há dado público sobre o efeito do selo nas vendas; o campeão da sua amiga vendeu com ele.
 - Aviso de publicidade em toda postagem de afiliado (guia do CONAR de 2026 📊).
 - **Cadência:** conta nova, 1 a 2 vídeos por dia; no máximo 3; 4 ou 5 só depois de 30 dias sem nenhum aviso da rede 💭.
-- Repostar o vídeo vencedor em outras redes é permitido, com arquivo limpo.
+- Repostar o vídeo vencedor em outras redes é permitido, com arquivo limpo. O Facebook entra como Reels, a partir da mesma conta do Instagram.
+- **Vídeo sem nada gerado** (filmagem real + texto + música): não leva selo de IA, porque não há IA realista nele. O selo entra sempre que houver voz, imagem, pessoa ou cena gerada. A máquina sabe o que cada vídeo contém e marca sozinha.
 
 **Música, por rede:**
 
@@ -416,9 +426,9 @@ Ler um vídeo vencedor custa de US$ 0,001 a 0,009 🧮. **De onde sai esse créd
 
 ### 7.4 Métricas e o "faça mais disto" (R23)
 
-- **A régua é a mediana da própria conta** (últimos 30 posts).
+- **A régua é a mediana da própria conta** nos últimos 30 posts.
 - **24 horas:** decide-se o gancho. Retenção nos 3 primeiros segundos abaixo de 70% da mediana tira o gancho da fila.
-- **72 horas:** "promissor" é o vídeo com 3 vezes a mediana de visualizações, ou com envios no quarto de cima.
+- **72 horas:** "promissor" é o vídeo com 3 vezes a mediana de visualizações, ou com envios entre os 25% melhores da conta.
 - **7 dias: "vencedor" se mede em reais.** É o promissor cuja comissão por mil visualizações ficou na mediana da conta ou acima. Em conta que ainda não vende, usam-se os cliques no link.
 - **Vencedor dispara:** até 3 ganchos novos na mesma conta, ângulos novos, repostagem nas outras redes.
 - **Produto sem vencedor depois de 40 a 60 vídeos somando todas as redes:** arquivar.
@@ -434,7 +444,7 @@ Ler um vídeo vencedor custa de US$ 0,001 a 0,009 🧮. **De onde sai esse créd
 
 **O plano (o passo 1 é uma prova barata; os outros ficam congelados até o primeiro dinheiro):**
 
-1. **Prova de voz (P3, US$ 1 a 2):** teste cego em português do Brasil com quatro ou cinco modelos abertos de licença comercial (VoxCPM2, Qwen3-TTS, ZONOS3-Mini, MOSS-TTS, Chatterbox), contra o ElevenLabs como régua. Você e mais dois ouvintes escolhem sem saber qual é qual. Critério: ninguém achar a voz rouca nem de robô. Nenhum desses modelos tem avaliação publicada em português.
+1. **Prova de voz (P3, US$ 1 a 2):** teste cego em português do Brasil com quatro ou cinco modelos abertos de licença comercial (VoxCPM2, Qwen3-TTS, ZONOS3-Mini, MOSS-TTS), contra o ElevenLabs como régua. Você e mais dois ouvintes escolhem sem saber qual é qual. Critério: ninguém achar a voz rouca nem de robô. Nenhum desses modelos tem avaliação publicada em português.
 2. **Biblioteca de 50 a 100 vozes originais (US$ 8 a 12 💭):** cada voz nasce de uma descrição ("mulher de 30 anos, voz calorosa, sotaque paulistano, fala como amiga contando um achado"). Um teste automático garante que nenhuma é parecida com gente real nem com outra da biblioteca. **Nenhuma voz é copiada de pessoa real** sem autorização escrita.
 3. **Ficha da voz ligada ao personagem:** uma voz por personagem e idioma, a mesma do vídeo 1 ao 500.
 4. **Humanização:** voz desenhada com jeito de falar, texto escrito como fala e acabamento de som leve. Fala nova é gerada direto na voz do personagem.
@@ -478,7 +488,7 @@ Você pediu fazer e acompanhar tudo pelo painel. As telas, por ordem de importâ
 | Personagem como bem de biblioteca | Arcads, HeyGen | Biblioteca |
 | Rascunho e pasta pronta como modo seguro | ReelFarm | publicação fase 1 |
 
-**Peças abertas usadas inteiras:** FFmpeg (montagem), WhisperX e faster-whisper (transcrição), ComfyUI na placa alugada, pycaps (legenda animada), yt-dlp (baixar a referência), ACE-Step (música). Mais tarde: Shlink (link com contagem de cliques) e LittleLink (página de links).
+**Peças abertas usadas inteiras:** FFmpeg (montagem), WhisperX e faster-whisper (transcrição), ComfyUI (o programa que roda os modelos de imagem e vídeo na placa alugada), pycaps (legenda animada), yt-dlp (baixar a referência), ACE-Step (música). Mais tarde: Shlink (link com contagem de cliques) e LittleLink (página de links).
 
 **Só como fonte de ideias:** MoneyPrinterTurbo (narração com cenas de apoio).
 
@@ -513,7 +523,7 @@ Nada disso é parecer jurídico.
 
 ### 12.1 Etapa 0: duas semanas rodando à mão, com o que já existe
 
-Sem construir nada novo no motor. Objetivo: os primeiros 20 a 30 vídeos no ar e os primeiros lojistas abordados.
+Os vídeos saem das peças que já existem; no motor entra só o mínimo (oferta, pasta pronta, planilha), a partir do dia 6. Objetivo: os primeiros 20 a 30 vídeos no ar e os primeiros lojistas abordados.
 
 - **Produto:** 3 a 5 itens de casa e cozinha, de R$ 30 a 120, comprados como amostra e filmados no celular.
 - **Formato:** 1 e 2 (filmagem própria + texto + música ou narração gravada; achadinhos).
@@ -541,24 +551,24 @@ Por que 3 a 4 semanas na fatia 1, e não 2: só a fila em lote e a revisão soma
 | Prova | Pergunta | Custo 🧮 | Se falhar |
 |---|---|---|---|
 | P1 Produto colado de volta | num vídeo nosso de mãos com um produto de rótulo, dá para trocar fundo e mãos e devolver o produto real sem costura visível e com o rótulo igual? | US$ 0,71 a 0,90 | formato 5 fica com filmagem real e edição simples |
-| P2 Manequim (e carrossel) | com três peças (estampada, plus size, vestido), sai um giro de 10 segundos com cor e estampa fiéis em até três tentativas? Inclui comparação com serviço pago | cerca de US$ 1,30 | roupa fica nos formatos 1 e 3; serviço pago vira decisão sua |
+| P2 Manequim (e carrossel) | com três peças (estampada, plus size, vestido), sai um giro de 10 segundos com cor e estampa fiéis em até três tentativas, em pelo menos 2 das 3 peças? O critério com número (leitura do texto da estampa e diferença de cor) é escrito antes da sessão. Inclui comparação com serviço pago | cerca de US$ 1,30 | roupa fica nos formatos 1 e 3; serviço pago vira decisão sua |
 | P3 Vozes | teste cego em português e conserto da rouquidão | US$ 1 a 2 | segue o ElevenLabs para amostras, centavos por voz |
 | P4 Fala nova | sobre um vídeo modelado nosso, um áudio novo fica com a boca certa? E um apresentador do zero de 20 segundos? | US$ 0,60 a 0,90 | fala nova só pelo caminho A (pessoa grava) |
 
-**Total previsto: US$ 3,6 a 5,1.** Sessões falham: no histórico, cada sessão gasta de 7 a 40 minutos só para ligar, e já tivemos provas em que 3 de 4 sessões deram errado. **Teto pedido: US$ 8.** O saldo no RunPod é US$ 4,36. Ordem: P1 e P2 primeiro (decidem os seus formatos 2 e 3); P3 e P4 depois. Aviso antes de cada sessão e digo quanto custou.
+**Total previsto: US$ 3,6 a 5,1.** Sessões falham: no histórico, cada sessão gasta de 7 a 40 minutos só para ligar, e já tivemos provas em que 3 de 4 sessões deram errado. **Teto pedido: US$ 8.** O saldo no RunPod é US$ 4,36. Ordem: a P3 (vozes) roda primeiro, no dia 3, porque não depende de amostra; a P1 e a P2, que decidem os seus formatos 3 e 2, rodam assim que chegarem a primeira filmagem e as fotos das peças; a P4 por último. Aviso antes de cada sessão e digo quanto custou.
 
 ### 12.4 A sua primeira semana, dia a dia
 
 | Dia | Você | Eu |
 |---|---|---|
-| 1 | Lê este plano e responde as decisões da seção 13. Faz os dois depósitos | Entrego o kit de conta (nomes, bio, foto, lista de conferência) e a lista de 10 produtos candidatos de casa e cozinha |
-| 2 | Cria as contas com o kit (TikTok, Instagram, YouTube) e os cadastros de afiliado da Shopee e do Mercado Livre. Escolhe 3 a 5 produtos e compra as amostras | Roteiros e ganchos de cada produto; modelo de mensagem para lojistas e de acordo para a parceira |
-| 3 | Conversa com a sua amiga (seção 12.5). Manda a mensagem a 3 lojistas | Prova P1 ou P2 (a que não depender das amostras), com aviso antes |
+| 1 | Lê este plano e responde as decisões da seção 13. Faz os dois depósitos | Entrego o kit de conta (nomes, bio, foto, lista de conferência), a lista de 10 produtos candidatos de casa e cozinha e, para cada um, a loja que vende (esses vendedores são os primeiros lojistas a abordar) |
+| 2 | Cria as contas com o kit (TikTok, Instagram, YouTube e a conta da Shopee, que serve para o Shopee Vídeo) e os cadastros de afiliado da Shopee e do Mercado Livre. Escolhe 3 a 5 produtos e compra as amostras | Roteiros e ganchos de cada produto; modelo de mensagem para lojistas e de acordo para a parceira; modelo simples de contrato do pacote (uma página: o lojista posta com selo de IA e responde pelo que anuncia; não é parecer jurídico) |
+| 3 | Conversa com a sua amiga (seção 12.5). Manda a mensagem a 3 lojistas. Marca 30 minutos com um contador antes de fechar o primeiro pacote | Prova P3 (vozes), que não depende de amostra nem de filmagem, com aviso antes. A P1 roda quando a primeira filmagem chegar; a P2, com as fotos de três peças escolhidas com a sua amiga |
 | 4 a 5 | Quando as amostras chegarem: filma cada produto (20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela) e grava as narrações | Monto os primeiros 10 vídeos e a pasta pronta com a agenda |
-| 6 | Revisa os 10 vídeos (10 minutos) e posta os 2 primeiros | Ajusto o que você reprovar; começo a fatia 1 |
+| 6 | Revisa os 10 vídeos (10 minutos) e posta os 2 primeiros | Ajusto o que você reprovar; começo a parte mínima da fatia 1 (oferta, pasta pronta, planilha) |
 | 7 | Posta 2; anota os números de ontem na planilha que eu entrego | Leitura dos primeiros números; próximos 10 vídeos |
 
-Se as amostras demorarem, os dias 4 a 7 escorregam e eu adianto as provas e a fatia 1.
+Se as amostras demorarem, os dias 4 a 7 escorregam e eu adianto as provas e a parte mínima da fatia 1.
 
 ### 12.5 A parceria com a sua amiga: como fazer sem pôr a conta dela em risco
 
@@ -567,7 +577,7 @@ A conta dela vale cerca de R$ 6 mil por mês 📊. Um erro nosso pode custar iss
 1. **Acordo escrito antes de qualquer postagem** (eu redijo um modelo de uma página): o que cada um entrega, a divisão da comissão dos vídeos feitos pela máquina, e que ela aprova e posta cada vídeo.
 2. **No máximo 1 vídeo nosso a cada 2 dias** na conta dela, para não tomar o lugar dos vídeos que já rendem.
 3. **Só produtos que ela tem em mãos** (ela filma) ou peças aprovadas na prova P2.
-4. **Selo de IA sempre.** Qualquer aviso da rede: paramos na hora.
+4. **Selo de IA sempre.** Qualquer aviso da rede: paramos na hora. O acordo diz o que acontece se a conta dela for punida por um vídeo nosso (sugestão: a nossa parte da comissão daquele mês fica com ela).
 5. **Plano B, se ela não quiser ou se parar:** nada do plano depende dela. As contas próprias, os links de Shopee e Mercado Livre e os pacotes para lojistas seguem iguais. O que se perde é o atalho para o carrinho do TikTok Shop.
 
 Outra forma, mais simples: ela vira a primeira cliente de pacote de vídeos (recebe os vídeos e usa como quiser), sem divisão de comissão.
@@ -581,7 +591,8 @@ Outra forma, mais simples: ela vira a primeira cliente de pacote de vídeos (rec
 | Produção de 30 a 60 vídeos dos formatos 1 a 3 | R$ 1 a 25 (já dentro dos depósitos) |
 | Leitura por IA | saldo que já existe |
 | Postagem | R$ 0 (à mão) |
-| **Total em dinheiro** | **cerca de R$ 290 a 590** |
+| Contador (30 minutos) e, se ele indicar, abrir MEI | R$ 0 a 300 💭 (pode ser grátis por orientação do Sebrae; o MEI tem uma taxa mensal fixa); confirmar antes de vender |
+| **Total em dinheiro** | **cerca de R$ 290 a 890** |
 | **Seu tempo** | **criar contas (1 hora), filmar (2 horas), revisar e postar (4 a 6 horas)** |
 
 Nada é contratado sem aviso antes.
@@ -590,11 +601,11 @@ Nada é contratado sem aviso antes.
 
 ## 13. O que eu preciso de você
 
-Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada disso para o projeto.
+Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada disso para o projeto. Se você aprovar a decisão 1, eu ajusto o `CLAUDE.md` e a ordem de prioridade do `VISAO-DO-DONO.md`, que hoje ainda põem o especialista na frente.
 
 | # | Decisão | Recomendação e nota | Efeito de cada opção |
 |---|---|---|---|
-| 1 | A ordem deste plano | **Etapa 0 à mão por duas semanas + pacotes para lojistas + construir a fatia 1 em paralelo (90)** | Construir tudo antes de postar (50): mais bonito e sem aprendizado. Continuar só afunilando o especialista (35): nada postando |
+| 1 | A ordem deste plano | **Etapa 0 à mão por duas semanas + pacotes para lojistas + construir em paralelo só o mínimo da fatia 1: oferta, pasta pronta e planilha (90)** | Construir tudo antes de postar (50): mais bonito e sem aprendizado. Continuar só afunilando o especialista (35): nada postando |
 | 2 | Primeiro nicho e quem filma | **Casa e cozinha, 3 a 5 amostras de R$ 30 a 120, você filma (88)** | Moda primeiro (70): é onde está a prova da sua amiga, mas depende da prova P2 |
 | 3 | Vender pacotes de vídeos a lojistas | **Sim, já: pacote de 10 vídeos, preço de entrada de R$ 500 💭; o mercado cobra de R$ 100 a 250 por vídeo feito por pessoa (85)** | Não vender (60): a única entrada rápida some |
 | 4 | Parceria com a sua amiga | **Conversar esta semana, com acordo escrito e as regras da 12.5 (85)** | Sem ela: o plano segue igual, com o carrinho do TikTok Shop mais longe |
@@ -604,7 +615,7 @@ Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada di
 | 8 | Nicho do especialista | **Nicho sem jaleco (80)** | Saúde (35): só sem título, sem jaleco, sem consultório e sem conselho de tratamento |
 | 9 | Modelo parecida com famosa | **Não; personagens originais (95)** | Sósia: risco de indenização e de perder a conta |
 | 10 | Crédito de IA quando o saldo da OpenAI acabar | **Decidir na hora, com o gasto real na mão; previsão de US$ 5 a 10 por mês 💭 (80)** | Sem crédito: o agente de inteligência não lê vídeos |
-| 11 | Advogado | **Uma consulta antes de publicar qualquer vídeo de especialista feito sobre a atuação de terceiros (90).** Perguntas, em ordem: (1) usar a atuação como guia de movimento; (2) roteiro reescrito; (3) contrato do pacote de vídeos | Sem consulta: só o caminho A vai ao ar |
+| 11 | Advogado | **Uma consulta antes de publicar qualquer vídeo de especialista feito sobre a atuação de terceiros (90).** Perguntas, em ordem: (1) usar a atuação como guia de movimento; (2) roteiro reescrito. O contrato do pacote não espera o advogado: sai do modelo de uma página do dia 2 e é levado a ele na primeira consulta | Sem consulta: só o caminho A vai ao ar |
 | 12 | Contador | **30 minutos antes da primeira venda a lojista e do acordo com a parceira (85):** como emitir e declarar | Deixar para depois (40): problema quando o dinheiro entrar |
 | 13 | A lista de congelados | **Aprovar (88):** formatos 4 e 7 a 9, fatias 3 a 6, idiomas, biblioteca de vozes, ferramenta paga de dados e link rastreado esperam o primeiro dinheiro | Fazer tudo junto (40): espalha o esforço |
 
@@ -615,6 +626,7 @@ Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada di
 Pendências de uma segunda rodada curta de pesquisa. Nenhuma trava a etapa 0.
 
 - Mínimo oficial de seguidores e limite diário de vídeos do afiliado do TikTok Shop **Brasil**; se o cadastro é um por CPF.
+- Programa de afiliados da Shein.
 - Se a proibição de voz de IA do TikTok Shop vale para vídeo gravado.
 - Se a marcação de produto por API e a API de afiliado do TikTok Shop estão abertas no Brasil.
 - Regras e API do Kwai e da Shopee Vídeo; versão brasileira das regras de IA e de pontos da Shopee; exigências do cadastro de afiliado da Shopee e do Mercado Livre.
@@ -678,10 +690,14 @@ Resposta aos pareceres do juiz (J) e do time vermelho (V):
 | V18: imposto e acordo antes, não depois | decisões 11 e 12; acordo na 12.5 |
 | V21: LGPD | 7.1 |
 | V22: idiomas sem fonte de renda | 6.3 |
-| Os 3 cortes do time vermelho | adotados: etapa 0 à mão, pacotes a lojistas primeiro, lista de congelados |
+| Os 3 cortes do time vermelho | adotados os cortes 2 e 3; o corte 1 em parte: a construção começa no dia 6, limitada a oferta, pasta pronta e planilha |
 | J, melhoria 4: agenda da primeira semana | seção 12.4 |
 
-**Conferência do conserto por juiz novo:** pendente.
+**Conferência do conserto por juiz novo (11/12/2026):** 84 de 100, reprovado por 4 bloqueadores de texto, sem nenhum de dinheiro ou de regra: (1) contradição sobre quando a construção começa; (2) contador, MEI e contrato do pacote fora da conta e da agenda; (3) dois números divergentes; (4) faltava o cenário "nenhum vídeo estourou". Os quatro textos pedidos foram aplicados ao pé da letra, junto com as melhorias: Shein e Facebook, agenda sem perguntas e origem das notas, feitas; especialista contra a régua de preço, feita em parte (o tempo de ligar a placa e o Full HD bom seguem fora da soma, porque não foram medidos); jargão, feita em parte.
+
+**Regra do laço:** esta foi a segunda reprovação com bloqueador. O protocolo manda parar, trocar a estratégia e registrar. A troca: em vez de um terceiro julgamento do plano inteiro, um conferente novo verificou só esses quatro pontos (resultado abaixo), e o plano vai ao dono com a nota verdadeira à vista: **84, não 90**.
+
+**Conferência dos quatro pontos (11/12/2026, conferente novo, só leitura):** os quatro bloqueadores estão fechados e as contas refeitas por ele fecham (3.2, 4.2, 4.3 e 12.6). Ele achou ainda cinco restos de texto (uma frase sem limite na agenda, a ordem das provas, o contador fora do resumo, a marca 💭 na coluna "Bom" e a lista de pareceres), todos corrigidos em seguida.
 
 ## Relatórios de base
 
@@ -692,4 +708,4 @@ Resposta aos pareceres do juiz (J) e do time vermelho (V):
 - `docs/pesquisa/R23-viralizacao-variacoes-vozes-e-idiomas.md`
 - `docs/pesquisa/R24-quem-ja-faz-e-o-que-copiar.md`
 - Medidas próprias: `docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md` (seções 8 a 11)
-- Pareceres: `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-juiz.md` e `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-time-vermelho.md`
+- Pareceres: `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-juiz.md`, `...-time-vermelho.md` e `...-juiz-do-conserto.md` (na mesma pasta)

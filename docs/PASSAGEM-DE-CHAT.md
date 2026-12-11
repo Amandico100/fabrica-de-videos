@@ -4,7 +4,32 @@ Este documento é para o **próximo chat do Claude** que assumir a fábrica de v
 
 Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
 
-## ⚠️ Atualização de 2026-12-10, noite — vale mais que tudo abaixo
+## ⚠️⚠️ Atualização de 2026-12-11 — vale mais que tudo abaixo, inclusive a atualização de 10/12 à noite
+
+**O produto foi ampliado pelo dono em 11/12: de "fábrica de vídeos de especialista" para "máquina completa de vendas".** Leia, nesta ordem, antes de qualquer ação:
+
+1. `docs/VISAO-DO-DONO.md`, **seção 0** (as palavras dele em 11/12).
+2. `docs/PLANO-MAQUINA-DE-VENDAS.md` inteiro (versão 2; nota final do juiz 84, ajustes aplicados; seção 16 conta o julgamento).
+3. `ESTADO.md`, item 0 da "Retomada rápida".
+4. `TAREFAS-DO-AMANDUS.md`, os dois primeiros blocos (as 13 decisões e a primeira semana).
+
+**O que não refazer:** as pesquisas R19 a R24 (prontas; as pendências por falta de cota de busca estão na seção 14 do plano); o julgamento do plano (três pareceres em `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-*.md`).
+
+**O que o plano mudou em relação a tudo o que está abaixo:**
+- A prioridade deixou de ser "afunilar o especialista até nota 8". Agora é pôr para rodar os formatos baratos de produto (filmagem própria + texto + música ou narração), duas semanas à mão, e vender pacotes de vídeos a lojistas. Só vale depois que o dono aprovar a decisão 1; se aprovar, ajustar `CLAUDE.md` e a seção 7 do `VISAO-DO-DONO.md`.
+- A rodada 6 como estava escrita foi descartada. No lugar: provas P1 a P4 (plano, seção 12.3), teto US$ 8, só depois da decisão 6.
+- Vídeo de especialista para publicar: atuação de pessoa autorizada sobre roteiro reescrito. Atuação de terceiros como guia só depois de advogado.
+- Limites que o líder técnico mantém: sem robô de contas, sem disfarce de aparelho ou rede, sem sósia de famoso, sem "Dr." de IA, sem cenas de outro afiliado, sem mudança invisível para enganar detector.
+
+**Se o dono ainda não respondeu as decisões, adiantar sem gastar:** kit de conta (nomes, bio, foto, lista de conferência por rede), lista de 10 produtos de casa e cozinha com a loja de cada um, modelo de mensagem a lojistas, modelo de acordo com a parceira, modelo de contrato do pacote, critérios escritos das provas P1 a P4, e a parte mínima da fatia 1 (oferta, pasta pronta com um arquivo por rede, planilha de números).
+
+**Saldos (📊 11/12, sem gasto no dia):** RunPod US$ 4,36, zero máquinas e volumes; OpenAI ≈ US$ 5,77 (🧮); WaveSpeed US$ 0,04. Gemini e Claude (API) sem crédito.
+
+**Texto de abertura para o dono colar no chat novo:**
+
+> Continue a fábrica de vídeos. Leia, nesta ordem: CLAUDE.md, a seção 0 de docs/VISAO-DO-DONO.md, docs/PLANO-MAQUINA-DE-VENDAS.md, o item 0 de ESTADO.md e o começo de docs/PASSAGEM-DE-CHAT.md. Minhas respostas às 13 decisões do plano: [escreva aqui, ou "concordo com tudo"]. Siga a partir daí sem me esperar.
+
+## ⚠️ Atualização de 2026-12-10, noite — continua valendo no que não contradiz a de 11/12
 
 **Este arquivo, como estava, deixou o chat seguinte trabalhar fora do rumo, e o dono ficou indignado por ter de explicar o produto de novo.** Antes de ler o resto:
 

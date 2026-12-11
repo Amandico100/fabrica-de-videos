@@ -9,15 +9,47 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
 - **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Ler o plano da máquina de vendas e responder as decisões (30 a 40 minutos)
-- **Para quê:** em 11/12 você pediu um plano profundo para a máquina completa de vendas (descobrir produto → criar vídeos em massa → postar → medir). O plano fica em `docs/PLANO-MAQUINA-DE-VENDAS.md` e as decisões que são suas vêm escritas no chat, cada uma com recomendação e nota. Enquanto você lê, eu sigo no que não depende de você
+## [ ] Ler o plano da máquina de vendas e responder as 13 decisões (40 minutos)
+- **Para quê:** é o plano que você pediu em 11/12. Está em `docs/PLANO-MAQUINA-DE-VENDAS.md`. Passou por seis pesquisas, um juiz, um time vermelho e um segundo juiz. A nota final foi **84 de 100** (o protocolo pede 90); os ajustes que o segundo juiz pediu já estão aplicados. As decisões são suas e estão na seção 13, cada uma com recomendação, nota e efeito
 - **Custo:** R$ 0
-- **Tempo seu:** 30 a 40 minutos
-- **Quando:** assim que eu avisar no chat que o plano passou pelos juízes
+- **Tempo seu:** 40 minutos para ler; pode responder só "concordo com tudo" ou "muda a 2 e a 7"
+- **Quando:** quando puder; enquanto isso eu preparo o que não gasta nada (kit de conta, lista de produtos, modelos de mensagem e de acordo)
 - **Minha recomendação:** fazer (nota 98)
 
+As 13 decisões, em uma linha cada (o detalhe está na seção 13 do plano):
+
+| # | Decisão | Minha recomendação | Nota |
+|---|---|---|---|
+| 1 | A ordem do plano | duas semanas postando à mão com o que já existe + oferecer pacotes de vídeos a lojistas + eu construo só o mínimo em paralelo | 90 |
+| 2 | Primeiro nicho e quem filma | casa e cozinha, 3 a 5 amostras de R$ 30 a 120, você filma no celular | 88 |
+| 3 | Vender pacotes de vídeos a lojistas | sim, já: 10 vídeos por R$ 500 de entrada | 85 |
+| 4 | Parceria com a sua amiga do TikTok Shop | conversar esta semana, com acordo escrito e no máximo 1 vídeo nosso a cada 2 dias na conta dela | 85 |
+| 5 | Contas | você cria as suas agora, com o kit que eu entrego; robô de contas eu não construo | 90 |
+| 6 | Depósitos e teto das provas | US$ 10 no RunPod, cerca de US$ 5 no Vast.ai, teto de US$ 8 para as quatro provas | 90 |
+| 7 | Vídeo de especialista: de onde vem a atuação | uma pessoa autorizada (você, um ator) grava o roteiro reescrito e a máquina transforma no personagem | 90 |
+| 8 | Nicho do especialista | nicho sem jaleco (cozinha, organização, idiomas, pets, uso de IA no trabalho) | 80 |
+| 9 | Modelo parecida com atriz famosa | não; personagens originais | 95 |
+| 10 | Crédito de IA quando o saldo da OpenAI acabar | decidir na hora, com o gasto real na mão (previsão de US$ 5 a 10 por mês) | 80 |
+| 11 | Advogado | uma consulta antes de publicar vídeo de especialista feito sobre a atuação de outra pessoa | 90 |
+| 12 | Contador | 30 minutos antes da primeira venda a lojista | 85 |
+| 13 | Lista de congelados | aprovar: carrossel, apresentador do zero, idiomas, biblioteca de vozes, agente de inteligência e postagem automática esperam o primeiro dinheiro | 88 |
+
+## [ ] Primeira semana, se você aprovar a decisão 1 (cerca de 5 horas no total)
+- **Para quê:** pôr os primeiros 20 a 30 vídeos no ar e abordar os primeiros lojistas. A agenda dia a dia está na seção 12.4 do plano
+- **Custo:** R$ 200 a 500 em amostras; contador R$ 0 a 300 (pode ser grátis pelo Sebrae)
+- **Tempo seu:** criar contas (1 hora), filmar (2 horas), revisar e postar (cerca de 20 minutos por dia)
+- **Quando:** depois de responder as decisões
+- **Minha recomendação:** fazer (nota 90)
+
+1. Criar as contas com o kit que eu entrego: TikTok, Instagram, YouTube, Shopee e os cadastros de afiliado da Shopee e do Mercado Livre.
+2. Escolher 3 a 5 produtos da lista que eu entrego e comprar as amostras.
+3. Conversar com a sua amiga (o modelo de acordo eu entrego) e mandar a mensagem a 3 lojistas (o modelo eu entrego).
+4. Marcar 30 minutos com um contador (ou com o Sebrae) antes de fechar o primeiro pacote.
+5. Quando as amostras chegarem: filmar cada produto de 20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela.
+6. Revisar os vídeos que eu montar e postar 2 por dia, anotando os números na planilha.
+
 ## [ ] Depois do plano: pôr US$ 10 no RunPod (2 minutos)
-- **Nota de 11/12/2026:** você disse que deposita depois de receber o plano. Combinado.
+- **Nota de 11/12/2026:** você disse que deposita depois de receber o plano. O plano está entregue; é a decisão 6.
 - **Para quê:** com isso dá para umas 6 sessões de teste bem planejadas. Combinado seu: cada sessão paga responde a uma pergunta só, com critério de aprovação escrito antes, e o que dá para medir de graça é medido antes
 - **Custo:** US$ 10
 - **Tempo seu:** 2 minutos (runpod.io → Billing → Add credits)
