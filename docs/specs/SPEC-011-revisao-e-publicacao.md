@@ -260,3 +260,14 @@ Nota recebida: **88/100**, sem bloqueador.
 | Melhoria · dependência da 009 | Decisão 11 e passo 7 citam o gancho `disparar_publicacoes(agora)` do passo 5 da SPEC-009 |
 | Melhoria · revisão de vídeo de 5 min | Q4: 💭 ~5 min por vídeo, ~16 h/dia para 200 |
 | Coerência | Releitura das três: só o escalonador da 009 envia (decisão 2 dela = decisão 11 desta); a regra da ficha v1 legada é a mesma de `versao_da_ficha` usada na 016 |
+
+## Emenda por decisão do dono (2026-12-10, noite): selo de IA vira opção, ligada por padrão
+
+Palavras do dono: "pode colocar a opção no dashboard de informar ou não informar. Talvez algumas pessoas no futuro não queiram. Mas deixe como padrão ligado pra informar."
+
+Isto **substitui a decisão 9** ("selo de IA sempre ligado") e ajusta a decisão 18 e a pergunta Q3. Como a SPEC é CRÍTICA e ainda não foi construída, o texto das decisões será reescrito e julgado de novo antes da construção; até lá vale o seguinte:
+
+1. `publicacoes.rotulo_ia` deixa de ser sempre verdadeiro: passa a ter **padrão verdadeiro**, herdado de uma opção do projeto ("Informar à rede que o vídeo é feito com IA"), com troca por conta e por publicação.
+2. Desligar exige ação explícita no painel, com aviso em português do risco (regras da rede para pessoa realista gerada por IA; a conta é de quem publica) e fica gravado quem desligou e quando.
+3. Com a opção ligada, tudo continua como na decisão 9 (campos da API, metadado do arquivo, frase na descrição, publicador que não repassa o selo não publica). Com a opção desligada, nada disso é enviado e a caixa da decisão 18 não é exigida.
+4. Testes cobrem os dois estados e o padrão ligado em projeto novo.
