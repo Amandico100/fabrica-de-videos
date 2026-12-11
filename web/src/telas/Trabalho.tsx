@@ -90,8 +90,8 @@ export default function TrabalhoTela() {
     return (
       <div className="space-y-3">
         <Erro>{trabalho.erro}</Erro>
-        <Link to="/" className="text-accent underline">
-          Voltar aos projetos
+        <Link to="/producao" className="text-accent underline">
+          Voltar à produção
         </Link>
       </div>
     );
@@ -147,7 +147,7 @@ export default function TrabalhoTela() {
             <Link to={`/projeto/${t.projeto_slug}/trabalhos`} className="text-sm text-muted hover:text-accent">
               ‹ Voltar ao projeto
             </Link>
-            <h1 className="truncate text-2xl font-semibold">
+            <h1 className="truncate text-[1.9rem] font-semibold leading-tight tracking-tight">
               {t.fonte_titulo ||
                 (t.receita === "criar" && typeof t.params.tema === "string" && t.params.tema) ||
                 TITULO_SEM_FONTE[t.receita] ||
@@ -178,7 +178,7 @@ export default function TrabalhoTela() {
         )}
 
         {t.fonte_direitos === "referencia" && (
-          <div role="note" className="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-2 text-amber-950">
+          <div role="note" className="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-400/10 px-4 py-2 text-amber-100">
             <span aria-hidden="true" className="text-lg">⚠</span>
             <span>
               <strong>Só para estudo — não publicar.</strong> O vídeo de origem é de outra pessoa (direitos:
@@ -244,8 +244,8 @@ export default function TrabalhoTela() {
 
       {/* -------- avisos de ação */}
       {imagensAguardando.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-300 bg-violet-50 px-4 py-3">
-          <div className="flex-1 text-sm text-violet-950">
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-violet-400/40 bg-violet-400/10 px-4 py-3">
+          <div className="flex-1 text-sm text-violet-100">
             <strong>
               {imagensAguardando.length === 1
                 ? "1 imagem espera sua aprovação."
@@ -264,8 +264,8 @@ export default function TrabalhoTela() {
         </p>
       )}
       {(falhas.length > 0 || t.estado === "falhou") && !ativo && (
-        <div className="flex flex-wrap items-center gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3">
-          <div className="flex-1 text-sm text-red-950">
+        <div className="flex flex-wrap items-center gap-3 rounded-md border border-red-400/40 bg-red-400/10 px-4 py-3">
+          <div className="flex-1 text-sm text-red-100">
             <strong>
               {falhas.length > 0
                 ? `${falhas.length} ${falhas.length === 1 ? "etapa deu erro" : "etapas deram erro"}.`
@@ -292,7 +292,7 @@ export default function TrabalhoTela() {
               return (
                 <li
                   key={x.chave}
-                  className={`panel overflow-hidden text-sm ${x.aguardando_aprovacao ? "border-violet-400 ring-2 ring-violet-200" : ""}`}
+                  className={`panel overflow-hidden text-sm ${x.aguardando_aprovacao ? "border-violet-400 ring-2 ring-violet-400/30" : ""}`}
                 >
                   <a href={x.resultado.imagem ?? ""} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
                     <img src={x.resultado.imagem ?? ""} alt={rotuloEtapa(x.chave)} className="aspect-[3/4] w-full object-cover" />
@@ -437,7 +437,7 @@ function FaixaParada({
     <section
       role="alert"
       aria-labelledby="tit-parado"
-      className="space-y-2 rounded-md border-2 border-orange-400 bg-orange-50 px-4 py-3 text-orange-950"
+      className="space-y-2 rounded-md border-2 border-orange-400 bg-orange-400/10 px-4 py-3 text-orange-100"
     >
       <h2 id="tit-parado" className="font-semibold">
         {p.tipo === "video"
@@ -472,7 +472,7 @@ function FaixaParada({
       </div>
       {abrir && (
         <form
-          className="flex flex-wrap items-end gap-2 border-t border-orange-200 pt-2"
+          className="flex flex-wrap items-end gap-2 border-t border-orange-400/25 pt-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (Number.isFinite(numero) && numero > 0) onAumentar(numero, motivo);
@@ -678,10 +678,10 @@ function PortaoRoteiro({
       {cenas.length > 0 && (
         <ol className="space-y-2">
           {cenas.map((c, i) => (
-            <li key={i} className="flex gap-3 rounded-md border border-line bg-white px-3 py-2.5">
+            <li key={i} className="flex gap-3 rounded-md border border-line bg-raised px-3 py-2.5">
               <span
                 aria-hidden="true"
-                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent font-display text-sm font-semibold text-white"
+                className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-fill font-display text-sm font-semibold text-white"
               >
                 {c.numero ?? i + 1}
               </span>
@@ -743,20 +743,20 @@ function PortaoRoteiro({
   return (
     <section
       aria-labelledby="tit-roteiro"
-      className="space-y-3 rounded-md border-2 border-violet-300 bg-violet-50 px-4 py-3"
+      className="space-y-3 rounded-md border-2 border-violet-400/40 bg-violet-400/10 px-4 py-3"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="tit-roteiro" className="text-xl font-semibold text-violet-950">
+        <h2 id="tit-roteiro" className="text-xl font-semibold text-violet-100">
           Roteiro: leia antes de aprovar
         </h2>
-        {infos.length > 0 && <span className="text-[0.82rem] text-violet-900">{infos.join(" · ")}</span>}
+        {infos.length > 0 && <span className="text-[0.82rem] text-violet-200">{infos.join(" · ")}</span>}
       </div>
-      <p className="text-sm text-violet-950">
+      <p className="text-sm text-violet-100">
         Aprovar o roteiro libera as imagens de cada cena, que são pagas. Se algo estiver errado, peça a correção agora:
         refazer o roteiro custa centavos.
       </p>
       {corpo}
-      <div className="flex flex-wrap items-end gap-2 border-t border-violet-200 pt-3">
+      <div className="flex flex-wrap items-end gap-2 border-t border-violet-400/25 pt-3">
         <button type="button" className="btn btn-approve" disabled={ocupado} onClick={onAprovar}>
           Aprovar roteiro
         </button>
@@ -820,7 +820,7 @@ function ConferenciaReprovada({
   return (
     <section
       aria-label={`Reprovada pelo conferente: ${conferencia.confere}`}
-      className="space-y-3 rounded-md border border-amber-400 bg-amber-50 px-4 py-3 text-amber-950"
+      className="space-y-3 rounded-md border border-amber-400 bg-amber-400/10 px-4 py-3 text-amber-100"
     >
       <div className="text-sm">
         <strong>{naoMedido ? "O conferente não conseguiu medir" : "Reprovada pelo conferente"}:</strong>{" "}
@@ -831,7 +831,7 @@ function ConferenciaReprovada({
       </div>
       <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(9rem,1fr))]">
         {tentativas.map((a) => (
-          <li key={a.id} className="rounded border border-amber-300 bg-white p-1.5 text-[0.8rem]">
+          <li key={a.id} className="rounded border border-amber-400/40 bg-raised p-1.5 text-[0.8rem]">
             {a.saidas.imagem && (
               <img src={a.saidas.imagem} alt={`Tentativa ${a.numero}`} className="aspect-[3/4] w-full rounded object-cover" />
             )}
@@ -994,7 +994,7 @@ function AvisoSeloIA({ escuro = false }: { escuro?: boolean }) {
     <p
       role="note"
       className={`min-w-[16rem] flex-1 rounded px-2.5 py-1.5 text-[0.8rem] leading-snug ${
-        escuro ? "bg-amber-400/15 text-amber-100" : "border border-amber-300 bg-amber-50 text-amber-950"
+        escuro ? "bg-amber-400/15 text-amber-100" : "border border-amber-400/40 bg-amber-400/10 text-amber-100"
       }`}
     >
       <strong className="font-semibold">Selo de IA.</strong> {AVISO_SELO_IA}
@@ -1176,7 +1176,7 @@ function CartaoTomada({
   return (
     <li
       className={`panel flex flex-col overflow-hidden ${
-        aguardando ? "border-violet-400 ring-2 ring-violet-200" : estado === "falhou" ? "border-red-300" : ""
+        aguardando ? "border-violet-400 ring-2 ring-violet-400/30" : estado === "falhou" ? "border-red-400/40" : ""
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
@@ -1233,7 +1233,7 @@ function CartaoTomada({
           ))}
 
         {falhas.map((x) => (
-          <div key={x.chave} className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-[0.82rem] text-red-900">
+          <div key={x.chave} className="rounded border border-red-400/25 bg-red-400/10 px-2 py-1.5 text-[0.82rem] text-red-200">
             <strong>{rotuloEtapa(x.chave)} deu erro.</strong> {ultimoErro(x) || "Sem detalhe do motivo."}
           </div>
         ))}
@@ -1338,7 +1338,7 @@ function JuizDoQuadro({ juiz }: { juiz: Tarefa }) {
   return (
     <div
       className={`rounded border px-2 py-1.5 text-[0.82rem] ${
-        v.aprovado ? "border-emerald-300 bg-emerald-50 text-emerald-950" : "border-red-200 bg-red-50 text-red-900"
+        v.aprovado ? "border-emerald-400/40 bg-emerald-400/10 text-emerald-100" : "border-red-400/25 bg-red-400/10 text-red-200"
       }`}
       data-testid="juiz-do-quadro"
     >
@@ -1498,7 +1498,7 @@ function FormCorrecao({
           ))}
         </select>
       </div>
-      {ativo && <p className="text-[0.8rem] text-amber-900">Espere o trabalho terminar para pedir a correção.</p>}
+      {ativo && <p className="text-[0.8rem] text-amber-200">Espere o trabalho terminar para pedir a correção.</p>}
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary btn-small" disabled={ativo || ocupado || !alvo}>
           Enviar correção
@@ -1590,7 +1590,7 @@ function Historico({ tarefas }: { tarefas: Tarefa[] }) {
                         )}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 text-muted">{data(a.iniciou_em)}</td>
-                      <td className="max-w-[24rem] px-3 py-1.5 text-red-900">{a.erro}</td>
+                      <td className="max-w-[24rem] px-3 py-1.5 text-red-200">{a.erro}</td>
                     </tr>
                   ))}
                 </tbody>

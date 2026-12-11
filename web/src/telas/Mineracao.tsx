@@ -41,7 +41,7 @@ export default function Mineracao({ slug, onMudou }: { slug: string; onMudou: ()
     <div className="space-y-5">
       <div
         role="note"
-        className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+        className="rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-sm text-amber-100"
       >
         {AVISO_TERCEIROS}
       </div>
@@ -151,7 +151,7 @@ function LinhaPerfil({ p, onMudou }: { p: PerfilMonitorado; onMudou: () => Promi
           </div>
         </div>
         <div className="text-[0.82rem]">
-          <span className={p.situacao === "erro" ? "font-semibold text-red-800" : ""}>
+          <span className={p.situacao === "erro" ? "font-semibold text-red-200" : ""}>
             {rodando ? "Recolhendo agora…" : (ROTULO_SITUACAO_PERFIL[p.situacao] ?? p.situacao)}
           </span>
           {p.ultima_coleta_em && (
@@ -268,7 +268,7 @@ function BaixarAvulso({ slug, onFeito }: { slug: string; onFeito: () => Promise<
       <p className="field-help">Até 3 minutos e 200 MB. Entra como referência.</p>
       <Erro>{erro}</Erro>
       {ok && (
-        <p role="status" className="text-sm text-emerald-800">
+        <p role="status" className="text-sm text-emerald-200">
           {ok}
         </p>
       )}
@@ -282,9 +282,9 @@ function BaixarAvulso({ slug, onFeito }: { slug: string; onFeito: () => Promise<
 // ------------------------------------------------------------------ vídeos
 
 const COR_SELO: Record<string, string> = {
-  estourou: "bg-red-50 text-red-900 ring-red-300",
-  acima_do_normal: "bg-amber-50 text-amber-900 ring-amber-300",
-  normal: "bg-slate-50 text-slate-700 ring-slate-300",
+  estourou: "bg-red-400/10 text-red-200 ring-red-400/40",
+  acima_do_normal: "bg-amber-400/10 text-amber-200 ring-amber-400/40",
+  normal: "bg-white/[0.04] text-slate-300 ring-white/15",
 };
 
 function Selo({ v }: { v: VideoMinerado }) {

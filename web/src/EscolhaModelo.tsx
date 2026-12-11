@@ -82,7 +82,7 @@ export default function EscolhaModelo({
                 <span className={`font-semibold ${semChave ? "text-muted" : ""}`}>{o.modelo ?? o.id}</span>
                 <EstadoCatalogoSelo estado={o.estado} />
                 {semChave && (
-                  <span className="rounded border border-line-strong bg-white px-1.5 py-0.5 text-[0.72rem] font-bold text-ink">
+                  <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 text-[0.72rem] font-bold text-ink">
                     Sem chave
                   </span>
                 )}

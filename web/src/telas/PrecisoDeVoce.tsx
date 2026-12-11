@@ -28,9 +28,9 @@ export default function PrecisoDeVoce() {
   const feitas = dados?.tarefas.filter((t) => t.feito) ?? [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">Preciso de você</h1>
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Preciso de você</h1>
         {dados && (
           <p className="text-sm text-muted">
             {dados.abertas === 0
@@ -87,7 +87,7 @@ function CartaoPendencia({
   if (t.feito) {
     return (
       <li className="panel flex items-center gap-3 px-4 py-2 opacity-80">
-        <span aria-hidden="true" className="text-emerald-700">✓</span>
+        <span aria-hidden="true" className="text-emerald-300">✓</span>
         <span className="flex-1 line-through decoration-slate-400">{t.titulo}</span>
         <button type="button" className="btn btn-secondary btn-small" disabled={ocupado} onClick={() => onMarcar(t, false)}>
           Desfazer

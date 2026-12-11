@@ -1,32 +1,46 @@
 import { useState, type FormEvent } from "react";
 import { Link, NavLink, useParams } from "react-router-dom";
 import { api, type ImagemPersonagem, type Personagem, type ProjetoCompleto } from "../api";
-import { brl, data, duracao, rotuloDireitos, usd } from "../texto";
+import { ROTULO_RECEITA, brl, data, duracao, rotuloDireitos, usd } from "../texto";
 import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarregar } from "../ui";
 import NovoTrabalhoForm from "./NovoTrabalho";
 import Mineracao from "./Mineracao";
 import Referencias from "./Referencias";
 import Padroes from "./Padroes";
+import Ofertas from "./Ofertas";
+import Contas from "./Contas";
 
-const ABAS = [
+// "maquina": abas da SPEC-020; só aparecem quando a rota responde (fábrica com a estrutura nova).
+const ABAS: { id: string; rotulo: string; maquina?: boolean }[] = [
   { id: "trabalhos", rotulo: "Trabalhos" },
+  { id: "ofertas", rotulo: "Ofertas", maquina: true },
+  { id: "contas", rotulo: "Contas", maquina: true },
   { id: "fontes", rotulo: "Vídeos de origem" },
   { id: "personagens", rotulo: "Personagens" },
   { id: "referencias", rotulo: "Referências" },
   { id: "mineracao", rotulo: "Mineração" },
   { id: "padroes", rotulo: "Padrões" },
   { id: "novo", rotulo: "Novo trabalho" },
-] as const;
+];
 
 export default function ProjetoTela() {
   const { slug = "", aba = "trabalhos" } = useParams();
   const projeto = useCarregar(() => api.projeto(slug), [slug]);
+  // A fábrica tem as rotas de ofertas e contas? Sem elas, as abas não aparecem (nada inventado).
+  const temMaquina = useCarregar(
+    () =>
+      api
+        .contas(slug)
+        .then(() => true)
+        .catch(() => false),
+    [slug],
+  );
 
   if (projeto.erro && !projeto.dados) {
     return (
       <div className="space-y-3">
         <Erro>{projeto.erro}</Erro>
-        <Link to="/" className="text-accent underline">
+        <Link to="/projetos" className="text-accent underline">
           Voltar aos projetos
         </Link>
       </div>
@@ -36,24 +50,39 @@ export default function ProjetoTela() {
   const p = projeto.dados;
 
   return (
-    <div className="space-y-5">
-      <div>
-        <Link to="/" className="text-sm text-muted hover:text-accent">
-          ‹ Projetos
-        </Link>
-        <h1 className="text-2xl font-semibold">{p.nome}</h1>
-        {p.nicho && <p className="text-sm text-muted">{p.nicho}</p>}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-[12px] bg-accent-soft font-display text-2xl font-semibold text-accent-strong"
+          >
+            {p.nome.trim().charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <Link to="/projetos" className="text-sm text-muted hover:text-accent">
+              ‹ Projetos
+            </Link>
+            <h1 className="truncate text-[1.9rem] font-semibold leading-tight">{p.nome}</h1>
+            {p.nicho && <p className="text-sm text-muted">{p.nicho}</p>}
+          </div>
+        </div>
+        {aba !== "novo" && (
+          <Link to={`/projeto/${slug}/novo`} className="btn btn-primary" aria-label="Criar vídeo neste projeto">
+            Criar vídeo aqui
+          </Link>
+        )}
       </div>
 
-      <nav aria-label="Seções do projeto" className="flex gap-1 border-b border-line">
-        {ABAS.map((a) => (
+      <nav aria-label="Seções do projeto" className="-mx-1 flex gap-1 overflow-x-auto border-b border-line px-1">
+        {ABAS.filter((a) => !a.maquina || temMaquina.dados).map((a) => (
           <NavLink
             key={a.id}
             to={`/projeto/${slug}/${a.id}`}
             className={() =>
-              `-mb-px border-b-2 px-3 py-2 text-[0.95rem] font-semibold ${
+              `-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.95rem] font-semibold transition-colors ${
                 aba === a.id
-                  ? "border-accent text-accent"
+                  ? "border-accent text-ink"
                   : "border-transparent text-muted hover:text-ink"
               }`
             }
@@ -68,6 +97,13 @@ export default function ProjetoTela() {
       </nav>
 
       {aba === "trabalhos" && <AbaTrabalhos p={p} />}
+      {aba === "ofertas" && temMaquina.dados && <Ofertas slug={slug} />}
+      {aba === "contas" && temMaquina.dados && <Contas slug={slug} />}
+      {(aba === "ofertas" || aba === "contas") && temMaquina.dados === false && (
+        <Vazio titulo="Esta parte ainda não está ligada nesta fábrica">
+          Atualize a fábrica (a estrutura de ofertas e contas é nova) e abra de novo.
+        </Vazio>
+      )}
       {aba === "fontes" && <AbaFontes p={p} />}
       {aba === "personagens" && <AbaPersonagens p={p} onMudou={projeto.recarregar} />}
       {aba === "referencias" && <Referencias slug={slug} />}
@@ -110,14 +146,14 @@ function AbaTrabalhos({ p }: { p: ProjetoCompleto }) {
         <li key={t.id}>
           <Link
             to={`/trabalho/${t.id}`}
-            className={`flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 hover:bg-accent-soft/50 ${
+            className={`flex flex-wrap items-center gap-x-5 gap-y-2 px-4 py-3 hover:bg-raised ${
               t.resumo.evidencia === "simulado" ? "border-l-4 border-ev-simulado" : "border-l-4 border-transparent"
             }`}
           >
             <div className="min-w-[14rem] flex-1">
               <div className="font-semibold">{t.fonte_titulo || "Vídeo sem título"}</div>
               <div className="text-[0.82rem] text-muted">
-                Modelar vídeo, criado {data(t.criado_em)}
+                {ROTULO_RECEITA[t.receita] ?? t.receita}, criado {data(t.criado_em)}
                 {t.versao > 0 && `, versão ${t.versao + 1}`}
               </div>
             </div>
@@ -190,8 +226,8 @@ function AbaFontes({ p }: { p: ProjetoCompleto }) {
 function SeloDireitos({ direitos }: { direitos: string }) {
   const cor =
     direitos === "referencia"
-      ? "bg-amber-50 text-amber-900 ring-amber-300"
-      : "bg-slate-50 text-slate-700 ring-slate-300";
+      ? "bg-amber-400/10 text-amber-200 ring-amber-400/40"
+      : "bg-white/[0.04] text-slate-300 ring-white/15";
   return (
     <span
       className={`rounded px-1.5 py-0.5 text-[0.75rem] font-semibold ring-1 ring-inset ${cor}`}
@@ -321,7 +357,7 @@ function CartaoPersonagem({ c, slug, onMudou }: { c: Personagem; slug: string; o
                 <div className="truncate text-[0.7rem] font-medium">{rotuloPapel(i.papel)}</div>
                 <div className="text-[0.7rem] text-muted">{notaDaImagem(i)}</div>
                 {(i.evidencia === "simulado" || i.evidencia === "externo") && (
-                  <div className={`text-[0.65rem] font-semibold uppercase ${i.evidencia === "simulado" ? "text-red-700" : "text-amber-700"}`}>
+                  <div className={`text-[0.65rem] font-semibold uppercase ${i.evidencia === "simulado" ? "text-red-300" : "text-amber-300"}`}>
                     {i.evidencia}
                   </div>
                 )}

@@ -57,18 +57,18 @@ export function mensagem(e: unknown): string {
 // ------------------------------------------------------------------ selos
 
 const COR_ESTADO: Record<string, string> = {
-  pendente: "bg-slate-100 text-slate-700 ring-slate-300",
+  pendente: "bg-white/[0.07] text-slate-300 ring-white/15",
   rodando: "bg-accent-soft text-accent-strong ring-accent/40",
-  concluido: "bg-white text-ink ring-line-strong",
-  falhou: "bg-red-50 text-red-800 ring-red-300",
-  desatualizado: "bg-amber-50 text-amber-900 ring-amber-300",
-  aguardando: "bg-violet-50 text-violet-900 ring-violet-300",
-  parado: "bg-orange-50 text-orange-900 ring-orange-300",
+  concluido: "bg-emerald-400/10 text-emerald-200 ring-emerald-400/40",
+  falhou: "bg-red-400/10 text-red-200 ring-red-400/40",
+  desatualizado: "bg-amber-400/10 text-amber-200 ring-amber-400/40",
+  aguardando: "bg-violet-400/10 text-violet-200 ring-violet-400/40",
+  parado: "bg-orange-400/10 text-orange-200 ring-orange-400/40",
 };
 
 const PONTO_ESTADO: Record<string, string> = {
   pendente: "bg-slate-400",
-  rodando: "bg-accent animate-pulse",
+  rodando: "bg-accent-fill animate-pulse",
   concluido: "bg-emerald-600",
   falhou: "bg-red-600",
   desatualizado: "bg-amber-500",
@@ -112,7 +112,7 @@ export function EvidenciaSelo({ evidencia, grande }: { evidencia: string; grande
   return (
     <span
       title={EXPLICA_EVIDENCIA[evidencia]}
-      className={`inline-flex items-center gap-1 rounded font-display font-bold uppercase tracking-wider ${tamanho} ${COR_EVIDENCIA[evidencia] ?? "bg-slate-500 text-white"} ${evidencia === "simulado" ? "ring-2 ring-red-300" : ""}`}
+      className={`inline-flex items-center gap-1 rounded font-display font-bold uppercase tracking-wider ${tamanho} ${COR_EVIDENCIA[evidencia] ?? "bg-slate-500 text-white"} ${evidencia === "simulado" ? "ring-2 ring-red-400/40" : ""}`}
     >
       {evidencia === "simulado" && <span aria-hidden="true">⚠</span>}
       {rotulo}
@@ -121,10 +121,10 @@ export function EvidenciaSelo({ evidencia, grande }: { evidencia: string; grande
 }
 
 const COR_CATALOGO: Record<string, string> = {
-  campeao: "bg-emerald-50 text-emerald-900 ring-emerald-300",
-  candidato: "bg-sky-50 text-sky-900 ring-sky-300",
-  bancada: "bg-slate-100 text-slate-700 ring-slate-300",
-  aposentado: "bg-stone-100 text-stone-600 ring-stone-300",
+  campeao: "bg-emerald-400/10 text-emerald-200 ring-emerald-400/40",
+  candidato: "bg-sky-400/10 text-sky-200 ring-sky-400/40",
+  bancada: "bg-white/[0.07] text-slate-300 ring-white/15",
+  aposentado: "bg-white/[0.05] text-stone-400 ring-white/10",
 };
 
 export function EstadoCatalogoSelo({ estado }: { estado: string }) {
@@ -145,7 +145,7 @@ export function Erro({ children, onFechar }: { children: ReactNode; onFechar?: (
   return (
     <div
       role="alert"
-      className="flex items-start gap-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900"
+      className="flex items-start gap-3 rounded-md border border-red-400/40 bg-red-400/10 px-3 py-2 text-sm text-red-200"
     >
       <span className="flex-1">{children}</span>
       {onFechar && (

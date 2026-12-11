@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   api,
   type Campo,
@@ -42,7 +42,17 @@ type Valores = Record<string, unknown>;
 
 export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto }) {
   const receitas = useCarregar(() => api.receitas(), []);
-  const [receitaId, setReceitaId] = useState<string | null>(null);
+  // A tela "Criar" chega aqui com ?receita=<id>: o formato já vem escolhido.
+  const [busca, setBusca] = useSearchParams();
+  const [receitaId, setReceitaIdLocal] = useState<string | null>(busca.get("receita"));
+  const pedida = busca.get("receita");
+  useEffect(() => {
+    if (pedida) setReceitaIdLocal(pedida);
+  }, [pedida]);
+  function setReceitaId(id: string | null) {
+    setReceitaIdLocal(id);
+    if (!id && busca.has("receita")) setBusca({}, { replace: true });
+  }
 
   if (receitas.erro && !receitas.dados) return <Erro>{receitas.erro}</Erro>;
   if (!receitas.dados) return <Carregando />;
@@ -90,7 +100,7 @@ function EscolhaReceita({
           </span>
           <span className={`text-muted ${grande ? "max-w-[60ch] text-[0.95rem]" : "text-[0.88rem]"}`}>{r.descricao}</span>
           {r.id === "modelar" && semVideoIA && (
-            <span className="max-w-[60ch] rounded border border-amber-400 bg-amber-50 px-2 py-1 text-[0.85rem] font-semibold text-amber-950">
+            <span className="max-w-[60ch] rounded border border-amber-400 bg-amber-400/10 px-2 py-1 text-[0.85rem] font-semibold text-amber-100">
               {AVISO_SEM_VIDEO_IA}
             </span>
           )}
@@ -395,7 +405,7 @@ function Formulario({
           <h2 className="text-2xl font-semibold">{receita.titulo}</h2>
           <p className="max-w-[70ch] text-[0.9rem] text-muted">{receita.descricao}</p>
           {semVideoIA && (
-            <p role="note" className="mt-2 max-w-[70ch] rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 text-[0.92rem] font-semibold text-amber-950">
+            <p role="note" className="mt-2 max-w-[70ch] rounded-md border-2 border-amber-400 bg-amber-400/10 px-3 py-2 text-[0.92rem] font-semibold text-amber-100">
               {AVISO_SEM_VIDEO_IA}
             </p>
           )}
@@ -501,7 +511,7 @@ function Formulario({
             <p className="text-sm text-muted">Para criar: {pendencias.join("; ")}.</p>
           )}
           {avisoCriar && (
-            <p role="note" className="rounded border border-amber-300 bg-amber-50 px-2.5 py-2 text-[0.82rem] leading-snug text-amber-950">
+            <p role="note" className="rounded border border-amber-400/40 bg-amber-400/10 px-2.5 py-2 text-[0.82rem] leading-snug text-amber-100">
               {avisoCriar}
             </p>
           )}
@@ -527,7 +537,7 @@ function EtiquetaOrigem({
   if (!origem) return null;
   if (origem === "trabalho") {
     return (
-      <p className="mt-0.5 text-[0.76rem] font-semibold text-amber-800">
+      <p className="mt-0.5 text-[0.76rem] font-semibold text-amber-200">
         só neste vídeo ·{" "}
         <button type="button" className="font-normal text-accent underline" onClick={onVoltar}>
           voltar ao padrão
@@ -634,7 +644,7 @@ function Versoes({ campo, valor, onMudar }: { campo: Campo; valor: number; onMud
             aria-checked={valor === n}
             onClick={() => onMudar(n)}
             className={`min-w-11 border-l border-line-strong px-3 py-1.5 font-display text-base tabular first:border-l-0 ${
-              valor === n ? "bg-accent text-white" : "bg-white hover:bg-accent-soft"
+              valor === n ? "bg-accent-fill text-white" : "bg-raised hover:bg-accent-soft"
             }`}
           >
             {n}
@@ -813,7 +823,7 @@ function EscolhaPersonagem({
                 <span className="px-2 text-[0.75rem] text-muted">{o.id ? "sem foto" : "fica a pessoa do vídeo"}</span>
               )}
             </span>
-            <span className={`px-1.5 py-1 font-semibold ${valor === o.id ? "bg-accent text-white" : ""}`}>{o.nome}</span>
+            <span className={`px-1.5 py-1 font-semibold ${valor === o.id ? "bg-accent-fill text-white" : ""}`}>{o.nome}</span>
           </label>
         ))}
       </div>
@@ -892,7 +902,7 @@ function EscolhaReferencias({
                           {r.nome}
                         </span>
                         {marcada && (
-                          <span aria-hidden="true" className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-accent text-[0.7rem] font-bold text-white">
+                          <span aria-hidden="true" className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-accent-fill text-[0.7rem] font-bold text-white">
                             ✓
                           </span>
                         )}
@@ -951,12 +961,12 @@ export function PainelCusto({
       </div>
       <div className="space-y-3 px-4 py-3 text-[0.88rem]">
         {erro && (
-          <div role="alert" className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-red-900">
+          <div role="alert" className="rounded-md border border-red-400/40 bg-red-400/10 px-3 py-2 text-red-200">
             <strong>Não dá para criar assim.</strong> {erro}
           </div>
         )}
         {semVideoIA && (
-          <p role="note" className="rounded-md border-2 border-amber-400 bg-amber-50 px-3 py-2 font-semibold text-amber-950">
+          <p role="note" className="rounded-md border-2 border-amber-400 bg-amber-400/10 px-3 py-2 font-semibold text-amber-100">
             {AVISO_SEM_VIDEO_IA}
           </p>
         )}
@@ -1026,7 +1036,7 @@ export function PainelCusto({
               </p>
             )}
             {e.simulado.length > 0 && (
-              <p className="rounded border border-red-200 bg-red-50 px-2 py-1.5 text-red-900">
+              <p className="rounded border border-red-400/25 bg-red-400/10 px-2 py-1.5 text-red-200">
                 <span className="font-semibold">Simulação, sem IA:</span>{" "}
                 {e.simulado.map((c) => rotuloCapacidade(c).toLowerCase()).join(", ")}. Não custa nada porque o
                 resultado não é de verdade.
@@ -1050,7 +1060,7 @@ export function PainelCusto({
             {e.avisos.length > 0 && (
               <ul className="space-y-1.5" aria-label="Avisos">
                 {e.avisos.map((a) => (
-                  <li key={a} className="rounded border border-amber-300 bg-amber-50 px-2 py-1.5 text-amber-950">
+                  <li key={a} className="rounded border border-amber-400/40 bg-amber-400/10 px-2 py-1.5 text-amber-100">
                     {a}
                   </li>
                 ))}

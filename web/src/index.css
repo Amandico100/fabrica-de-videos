@@ -1,11 +1,17 @@
 @import "tailwindcss";
 
 /*
-  Direção visual: uma sala de montagem. O painel é claro e calmo (papel azulado frio),
-  e o único lugar escuro é o "palco" onde o vídeo passa — é ali que o olho deve ir.
-  Títulos e números em Bahnschrift (DIN condensada do Windows, cara de claquete/timecode);
-  texto corrido na fonte do sistema. Cores de evidência são semânticas e não se repetem
-  em nenhum outro lugar, para que o vermelho de SIMULADO nunca seja confundido.
+  Direção visual: a sala de projeção. Tudo é escuro e quieto para que o vídeo e a imagem
+  sejam a coisa mais clara da tela, como nas ferramentas criativas (Flow, Higgsfield, Runway).
+  - Fundo grafite azulado em três alturas: canvas (o chão), panel (cartões), raised (o que
+    está por cima: campos, menus, segmentos).
+  - Uma só cor de marca, o "íris" (lilás-azulado): ações, links, foco e seleção. Não se usa
+    íris para mais nada, para que o olho aprenda que íris = "dá para clicar / está escolhido".
+  - Cores de evidência (simulado, externo, gerado por IA, montagem) são sólidas e semânticas
+    e não se repetem em nenhum outro lugar: o vermelho de SIMULADO nunca se confunde.
+  - Títulos e números em Bahnschrift (DIN condensada do Windows, cara de claquete/timecode);
+    texto corrido na fonte do sistema.
+  - A assinatura visual: o "visor" (cantos de câmera) nos cartões de formato e na galeria.
 */
 
 @theme {
@@ -13,30 +19,47 @@
     Arial, sans-serif;
   --font-display: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", var(--font-sans);
 
-  --color-paper: #eef1f5;
-  --color-panel: #ffffff;
-  --color-line: #d4dae3;
-  --color-line-strong: #b9c2cf;
-  --color-ink: #1a2233;
-  --color-muted: #566176;
-  --color-accent: #2b4a96;
-  --color-accent-strong: #1f3876;
-  --color-accent-soft: #e3e9f7;
-  --color-stage: #171c25;
-  --color-stage-line: #2c3442;
+  /* superfícies */
+  --color-canvas: #10131a;
+  --color-paper: #141821; /* faixa recuada dentro de um cartão (cabeçalho de tabela, caixinhas) */
+  --color-panel: #181c26;
+  --color-raised: #212634;
+  --color-line: #2a303e;
+  --color-line-strong: #3c4558;
 
-  --color-ev-montagem: #4b5563;
-  --color-ev-simulado: #c11f1f;
-  --color-ev-externo: #a65a00;
-  --color-ev-generativo: #157a3c;
+  /* texto (contraste conferido sobre panel #181c26: ink 15:1, muted 7:1, faint 4,6:1) */
+  --color-ink: #eceef4;
+  --color-muted: #a3abbd;
+  --color-faint: #848da3;
+
+  /* marca: íris. "accent" é para texto, borda e foco; "accent-fill" é fundo com texto branco. */
+  --color-accent: #a99bff;
+  --color-accent-strong: #cdc4ff;
+  --color-accent-soft: #272342;
+  --color-accent-fill: #6b54e6;
+  --color-accent-fill-hover: #7c67f2;
+
+  /* palco: onde passa o vídeo, um degrau mais escuro que o resto */
+  --color-stage: #0a0c11;
+  --color-stage-line: #262c3a;
+
+  /* evidência (não mudar o significado; ver EXPLICA_EVIDENCIA em texto.ts) */
+  --color-ev-montagem: #5b6475;
+  --color-ev-simulado: #d42a2a;
+  --color-ev-externo: #b3620a;
+  --color-ev-generativo: #178443;
+
+  --radius-cartao: 14px;
+  --shadow-elevado: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
 }
 
 @layer base {
   html {
-    background: var(--color-paper);
+    background: var(--color-canvas);
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 15px;
+    color-scheme: dark;
     -webkit-font-smoothing: antialiased;
   }
   body {
@@ -49,10 +72,36 @@
     letter-spacing: 0.005em;
     line-height: 1.2;
   }
+  ::selection {
+    background: var(--color-accent-fill);
+    color: #fff;
+  }
   :focus-visible {
-    outline: 2px solid var(--color-accent);
+    outline: 2px solid var(--color-accent-strong);
     outline-offset: 2px;
     border-radius: 4px;
+  }
+  input[type="file"] {
+    color: var(--color-muted);
+  }
+  input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 8px;
+    background: var(--color-raised);
+    color: var(--color-ink);
+    padding: 0.4rem 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  input[type="radio"],
+  input[type="checkbox"],
+  input[type="range"] {
+    accent-color: var(--color-accent-fill);
+  }
+  /* rolagem discreta, no tom do fundo */
+  * {
+    scrollbar-color: var(--color-line-strong) transparent;
   }
   .tabular {
     font-variant-numeric: tabular-nums;
@@ -73,45 +122,64 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    border-radius: 6px;
-    padding: 0.45rem 0.9rem;
+    border-radius: 9px;
+    padding: 0.5rem 0.95rem;
     font-weight: 600;
     font-size: 0.92rem;
     line-height: 1.25;
     border: 1px solid transparent;
     cursor: pointer;
     white-space: nowrap;
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      color 120ms;
   }
   .btn:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
   }
   .btn-primary {
-    background: var(--color-accent);
+    background: var(--color-accent-fill);
     color: #fff;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.18) inset;
   }
   .btn-primary:not(:disabled):hover {
-    background: var(--color-accent-strong);
+    background: var(--color-accent-fill-hover);
   }
   .btn-secondary {
-    background: var(--color-panel);
+    background: var(--color-raised);
     color: var(--color-ink);
     border-color: var(--color-line-strong);
   }
   .btn-secondary:not(:disabled):hover {
     border-color: var(--color-accent);
-    color: var(--color-accent);
+    color: var(--color-accent-strong);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--color-muted);
+  }
+  .btn-ghost:not(:disabled):hover {
+    background: var(--color-raised);
+    color: var(--color-ink);
   }
   .btn-approve {
     background: var(--color-ev-generativo);
     color: #fff;
   }
   .btn-approve:not(:disabled):hover {
-    background: #0f5f2e;
+    background: #1d9a50;
   }
   .btn-small {
-    padding: 0.3rem 0.65rem;
+    padding: 0.32rem 0.7rem;
     font-size: 0.85rem;
+    border-radius: 8px;
+  }
+  .btn-large {
+    padding: 0.7rem 1.25rem;
+    font-size: 1rem;
+    border-radius: 11px;
   }
 
   .field-label {
@@ -128,22 +196,100 @@
   .input {
     width: 100%;
     border: 1px solid var(--color-line-strong);
-    border-radius: 6px;
-    background: #fff;
-    padding: 0.45rem 0.6rem;
+    border-radius: 9px;
+    background: var(--color-raised);
+    padding: 0.5rem 0.65rem;
     font-size: 0.95rem;
     color: var(--color-ink);
+  }
+  .input::placeholder {
+    color: var(--color-faint);
   }
   .input:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 0;
     border-color: var(--color-accent);
   }
+  select.input option {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
 
   .panel {
     background: var(--color-panel);
     border: 1px solid var(--color-line);
-    border-radius: 8px;
+    border-radius: var(--radius-cartao);
+  }
+
+  /* Cartão que leva a algum lugar: levanta a borda no íris ao passar o mouse ou focar. */
+  .cartao-link {
+    transition:
+      border-color 140ms,
+      background-color 140ms;
+  }
+  .cartao-link:hover,
+  .cartao-link:focus-visible {
+    border-color: color-mix(in oklab, var(--color-accent) 65%, transparent);
+    background-color: color-mix(in oklab, var(--color-panel) 92%, var(--color-accent));
+  }
+
+  /*
+    O visor: quatro cantos de câmera desenhados com gradientes (sem elementos extras).
+    Usado nos cartões de formato e na galeria; acende no íris quando o cartão é focado.
+  */
+  .visor {
+    position: relative;
+  }
+  .visor::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 10px;
+    --c: rgb(255 255 255 / 0.55);
+    --t: 2px;
+    --l: 16px;
+    background:
+      linear-gradient(var(--c), var(--c)) top left / var(--l) var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) top left / var(--t) var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / var(--l) var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) top right / var(--t) var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom left / var(--t) var(--l) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--t) no-repeat,
+      linear-gradient(var(--c), var(--c)) bottom right / var(--t) var(--l) no-repeat;
+    transition: inset 160ms ease-out;
+  }
+  .group:hover .visor::after,
+  .group:focus-visible .visor::after {
+    --c: var(--color-accent-strong);
+    inset: 7px;
+  }
+
+  /* Barra lateral */
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    border-radius: 9px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.93rem;
+    font-weight: 600;
+    color: var(--color-muted);
+    transition:
+      background-color 120ms,
+      color 120ms;
+  }
+  .nav-item:hover {
+    background: var(--color-raised);
+    color: var(--color-ink);
+  }
+  .nav-item.ativo {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
+    box-shadow: inset 2px 0 0 var(--color-accent);
+  }
+  .nav-item svg {
+    flex-shrink: 0;
   }
 
   /* Texto vindo de markdown (tela "Preciso de você"). */
@@ -174,12 +320,26 @@
   }
   .prose-local code {
     background: var(--color-accent-soft);
+    color: var(--color-accent-strong);
     padding: 0.05rem 0.3rem;
     border-radius: 4px;
     font-size: 0.88em;
   }
+  .prose-local pre {
+    background: var(--color-stage);
+    border: 1px solid var(--color-line);
+    border-radius: 8px;
+    padding: 0.6rem 0.8rem;
+    overflow-x: auto;
+  }
+  .prose-local pre code {
+    background: none;
+    color: var(--color-ink);
+    padding: 0;
+  }
   .prose-local strong {
     font-weight: 650;
+    color: #fff;
   }
   .prose-local h1 {
     display: none; /* o título da tela já diz "Preciso de você" */
@@ -188,5 +348,14 @@
   .prose-local h3 {
     font-weight: 600;
     margin: 0.8rem 0 0.3rem;
+  }
+  .prose-local table {
+    border-collapse: collapse;
+    margin: 0.5rem 0;
+  }
+  .prose-local th,
+  .prose-local td {
+    border: 1px solid var(--color-line);
+    padding: 0.25rem 0.5rem;
   }
 }

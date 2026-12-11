@@ -58,8 +58,8 @@ async function foto(nome) {
 }
 
 try {
-  // 1. Início → novo projeto
-  await pagina.goto(base);
+  // 1. Projetos → novo projeto (o Início agora é a vitrine de formatos; a lista mora em #/projetos)
+  await pagina.goto(`${base}/#/projetos`);
   await pagina.getByRole("heading", { name: "Projetos" }).waitFor();
   await pagina.getByRole("button", { name: "Novo projeto" }).click();
   await pagina.getByLabel("Nome").fill(PROJETO);

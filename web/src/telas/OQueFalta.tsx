@@ -14,17 +14,17 @@ const ROTULO: Record<Situacao, string> = {
 };
 
 const COR_SELO: Record<Situacao, string> = {
-  pronto: "bg-emerald-50 text-emerald-900 ring-emerald-300",
-  "em andamento": "bg-sky-50 text-sky-900 ring-sky-300",
-  "esperando você": "bg-amber-50 text-amber-900 ring-amber-400",
-  "a fazer": "bg-slate-100 text-slate-700 ring-slate-300",
+  pronto: "bg-emerald-400/10 text-emerald-200 ring-emerald-400/40",
+  "em andamento": "bg-sky-400/10 text-sky-200 ring-sky-400/40",
+  "esperando você": "bg-amber-400/10 text-amber-200 ring-amber-400",
+  "a fazer": "bg-white/[0.07] text-slate-300 ring-white/15",
 };
 
 const COR_BARRA: Record<Situacao, string> = {
   pronto: "bg-emerald-600",
   "em andamento": "bg-sky-600",
   "esperando você": "bg-amber-500",
-  "a fazer": "bg-slate-300",
+  "a fazer": "bg-white/25",
 };
 
 const SINAL: Record<Situacao, string> = {
@@ -40,9 +40,9 @@ export default function OQueFalta() {
   const total = dados?.etapas.length ?? 0;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="max-w-4xl space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold">O que falta</h1>
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">O que falta</h1>
         <p className="text-sm text-muted">
           O caminho inteiro, do motor que já funciona até os 200 vídeos por dia.
         </p>
@@ -57,7 +57,7 @@ export default function OQueFalta() {
       {dados && total > 0 && (
         <section aria-label="Resumo" className="panel space-y-3 px-4 py-3">
           <div
-            className="flex h-3 overflow-hidden rounded-full bg-slate-200"
+            className="flex h-3 overflow-hidden rounded-full bg-white/10"
             role="img"
             aria-label={ORDEM.map((s) => `${dados.contagem[s] ?? 0} ${ROTULO[s].toLowerCase()}`).join(", ")}
           >
@@ -66,7 +66,7 @@ export default function OQueFalta() {
               return n > 0 ? (
                 <span
                   key={s}
-                  className={`${COR_BARRA[s]} border-r-2 border-white last:border-r-0`}
+                  className={`${COR_BARRA[s]} border-r-2 border-panel last:border-r-0`}
                   style={{ width: `${(n / total) * 100}%` }}
                 />
               ) : null;
@@ -99,7 +99,7 @@ export default function OQueFalta() {
             <span
               aria-hidden="true"
               className={`mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full text-[0.8rem] font-bold tabular ${
-                e.situacao === "a fazer" ? "bg-slate-200 text-slate-700" : `${COR_BARRA[e.situacao]} text-white`
+                e.situacao === "a fazer" ? "bg-white/10 text-slate-300" : `${COR_BARRA[e.situacao]} text-white`
               }`}
             >
               {SINAL[e.situacao] || e.numero}

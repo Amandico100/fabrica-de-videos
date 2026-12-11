@@ -613,6 +613,111 @@ export interface PedidoFicha {
   grupos?: string[];
 }
 
+// ------------------------------------------------------------------ máquina de vendas (SPEC-020)
+
+export interface FormatoApi {
+  id: string;
+  ordem: number;
+  nome: string;
+  descricao: string;
+  /** Receita do motor que executa o formato (pode ainda não estar registrada). */
+  receita: string | null;
+  receita_registrada: boolean;
+  situacao: "pronto" | "em_construcao" | string;
+  /** Por que ainda não existe (quando não há receita). */
+  bloqueio: string | null;
+  pede_do_dono: string[];
+  custo: { min_brl: number; max_brl: number; por: string; marca: string; simbolo: string; texto: string };
+  tem_rosto: boolean;
+  selo_ia: string;
+  precisa_de_fonte: boolean;
+}
+
+export interface Qualidade {
+  id: string;
+  nome: string;
+  descricao: string;
+}
+
+export interface OpcoesMaquina {
+  redes: string[];
+  saude_conta: string[];
+  tipos_oferta: string[];
+  origens_material: string[];
+  qualidades: Qualidade[];
+  limite_postagens_padrao: number;
+}
+
+export interface MaterialOferta {
+  id: string;
+  tipo: "foto" | "video" | string;
+  origem: "proprio" | "fornecedor" | "terceiros" | string;
+  nome: string;
+  prova_origem: string;
+  artefato_id: string;
+  url: string | null;
+  criado_em: string;
+}
+
+export interface Oferta {
+  id: string;
+  projeto_id: string;
+  nome: string;
+  tipo: string;
+  preco_brl: number | null;
+  links: Record<string, string>;
+  chamada_final: string;
+  pode_dizer: string[];
+  nao_pode_dizer: string[];
+  musica: Record<string, string>;
+  observacao: string;
+  arquivada: boolean;
+  materiais: MaterialOferta[];
+  materiais_por_origem: Record<string, number>;
+  avisos: string[];
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface NovaOferta {
+  nome: string;
+  tipo: string;
+  preco_brl?: number | null;
+  links?: Record<string, string>;
+  chamada_final?: string;
+  pode_dizer?: string[];
+  nao_pode_dizer?: string[];
+  musica?: Record<string, string>;
+  observacao?: string;
+}
+
+export interface Conta {
+  id: string;
+  projeto_id: string;
+  rede: string;
+  arroba: string;
+  titular: string;
+  idioma: string;
+  pais: string;
+  limite_dia: number;
+  saude: "ok" | "atencao" | "parada" | string;
+  observacao: string;
+  avisos: string[];
+  criado_em: string;
+  atualizado_em: string;
+}
+
+export interface NovaConta {
+  rede: string;
+  arroba: string;
+  titular?: string;
+  idioma?: string;
+  pais?: string;
+  limite_dia?: number;
+  saude?: string;
+  observacao?: string;
+}
+
 // ------------------------------------------------------------------ transporte
 
 export class ErroApi extends Error {
@@ -846,4 +951,29 @@ export const api = {
   roteiro: () => pedir<Roteiro>("/api/roteiro"),
   marcarPendencia: (numero: number, feito: boolean) =>
     json<Pendencia>(`/api/pendencias/${numero}`, "POST", { feito }),
+
+  // ---- máquina de vendas (SPEC-020): formatos, ofertas e contas
+  formatos: () => pedir<FormatoApi[]>("/api/formatos"),
+  opcoesMaquina: () => pedir<OpcoesMaquina>("/api/maquina/opcoes"),
+  ofertas: (slug: string, arquivadas = false) =>
+    pedir<Oferta[]>(`/api/projetos/${enc(slug)}/ofertas${arquivadas ? "?arquivadas=true" : ""}`),
+  criarOferta: (slug: string, body: NovaOferta) => json<Oferta>(`/api/projetos/${enc(slug)}/ofertas`, "POST", body),
+  atualizarOferta: (id: string, body: Partial<NovaOferta> & { arquivada?: boolean }) =>
+    json<Oferta>(`/api/ofertas/${enc(id)}`, "PATCH", body),
+  apagarOferta: (id: string) =>
+    pedir<{ removida: string; arquivada: boolean }>(`/api/ofertas/${enc(id)}`, { method: "DELETE" }),
+  enviarMaterial: (ofertaId: string, arquivo: File, origem: string, nome = "", provaOrigem = "") => {
+    const form = new FormData();
+    form.append("arquivo", arquivo);
+    form.append("origem", origem);
+    form.append("nome", nome);
+    form.append("prova_origem", provaOrigem);
+    return pedir<MaterialOferta>(`/api/ofertas/${enc(ofertaId)}/materiais`, { method: "POST", body: form });
+  },
+  apagarMaterial: (ofertaId: string, materialId: string) =>
+    pedir<{ removido: string }>(`/api/ofertas/${enc(ofertaId)}/materiais/${enc(materialId)}`, { method: "DELETE" }),
+  contas: (slug: string) => pedir<Conta[]>(`/api/projetos/${enc(slug)}/contas`),
+  criarConta: (slug: string, body: NovaConta) => json<Conta>(`/api/projetos/${enc(slug)}/contas`, "POST", body),
+  atualizarConta: (id: string, body: Partial<NovaConta>) => json<Conta>(`/api/contas/${enc(id)}`, "PATCH", body),
+  apagarConta: (id: string) => pedir<{ removida: string }>(`/api/contas/${enc(id)}`, { method: "DELETE" }),
 };

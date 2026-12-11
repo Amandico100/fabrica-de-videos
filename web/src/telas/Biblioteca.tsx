@@ -1,0 +1,114 @@
+import { Link } from "react-router-dom";
+import { api, type Personagem, type Projeto } from "../api";
+import { Cabecalho } from "../componentes";
+import { Carregando, Erro, Vazio, useCarregar } from "../ui";
+
+interface PersonagemDoProjeto {
+  p: Personagem;
+  projeto: Projeto;
+}
+
+/**
+ * Todos os personagens (influencers) da instalação. Hoje cada personagem mora num projeto;
+ * esta tela junta os de todos os projetos lendo a API que já existe (um pedido por projeto).
+ */
+async function carregarTodos(): Promise<{ lista: PersonagemDoProjeto[]; projetos: Projeto[] }> {
+  const projetos = await api.projetos();
+  const comPersonagem = projetos.filter((p) => p.personagens_total > 0);
+  const completos = await Promise.all(comPersonagem.map((p) => api.projeto(p.slug)));
+  const lista = completos.flatMap((c) => c.personagens.map((p) => ({ p, projeto: c as Projeto })));
+  return { lista, projetos };
+}
+
+export default function Biblioteca() {
+  const dados = useCarregar(carregarTodos, []);
+  const lista = dados.dados?.lista ?? [];
+
+  return (
+    <div className="space-y-7">
+      <Cabecalho titulo="Biblioteca">
+        Os seus influencers: personagens com ficha (rosto, ângulos, roupas) que aparecem nos vídeos. Cada um é feito uma
+        vez e reaproveitado.
+      </Cabecalho>
+      <Erro>{dados.erro}</Erro>
+      {dados.carregando && !dados.dados && <Carregando texto="Juntando os personagens de todos os projetos…" />}
+      {dados.dados && lista.length === 0 && (
+        <Vazio titulo="Nenhum personagem ainda">
+          Personagens são criados dentro de um projeto.{" "}
+          {dados.dados.projetos[0] ? (
+            <Link className="text-accent underline" to={`/projeto/${dados.dados.projetos[0].slug}/personagens`}>
+              Criar no projeto {dados.dados.projetos[0].nome}
+            </Link>
+          ) : (
+            <Link className="text-accent underline" to="/projetos">
+              Crie um projeto primeiro
+            </Link>
+          )}
+        </Vazio>
+      )}
+      {lista.length > 0 && (
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          {lista.map(({ p, projeto }) => (
+            <li key={p.id}>
+              <CartaoPersonagem p={p} projeto={projeto} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {dados.dados && dados.dados.projetos.length > 0 && (
+        <section aria-labelledby="tit-novo-pers" className="panel flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 id="tit-novo-pers" className="text-base font-semibold">
+              Novo personagem
+            </h2>
+            <p className="text-sm text-muted">Escolha o projeto onde ele nasce. Depois ele pode ser usado nos vídeos desse projeto.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {dados.dados.projetos.map((pr) => (
+              <Link key={pr.id} to={`/projeto/${pr.slug}/personagens/nova`} className="btn btn-secondary btn-small">
+                Em {pr.nome}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function CartaoPersonagem({ p, projeto }: { p: Personagem; projeto: Projeto }) {
+  const principal =
+    p.imagens.find((i) => i.papel === "mestre") ?? p.imagens.find((i) => i.papel === "frente") ?? p.imagens[0];
+  const ficha = p.ficha_info?.versao ?? 0;
+  const simulada = p.imagens.some((i) => i.evidencia === "simulado");
+  const externa = p.imagens.some((i) => i.evidencia === "externo");
+  return (
+    <Link to={`/projeto/${projeto.slug}/personagens/${p.id}`} className="group block">
+      <div className="visor relative aspect-[4/5] overflow-hidden rounded-[12px] bg-stage ring-1 ring-line">
+        {principal?.url ? (
+          <img src={principal.url} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="grid h-full place-items-center px-4 text-center text-[0.82rem] text-faint">Ainda sem rosto escolhido</div>
+        )}
+        <div className="absolute inset-x-0 top-0 flex flex-wrap gap-1.5 p-2">
+          {simulada && (
+            <span className="rounded bg-ev-simulado px-1.5 py-0.5 text-[0.72rem] font-bold text-white" title="Há imagens de simulação, sem IA">
+              ⚠ Simulação
+            </span>
+          )}
+          {externa && (
+            <span className="rounded bg-ev-externo px-1.5 py-0.5 text-[0.72rem] font-bold text-white" title="Há imagens enviadas de fora da fábrica">
+              Arquivo externo
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="px-0.5 pt-2">
+        <div className="truncate font-semibold group-hover:text-accent-strong">{p.nome}</div>
+        <div className="truncate text-[0.8rem] text-muted">
+          {projeto.nome}, {ficha > 0 ? `ficha versão ${ficha}` : "sem ficha aprovada"}
+        </div>
+      </div>
+    </Link>
+  );
+}

@@ -15,7 +15,7 @@ export default function Catalogo() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Catálogo de modelos</h1>
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Catálogo de modelos</h1>
         <p className="max-w-[72ch] text-sm text-muted">
           Para cada etapa da fábrica, os modelos disponíveis. O <strong>campeão</strong> é usado por padrão;
           um <strong>candidato</strong> está em teste e só roda quando você escolhe; a <strong>bancada</strong> serve

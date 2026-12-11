@@ -176,10 +176,10 @@ export default function PersonagemTela() {
           ‹ Personagens
         </Link>
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold">{c.nome}</h1>
+          <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">{c.nome}</h1>
           {mestre && <SeloOrigem evidencia={mestre.evidencia} />}
           {biblia.ficha_aprovada && (
-            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[0.8rem] font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-300">
+            <span className="rounded-full bg-emerald-400/10 px-2.5 py-0.5 text-[0.8rem] font-semibold text-emerald-200 ring-1 ring-inset ring-emerald-400/40">
               Ficha aprovada em {data(biblia.ficha_aprovada.data)} · versão {c.ficha_info?.versao ?? 1}
             </span>
           )}
@@ -372,7 +372,7 @@ export function FormBiblia({
 
   const campoErro = (campo: string) =>
     erros[campo] ? (
-      <p id={`erro-${campo}`} className="mt-1 text-[0.82rem] font-semibold text-red-800">
+      <p id={`erro-${campo}`} className="mt-1 text-[0.82rem] font-semibold text-red-200">
         {erros[campo]}
       </p>
     ) : null;
@@ -765,7 +765,7 @@ function SecaoRostos({
                   <label
                     key={n}
                     className={`grid h-9 w-11 cursor-pointer place-items-center rounded-md border font-display text-base tabular ${
-                      quantidade === n ? "border-accent bg-accent text-white" : "border-line-strong hover:border-accent"
+                      quantidade === n ? "border-accent bg-accent-fill text-white" : "border-line-strong hover:border-accent"
                     }`}
                   >
                     <input type="radio" name="qtd-rostos" value={n} checked={quantidade === n} onChange={() => setQuantidade(n)} className="sr-only" />
@@ -876,7 +876,7 @@ function Candidatos({ c, trabalho, onMudou }: { c: Personagem; trabalho: Trabalh
         })}
       </ul>
       {tarefas.some((t) => ultima(t)?.evidencia === "simulado") && (
-        <p className="text-[0.82rem] text-red-800">
+        <p className="text-[0.82rem] text-red-200">
           Estes rostos são simulação (retângulos de teste, sem IA). Um rosto-mestre de teste deixa a ficha inteira marcada
           como simulação.
         </p>
@@ -1546,7 +1546,7 @@ function AprovarFicha({ c, trabalho, onMudou }: { c: Personagem; trabalho: Traba
       <p className="max-w-[72ch] text-sm text-muted">
         Olhe cada imagem ao lado do rosto-mestre. Aprovando, elas entram na personagem e passam a ser usadas nos vídeos: a
         fábrica escolhe, em cada tomada, a imagem que combina com o enquadramento.
-        {simulada && <strong className="text-red-800"> Esta ficha é simulação: serve só para testar o caminho.</strong>}
+        {simulada && <strong className="text-red-200"> Esta ficha é simulação: serve só para testar o caminho.</strong>}
       </p>
       <label className="flex items-start gap-2.5 text-sm">
         <input type="checkbox" checked={naoReal} onChange={(e) => setNaoReal(e.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
@@ -1587,7 +1587,7 @@ export function NovaPersonagemTela() {
         <Link to={`/projeto/${slug}/personagens`} className="text-sm text-muted hover:text-accent">
           ‹ Personagens
         </Link>
-        <h1 className="text-2xl font-semibold">Personagem nova</h1>
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Personagem nova</h1>
         <p className="text-sm text-muted">
           Sem foto: ela nasce desta descrição. Depois a fábrica desenha alguns rostos e você escolhe um.
         </p>

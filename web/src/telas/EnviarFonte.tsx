@@ -30,8 +30,8 @@ export default function EnviarFonte() {
 
   if (pronto) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
-        <h1 className="text-2xl font-semibold">Vídeo recebido</h1>
+      <div className="max-w-2xl space-y-4">
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Vídeo recebido</h1>
         <div className="panel space-y-3 p-4">
           <p>
             <strong>{pronto.titulo}</strong> foi dividido em {pronto.tomadas_total}{" "}
@@ -60,12 +60,12 @@ export default function EnviarFonte() {
   }
 
   return (
-    <form onSubmit={enviar} className="mx-auto max-w-2xl space-y-5">
+    <form onSubmit={enviar} className="max-w-2xl space-y-5">
       <div>
         <Link to={`/projeto/${slug}/fontes`} className="text-sm text-muted hover:text-accent">
           ‹ Vídeos de origem
         </Link>
-        <h1 className="text-2xl font-semibold">Enviar vídeo de origem</h1>
+        <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Enviar vídeo de origem</h1>
       </div>
 
       <div className="panel space-y-5 p-5">

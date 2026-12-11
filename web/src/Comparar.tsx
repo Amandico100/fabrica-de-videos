@@ -81,7 +81,7 @@ function Moldura({
       <span className="pointer-events-none absolute left-2 top-2 rounded bg-black/65 px-1.5 py-0.5 text-[0.75rem] font-semibold text-white">
         {rotuloAntes}
       </span>
-      <span className="pointer-events-none absolute right-2 top-2 rounded bg-accent px-1.5 py-0.5 text-[0.75rem] font-semibold text-white">
+      <span className="pointer-events-none absolute right-2 top-2 rounded bg-accent-fill px-1.5 py-0.5 text-[0.75rem] font-semibold text-white">
         {rotuloDepois}
       </span>
       <div
