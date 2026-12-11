@@ -718,6 +718,187 @@ export interface NovaConta {
   observacao?: string;
 }
 
+// ------------------------------------------------------------------ mídia (fabrica/api_midia.py)
+
+/** De onde vem a miniatura: vídeo pronto, imagem gerada, vídeo de origem ou só o nome. */
+export type OrigemMiniatura = "video" | "imagem" | "origem" | "nome";
+
+export interface PreviaFormato {
+  url: string;
+  tipo: "video" | "imagem";
+  poster: string | null;
+  /** "referência" = material de terceiros, só exibido nesta máquina. */
+  etiqueta: "nosso resultado" | "teste interno" | "referência";
+  legenda: string;
+}
+
+export interface PersonagemComProjeto extends Personagem {
+  projeto_slug: string;
+  projeto_nome: string;
+}
+
+// ------------------------------------------------------------------ campanhas e lotes (SPEC-020)
+
+export interface Campanha {
+  id: string;
+  projeto_id: string;
+  nome: string;
+  oferta_id: string;
+  oferta_nome: string;
+  formato: string;
+  formato_nome: string;
+  formato_situacao: string;
+  contas: string[];
+  contas_detalhe: { id: string; rede: string; arroba: string }[];
+  qualidade: string | null;
+  qualidade_efetiva: string;
+  personagem_id: string | null;
+  params: Record<string, unknown>;
+  legenda: string;
+  hashtags: string[];
+  estado: "ativa" | "arquivada" | string;
+  lotes_total: number;
+  criado_em: string;
+}
+
+export interface NovaCampanha {
+  oferta_id: string;
+  formato: string;
+  contas?: string[];
+  nome?: string;
+  qualidade?: string | null;
+  personagem_id?: string | null;
+  legenda?: string;
+  hashtags?: string[];
+}
+
+export interface ItemLote {
+  id: string;
+  ordem: number;
+  entrada: Record<string, unknown>;
+  job_id: string | null;
+  estado: string;
+  estado_motor: string | null;
+  parada: Parada | null;
+  erro: string;
+  custo_usd: number;
+  custo_brl: number;
+  custo_simulado_usd: number;
+  evidencia: string;
+  video: string | null;
+}
+
+export interface Lote {
+  id: string;
+  campanha_id: string;
+  projeto_id: string;
+  formato: string;
+  receita: string | null;
+  quantidade: number;
+  qualidade: string;
+  estado: "rascunho" | "confirmado" | "cancelado" | string;
+  teto_por_video_usd: number | null;
+  estimativa: { min_brl?: number; max_brl?: number; marca?: string; simbolo?: string; texto?: string } | null;
+  situacao: string;
+  contagem: Record<string, number>;
+  custo_usd: number;
+  custo_brl: number;
+  custo_simulado_usd: number;
+  evidencia: string;
+  itens?: ItemLote[];
+  pasta: unknown;
+  confirmado_em: string | null;
+  criado_em: string;
+  avisos: string[];
+}
+
+export interface NovoLote {
+  quantidade?: number;
+  qualidade?: string;
+  itens?: { fonte_id: string; params?: Record<string, unknown> }[];
+  teto_por_video_usd?: number | null;
+  confirmar?: boolean;
+  iniciar?: boolean;
+}
+
+// ------------------------------------------------------------------ redes (fabrica/api_integracoes.py)
+
+export interface SituacaoRede {
+  conta_id: string;
+  rede: string;
+  arroba: string;
+  ligada: boolean;
+  portas_possiveis: string[];
+  autorizacao_guardada: boolean;
+  ultima_sincronizacao: string | null;
+  ultimo_erro: string;
+  postagens_hoje: number;
+  limite_dia: number;
+  [campo: string]: unknown;
+}
+
+export interface GrupoNumeros {
+  chave: string;
+  publicacoes: number;
+  visualizacoes: number;
+  curtidas: number;
+  comentarios: number;
+  vendas: number;
+  comissao_brl: number;
+  valor_vendido_brl: number;
+  promissores: number;
+  vencedores: number;
+  sem_numero: number;
+}
+
+export interface NumerosProjeto {
+  projeto: string;
+  por: string;
+  grupos: GrupoNumeros[];
+  vendas_sem_video: { quantidade: number; comissao_brl: number };
+}
+
+// ------------------------------------------------------------------ mercado (fabrica/api_inteligencia.py)
+
+export interface ItemRanking {
+  id: string;
+  titulo: string;
+  tipo?: string;
+  autor?: string;
+  nicho: string;
+  pais: string;
+  fonte: string;
+  categoria?: string;
+  link: string;
+  miniatura: string | null;
+  pontos: number;
+  motivo: string;
+  visualizacoes?: number | null;
+  vezes_a_mediana?: number | null;
+  selo?: string | null;
+  estado?: string;
+  dia?: string;
+}
+
+export interface NichoSugerido {
+  nicho: string;
+  pontos: number;
+  paises: string[];
+  motivo: string;
+  formato?: string;
+  exemplos_produtos?: string[];
+  exemplos_videos?: { titulo: string; link: string; visualizacoes: number | null }[];
+}
+
+export interface RankingMercado {
+  gerado_em: string;
+  ultimo_dia_com_dados: string | null;
+  produtos_em_alta: ItemRanking[];
+  videos_para_modelar: ItemRanking[];
+  nichos_sugeridos: NichoSugerido[];
+  como_ler: string;
+}
+
 // ------------------------------------------------------------------ transporte
 
 export class ErroApi extends Error {
@@ -976,4 +1157,29 @@ export const api = {
   criarConta: (slug: string, body: NovaConta) => json<Conta>(`/api/projetos/${enc(slug)}/contas`, "POST", body),
   atualizarConta: (id: string, body: Partial<NovaConta>) => json<Conta>(`/api/contas/${enc(id)}`, "PATCH", body),
   apagarConta: (id: string) => pedir<{ removida: string }>(`/api/contas/${enc(id)}`, { method: "DELETE" }),
+  qualidades: () => pedir<Qualidade[]>("/api/qualidades"),
+  campanhas: (slug: string) => pedir<Campanha[]>(`/api/projetos/${enc(slug)}/campanhas`),
+  criarCampanha: (slug: string, body: NovaCampanha) =>
+    json<Campanha>(`/api/projetos/${enc(slug)}/campanhas`, "POST", body),
+  atualizarCampanha: (id: string, body: Partial<NovaCampanha> & { estado?: string }) =>
+    json<Campanha>(`/api/campanhas/${enc(id)}`, "PATCH", body),
+  lotesDaCampanha: (id: string) => pedir<Lote[]>(`/api/campanhas/${enc(id)}/lotes`),
+  lote: (id: string) => pedir<Lote>(`/api/lotes/${enc(id)}`),
+  pedirLote: (campanhaId: string, body: NovoLote) =>
+    json<Lote>(`/api/campanhas/${enc(campanhaId)}/lotes`, "POST", body),
+  confirmarLote: (id: string, iniciar = true) => json<Lote>(`/api/lotes/${enc(id)}/confirmar`, "POST", { iniciar }),
+  cancelarLote: (id: string) => json<Lote>(`/api/lotes/${enc(id)}/cancelar`, "POST", {}),
+
+  // ---- mídia (fabrica/api_midia.py)
+  miniaturaUrl: (jobId: string) => `/api/trabalhos/${enc(jobId)}/miniatura`,
+  miniaturas: (ids: string[]) =>
+    pedir<Record<string, { url: string; origem: OrigemMiniatura }>>(`/api/miniaturas?trabalhos=${ids.map(enc).join(",")}`),
+  previasFormatos: () => pedir<Record<string, PreviaFormato>>("/api/previas-formatos"),
+  todosPersonagens: () => pedir<PersonagemComProjeto[]>("/api/personagens"),
+
+  // ---- redes (fabrica/api_integracoes.py)
+  integracoesDoProjeto: (slug: string) => pedir<SituacaoRede[]>(`/api/projetos/${enc(slug)}/integracoes`),
+  ranking: () => pedir<RankingMercado>("/api/inteligencia/ranking?limite=24"),
+  numerosDoProjeto: (slug: string, por = "conta") =>
+    pedir<NumerosProjeto>(`/api/projetos/${enc(slug)}/numeros?por=${enc(por)}`),
 };

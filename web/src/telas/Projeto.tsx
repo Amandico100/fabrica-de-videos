@@ -9,10 +9,12 @@ import Referencias from "./Referencias";
 import Padroes from "./Padroes";
 import Ofertas from "./Ofertas";
 import Contas from "./Contas";
+import Campanhas from "./Campanhas";
 
 // "maquina": abas da SPEC-020; só aparecem quando a rota responde (fábrica com a estrutura nova).
 const ABAS: { id: string; rotulo: string; maquina?: boolean }[] = [
   { id: "trabalhos", rotulo: "Trabalhos" },
+  { id: "campanhas", rotulo: "Campanhas", maquina: true },
   { id: "ofertas", rotulo: "Ofertas", maquina: true },
   { id: "contas", rotulo: "Contas", maquina: true },
   { id: "fontes", rotulo: "Vídeos de origem" },
@@ -97,9 +99,10 @@ export default function ProjetoTela() {
       </nav>
 
       {aba === "trabalhos" && <AbaTrabalhos p={p} />}
+      {aba === "campanhas" && temMaquina.dados && <Campanhas p={p} />}
       {aba === "ofertas" && temMaquina.dados && <Ofertas slug={slug} />}
       {aba === "contas" && temMaquina.dados && <Contas slug={slug} />}
-      {(aba === "ofertas" || aba === "contas") && temMaquina.dados === false && (
+      {(aba === "ofertas" || aba === "contas" || aba === "campanhas") && temMaquina.dados === false && (
         <Vazio titulo="Esta parte ainda não está ligada nesta fábrica">
           Atualize a fábrica (a estrutura de ofertas e contas é nova) e abra de novo.
         </Vazio>
@@ -150,6 +153,12 @@ function AbaTrabalhos({ p }: { p: ProjetoCompleto }) {
               t.resumo.evidencia === "simulado" ? "border-l-4 border-ev-simulado" : "border-l-4 border-transparent"
             }`}
           >
+            <img
+              src={api.miniaturaUrl(t.id)}
+              alt=""
+              loading="lazy"
+              className="h-16 w-9 shrink-0 rounded-[6px] bg-stage object-cover ring-1 ring-line"
+            />
             <div className="min-w-[14rem] flex-1">
               <div className="font-semibold">{t.fonte_titulo || "Vídeo sem título"}</div>
               <div className="text-[0.82rem] text-muted">

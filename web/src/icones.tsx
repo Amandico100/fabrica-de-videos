@@ -96,3 +96,17 @@ export const IconeSeta = (p: P) => (
     <path d="M9 6l6 6-6 6" />
   </Base>
 );
+export const IconeMercado = (p: P) => (
+  <Base {...p}>
+    <path d="M4 19h16M6 15l4-5 3 3 5-7" />
+    <path d="M15 6h3v3" />
+  </Base>
+);
+export const IconeRedes = (p: P) => (
+  <Base {...p}>
+    <circle cx="6" cy="12" r="2.4" />
+    <circle cx="18" cy="6" r="2.4" />
+    <circle cx="18" cy="18" r="2.4" />
+    <path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8" />
+  </Base>
+);

@@ -1,7 +1,8 @@
 // Peças visuais repetidas nas telas da casca nova (Início, Criar, Formatos, Produção, Biblioteca).
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { TrabalhoBreve } from "./api";
+import type { OrigemMiniatura, PreviaFormato, TrabalhoBreve } from "./api";
+import { api } from "./api";
 import type { FormatoComSituacao } from "./formatos";
 import { brl, data, ROTULO_RECEITA } from "./texto";
 import { EstadoSelo, EvidenciaSelo } from "./ui";
@@ -43,47 +44,229 @@ export function TituloSecao({ id, titulo, link }: { id?: string; titulo: string;
   );
 }
 
-// ------------------------------------------------------------------ formato
+// ------------------------------------------------------------------ esqueletos
+
+/** Bloco cinza que pulsa de leve enquanto o conteúdo carrega (sem tela em branco). */
+export function Esqueleto({ className = "" }: { className?: string }) {
+  return <div aria-hidden="true" className={`esqueleto rounded-[12px] ${className}`} />;
+}
+
+/** Grade de esqueletos no formato dos cartões (9:16 de vídeo, 4:5 de formato ou retrato). */
+export function GradeEsqueleto({
+  quantos = 6,
+  proporcao = "aspect-[9/16]",
+  colunas = "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6",
+}: {
+  quantos?: number;
+  proporcao?: string;
+  colunas?: string;
+}) {
+  return (
+    <div role="status" aria-label="Carregando" className={`grid gap-4 ${colunas}`}>
+      {Array.from({ length: quantos }, (_, i) => (
+        <div key={i} className="space-y-2">
+          <Esqueleto className={proporcao} />
+          <Esqueleto className="h-3.5 w-3/4" />
+          <Esqueleto className="h-3 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Estado vazio com desenho, frase e ação (em vez de um texto solto). */
+export function VazioBonito({
+  titulo,
+  children,
+  acao,
+  desenho,
+}: {
+  titulo: string;
+  children?: ReactNode;
+  acao?: ReactNode;
+  desenho?: ReactNode;
+}) {
+  return (
+    <div className="panel flex flex-col items-center gap-3 px-6 py-12 text-center">
+      <div aria-hidden="true" className="visor grid h-24 w-20 place-items-center rounded-[10px] bg-stage text-faint">
+        {desenho ?? (
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6">
+            <path d="M8 5.5v13l10-6.5z" strokeLinejoin="round" />
+          </svg>
+        )}
+      </div>
+      <p className="font-display text-xl font-semibold">{titulo}</p>
+      {children && <div className="max-w-[52ch] text-sm text-muted">{children}</div>}
+      {acao && <div className="mt-1">{acao}</div>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ mídia que toca
+
+const semMovimento = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * Cartão vertical (9:16, como o vídeo que sai) com o desenho do formato dentro do visor.
- * Formato sem receita no motor: etiqueta "em construção" e nenhum clique.
+ * Imagem parada que vira vídeo em laço ao passar o mouse, focar ou tocar. Com `sempre`, toca
+ * sozinho quando aparece na tela (vitrine), a não ser que a pessoa peça menos movimento.
+ */
+export function MidiaQueToca({
+  imagem,
+  video,
+  alt,
+  ativo,
+  sempre = false,
+  className = "",
+}: {
+  imagem: string | null;
+  video: string | null;
+  alt: string;
+  /** Controlado pelo cartão (mouse/foco em cima). */
+  ativo: boolean;
+  sempre?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+  const [visivel, setVisivel] = useState(false);
+  const [carregou, setCarregou] = useState(false);
+  useEffect(() => {
+    if (!sempre || !caixa.current || semMovimento()) return;
+    const obs = new IntersectionObserver((es) => setVisivel(!!es[0]?.isIntersecting), { threshold: 0.4 });
+    obs.observe(caixa.current);
+    return () => obs.disconnect();
+  }, [sempre]);
+  const tocar = !!video && (ativo || visivel);
+  // O vídeo só entra na página na primeira vez que é pedido (nada de 30 vídeos baixando juntos).
+  const [montado, setMontado] = useState(false);
+  useEffect(() => {
+    if (tocar) setMontado(true);
+  }, [tocar]);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    if (tocar) void v.play().catch(() => {});
+    else v.pause();
+  }, [tocar, montado]);
+  return (
+    <div ref={caixa} className={`relative h-full w-full ${className}`}>
+      {imagem && (
+        <img
+          src={imagem}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onLoad={() => setCarregou(true)}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${carregou ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+      {!carregou && imagem && <div aria-hidden="true" className="esqueleto absolute inset-0" />}
+      {video && montado && (
+        <video
+          ref={ref}
+          src={video}
+          muted
+          loop
+          playsInline
+          preload="none"
+          aria-hidden="true"
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${tocar ? "opacity-100" : "opacity-0"}`}
+        />
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ formato
+
+/** Etiqueta da prévia: o que é nosso e o que é de outra conta nunca se confundem. */
+export function EtiquetaPrevia({ p }: { p: PreviaFormato }) {
+  const nosso = p.etiqueta === "nosso resultado";
+  const teste = p.etiqueta === "teste interno";
+  return (
+    <span
+      title={p.legenda || undefined}
+      className={`rounded-full px-2 py-0.5 text-[0.72rem] font-bold shadow ${
+        nosso
+          ? "bg-emerald-500 text-emerald-950"
+          : teste
+            ? "bg-sky-400 text-sky-950"
+            : "bg-amber-400 text-amber-950"
+      }`}
+    >
+      {nosso ? "Nosso resultado" : teste ? "Teste interno" : "Referência"}
+    </span>
+  );
+}
+
+/**
+ * Cartão vertical com a prévia do formato (vídeo em laço ou imagem). Sem prévia, o desenho do
+ * formato dentro do visor. Formato sem receita no motor: etiqueta e nenhum clique.
  */
 export function CartaoFormato({
   f,
   para,
   compacto,
+  vitrine = false,
 }: {
   f: FormatoComSituacao;
   /** Para onde o cartão leva quando o formato está pronto. */
   para: string;
   compacto?: boolean;
+  /** Na vitrine do Início a prévia toca sozinha. */
+  vitrine?: boolean;
 }) {
+  const [ativo, setAtivo] = useState(false);
+  const p = f.previa;
+  const eventos = {
+    onMouseEnter: () => setAtivo(true),
+    onMouseLeave: () => setAtivo(false),
+    onFocus: () => setAtivo(true),
+    onBlur: () => setAtivo(false),
+    onTouchStart: () => setAtivo(true),
+  };
   const corpo = (
     <>
       <div
-        className={`visor grid place-items-center overflow-hidden rounded-[10px] bg-stage ${
-          compacto ? "aspect-[4/5]" : "aspect-[5/6]"
+        className={`relative grid place-items-center overflow-hidden rounded-[10px] bg-stage ${
+          p ? "aspect-[9/14]" : `visor ${compacto ? "aspect-[4/5]" : "aspect-[5/6]"}`
         }`}
       >
-        <div className={`${compacto ? "h-[70%] w-[70%]" : "h-[72%] w-[72%]"} ${f.pronto ? "" : "opacity-50"}`}>
-          {f.desenho()}
-        </div>
-        {!f.pronto && (
-          <span className="absolute left-1/2 top-4 -translate-x-1/2 whitespace-nowrap rounded-full bg-raised px-2 py-0.5 text-[0.75rem] font-semibold text-muted ring-1 ring-line-strong">
-            {f.etiqueta}
-          </span>
+        {p ? (
+          <MidiaQueToca
+            imagem={p.tipo === "imagem" ? p.url : p.poster}
+            video={p.tipo === "video" ? p.url : null}
+            alt={`Prévia: ${f.titulo}`}
+            ativo={ativo}
+            sempre={vitrine && f.pronto}
+            className={f.pronto ? "" : "opacity-70 saturate-50"}
+          />
+        ) : (
+          <div className={`${compacto ? "h-[70%] w-[70%]" : "h-[72%] w-[72%]"} ${f.pronto ? "" : "opacity-50"}`}>
+            {f.desenho()}
+          </div>
         )}
+        {p && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
+        )}
+        <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+          {p && <EtiquetaPrevia p={p} />}
+          {!f.pronto && (
+            <span className="whitespace-nowrap rounded-full bg-raised/95 px-2 py-0.5 text-[0.72rem] font-semibold text-ink ring-1 ring-line-strong">
+              {f.etiqueta}
+            </span>
+          )}
+        </div>
       </div>
       <div className="space-y-1 px-1 pb-1 pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-[1.08rem] font-semibold leading-tight">{f.titulo}</span>
-        </div>
+        <span className="block font-display text-[1.05rem] font-semibold leading-tight">{f.titulo}</span>
         {!compacto && <p className="text-[0.86rem] leading-snug text-muted">{f.frase}</p>}
         {!compacto && f.custo && <p className="text-[0.8rem] font-semibold text-ink/85 tabular">{f.custo}</p>}
         {!compacto && !f.pronto && f.bloqueio && (
-          <p className="text-[0.8rem] leading-snug text-amber-200">Por que ainda não: {f.bloqueio}</p>
+          <p className="text-[0.8rem] leading-snug text-amber-200">Em construção: {f.bloqueio}.</p>
         )}
+        {!compacto && p?.legenda && <p className="text-[0.75rem] leading-snug text-faint">Prévia: {p.legenda}.</p>}
       </div>
     </>
   );
@@ -91,16 +274,18 @@ export function CartaoFormato({
   if (!f.pronto) {
     return (
       <div
+        {...eventos}
+        tabIndex={p ? 0 : undefined}
         className="panel h-full p-2.5"
         aria-label={`${f.titulo}: ${f.etiqueta.toLowerCase()}, ainda não pode ser iniciado`}
-        title={f.bloqueio ? `Ainda não pode ser iniciado: ${f.bloqueio}` : "Ainda não pode ser iniciado."}
+        title={f.bloqueio ? `Em construção: ${f.bloqueio}` : "Em construção. Ainda não pode ser iniciado."}
       >
         {corpo}
       </div>
     );
   }
   return (
-    <Link to={para} className="group panel cartao-link block h-full p-2.5" aria-label={`Criar: ${f.titulo}`}>
+    <Link to={para} {...eventos} className="group panel cartao-link block h-full p-2.5" aria-label={`Criar: ${f.titulo}`}>
       {corpo}
     </Link>
   );
@@ -114,56 +299,74 @@ export function videoDoTrabalho(t: TrabalhoBreve): string | null {
   return v.som ?? v.legendar ?? v.cameras ?? v.montar ?? v.comparar ?? null;
 }
 
+const ROTULO_ORIGEM_MINIATURA: Partial<Record<OrigemMiniatura, string>> = {
+  imagem: "Quadro-chave",
+  origem: "Quadro do vídeo de origem",
+};
+
+/** Pede de uma vez de onde vem a miniatura de cada trabalho (para rotular "vídeo de origem"). */
+export function useOrigensMiniatura(ids: string[]): Record<string, OrigemMiniatura> {
+  const [origens, setOrigens] = useState<Record<string, OrigemMiniatura>>({});
+  const chave = ids.join(",");
+  useEffect(() => {
+    if (!chave) return;
+    let vivo = true;
+    api
+      .miniaturas(chave.split(","))
+      .then((r) => {
+        if (vivo) setOrigens(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.origem])));
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [chave]);
+  return origens;
+}
+
 /**
- * Cartão da galeria: o vídeo em pé, com o selo de evidência SEMPRE por cima (um simulado
- * nunca pode parecer real). Passar o mouse toca sem som.
+ * Cartão da galeria: a miniatura (JPEG gerado pela fábrica) e o vídeo só ao passar o mouse ou
+ * tocar. O selo de evidência fica SEMPRE por cima (um simulado nunca pode parecer real).
  */
-export function CartaoVideo({ t }: { t: TrabalhoBreve }) {
-  const ref = useRef<HTMLVideoElement>(null);
+export function CartaoVideo({ t, origem }: { t: TrabalhoBreve; origem?: OrigemMiniatura }) {
+  const [ativo, setAtivo] = useState(false);
   const src = videoDoTrabalho(t);
   const simulado = t.resumo.evidencia === "simulado";
+  const rotuloOrigem = origem ? ROTULO_ORIGEM_MINIATURA[origem] : undefined;
   return (
     <Link
       to={`/trabalho/${t.id}`}
       className="group block"
       aria-label={`Abrir ${t.fonte_titulo || ROTULO_RECEITA[t.receita] || "trabalho"}`}
-      onMouseEnter={() => void ref.current?.play().catch(() => {})}
-      onMouseLeave={() => ref.current?.pause()}
-      onFocus={() => void ref.current?.play().catch(() => {})}
-      onBlur={() => ref.current?.pause()}
+      onMouseEnter={() => setAtivo(true)}
+      onMouseLeave={() => setAtivo(false)}
+      onFocus={() => setAtivo(true)}
+      onBlur={() => setAtivo(false)}
+      onTouchStart={() => setAtivo(true)}
     >
       <div
         className={`relative aspect-[9/16] overflow-hidden rounded-[12px] bg-stage ring-1 transition-shadow group-hover:ring-accent ${
           simulado ? "ring-2 ring-ev-simulado" : "ring-line"
         }`}
       >
-        {src ? (
-          <video
-            ref={ref}
-            src={`${src}#t=0.5`}
-            preload="metadata"
-            muted
-            loop
-            playsInline
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="grid h-full place-items-center px-4 text-center text-[0.82rem] text-faint">
-            Ainda sem vídeo pronto
-          </div>
-        )}
-        <div className="absolute inset-x-0 top-0 flex flex-wrap items-start gap-1.5 p-2">
+        <MidiaQueToca imagem={api.miniaturaUrl(t.id)} video={src} alt="" ativo={ativo} />
+        <div className="absolute inset-x-0 top-0 flex flex-wrap items-start gap-1.5 bg-gradient-to-b from-black/60 to-transparent p-2 pb-6">
           <EvidenciaSelo evidencia={t.resumo.evidencia} />
           {t.fonte_direitos === "referencia" && (
             <span
-              className="rounded bg-black/70 px-1.5 py-0.5 text-[0.72rem] font-semibold text-amber-200"
+              className="rounded bg-black/75 px-1.5 py-0.5 text-[0.72rem] font-semibold text-amber-200"
               title="Feito a partir de um vídeo de terceiros: só para estudo, não publicar."
             >
               Base de terceiros
             </span>
           )}
         </div>
-        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-2.5 pt-8">
+        <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-2.5 pt-10">
+          {rotuloOrigem && (
+            <span className="block text-[0.72rem] font-semibold text-slate-200" title="Ainda não há vídeo pronto: esta imagem não é o resultado final.">
+              {rotuloOrigem}
+            </span>
+          )}
           <EstadoSelo estado={t.estado} naFila={t.na_fila} />
         </div>
       </div>

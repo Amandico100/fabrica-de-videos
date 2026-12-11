@@ -1,9 +1,9 @@
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import { CartaoFormato, CartaoVideo, TituloSecao } from "../componentes";
+import { CartaoFormato, CartaoVideo, GradeEsqueleto, TituloSecao, VazioBonito, useOrigensMiniatura } from "../componentes";
 import { carregarFormatos } from "../formatos";
 import { brl, duracao, rotuloEstado, usd } from "../texto";
-import { Carregando, Erro, PontoEstado, Vazio, useCarregar } from "../ui";
+import { Erro, PontoEstado, useCarregar } from "../ui";
 
 const ORDEM_ESTADOS = ["rodando", "pendente", "aguardando", "parado", "falhou", "desatualizado", "concluido"];
 
@@ -13,51 +13,82 @@ export default function Inicio() {
   const resumo = useCarregar(() => api.resumo(), []);
   const pendencias = useCarregar(() => api.pendencias(), []);
 
-  const formatos = (receitas.dados ?? [])
-    .filter((f) => f.tipo === "formato")
-    .sort((a, b) => Number(b.pronto) - Number(a.pronto));
+  const todos = (receitas.dados ?? []).filter((f) => f.tipo === "formato");
+  const prontos = todos.filter((f) => f.pronto);
+  const emConstrucao = todos.filter((f) => !f.pronto);
   // A galeria mostra só o que é vídeo (rostos e ficha de personagem ficam na Biblioteca).
   const videos = (trabalhos.dados ?? []).filter((t) => t.receita !== "rostos" && t.receita !== "ficha").slice(0, 12);
   const abertas = pendencias.dados?.tarefas.filter((t) => !t.feito) ?? [];
   const r = resumo.dados;
+  const origens = useOrigensMiniatura(videos.map((t) => t.id));
 
   return (
     <div className="space-y-10">
-      <section aria-labelledby="tit-criar" className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section aria-labelledby="tit-criar" className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 id="tit-criar" className="font-display text-[2.3rem] font-semibold leading-none tracking-tight">
+            <h1 id="tit-criar" className="font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight">
               O que vamos criar hoje?
             </h1>
-            <p className="mt-2 text-[0.98rem] text-muted">Escolha um formato. Você vê o custo antes de gerar.</p>
+            <p className="mt-2 max-w-[60ch] text-[1rem] text-muted">
+              Escolha um formato pronto. Você escolhe o projeto e vê o custo antes de gerar.
+            </p>
           </div>
-          <Link to="/formatos" className="text-sm font-semibold text-accent hover:underline">
-            Ver todos os formatos e ferramentas
+          <Link to="/formatos" className="btn btn-secondary">
+            Todos os formatos
           </Link>
         </div>
         <Erro>{receitas.erro}</Erro>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-          {formatos.map((f) => (
-            <li key={f.id}>
-              <CartaoFormato f={f} para={`/criar?formato=${f.id}`} compacto />
-            </li>
-          ))}
-        </ul>
+        {!receitas.dados && !receitas.erro && (
+          <GradeEsqueleto quantos={5} proporcao="aspect-[9/14]" colunas="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" />
+        )}
+        {prontos.length > 0 && (
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {prontos.map((f) => (
+              <li key={f.id}>
+                <CartaoFormato f={f} para={`/criar?formato=${f.id}`} compacto vitrine />
+              </li>
+            ))}
+          </ul>
+        )}
+        {emConstrucao.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-muted">
+              Em construção <span className="font-normal">(aparecem aqui para você saber o que vem)</span>
+            </p>
+            <ul className="flex gap-3 overflow-x-auto pb-2">
+              {emConstrucao.map((f) => (
+                <li key={f.id} className="w-36 shrink-0">
+                  <CartaoFormato f={f} para="/formatos" compacto />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
       <div className="grid gap-8 xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby="tit-recentes" className="min-w-0 space-y-4">
           <TituloSecao id="tit-recentes" titulo="Vídeos recentes" link={{ para: "/producao", texto: "Abrir a produção" }} />
           <Erro>{trabalhos.erro}</Erro>
-          {trabalhos.carregando && !trabalhos.dados && <Carregando />}
+          {trabalhos.carregando && !trabalhos.dados && <GradeEsqueleto quantos={8} colunas="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" />}
           {trabalhos.dados && videos.length === 0 && (
-            <Vazio titulo="Nenhum vídeo ainda">Escolha um formato acima para fazer o primeiro.</Vazio>
+            <VazioBonito
+              titulo="Nenhum vídeo ainda"
+              acao={
+                <Link to="/criar" className="btn btn-primary">
+                  Criar o primeiro vídeo
+                </Link>
+              }
+            >
+              Os vídeos que a fábrica fizer aparecem aqui, com o selo de como foram feitos.
+            </VazioBonito>
           )}
           {videos.length > 0 && (
-            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {videos.map((t) => (
                 <li key={t.id}>
-                  <CartaoVideo t={t} />
+                  <CartaoVideo t={t} origem={origens[t.id]} />
                 </li>
               ))}
             </ul>

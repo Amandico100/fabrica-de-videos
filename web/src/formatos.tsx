@@ -4,7 +4,7 @@
 // motor, ou cuja receita a API não devolveu, aparece "em construção" e não pode ser iniciado:
 // a tela nunca promete o que o motor não faz.
 import type { ReactNode } from "react";
-import type { FormatoApi, Receita } from "./api";
+import type { FormatoApi, PreviaFormato, Receita } from "./api";
 
 export interface Formato {
   id: string;
@@ -291,6 +291,22 @@ export interface FormatoComSituacao extends Formato {
   custo?: string;
   /** O que o dono precisa ter em mãos. */
   pede?: string[];
+  /** Prévia de verdade (dados/previas_formatos), com etiqueta honesta. */
+  previa?: PreviaFormato;
+}
+
+/**
+ * O motor às vezes diz "congelado até…" ou "depende da prova P2 (…)". Para o dono: só "em
+ * construção" e, quando houver, do que depende em palavras simples.
+ */
+export function bloqueioSimples(texto: string | null | undefined): string | null {
+  if (!texto) return null;
+  if (/congelad/i.test(texto)) return null;
+  const prova = texto.match(/prova\s+P\d+\s*\(([^)]+)\)/i);
+  if (prova) return `falta passar no teste: ${prova[1]}`;
+  return texto
+    .replace(/\s*\(prova\s+P\d+\)/gi, "")
+    .replace(/^depende d[aoe]s?\s+/i, "depende de ");
 }
 
 function comReceita(receitas: Receita[] | null, id: string | null): Receita | null {
@@ -324,7 +340,7 @@ export function situarFormatos(receitas: Receita[] | null, doMotor?: FormatoApi[
         receitaApi: r,
         pronto: r != null,
         etiqueta: m.situacao === "pronto" ? "Pronto no motor, sem tela ainda" : "Em construção",
-        bloqueio: m.bloqueio,
+        bloqueio: bloqueioSimples(m.bloqueio),
         custo: m.custo?.texto,
         pede: m.pede_do_dono,
       };
@@ -347,7 +363,12 @@ export function caminhoCriar(slug: string, receita: string): string {
 export async function carregarFormatos(api: {
   receitas: () => Promise<Receita[]>;
   formatos: () => Promise<FormatoApi[]>;
+  previasFormatos: () => Promise<Record<string, PreviaFormato>>;
 }): Promise<FormatoComSituacao[]> {
-  const [receitas, doMotor] = await Promise.all([api.receitas(), api.formatos().catch(() => null)]);
-  return situarFormatos(receitas, doMotor);
+  const [receitas, doMotor, previas] = await Promise.all([
+    api.receitas(),
+    api.formatos().catch(() => null),
+    api.previasFormatos().catch(() => ({}) as Record<string, PreviaFormato>),
+  ]);
+  return situarFormatos(receitas, doMotor).map((f) => (previas[f.id] ? { ...f, previa: previas[f.id] } : f));
 }

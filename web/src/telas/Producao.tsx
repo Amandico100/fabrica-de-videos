@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type TrabalhoBreve } from "../api";
-import { Cabecalho, CartaoVideo } from "../componentes";
+import { Cabecalho, CartaoVideo, GradeEsqueleto, VazioBonito, useOrigensMiniatura } from "../componentes";
 import { brl, data, ROTULO_RECEITA, usd } from "../texto";
-import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, useCarregar } from "../ui";
+import { Erro, EstadoSelo, EvidenciaSelo, useCarregar } from "../ui";
 
 type Filtro = "todos" | "andamento" | "voce" | "prontos" | "problema";
 
@@ -36,6 +36,7 @@ export default function Producao() {
 
   const todos = trabalhos.dados ?? [];
   const lista = todos.filter(FILTROS.find((f) => f.id === filtro)!.vale);
+  const origens = useOrigensMiniatura(modo === "galeria" ? lista.map((t) => t.id) : []);
 
   return (
     <div className="space-y-6">
@@ -90,23 +91,30 @@ export default function Producao() {
       </div>
 
       <Erro>{trabalhos.erro}</Erro>
-      {trabalhos.carregando && !trabalhos.dados && <Carregando />}
+      {trabalhos.carregando && !trabalhos.dados && <GradeEsqueleto quantos={10} />}
       {trabalhos.dados && lista.length === 0 && (
-        <Vazio titulo={todos.length === 0 ? "Nada na produção ainda" : "Nada neste filtro"}>
-          {todos.length === 0 ? (
-            <Link to="/criar" className="text-accent underline">
-              Criar o primeiro vídeo
-            </Link>
-          ) : (
-            "Escolha outro filtro."
-          )}
-        </Vazio>
+        <VazioBonito
+          titulo={todos.length === 0 ? "Nada na produção ainda" : "Nada neste filtro"}
+          acao={
+            todos.length === 0 ? (
+              <Link to="/criar" className="btn btn-primary">
+                Criar o primeiro vídeo
+              </Link>
+            ) : (
+              <button type="button" className="btn btn-secondary" onClick={() => setFiltro("todos")}>
+                Ver todos
+              </button>
+            )
+          }
+        >
+          {todos.length === 0 ? "Tudo o que a fábrica fizer aparece aqui." : "Nenhum trabalho está nesta situação agora."}
+        </VazioBonito>
       )}
       {lista.length > 0 && modo === "galeria" && (
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
           {lista.map((t) => (
             <li key={t.id}>
-              <CartaoVideo t={t} />
+              <CartaoVideo t={t} origem={origens[t.id]} />
             </li>
           ))}
         </ul>
@@ -121,6 +129,12 @@ export default function Producao() {
                   t.resumo.evidencia === "simulado" ? "border-l-4 border-ev-simulado" : "border-l-4 border-transparent"
                 }`}
               >
+                <img
+                  src={api.miniaturaUrl(t.id)}
+                  alt=""
+                  loading="lazy"
+                  className="h-16 w-9 shrink-0 rounded-[6px] bg-stage object-cover ring-1 ring-line"
+                />
                 <div className="min-w-[14rem] flex-1">
                   <div className="font-semibold">{t.fonte_titulo || ROTULO_RECEITA[t.receita] || "Trabalho"}</div>
                   <div className="text-[0.82rem] text-muted">

@@ -35,7 +35,17 @@ async function lerApi(caminho) {
   return [];
 }
 
-async function foto(nome, caminho, { inteira = true, espera = 1500 } = {}) {
+async function foto(nome, caminho, opcoes = {}) {
+  // uma tela que falha não derruba as outras: o erro fica na lista e a próxima segue
+  try {
+    await fotoUma(nome, caminho, opcoes);
+  } catch (e) {
+    erros.push(`${nome}: ${String(e).split("\n")[0]}`);
+    console.log(`ERRO ${nome}`);
+  }
+}
+
+async function fotoUma(nome, caminho, { inteira = true, espera = 1500 } = {}) {
   await pagina.goto(`${base}/#${caminho}`);
   // vídeos continuam baixando: "rede parada" pode nunca chegar, então espera no máximo 8 s
   await pagina.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
@@ -59,6 +69,8 @@ try {
   await foto("08-catalogo", "/catalogo");
   await foto("09-preciso-de-voce", "/preciso-de-voce");
   await foto("10-o-que-falta", "/o-que-falta");
+  await foto("10b-mercado", "/mercado", { inteira: false, espera: 4000 });
+  await foto("10c-redes", "/redes", { espera: 4000 });
 
   // um projeto e um trabalho de verdade, se existirem
   const projetos = await lerApi("/api/projetos");
@@ -67,6 +79,7 @@ try {
     await foto("11-projeto-trabalhos", `/projeto/${slug}/trabalhos`, { espera: 5000 });
     await foto("11b-projeto-ofertas", `/projeto/${slug}/ofertas`, { espera: 5000 });
     await foto("11c-projeto-contas", `/projeto/${slug}/contas`, { espera: 5000 });
+    await foto("11d-projeto-campanhas", `/projeto/${slug}/campanhas`, { espera: 5000 });
     await foto("12-projeto-personagens", `/projeto/${slug}/personagens`);
     await foto("13-projeto-novo-trabalho", `/projeto/${slug}/novo`);
     await foto("14-projeto-novo-modelar", `/projeto/${slug}/novo?receita=modelar`);

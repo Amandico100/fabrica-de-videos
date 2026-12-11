@@ -11,6 +11,8 @@ import {
   IconeFormatos,
   IconeInicio,
   IconeMenu,
+  IconeMercado,
+  IconeRedes,
   IconePreciso,
   IconeProducao,
   IconeProjetos,
@@ -21,6 +23,8 @@ import Criar from "./telas/Criar";
 import Formatos from "./telas/Formatos";
 import Biblioteca from "./telas/Biblioteca";
 import Producao from "./telas/Producao";
+import Mercado from "./telas/Mercado";
+import Redes from "./telas/Redes";
 import ProjetoTela from "./telas/Projeto";
 import EnviarFonte from "./telas/EnviarFonte";
 import TrabalhoTela from "./telas/Trabalho";
@@ -36,6 +40,8 @@ interface ItemNav {
   /** Outras rotas que acendem este item (ex.: telas de projeto acendem "Projetos"). */
   tambem?: RegExp;
   fim?: boolean;
+  /** Área ainda em construção: aparece com a etiqueta "em breve". */
+  emBreve?: boolean;
 }
 
 const CRIACAO: ItemNav[] = [
@@ -45,6 +51,11 @@ const CRIACAO: ItemNav[] = [
   { para: "/biblioteca", rotulo: "Biblioteca", icone: <IconeBiblioteca />, tambem: /^\/projeto\/[^/]+\/personagens\// },
   { para: "/formatos", rotulo: "Formatos", icone: <IconeFormatos /> },
   { para: "/producao", rotulo: "Produção", icone: <IconeProducao />, tambem: /^\/trabalho\// },
+];
+
+const VENDER: ItemNav[] = [
+  { para: "/mercado", rotulo: "Mercado", icone: <IconeMercado /> },
+  { para: "/redes", rotulo: "Redes", icone: <IconeRedes /> },
 ];
 
 const FABRICA: ItemNav[] = [
@@ -79,6 +90,9 @@ export default function App() {
       <NavLink to={i.para} end={i.fim} className={({ isActive }) => `nav-item${isActive || extra ? " ativo" : ""}`}>
         {i.icone}
         <span className="flex-1">{i.rotulo}</span>
+        {i.emBreve && (
+          <span className="rounded-full px-1.5 text-[0.68rem] font-semibold text-faint ring-1 ring-line-strong">em breve</span>
+        )}
         {i.para === "/preciso-de-voce" && abertas != null && abertas > 0 && (
           <span
             className="rounded-full bg-amber-400 px-1.5 text-[0.75rem] font-bold leading-5 text-stage tabular"
@@ -113,6 +127,14 @@ export default function App() {
           </li>
         ))}
       </ul>
+      <div className="space-y-0.5">
+        <p className="px-3 pb-1 text-[0.78rem] font-semibold text-faint">Vender</p>
+        <ul className="space-y-0.5">
+          {VENDER.map((i) => (
+            <li key={i.para}>{item(i)}</li>
+          ))}
+        </ul>
+      </div>
       <div className="space-y-0.5">
         <p className="px-3 pb-1 text-[0.78rem] font-semibold text-faint">A fábrica</p>
         <ul className="space-y-0.5">
@@ -196,6 +218,8 @@ export default function App() {
               <Route path="/biblioteca" element={<Biblioteca />} />
               <Route path="/formatos" element={<Formatos />} />
               <Route path="/producao" element={<Producao />} />
+              <Route path="/mercado" element={<Mercado />} />
+              <Route path="/redes" element={<Redes />} />
               <Route path="/projeto/:slug/fontes/enviar" element={<EnviarFonte />} />
               <Route path="/projeto/:slug/personagens/nova" element={<NovaPersonagemTela />} />
               <Route path="/projeto/:slug/personagens/:id" element={<PersonagemTela />} />

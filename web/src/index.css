@@ -265,6 +265,27 @@
     inset: 7px;
   }
 
+  /* Esqueleto de carregamento: um brilho lento passando (parado se a pessoa pede menos movimento). */
+  .esqueleto {
+    background: linear-gradient(
+        100deg,
+        transparent 30%,
+        rgb(255 255 255 / 0.045) 50%,
+        transparent 70%
+      )
+      var(--color-raised);
+    background-size: 220% 100%;
+    animation: brilho 1.6s ease-in-out infinite;
+  }
+  @keyframes brilho {
+    from {
+      background-position: 120% 0;
+    }
+    to {
+      background-position: -120% 0;
+    }
+  }
+
   /* Barra lateral */
   .nav-item {
     display: flex;

@@ -383,10 +383,18 @@ function Formulario({
     );
   }
 
+  // Nível de qualidade (SPEC-020): a receita que tem o campo "qualidade" com os três níveis ganha
+  // os cartões com o custo de cada nível (estimado pela API) ao lado do botão de criar.
+  const campoQualidade = receita.campos.find(
+    (c) => c.nome === "qualidade" && ["rascunho", "padrao", "maximo"].every((n) => c.opcoes.includes(n)),
+  );
+  const visivelQualidade = !!campoQualidade && campoVisivel(campoQualidade, valores);
+
   // Campos agrupados na ordem em que aparecem na receita.
   const grupos: [string, Campo[]][] = [];
   for (const c of receita.campos) {
     if (ehModelar && CAMPOS_ESPECIAIS.has(c.nome)) continue;
+    if (campoQualidade && c.nome === "qualidade") continue;
     if (!campoVisivel(c, valores)) continue;
     const g = grupos.find(([nome]) => nome === c.grupo);
     if (g) g[1].push(c);
@@ -503,7 +511,15 @@ function Formulario({
         })}
       </div>
 
-      <aside className="space-y-3 lg:sticky lg:top-16" aria-label="Custo e criação">
+      <aside className="space-y-3 lg:sticky lg:top-6" aria-label="Custo e criação">
+        {campoQualidade && visivelQualidade && (
+          <NivelQualidade
+            campo={campoQualidade}
+            valor={String(valores.qualidade ?? campoQualidade.padrao ?? "padrao")}
+            corpo={faltaFonte || esperandoPadroes ? null : corpo}
+            onMudar={(v) => definir("qualidade", v)}
+          />
+        )}
         <PainelCusto estimativa={estimativa} erro={erroEstimativa} estimando={estimando} semVideoIA={semVideoIA} />
         <div className="panel space-y-2 p-4">
           <Erro>{erro}</Erro>
@@ -525,6 +541,96 @@ function Formulario({
 }
 
 // ------------------------------------------------------------------ peças do formulário
+
+/** Texto curto de um total estimado, com o mesmo critério do painel de custo. */
+export function totalCurto(e: Estimativa): string {
+  const pagas = e.etapas.filter((x) => x.pago);
+  const aPartirDe = e.total_tipo
+    ? e.total_tipo === "a_partir_de"
+    : (e.a_partir_de ?? (e.nao_estimado.some((n) => !!n.modelo) || pagas.some((x) => !x.estimado)));
+  if (e.total_usd > 0) return `${aPartirDe ? "a partir de" : "até"} ${usd(e.total_usd)} (${brl(e.total_brl)})`;
+  if (pagas.length) return "não estimado";
+  return e.simulado.length ? "US$ 0 (simulação)" : "Grátis";
+}
+
+/**
+ * Rascunho, Padrão e Máximo lado a lado, cada um com o custo que a API estima para ESTE pedido
+ * (o mesmo corpo, só trocando a qualidade). Nenhum número é inventado aqui.
+ */
+function NivelQualidade({
+  campo,
+  valor,
+  corpo,
+  onMudar,
+}: {
+  campo: Campo;
+  valor: string;
+  corpo: NovoTrabalho | null;
+  onMudar: (v: string) => void;
+}) {
+  const niveis = useCarregar(() => api.qualidades().catch(() => null), []);
+  const [custos, setCustos] = useState<Record<string, string>>({});
+  const [calculando, setCalculando] = useState(false);
+  const geracao = useRef(0);
+  // A chave não inclui a qualidade: trocar de nível não refaz as três contas.
+  const chave = corpo
+    ? JSON.stringify({ ...corpo, params: { ...corpo.params, qualidade: undefined } })
+    : "";
+  useEffect(() => {
+    if (!chave) return;
+    const minha = ++geracao.current;
+    setCalculando(true);
+    const h = window.setTimeout(async () => {
+      const base = JSON.parse(chave) as NovoTrabalho;
+      const novo: Record<string, string> = {};
+      for (const n of campo.opcoes) {
+        try {
+          const e = await api.estimar({ ...base, params: { ...base.params, qualidade: n } });
+          novo[n] = totalCurto(e);
+        } catch {
+          novo[n] = "sem estimativa";
+        }
+        if (minha !== geracao.current) return;
+      }
+      setCustos(novo);
+      setCalculando(false);
+    }, 1200);
+    return () => window.clearTimeout(h);
+  }, [chave, campo.opcoes]);
+
+  const descricao = (id: string) => niveis.dados?.find((q) => q.id === id)?.descricao ?? "";
+  return (
+    <fieldset className="panel p-3" aria-busy={calculando}>
+      <legend className="sr-only">Qualidade</legend>
+      <div className="flex items-baseline justify-between px-1 pb-2">
+        <span className="font-display text-lg font-semibold">Qualidade</span>
+        {calculando && <span className="text-[0.78rem] text-muted">calculando os três…</span>}
+      </div>
+      <div className="space-y-2">
+        {campo.opcoes.map((op, i) => (
+          <label
+            key={op}
+            className={`block cursor-pointer rounded-[10px] border p-2.5 ${
+              valor === op ? "border-accent bg-accent-soft/70" : "border-line hover:border-line-strong"
+            }`}
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 font-semibold">
+                <input type="radio" name="qualidade" value={op} checked={valor === op} onChange={() => onMudar(op)} />
+                {campo.rotulos[i] ?? op}
+              </span>
+              <span className="text-right text-[0.8rem] font-semibold tabular text-ink/90">
+                {custos[op] ?? (corpo ? "…" : "")}
+              </span>
+            </span>
+            {descricao(op) && <span className="mt-1 block text-[0.78rem] leading-snug text-muted">{descricao(op)}</span>}
+          </label>
+        ))}
+      </div>
+      {campo.ajuda && <p className="field-help px-1">{campo.ajuda}</p>}
+    </fieldset>
+  );
+}
 
 /** De onde vem o valor do campo (SPEC-016): deste vídeo, do projeto ou da fábrica. */
 function EtiquetaOrigem({

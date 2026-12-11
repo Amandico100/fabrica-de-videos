@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { api, type Personagem, type Projeto } from "../api";
-import { Cabecalho } from "../componentes";
-import { Carregando, Erro, Vazio, useCarregar } from "../ui";
+import { Cabecalho, GradeEsqueleto, VazioBonito } from "../componentes";
+import { Erro, useCarregar } from "../ui";
 
 interface PersonagemDoProjeto {
   p: Personagem;
@@ -14,6 +14,18 @@ interface PersonagemDoProjeto {
  */
 async function carregarTodos(): Promise<{ lista: PersonagemDoProjeto[]; projetos: Projeto[] }> {
   const projetos = await api.projetos();
+  // Rota nova (fabrica/api_midia.py): todos numa chamada só.
+  const todos = await api.todosPersonagens().catch(() => null);
+  if (todos) {
+    const porSlug = new Map(projetos.map((p) => [p.slug, p]));
+    return {
+      lista: todos.flatMap((p) => {
+        const projeto = porSlug.get(p.projeto_slug);
+        return projeto ? [{ p, projeto }] : [];
+      }),
+      projetos,
+    };
+  }
   const comPersonagem = projetos.filter((p) => p.personagens_total > 0);
   const completos = await Promise.all(comPersonagem.map((p) => api.projeto(p.slug)));
   const lista = completos.flatMap((c) => c.personagens.map((p) => ({ p, projeto: c as Projeto })));
@@ -31,23 +43,29 @@ export default function Biblioteca() {
         vez e reaproveitado.
       </Cabecalho>
       <Erro>{dados.erro}</Erro>
-      {dados.carregando && !dados.dados && <Carregando texto="Juntando os personagens de todos os projetos…" />}
+      {dados.carregando && !dados.dados && (
+        <GradeEsqueleto quantos={4} proporcao="aspect-[3/4]" colunas="grid-cols-2 sm:grid-cols-3 lg:grid-cols-4" />
+      )}
       {dados.dados && lista.length === 0 && (
-        <Vazio titulo="Nenhum personagem ainda">
-          Personagens são criados dentro de um projeto.{" "}
-          {dados.dados.projetos[0] ? (
-            <Link className="text-accent underline" to={`/projeto/${dados.dados.projetos[0].slug}/personagens`}>
-              Criar no projeto {dados.dados.projetos[0].nome}
-            </Link>
-          ) : (
-            <Link className="text-accent underline" to="/projetos">
-              Crie um projeto primeiro
-            </Link>
-          )}
-        </Vazio>
+        <VazioBonito
+          titulo="Nenhum influencer ainda"
+          acao={
+            dados.dados.projetos[0] ? (
+              <Link className="btn btn-primary" to={`/projeto/${dados.dados.projetos[0].slug}/personagens/nova`}>
+                Criar o primeiro em {dados.dados.projetos[0].nome}
+              </Link>
+            ) : (
+              <Link className="btn btn-primary" to="/projetos">
+                Criar um projeto primeiro
+              </Link>
+            )
+          }
+        >
+          Um influencer é feito uma vez (rosto, ângulos, roupas) e aparece em todos os vídeos do projeto.
+        </VazioBonito>
       )}
       {lista.length > 0 && (
-        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+        <ul className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
           {lista.map(({ p, projeto }) => (
             <li key={p.id}>
               <CartaoPersonagem p={p} projeto={projeto} />
@@ -84,9 +102,9 @@ function CartaoPersonagem({ p, projeto }: { p: Personagem; projeto: Projeto }) {
   const externa = p.imagens.some((i) => i.evidencia === "externo");
   return (
     <Link to={`/projeto/${projeto.slug}/personagens/${p.id}`} className="group block">
-      <div className="visor relative aspect-[4/5] overflow-hidden rounded-[12px] bg-stage ring-1 ring-line">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-[14px] bg-stage ring-1 ring-line transition-shadow group-hover:ring-accent">
         {principal?.url ? (
-          <img src={principal.url} alt="" className="h-full w-full object-cover" />
+          <img src={principal.url} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         ) : (
           <div className="grid h-full place-items-center px-4 text-center text-[0.82rem] text-faint">Ainda sem rosto escolhido</div>
         )}
@@ -103,8 +121,8 @@ function CartaoPersonagem({ p, projeto }: { p: Personagem; projeto: Projeto }) {
           )}
         </div>
       </div>
-      <div className="px-0.5 pt-2">
-        <div className="truncate font-semibold group-hover:text-accent-strong">{p.nome}</div>
+      <div className="px-0.5 pt-2.5">
+        <div className="truncate font-display text-lg font-semibold group-hover:text-accent-strong">{p.nome}</div>
         <div className="truncate text-[0.8rem] text-muted">
           {projeto.nome}, {ficha > 0 ? `ficha versão ${ficha}` : "sem ficha aprovada"}
         </div>
