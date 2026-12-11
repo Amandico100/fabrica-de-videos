@@ -2,26 +2,34 @@
 
 Escrito em 2026-12-11 pelo líder técnico (Claude), a pedido do Amandus. Responde à mensagem dele de 11/12 (registrada na seção 0 de `docs/VISAO-DO-DONO.md`).
 
-**Como foi feito:** seis pesquisas independentes em paralelo (R19 a R24, em `docs/pesquisa/`), síntese do líder técnico, um juiz e um time vermelho novos (pareceres em `docs/specs/pareceres/`), uma rodada de correção e a conferência de um juiz novo. Gasto: US$ 0.
+**Versão 2.** Como foi feito, no tempo verdadeiro:
 
-**Como ler os números:** 📊 medido ou publicado · 🧮 calculado (a conta está no relatório citado) · 💭 estimativa. Câmbio usado nas nossas medidas: R$ 5,73 por dólar.
+1. Seis pesquisas independentes em paralelo (R19 a R24, em `docs/pesquisa/`).
+2. Versão 1 escrita pelo líder técnico.
+3. Versão 1 **reprovada** por um juiz novo (71 de 100, 6 bloqueadores) e por um time vermelho novo (48 de 100, 23 achados). Pareceres: `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-juiz.md` e `...-time-vermelho.md`.
+4. Esta versão responde aos dois pareceres. A seção 16 lista o que mudou.
+5. Conferência do conserto por um juiz novo: resultado anotado no fim da seção 16.
 
-**Limite desta versão:** a cota de buscas na web das pesquisas acabou no meio. O que ficou sem confirmar está na seção 14 e em cada relatório. Nenhuma decisão de dinheiro deste plano depende de um ponto não confirmado sem que isso esteja dito.
+Gasto até aqui: US$ 0.
+
+**Como ler os números:** 📊 medido ou publicado · 🧮 calculado (a conta está aqui ou no relatório citado) · 💭 estimativa. Câmbio das nossas medidas: R$ 5,73 por dólar.
+
+**Limite desta versão:** a cota de buscas na web das pesquisas acabou no meio. O que ficou sem confirmar está na seção 14. Várias regras de loja citadas são dos EUA ou do Reino Unido e vêm marcadas assim; a regra brasileira pode ser mais leve hoje e endurecer depois.
 
 ---
 
 ## 1. O plano em uma página
 
-1. **A máquina que você descreveu não existe pronta no mercado.** Quem gera vídeo não posta nem mede; quem posta não gera. Os concorrentes cobram de R$ 10 a 94 por minuto de vídeo 🧮 (R24). A sua meta (R$ 2 a 4) é de 2,5 a 47 vezes mais barata. O espaço é real.
-2. **O dinheiro mais rápido está em afiliado do TikTok Shop Brasil**, com moda feminina/plus size e casa/cozinha (nota 82). É o que a sua amiga já provou: 📊 R$ 6,1 mil de comissão em um mês, com um vídeo de 9 segundos, rotulado como IA, fazendo 70% do resultado.
-3. **Decisão principal: parar de afunilar o vídeo do especialista e construir a máquina agora**, começando pelos formatos mais baratos e de menor risco. A qualidade do especialista continua evoluindo em paralelo, com testes pequenos. Motivo na seção 3.
-4. **Quase todo o resultado vem de poucos vídeos.** Só uns 5% passam de 10 vezes a mediana da conta (R23). Por isso o que dá dinheiro é o ciclo "testar barato → medir em 24 a 72 horas → repetir o que pegou", e não um vídeo perfeito.
-5. **O que limita a escala são as regras das redes, não o custo do vídeo.** O volume seguro é de 1 a 3 vídeos por dia por conta 💭. Os 200 vídeos por dia vêm de muitos projetos × várias redes × idiomas, e não de 200 vídeos numa conta.
-6. **Organização do painel:** o seu "aplicativo" vira **Formato** (um cartão que você escolhe). No topo fica o **Projeto** (o negócio), com contas, ofertas e personagens. Assim personagem, voz e produto são feitos uma vez e servem a todos os formatos (seção 6).
-7. **Custo por vídeo (seção 2 e 5):** de R$ 0,01 a 0,40 nos formatos de montagem, R$ 0,15 a 1,60 no manequim, R$ 0,50 a 1,00 no produto na mão, e cerca de R$ 1 a 3 por vídeo de 15 a 20 segundos no especialista modelado. A sua ideia "primeiro vídeo R$ 1,50, variações R$ 0,20" fecha a conta nos formatos sem rosto.
-8. **Quatro coisas que eu não vou construir, e o que entra no lugar** (seção 11): robô que cria contas, sósia de famoso, "doutor" de IA dando conselho de saúde e reaproveitamento das cenas de vídeo dos outros. Todas derrubam contas ou geram processo; cada uma tem uma alternativa que funciona.
-9. **Dinheiro para começar:** os US$ 10 no RunPod e cerca de US$ 5 no Vast.ai que você já tinha previsto, mais R$ 200 a 500 em amostras de produto 💭. As provas pagas dos formatos novos somam cerca de US$ 3,6 a 5,1 (seção 12).
-10. **Primeira fatia que já pode vender: cerca de 2 semanas de construção** 💭 (seção 12). As suas decisões estão na seção 13, cada uma com recomendação e nota.
+1. **A máquina inteira que você descreveu não existe pronta.** Quem gera vídeo não posta nem mede; quem posta não gera (R24). No vídeo de pessoa falando, os concorrentes cobram de R$ 10 a 94 por minuto 🧮 e a sua meta é de R$ 2 a 4. Nos formatos simples de produto essa vantagem de preço é pequena: ali o que vale é o ciclo completo, e não o custo do vídeo.
+2. **O dinheiro provado está em afiliado do TikTok Shop Brasil** (moda feminina/plus size, casa e cozinha). A sua amiga fez 📊 R$ 6,1 mil de comissão estimada em novembro, com um vídeo de 9 segundos, rotulado como IA, respondendo por 70% das vendas. É um ponto só, de uma conta já estabelecida.
+3. **Expectativa honesta: os primeiros 90 dias são de aprendizado e podem fechar no prejuízo** (de R$ 250 a 1.000 💭), se a única fonte for conta nova de afiliado. Uma conta nova provavelmente não chega ao número de seguidores que libera o carrinho do TikTok Shop nesse prazo. A seção 3 mostra a conta e os marcos.
+4. **Por isso a ordem muda:** primeiro duas semanas produzindo e postando à mão, com o que já existe, e oferecendo pacotes de vídeos a lojistas (a única fonte com dinheiro em 1 a 3 semanas). Só depois se constrói, e só o que a prática mostrar que dói.
+5. **Decisão principal: parar de afunilar o vídeo do especialista** e pôr a máquina para rodar com os formatos mais baratos. O especialista segue em trilha paralela, com testes pequenos (seção 2.4).
+6. **Poucos vídeos fazem quase todo o resultado** (cerca de 5% passam de 10 vezes a mediana da conta, R23). O que dá para garantir é o número de tentativas bem medidas, nunca qual vídeo estoura.
+7. **O que limita a escala são as contas e as regras das redes, não o custo do vídeo.** O teto seguro é de 1 a 3 vídeos por dia por conta 💭. Cada meta de renda pede um número de contas reais, de pessoas reais (seção 4.3).
+8. **Organização do painel:** o seu "aplicativo" vira **Formato**. No topo fica o **Projeto** (o negócio), com contas, ofertas e personagens (seção 6).
+9. **Quatro coisas que eu não vou construir, e o que entra no lugar** (seção 11): robô que cria contas, sósia de famoso, "doutor" de IA em saúde e reaproveitamento de cenas ou de atuação de vídeo dos outros sem autorização.
+10. **Dinheiro para começar:** os depósitos que você já tinha previsto (US$ 10 no RunPod e cerca de US$ 5 no Vast.ai), R$ 200 a 500 em amostras e, principalmente, **o seu tempo: de 4 a 6 horas por mês para cada 60 vídeos** 💭. As suas decisões estão na seção 13 e a agenda da primeira semana na 12.4.
 
 ---
 
@@ -34,68 +42,98 @@ Escrito em 2026-12-11 pelo líder técnico (Claude), a pedido do Amandus. Respon
 | Motor (trabalhos, etapas, refazer um trecho, portões de aprovação, custo por tentativa) | pronto | todos os formatos |
 | Painel (projetos, fontes, personagens, padrões, comparação lado a lado) | pronto | base das telas novas |
 | Catálogo de modelos e trava de gasto | pronto | trocar de modelo sem mexer no resto |
-| Mineração de perfis (acha vídeos fora da curva e baixa) | pronto para YouTube; falta TikTok e Instagram | agente de inteligência |
+| Mineração de perfis (acha vídeos fora da curva e baixa) | pronto para YouTube; falta TikTok e Instagram | inteligência |
 | Legenda palavra por palavra, jogo de câmeras, acabamento de som | pronto | todos os formatos |
 | Narração, tradução e dublagem em inglês e espanhol | funciona; falta a boca acompanhar | vozes e idiomas |
-| Ficha de personagem (mesma pessoa em todos os vídeos) | construída; falta gerar de verdade | formatos com pessoa |
+| Ficha de personagem | construída; falta gerar de verdade | formatos com pessoa |
 | Juiz automático do quadro | pronto | revisão em massa |
-| **Receita do especialista modelado** (personagem + cenário vivo + voz de IA) | provada em bancada, 5 segundos; **ainda fora do motor** | formato 1 |
+| **Receita do especialista modelado** (personagem + cenário vivo + voz de IA) | provada em bancada, 5 segundos; **fora do motor** | formato 10 |
+| Placa alugada dentro do motor | **não existe**; hoje é operada por ferramentas de bancada | formatos com geração |
 | Fila em lote, kit do projeto, revisão em lote e publicação | especificadas e aprovadas por juiz; **não construídas** | a "máquina" |
 
 Em uma frase: a fábrica de um vídeo existe; a máquina (lote, variações, postagem, métricas, inteligência) está desenhada e falta construir.
 
-### 2.2 Quanto custa hoje o vídeo do especialista (formato 1)
+### 2.2 Quanto custa hoje o vídeo do especialista (formato 10)
 
-Medido nas rodadas 4 e 5 (R15), por **minuto** de vídeo:
+Tempo de placa medido 📊 nas rodadas 4 e 5 (R15); o valor em reais é esse tempo vezes o preço da hora 🧮. Por **minuto** de vídeo:
 
 | Parte | Hoje, no RunPod | Com placa de preço Vast.ai |
 |---|---|---|
-| Gerar o personagem com a boca fiel | R$ 3,63 📊 | R$ 1,86 🧮 (falta medir lá) |
+| Gerar o personagem com a boca fiel | R$ 3,63 🧮 | R$ 1,86 🧮 (falta medir lá) |
 | Recorte para o fundo com vida (só em cena externa) | R$ 1,39 🧮 | R$ 1,39 🧮 |
-| Imagem-base (uma por tomada) | R$ 0,80 cada 📊 (serviço pago) | R$ 0,01 a 0,10 cada 🧮 com modelo aberto (a provar) |
-| Fundo com vida | R$ 0,35 🧮, uma vez por cenário | igual |
+| Imagem-base (uma por tomada) | R$ 0,80 cada 📊 (serviço pago) | R$ 0,01 a 0,10 cada 💭 com modelo aberto (a provar) |
 | Voz do personagem | menos de R$ 0,02 🧮 | igual |
-| Full HD | grátis no modo simples; o modo bom e barato ainda está em aberto | igual |
+| Full HD | grátis no modo simples; o modo bom e barato está em aberto | igual |
+| Fundo com vida | R$ 0,35 🧮, **uma vez por cenário** (fora dos totais abaixo) | igual |
 
-O que isso dá por vídeo pronto 🧮, antes de refações (somar cerca de 30% 💭):
+Totais por vídeo 🧮, **só máquina**, sem o fundo (pago uma vez por cenário), sem refações (somar cerca de 30% 💭) e sem o tempo de gente:
 
 | Vídeo | Hoje | Com placa barata e imagem-base aberta |
 |---|---|---|
-| 1 minuto, 4 tomadas, cena externa | cerca de R$ 8,20 | cerca de **R$ 3,65** |
-| 1 minuto, 4 tomadas, cena interna | cerca de R$ 6,80 | cerca de **R$ 2,30** |
-| 15 segundos, 2 tomadas, cena externa | cerca de R$ 2,90 | cerca de **R$ 1,00** |
+| 1 minuto, 4 tomadas, cena externa | 3,63 + 1,39 + 3,20 = **R$ 8,22** | 1,86 + 1,39 + 0,04 a 0,40 = **R$ 3,29 a 3,65** |
+| 1 minuto, 4 tomadas, cena interna | 3,63 + 3,20 = **R$ 6,83** | 1,86 + 0,04 a 0,40 = **R$ 1,90 a 2,26** |
+| 15 segundos, 2 tomadas, cena externa | 0,91 + 0,35 + 1,60 = **R$ 2,86** | 0,47 + 0,35 + 0,02 a 0,20 = **R$ 0,84 a 1,02** |
 
-**O que falta para o formato 1 ficar "incrível e barato":** (a) placa pelo preço certo (conta no Vast.ai); (b) imagem-base por modelo aberto, na mesma sessão; (c) trecho longo com várias tomadas; (d) **fala nova sobre o vídeo modelado** (roteiro reescrito e outros idiomas, com a boca certa), que hoje é o ponto mais importante e ainda não foi testado; (e) Full HD barato; (f) levar a receita para dentro do motor.
+A coluna da direita depende de duas coisas ainda não medidas: a placa no preço do Vast.ai e a imagem-base por modelo aberto.
 
-### 2.3 Quanto custa cada um dos outros formatos
+### 2.3 Quanto custam os outros formatos
 
-Calculado no R22 para uma placa de US$ 0,70 por hora. **Nenhum destes foi medido por nós ainda**; os quatro últimos precisam de prova em placa antes de eu prometer qualidade.
+Calculado no R22 para uma placa de US$ 0,70 por hora. **Nenhum foi medido por nós.** Os tempos vêm de terceiros ou de outras placas.
 
-| Formato | Custo por peça 🧮 | Precisa de prova paga? |
-|---|---|---|
-| Texto + música ou narração sobre vídeo e fotos reais do produto | R$ 0,01 a 0,35 | não |
-| Roupa dobrada com mãos; "achadinhos" em lista | R$ 0,05 a 0,40 | não |
-| Carrossel "de revista" (3 a 8 fotos) | R$ 0,03 a 0,30 | pequena (US$ 0,15) |
-| Produto na mão, com fundo e mãos trocados e o produto real colado de volta (15 s) | R$ 0,50 a 1,00 | sim (cerca de US$ 0,90) |
-| Manequim com a roupa (10 s) | R$ 0,15 a 1,60, mais R$ 0,10 a 1,60 uma vez por peça | sim (cerca de US$ 1,16) |
-| Apresentador de IA criado do zero (20 s) | R$ 0,30 a 2,80 | sim (cerca de US$ 0,90) |
+| Formato | Máquina, por peça | Gente, por peça 💭 | Prova paga antes? |
+|---|---|---|---|
+| Filmagem real do produto + texto + música ou narração | R$ 0,01 a 0,35 🧮 | 4 a 6 min | não |
+| Roupa dobrada com mãos; "achadinhos" em lista | R$ 0,05 a 0,40 🧮 | 4 a 6 min | não |
+| Carrossel "de revista" (3 a 8 fotos) | R$ 0,03 a 0,30 🧮 | 3 a 4 min | pequena |
+| Produto na mão, fundo e mãos trocados, produto real colado de volta (15 s) | R$ 0,50 a 1,00 🧮 | 4 a 6 min | sim |
+| Manequim com a roupa (10 s) | R$ 0,15 a 1,60 🧮, mais R$ 0,10 a 1,60 uma vez por peça | 4 a 6 min | sim |
+| Apresentador de IA criado do zero (20 s) | R$ 0,30 a 2,80 🧮 | 4 a 6 min | sim |
 
-Para comparar: um vídeo desses feito por uma pessoa custa de R$ 100 a 250 no Brasil 📊 (R22), e os serviços de IA prontos cobram de R$ 10 a 94 por minuto 🧮 (R24).
+**O custo que mais pesa é o tempo de gente.** Revisar um vídeo leva cerca de 1 minuto e postar em 2 ou 3 redes, marcando o produto, de 3 a 5 minutos 💭. Para 60 vídeos por mês são de 4 a 6 horas; para 300, de 20 a 30 horas. Se essa hora valer R$ 20, são R$ 1,30 a 2,00 por vídeo: mais que a máquina em quase todos os formatos. A automação da postagem (fatia 4) existe para cortar esse custo.
+
+### 2.4 O especialista: o que você aprovou e o que falta
+
+Você disse do vídeo completo: "ficou bom, estamos num nível muito melhor". Não deu nota, e o meu critério de boca ainda não passou (5,5 a 5,6 contra a meta de 6,0, R15 seção 11). O que falta: placa pelo preço certo, imagem-base por modelo aberto, trecho longo com várias tomadas, **fala nova com a boca certa** (seção 5.5), Full HD barato e levar a receita para o motor. Cada item é uma pergunta paga pequena, em trilha paralela.
 
 ---
 
-## 3. A decisão: afunilar mais ou construir a máquina?
+## 3. A decisão e a expectativa honesta dos primeiros 90 dias
 
-**Decisão do líder técnico: construir a máquina agora.** Nota 92. Motivos:
+### 3.1 Afunilar mais ou construir? Rodar.
 
-1. **O dinheiro provado está em outro formato.** O resultado da sua amiga veio de vídeo de roupa e de produto, de 9 a 25 segundos, sem fala sincronizada. São formatos mais baratos e mais fáceis que o do especialista.
-2. **Você já aprovou o nível do especialista** ("ficou bom, estamos num nível muito melhor"). O que falta nele são décimos no meu medidor e três peças de produção (trecho longo, fala nova, preço da placa). Nenhuma delas justifica segurar o resto.
-3. **O que decide o resultado é o número de tentativas bem medidas.** Com 5% de vídeos vencedores, são precisos cerca de 45 vídeos por produto para ter 90% de chance de achar um (R23 🧮). Isso pede fila, variação, postagem e métrica. É exatamente o que ainda não está construído.
-4. **As regras das redes mudam o desenho.** Selo de IA, variação de verdade e limite por conta precisam nascer dentro da máquina. Quanto antes ela existir, antes aprendemos com conta real.
+**Decisão do líder técnico: pôr para rodar agora com o que existe, e construir em cima do que a prática pedir.** Nota 90. Motivos:
 
-**O que não muda:** o formato 1 continua sendo o diferencial técnico (ninguém mais modela vídeo a esse preço). Ele segue em trilha paralela, com uma pergunta paga por sessão, e entra na máquina na fatia 5 (seção 12).
+1. **O dinheiro provado está em formatos mais simples** que o do especialista: vídeo de roupa e de produto, de 9 a 25 segundos.
+2. **O que decide é o número de tentativas bem medidas.** Com cerca de 5% de vídeos vencedores, são precisos uns 45 vídeos para ter 90% de chance de achar um (R23 🧮). Isso pede postar e medir, que é o que ainda não fazemos.
+3. **As regras das redes só se aprendem com conta real.** Selo de IA, variação e limite por conta precisam ser testados na prática antes de virar código.
+4. **Construir antes de rodar é o erro clássico.** Duas semanas à mão mostram o que vale automatizar primeiro.
 
-**O que eu descarto com isso:** a rodada 6 como estava escrita (mais décimos de boca na mesma fala). No lugar dela entram as provas dos formatos novos e o teste da fala nova.
+**O que eu descarto:** a rodada 6 como estava escrita (mais décimos de boca na mesma fala).
+
+### 3.2 A conta de caixa dos primeiros 90 dias
+
+Cenário: uma conta nova por rede, 1 a 2 vídeos por dia, mediana de 500 visualizações por vídeo 💭.
+
+| | Pessimista | Provável 💭 | Bom |
+|---|---|---|---|
+| Seguidores no TikTok no dia 90 | 135 a 340 🧮 (parecer do time vermelho) | 300 a 800 | passa de 1.000 (um vídeo estourou) |
+| Carrinho do TikTok Shop liberado? | não | não, ou no fim | sim |
+| Comissão de afiliado em 90 dias | R$ 0 | R$ 0 a 300 (links de Shopee e Mercado Livre) | R$ 500 a 3.000 |
+| Venda de pacotes de vídeos a lojistas | R$ 0 | R$ 500 a 1.500 (1 a 3 lojistas × 10 vídeos × R$ 50 💭) | R$ 3.000 ou mais |
+| Gastos (depósitos, amostras, IA, produção) | R$ 350 a 1.000 | R$ 350 a 800 | R$ 350 a 800 |
+| **Saldo no dia 90** 🧮 | **−R$ 350 a −1.000** | **−R$ 300 a +1.450** | positivo |
+
+O carrinho do TikTok Shop pede um mínimo de seguidores (relatos falam em 1.000; o número oficial do Brasil não foi confirmado). A comissão ainda demora de 30 a 45 dias para cair depois da venda 💭.
+
+### 3.3 Marcos que não são dinheiro, com data, e quando parar
+
+| Dia | Marco | Se não acontecer |
+|---|---|---|
+| 14 | contas criadas; 20 vídeos postados; 3 lojistas abordados | atraso de execução: reduzir para um formato só |
+| 30 | pelo menos um vídeo com 3 vezes a mediana da conta; primeiro lojista respondeu | trocar gancho e ângulo; manter o produto |
+| 45 | **parar ou seguir:** houve algum sinal (um vídeo promissor, um clique que virou venda, um pacote vendido)? | sem nenhum sinal: trocar de nicho ou de formato |
+| 60 | comissão de R$ 2 por mil visualizações ou mais nas contas que já vendem (critério do R19) | abaixo disso: trocar nicho ou formato |
+| 90 | decisão: dobrar no que funcionou, ou voltar ao desenho | — |
 
 ---
 
@@ -105,45 +143,56 @@ Para comparar: um vídeo desses feito por uma pessoa custa de R$ 100 a 250 no Br
 
 | # | Fonte | Nota | Primeiro real 💭 | O que você fornece | Risco principal |
 |---|---|---|---|---|---|
-| 1 | **Afiliado TikTok Shop Brasil**: moda feminina e plus size, casa e cozinha | **82** | 3 a 6 semanas em conta nova; antes, numa conta que já vende | conta habilitada, CPF, material real dos produtos | produto no vídeo diferente do real |
-| 2 | **Vender pacotes de vídeos para lojistas** (Brasil agora; em dólar depois) | **75** | 1 a 3 semanas | definir preço, oferecer a 3 lojistas | cliente usar o vídeo de forma enganosa (resolve-se em contrato) |
-| 3 | **O mesmo vídeo com link de Shopee e Mercado Livre** em Reels, Shorts e Kwai | **70** | 4 a 8 semanas | contas de afiliado | comissão menor; link fora do aplicativo converte menos |
-| 4 | **Infoproduto próprio com personagem em nicho seguro** (cozinha, organização, idiomas, uso de IA no trabalho, pets) | 65 | 4 a 8 semanas | tema, conta na Kiwify ou Hotmart, revisar o ebook | página prometer demais |
+| 1 | **Vender pacotes de vídeos para lojistas** (Brasil agora; em dólar depois) | **80** | 1 a 3 semanas | definir preço, abordar 3 lojistas | cliente usar o vídeo de forma enganosa (contrato resolve) |
+| 2 | **Links de afiliado da Shopee e do Mercado Livre** nos mesmos vídeos (Reels, Shorts, Kwai, Shopee Vídeo) | **70** | 4 a 8 semanas | cadastros de afiliado no seu CPF | comissão menor; link fora do aplicativo converte menos |
+| 3 | **Afiliado TikTok Shop Brasil**: moda feminina e plus size, casa e cozinha | **82 no médio prazo** | 2 a 4 meses em conta nova; antes disso só em conta que já vende | conta com o mínimo de seguidores, material real dos produtos | produto no vídeo diferente do real; conta nova sem carrinho |
+| 4 | Infoproduto próprio com personagem em nicho sem jaleco (cozinha, organização, idiomas, uso de IA no trabalho, pets) | 65 | 4 a 8 semanas | tema, conta na Kiwify ou Hotmart, revisar o ebook | página prometer demais |
 | 5 | Campanhas que pagam por visualização (Whop / Content Rewards) | 55 | 1 a 3 semanas | conta e meio de receber em dólar | campanha acabar; algumas proíbem IA |
 | 6 | ClickBank e Digistore24 em inglês e espanhol, nicho seguro | 50 | 6 a 10 semanas | conta e Payoneer | os campeões de lá são saúde e dinheiro: ficar fora |
 | 7 | Amazon EUA em canais em inglês | 40 | 2 a 3 meses | cadastro e conta para receber | comissão baixa |
 | 8 | Monetização das plataformas (YouTube, TikTok) | 35 | 3 a 6 meses | contas | paga pouco e pune canal "em massa" |
 
-**Fica fora por enquanto:** afiliado do TikTok Shop nos EUA e no Reino Unido (não dá sem morar lá; o caminho limpo para o dólar é o item 2 e os itens 5 a 7), loja própria e dropshipping (capital e logística), Kwai como foco (regras não confirmadas) e monetização por visualização como objetivo (o YouTube Shorts paga cerca de R$ 0,25 por mil visualizações no Brasil 🧮).
+A ordem 1, 2, 3 é a ordem de quando o dinheiro chega, não do tamanho. O TikTok Shop é a maior, e a mais lenta para conta nova.
 
-### 4.2 A conta das metas (com a régua da sua amiga)
+**Fica fora por enquanto:** afiliado do TikTok Shop nos EUA e no Reino Unido (não dá sem morar lá), loja própria e dropshipping, Kwai como foco (histórico de "missões" de apostas ilegais na central do criador, R19, e regras de publicação não confirmadas) e monetização por visualização como objetivo (o YouTube Shorts paga cerca de R$ 0,25 por mil visualizações no Brasil 🧮).
 
-📊🧮 A conta dela rende **R$ 5,55 de comissão por mil visualizações** (R$ 6,1 mil ÷ 1,1 milhão). Conta nova deve render menos no começo 💭 (usei 40% disso no cenário fraco).
+### 4.2 A conta das metas
 
-| Meta por mês | Visualizações necessárias | Vídeos (média de 3 mil cada 💭) | Custo de produção |
+📊🧮 A conta da sua amiga rende **R$ 5,55 de comissão estimada por mil visualizações** (R$ 6,1 mil ÷ 1,1 milhão). Cuidados: é um mês, uma conta, um vídeo fora da curva, e o valor é antes de devoluções e cancelamentos. Sem aquele vídeo, a mesma conta teria rendido bem menos. Uso 40% disso (R$ 2,2) como cenário fraco 💭.
+
+| Meta por mês | Visualizações | Vídeos (média de 3 mil cada 💭) | Custo de máquina (R$ 0,20 a 3 por vídeo) 🧮 |
 |---|---|---|---|
-| R$ 5 mil | 0,9 a 2,3 milhões | 300 a 750 | R$ 60 a 900 |
-| R$ 20 mil | 3,6 a 9 milhões | 1.200 a 3.000 | R$ 240 a 3.600 |
-| R$ 100 mil | 18 a 45 milhões | 6.000 a 15.000 | R$ 1.200 a 18.000 |
+| R$ 5 mil | 0,9 a 2,3 milhões | 300 a 750 | R$ 60 a 2.250 |
+| R$ 20 mil | 3,6 a 9 milhões | 1.200 a 3.000 | R$ 240 a 9.000 |
+| R$ 100 mil | 18 a 45 milhões | 6.000 a 15.000 | R$ 1.200 a 45.000 |
 
-**Leitura honesta:**
-- O custo dos vídeos cabe em qualquer meta. O que trava é quantas contas reais existem e quanto cada uma pode postar.
-- Uma conta com 1 a 3 vídeos por dia faz de 30 a 90 vídeos por mês. R$ 5 mil por mês pede várias contas, ou um vídeo que estoure. Não há como garantir qual vídeo estoura; dá para garantir o número de tentativas.
-- Os primeiros 30 a 60 dias são de aprendizado, não de renda. Quem prometer outra coisa está chutando.
-- R$ 100 mil por mês já é operação com gente revisando e dezenas de contas legítimas. É possível, mas é a etapa 3, não a 1.
+O custo de máquina cabe em qualquer meta. O tempo de gente e o número de contas, não necessariamente.
 
-### 4.3 Nichos para atacar primeiro (R19)
+### 4.3 Quantas contas cada meta pede, e de quem
+
+Uma conta a 1 a 3 vídeos por dia faz de 30 a 90 vídeos por mês.
+
+| Meta por mês só com afiliado | Contas com carrinho 🧮 | Quem são os titulares |
+|---|---|---|
+| R$ 5 mil | 4 a 25 | várias pessoas |
+| R$ 20 mil | 13 a 100 | uma operação com equipe |
+
+Relatos indicam que o cadastro de afiliado é preso ao CPF (R21; não confirmado). **Regra deste plano para conta de outra pessoa:** cada conta pertence a uma pessoa real, que sabe, concorda por escrito, opera ou aprova as postagens e recebe a parte dela. Nada de conta em nome de parente sem participação: isso é o comportamento que as redes punem em cadeia.
+
+Consequência prática: sozinho, com as suas contas, o afiliado dá uma renda complementar, a não ser que um vídeo estoure. As metas grandes vêm de somar fontes: pacotes para lojistas, parcerias com donos de conta (como a sua amiga) e, depois, a venda da própria estrutura.
+
+### 4.4 Nichos para atacar primeiro (R19)
 
 | Nicho | Nota | Observação |
 |---|---|---|
-| Moda feminina, plus size, conjuntos | 85 | prova real da sua amiga; devolução alta se a peça sair diferente do real |
-| Casa e cozinha (utensílios, organizadores, garrafas) | 80 | devolução baixa; precisa do produto real em cena |
-| Beleza e perfumaria (perfume árabe, body splash) | 75 | frasco tem de ser idêntico; conferir se o vendedor é regular |
-| Moda praia e fitness | 70 | sazonal (praia: setembro a fevereiro) |
-| Pet | 70 | funciona com mascote, sem risco de "pessoa falsa" |
+| Moda feminina, plus size, conjuntos | 85 | prova real da sua amiga; depende da prova do manequim (P2) |
+| Casa e cozinha (utensílios, organizadores, garrafas) | 80 | devolução baixa; dá para filmar o produto real: **é o primeiro** |
+| Beleza e perfumaria (perfume árabe, body splash) | 75 | frasco idêntico; conferir se o vendedor é regular |
+| Moda praia e fitness | 70 | sazonal |
+| Pet | 70 | funciona com mascote |
 | Eletrônicos e acessórios | 60 | público desconfia de imagem gerada |
 | Infantil | 50 | não gerar criança realista |
-| Saúde e suplementos | 15 | armadilha: regras das lojas, da Anvisa e do Código do Consumidor |
+| Saúde e suplementos | 15 | armadilha: lojas, Anvisa e Código do Consumidor |
 
 ---
 
@@ -151,117 +200,159 @@ Para comparar: um vídeo desses feito por uma pessoa custa de R$ 100 a 250 no Br
 
 ### 5.1 A tabela dos dez
 
-Dificuldade para a IA: 0 = fácil, 100 = muito difícil (R22). "Ordem" é a ordem em que entram na máquina.
+Dificuldade para a IA: 0 = fácil, 100 = muito difícil (R22). "Ordem" é a ordem em que entram.
 
-| Ordem | Formato | O que aparece | Custo por peça 🧮 | Dificuldade | Reaproveita |
+| Ordem | Formato | O que aparece | Máquina, por peça | Dificuldade | Situação |
 |---|---|---|---|---|---|
-| 1 | **Produto real + texto + música ou narração** (inclui "3 motivos") | vídeo ou fotos reais do produto, frases curtas, voz | R$ 0,01 a 0,35 | 10 a 20 | legenda, voz, montagem (já existem) |
-| 2 | **"Achadinhos" em lista** | 3 a 6 produtos em sequência | R$ 0,05 a 0,40 | 25 | o mesmo |
-| 3 | **Roupa como produto** (mãos e peças dobradas) | a peça real sobre superfície decorada | R$ 0,05 a 0,40 | 25 | fundo gerado |
-| 4 | **Carrossel "de revista"** | 3 a 8 fotos do personagem com a peça | R$ 0,03 a 0,30 | 15 | ficha do personagem |
-| 5 | **SEU FORMATO 3 — Produto na mão, sem rosto** (perfume no carro, moedor, quebra-ovo) | mãos usando o produto; fundo e mãos trocados; produto real | R$ 0,50 a 1,00 por 15 s | 55 | recorte e camadas da rodada 4 |
-| 6 | **SEU FORMATO 2 — Manequim com a roupa** | corpo com a peça, giro, troca de cor | R$ 0,15 a 1,60 por 10 s | 65 | imagem-base, ficha |
-| 7 | **Receita curta com o utensílio** | mãos cozinhando com o produto | como o 5 | 55 | o mesmo do 5 |
-| 8 | **Mascote ou animal falante** (pet) | personagem claramente não humano | R$ 0,30 a 2,80 por 20 s | 60 | voz, ficha |
-| 9 | **Apresentador de IA criado do zero** (é aqui que entra o "UGC") | pessoa falando para a câmera com o produto | R$ 0,30 a 2,80 por 20 s | 75 | ficha, voz, produto colado |
-| 10 | **SEU FORMATO 1 — Especialista modelado** | o nosso personagem com a atuação de um vídeo real | cerca de R$ 1 a 3 por 15 a 20 s | 65 | tudo o que já provamos |
+| 1 | **Filmagem própria do produto + texto + música ou narração** (inclui "3 motivos") | o produto real filmado por nós, frases curtas | R$ 0,01 a 0,35 🧮 | 10 a 20 | **agora** |
+| 2 | **"Achadinhos" em lista** | 3 a 6 produtos em sequência | R$ 0,05 a 0,40 🧮 | 25 | **agora** |
+| 3 | **Roupa como produto** (mãos e peças dobradas) | a peça real sobre superfície decorada | R$ 0,05 a 0,40 🧮 | 25 | **agora**, com a peça em mãos |
+| 4 | Carrossel "de revista" | 3 a 8 fotos do personagem com a peça | R$ 0,03 a 0,30 🧮 | 15 | congelado até a prova P2 |
+| 5 | **SEU FORMATO 3 — Produto na mão, sem rosto** | mãos usando o produto; fundo e mãos trocados; produto real | R$ 0,50 a 1,00 por 15 s 🧮 | 55 | depende da prova P1 |
+| 6 | **SEU FORMATO 2 — Manequim com a roupa** | corpo com a peça, giro, troca de cor | R$ 0,15 a 1,60 por 10 s 🧮 | 65 | depende da prova P2 |
+| 7 | Receita curta com o utensílio | mãos cozinhando com o produto | como o 5 💭 | 55 | congelado |
+| 8 | Mascote ou animal falante (pet) | personagem claramente não humano | R$ 0,30 a 2,80 por 20 s 💭 | 60 | congelado |
+| 9 | Apresentador de IA criado do zero (é aqui que entra o "UGC") | pessoa falando para a câmera com o produto | R$ 0,30 a 2,80 por 20 s 🧮 | 75 | congelado; prova P4 |
+| 10 | **SEU FORMATO 1 — Especialista** | o nosso personagem com a atuação de uma pessoa autorizada | R$ 0,84 a 2,86 por 15 s 🧮 | 65 | trilha paralela (seção 5.5) |
 
-Os "cinco formatos fáceis a mais" que você pediu são os de ordem 1, 2, 3, 4 e 7 (e ainda o 8). Outros dois ficam como serviço, não como formato: **dublar vídeos campeões de lojistas para espanhol e inglês** (nota 65) e **vídeos para negócios locais** (nota 60).
+Os "cinco formatos fáceis a mais" que você pediu são os de ordem 1, 2, 3, 4 e 7 (e ainda o 8). Dois outros ficam como serviço: dublar vídeos campeões de lojistas para espanhol e inglês, e vídeos para negócios locais.
 
-**Formatos que a máquina não faz com IA:** antes e depois de beleza ou saúde, depoimento de "cliente" inventado e bastidor de pedidos inventado. São proibidos pelas lojas e pelo Código do Consumidor. Só com material real.
+**A máquina não faz com IA:** antes e depois de beleza ou saúde, depoimento de "cliente" inventado, bastidor de pedidos inventado.
+
+**"Congelado"** quer dizer: não construo nada até entrar o primeiro dinheiro, para não espalhar o esforço.
 
 ### 5.2 A regra do produto idêntico (seu formato 3)
 
-Você disse: "o produto não pode ser mudado". A pesquisa confirma que a IA não consegue garantir isso sozinha: os modelos de vídeo inventam de 36% a 54% do texto em volta do rótulo 📊, e o melhor acerta 56 de 100 ao copiar um texto 📊 (R22). As lojas também exigem o produto fiel.
+Você disse: "o produto não pode ser mudado". A pesquisa confirma que a IA não garante isso sozinha: os modelos de vídeo inventam de 36% a 54% do texto em volta do rótulo 📊 e o melhor acerta 56 de 100 ao copiar um texto 📊 (R22).
 
-**Como a máquina resolve:** o produto entra sempre com imagem real e nunca é redesenhado.
+**Como a máquina resolve:** o produto entra com imagem real e nunca é redesenhado.
 
-1. Parte-se de um vídeo ou de fotos reais do produto (do vendedor, de amostra, ou 20 segundos filmados no celular).
+1. Parte-se de uma filmagem real do produto.
 2. A IA troca o que pode mudar: fundo, bancada, luz, mãos, cor de pele, voz, texto, gancho.
-3. O produto real é recortado e colado de volta por cima, quadro a quadro.
-4. Antes de publicar, um leitor automático compara o texto do rótulo no vídeo final com a foto real. Se houver diferença, o vídeo é recusado.
+3. O produto real é recortado e colado de volta por cima.
+4. Um leitor automático compara o rótulo do vídeo final com a foto real. Se houver diferença, o vídeo é recusado.
 
-Isso pede **material real de cada produto**. É uma pergunta para você na seção 13.
+**De onde vem a filmagem real, na prática:**
 
-**De onde não pode vir o produto:** do vídeo de outro afiliado. Usar as cenas de outra pessoa, mesmo trocando fundo e voz, é reprodução e precisa de autorização (Lei 9.610, art. 29; R20), e o TikTok Shop pune conteúdo não original com comissão congelada e banimento.
+| Origem | Como | Cuidado |
+|---|---|---|
+| **Amostra comprada e filmada por nós** (melhor) | 20 a 60 segundos no celular, 3 ou 4 ângulos, o produto em uso | R$ 40 a 120 por produto 💭; o material é nosso e ninguém mais tem igual |
+| Produto que a parceira já tem em mãos | ela filma | combinar no acordo |
+| Vídeo e fotos do vendedor | pedir por mensagem e guardar a autorização | a mesma filmagem circula em dezenas de afiliados, às vezes com marca d'água: é o caminho mais exposto a "conteúdo não original"; usar só como apoio |
+| Amostra grátis do programa de afiliados | pedir pelo painel | costuma exigir conta com histórico |
 
-### 5.3 Variações: a sua conta de R$ 1,50 e R$ 0,20
+Cada Oferta guarda a "prova de origem" do material (nota de compra ou autorização do vendedor).
 
-A ideia fecha, com uma condição. O vídeo-base guarda as camadas separadas (personagem ou mãos, produto, fundo, voz, música, legenda). Cada variação mexe só no que é barato (R22 🧮):
+**De onde não pode vir:** do vídeo de outro afiliado (Lei 9.610, art. 29; R20). O TikTok Shop pune conteúdo não original com comissão congelada e banimento 📊.
 
-| O que muda | Custo |
+**Regra de movimento:** a loja exige pelo menos 3 segundos de imagem em movimento (regra do TikTok Shop de 23/05/2026, fonte secundária). Foto com zoom provavelmente conta como foto parada. Todo vídeo de loja leva um trecho de filmagem real em movimento.
+
+**Se a prova P1 falhar** (costura visível ao colar o produto de volta): o formato 5 fica só com filmagem real e edição simples (texto, voz, cortes, fundo real), sem troca de mãos e de cenário.
+
+### 5.3 Roupa: o manequim e o risco de regra (seu formato 2)
+
+O vídeo campeão da sua amiga é desse tipo e tem o selo de IA, então funciona hoje no Brasil. Dois cuidados:
+
+- As regras dos EUA e do Reino Unido já proíbem a IA de "alterar os atributos do produto" 📊. A do Brasil pede o produto "claramente" e sem "inconsistência" 📊 (R19). O manequim gerado está dentro da regra só se a peça sair igual à real. Por isso a prova P2 mede fidelidade de cor e estampa, e todo vídeo de roupa passa por conferência lado a lado com as fotos reais.
+- Os provadores virtuais famosos proíbem uso comercial. O caminho com licença limpa existe no papel (R22) e nunca foi testado por nós.
+
+**Se a prova P2 falhar:** a roupa fica nos formatos 3 (peça real dobrada) e 1 (peça real filmada no cabide ou no corpo de uma pessoa que autorizou). A outra saída é um serviço pago de provador, cerca de R$ 0,86 por vídeo de 10 segundos 📊; como é cobrança por vídeo, vira uma decisão sua.
+
+### 5.4 Variações: a sua conta de R$ 1,50 e R$ 0,20
+
+A ideia fecha nos formatos sem rosto. O vídeo-base guarda as camadas separadas e cada variação mexe só no que é barato (R22 🧮):
+
+| O que muda | Custo de máquina |
 |---|---|
-| Texto na tela, legenda, música, ordem dos cortes, chamada final, capa | até R$ 0,02 |
-| Voz e narração novas (vídeo sem rosto) | R$ 0,01 a 0,20 |
-| Idioma (vídeo sem rosto) | R$ 0,02 a 0,20 |
+| Texto na tela, legenda, ordem dos cortes, chamada final, capa | até R$ 0,02 |
+| Voz e narração novas (sem rosto) | R$ 0,01 a 0,20 |
+| Idioma (sem rosto) | R$ 0,02 a 0,20 |
 | Gancho novo nos 3 primeiros segundos | R$ 0,05 a 0,40 |
 | Fundo e cenário novos | R$ 0,05 a 0,40 |
-| Voz ou idioma com a boca aparecendo | R$ 0,25 a 0,50 |
 | Cor da peça no manequim | R$ 0,10 a 0,80 |
 | Personagem, mãos ou corpo novos | custo cheio (R$ 0,60 a 1,60) |
+| **Voz ou idioma com a boca aparecendo** | **hoje, custo cheio (regerar a pessoa).** Os corretores de boca baratos (R$ 0,35 a 0,50) deixaram marca no rosto nos nossos testes (R15 seção 8.2). Só vira variação barata se a prova P4 passar |
 
-**A condição:** o TikTok Shop proíbe vídeos "quase idênticos" e as redes punem a conta inteira por variação rasa. Cada variação publicada muda **pelo menos duas coisas de verdade**: primeira cena, primeira fala, voz, cenário ou ordem. Trocar só a música não conta. Mudança invisível para enganar o detector é violação e a máquina não faz.
+**Limites, para não virar "quase idêntico":**
+- Cada variação publicada muda pelo menos duas coisas de verdade: primeira cena, primeira fala, voz, cenário ou ordem.
+- **No máximo 3 variações do mesmo vídeo-base por conta, com 48 horas entre elas.** As outras vão para outras redes.
+- Mudança invisível para enganar o detector é violação e a máquina não faz.
+- Testar 45 vídeos de um produto numa conta só levaria de 15 a 45 dias. O teste de um produto se espalha por redes e por ângulos, e "vencedor" se mede em reais (seção 7.4).
 
-**Formatos sem rosto variam mais barato**, porque a voz muda sem tocar no vídeo.
+### 5.5 Respostas diretas às suas perguntas
 
-### 5.4 Respostas diretas às suas perguntas
+- **Vale pôr ganchos virais? Sim.** Em anúncios do TikTok, metade da lembrança acontece nos 2 primeiros segundos 📊 (dado de anúncio, não de venda orgânica; R23). O gancho de preço ("SIM, custou só 23,90") lidera a maior base publicada, que é de anúncios pagos. São indícios fortes, não prova para o nosso caso. A máquina testa até 3 ganchos por vídeo-base e por conta, de tipos diferentes. O R23 traz 54 modelos de frase.
+- **Versão com e sem gancho?** Não vale gastar tentativa em versão sem gancho. Vale testar ganchos entre si.
+- **Roupa sem rosto: vende mais ou é mais fácil?** Não existe estudo. O motivo provável é praticidade e privacidade de quem grava 💭. Para nós, sem rosto é mais barato e tem menos regra. O campeão da sua amiga tem rosto. Começo com 40% só o corpo, 40% com rosto, 20% editorial, e as vendas decidem.
+- **Simples ou glamouroso?** O teste decide. Começo pelo quarto simples, que é o que os perfis de afiliado usam.
+- **Carrossel com 3 fotos "de revista"?** Custa centavos e vale como post separado no Instagram. No TikTok Shop dos EUA, vídeo só de fotos não é vendável (fonte secundária; no Brasil não confirmei). Fica congelado até a prova P2, porque depende de a peça sair fiel.
+- **Modelo parecida com atriz famosa?** Não (seção 11).
+- **Onde entra o UGC?** Formatos 9 e 10, depois dos sem rosto.
+- **Duração?** De 10 a 25 segundos para começar. Nos EUA, vídeos abaixo de 15 segundos venderam um pouco menos por mil visualizações (US$ 120 contra US$ 134 nos de 30 a 60 segundos 📊, R23), mas custam menos e são vistos até o fim. Acima de 1 minuto só para programas que pagam por visualização.
 
-- **Vale pôr ganchos virais? Sim.** Metade do efeito de um vídeo acontece nos 2 primeiros segundos 📊 (TikTok, R23). O gancho de preço ("SIM, custou só 23,90") é o que mais aparece entre os vencedores na maior base publicada. A máquina testa de 3 a 5 ganchos por vídeo-base, de tipos diferentes (preço, curiosidade ou erro, identificação), sempre mudando a primeira cena e a primeira fala. O R23 traz 54 modelos de frase.
-- **Versão com e sem gancho?** Não vale gastar tentativa em versão sem gancho. Vale testar ganchos diferentes entre si.
-- **Vídeos de roupa sem rosto: é porque vende mais ou porque é mais fácil?** Não existe estudo publicado. O motivo provável é praticidade e privacidade de quem grava 💭. Para nós, sem rosto é mais barato e tem menos regra (não há boca nem "pessoa de IA"). Mas o campeão da sua amiga tem rosto. A máquina começa com 40% só o corpo, 40% com rosto e 20% editorial, e as métricas decidem.
-- **Simples ou glamouroso?** A mesma coisa: o teste decide. O quarto simples parece "gente como a gente", que é o que os perfis de afiliado usam.
-- **Carrossel com 3 fotos "de revista"?** Custa centavos e vale como post separado, no dia seguinte a um vídeo que foi bem. Atenção: carrossel de fotos **não entra** como vídeo vendável do TikTok Shop (a loja exige movimento) 📊. Ele serve para Instagram e para crescer a conta.
-- **Modelo parecida com atriz famosa?** Não. Explicação na seção 11.
-- **Onde entra o UGC?** É o formato 9 (apresentador criado do zero) e o 10 (modelado de um vídeo real). Entram depois dos formatos sem rosto, porque são os mais difíceis.
-- **Duração?** De 9 a 20 segundos para vender (não perde venda para vídeo mais longo 📊, R23). Acima de 1 minuto só para os programas que pagam por visualização.
+### 5.6 O formato 1 daqui para a frente: o que muda, e é importante
 
-### 5.5 O formato 1 daqui para a frente: modelar com palavras novas
+A pesquisa de direitos (R20, seção 6.2) trouxe um ponto que mexe no coração do produto. Preciso dizê-lo sem rodeios.
 
-Dois cuidados que a pesquisa trouxe para o especialista modelado:
+**O que a lei protege num vídeo de especialista:**
+1. **A fala.** Palestras e falas são obra protegida (Lei 9.610, art. 7º). Ideia, método e estrutura não são (art. 8º).
+2. **As imagens.** As cenas pertencem a quem gravou.
+3. **A atuação usada como guia de movimento.** A nossa receita não leva nenhuma imagem do original para o vídeo final, mas copia os gestos, o ritmo e a expressão dele. O R20 classifica isso como adaptação de obra alheia ou, no melhor caso, zona cinzenta. Não há decisão de tribunal que eu conheça sobre esse uso.
 
-1. **A fala do especialista é obra dele.** A lei protege palestras e falas (Lei 9.610, art. 7º) e não protege a ideia nem a estrutura (art. 8º). Por isso, em produção, a máquina **reescreve o roteiro**: mesma estrutura, mesmo ritmo, mesmas ideias, palavras novas, produto e chamada do seu projeto. Era a regra 1 que eu já tinha proposto ("trocamos pessoa, voz, cenário e texto"). Um advogado precisa confirmar o limite.
-2. **Fala nova pede boca nova.** Com o roteiro reescrito (ou em outro idioma), a boca do vídeo original deixa de servir. Existem modelos abertos, com uso comercial permitido, que refazem a boca e a cabeça de um vídeo a partir de um áudio novo (R22). **Esse é o próximo teste do formato 1** e vale por dois: libera o roteiro reescrito e os idiomas.
+**O que isso significa:** publicar em massa vídeos feitos com a fala e a atuação de um especialista sem autorização é o uso de maior risco de todo o plano. O risco cresce com a escala, porque o dono do vídeo original pode reconhecer o próprio conteúdo.
 
-Há um terceiro caminho, sem risco nenhum de direitos: uma pessoa (você ou um ator) grava o roteiro novo no celular e a máquina transforma no personagem. É a função "transformar o próprio vídeo", que você já pediu.
+**O caminho limpo, que usa a mesma tecnologia:**
+
+| Caminho | Como | Nota |
+|---|---|---|
+| **A. Atuação de pessoa autorizada** | o vídeo viral serve de estudo (gancho, estrutura, ritmo); o roteiro é reescrito com palavras novas; você, um ator ou um parceiro grava esse roteiro no celular; a máquina transforma a gravação no personagem, no cenário e na voz do projeto | **90** |
+| B. Apresentador criado do zero a partir do áudio | sem ninguém gravar; depende da prova P4 | 70 (a provar) |
+| C. Atuação do especialista como guia, com roteiro reescrito | o que fizemos na bancada | 45 até um advogado opinar |
+| D. Fala e atuação copiadas | — | 10: não faço para publicar |
+
+O caminho A custa cerca de 1 minuto de gravação por minuto de vídeo. Uma pessoa grava dezenas de roteiros numa tarde. O movimento continua humano, que é o que dá realismo.
+
+**O que continua valendo:** os testes de bancada com vídeos de especialistas (são estudo, não publicação) e toda a receita técnica. O que muda é de onde vem a atuação nos vídeos publicados. **Esta é a primeira pergunta para o advogado**, e até ele responder só o caminho A (ou o B, se a prova passar) vai ao ar.
+
+**Em nicho de saúde:** personagem de IA sem jaleco, sem consultório, sem título e sem conselho de tratamento (seção 11).
 
 ---
 
 ## 6. Como a máquina se organiza
 
-### 6.1 A estrutura (nota 90; a sua ideia original ficaria com 55)
+### 6.1 A estrutura (nota 90; "aplicativo → projeto → vídeos" ficaria com 55)
 
-Você pensou em "aplicativo → projeto → vídeos". O problema: um mesmo negócio usa vários formatos, e com o formato no topo o personagem, a voz, o produto, a conta e as métricas teriam de ser repetidos em cada aplicativo. Nenhum dos líderes organiza assim (R24).
+Um mesmo negócio usa vários formatos. Com o formato no topo, personagem, voz, produto, conta e métricas seriam repetidos em cada aplicativo. Nenhum dos líderes organiza assim (R24).
 
 ```
 INSTALAÇÃO (uma pasta = um dono)
 ├── Biblioteca (serve a todos os projetos)
 │     personagens com ficha e voz · vozes · cenários · roupas · músicas · referências
 ├── Formatos (os seus "aplicativos": cartões que você escolhe ao criar vídeos)
-│     especialista modelado · manequim · produto na mão · achadinhos · carrossel · ...
+│     filmagem + texto · achadinhos · produto na mão · manequim · especialista · ...
 └── Projetos (um por NEGÓCIO: nicho + mercado)
       ├── Padrões (personagem, voz, cenário, legenda, juiz, tetos de gasto)
-      ├── Contas (rede + idioma + país + limite por dia + saúde)
-      ├── Ofertas (produto ou infoproduto: link, material real, chamada, o que pode e não pode ser dito)
+      ├── Contas (rede + titular + idioma + país + limite por dia + saúde)
+      ├── Ofertas (link, material real com prova de origem, chamada, o que pode e não pode ser dito, música por rede)
       ├── Fontes (vídeos de referência, com direitos)
       └── Campanhas = oferta × formato × contas
             └── Lotes → Vídeo-base → Variações → Publicações → Métricas
 ```
 
-**Por que evita retrabalho:** formato novo entra como um cartão a mais, sem mexer no resto. Personagem, voz e cenário são feitos uma vez. A campanha junta o que se vende, como e onde, e é por ela que o botão "faça mais disto" funciona. Tudo isso encaixa no que já está construído (projeto, padrões, receitas, portões).
+Formato novo entra como um cartão a mais. Personagem, voz e cenário são feitos uma vez. A campanha junta o que se vende, como e onde, e é por ela que o "faça mais disto" funciona. Tudo encaixa no que já está construído.
 
 ### 6.2 O que você configura uma vez e o que muda por vídeo
 
-- **Uma vez por projeto:** nicho e país, personagem e voz, roupa e cenário padrão, ofertas com link e chamada final, contas e agenda, tetos de gasto, modo de automação, frases proibidas.
-- **Por vídeo (a máquina preenche; você pode mexer):** a referência, o roteiro, o gancho, o cenário, o idioma, a conta e o horário.
-- **Três modos por projeto:** manual (tudo espera você), semiautomático (o juiz aprova o quadro; o vídeo espera você) e automático (só a publicação espera). A publicação sempre fica com aprovação registrada.
+- **Uma vez por projeto:** nicho e país, personagem e voz, roupa e cenário padrão, ofertas, contas e agenda, tetos de gasto, modo de automação, frases proibidas.
+- **Por vídeo (a máquina preenche; você pode mexer):** referência, roteiro, gancho, cenário, idioma, conta e horário.
+- **Três modos por projeto:** manual, semiautomático (o juiz aprova o quadro; o vídeo espera você) e automático (só a publicação espera). A publicação sempre tem aprovação registrada.
 
-### 6.3 Idiomas e países
+### 6.3 Idiomas e países (congelado até o primeiro dinheiro)
 
-- **O idioma é uma variação, não um vídeo novo.** O vídeo-base caro é feito uma vez; cada idioma custa voz, boca e legenda: cerca de R$ 0,25 a 0,40 por vídeo de 20 segundos 🧮 (R23), ou centavos quando não há boca na tela.
-- **Uma conta por idioma e país, sempre.**
-- **Projeto separado por país quando a loja muda** (TikTok Shop e Shopee são por país: produto, comissão e regra são outros).
-- **Além da fala, a máquina troca:** texto na tela, moeda e preço, tamanhos, link local e chamada.
-- **Ordem:** português do Brasil → espanhol do México → inglês dos EUA 💭. Dubla-se só o vídeo que já venceu aqui.
+- O idioma é uma variação. Sem rosto, custa centavos. Com rosto, depende da prova P4 (seção 5.4).
+- Uma conta por idioma e país. Projeto separado quando a loja muda de país.
+- Além da fala mudam texto na tela, moeda, tamanhos, link e chamada.
+- **Cada idioma precisa de uma fonte de renda definida antes de gastar com ele.** A primeira candidata é dublar vídeos para lojistas de fora, em dólar; depois, ClickBank. Ordem: espanhol do México, depois inglês dos EUA 💭.
 
 ---
 
@@ -269,126 +360,133 @@ INSTALAÇÃO (uma pasta = um dono)
 
 ```
 [1] Inteligência → [2] Campanha e lote → [3] Produção → [4] Variações
-→ [5] Revisão em lote → [6] Publicação → [7] Medição → [8] "Faça mais disto" → volta ao [2]
+→ [5] Revisão → [6] Publicação → [7] Medição → [8] "Faça mais disto" → volta ao [2]
 ```
 
 ### 7.1 Inteligência: o agente que sugere o que criar (R20)
 
-**O que ele entrega:** uma fila de sugestões no painel. Cada cartão traz o produto (preço, comissão, link), três vídeos de referência com o gancho transcrito, o formato recomendado, de onde vem a imagem real do produto, o custo previsto e uma faixa de ganho estimado, sempre rotulada como estimativa. Quando aparecem três produtos fortes num nicho sem projeto, ele sugere o projeto novo. Você aceita, recusa ou edita.
+**Nas primeiras semanas, quem escolhe os produtos é gente:** você, a sua parceira e eu, olhando os mais vendidos da Shopee e do Mercado Livre e os números da conta dela. O agente é construído depois (fatia 3), quando houver resultado próprio para ele aprender.
 
-**Como ele acha produto "antes de estourar":** uma nota de 0 a 100 que soma vendas acelerando, criadores novos entrando, vídeo pequeno vendendo muito, produto novo, boa comissão e preço, boa avaliação e pouca concorrência. A fórmula está pronta no R20. Falta uma peça: guardar o histórico diário (hoje o coletor guarda só a última leitura).
+**O que ele vai entregar:** uma fila de sugestões no painel. Cada cartão traz o produto (preço, comissão, link), três vídeos de referência com o gancho transcrito ("terceiros, só estudo"), o formato recomendado, a origem do material real, o custo previsto e uma faixa de ganho rotulada como estimativa. Você aceita, recusa ou edita.
 
-**Como ele estuda um vídeo vencedor:** transcreve, identifica o gancho, a estrutura em segundos, o texto na tela e o enquadramento. Custa de US$ 0,001 a 0,009 por vídeo 🧮, cerca de R$ 18 por mil vídeos.
+**Como acha produto "antes de estourar":** nota de 0 a 100 que soma vendas acelerando, criadores novos, vídeo pequeno vendendo muito, produto novo, boa comissão, boa avaliação e pouca concorrência (fórmula no R20). Precisa de histórico diário, que o coletor de hoje não guarda.
 
 **Quanto custa por mês:**
 
-| Nível | O que usa | Custo | O que entrega |
-|---|---|---|---|
-| 0 | fontes oficiais grátis (afiliados Shopee, Mercado Livre, YouTube), os perfis que você indicar e os números da conta da sua amiga | R$ 0 | fila de produtos e de referências; sem vendas por vídeo do TikTok Shop |
-| 1 | o nível 0 mais uma ferramenta de dados do TikTok Shop que o agente lê sozinho e um serviço de coleta terceirizado | cerca de R$ 280 🧮 | histórico diário, criadores novos, vídeos com venda estimada |
-| 2 | duas ferramentas cruzadas, Brasil e EUA | cerca de R$ 1.370 🧮 | só quando houver vários projetos pagando a conta |
+| Nível | O que usa | Custo |
+|---|---|---|
+| 0 | fontes oficiais grátis (afiliados Shopee, Mercado Livre, YouTube) e os perfis que você indicar | R$ 0, mais centavos de leitura por IA |
+| 1 | o nível 0 mais uma ferramenta de dados do TikTok Shop e um serviço de coleta terceirizado | cerca de R$ 280 🧮 |
+| 2 | duas ferramentas cruzadas, Brasil e EUA | cerca de R$ 1.370 🧮 |
 
-**Recomendação:** duas a quatro semanas no nível 0, depois o nível 1 quando houver a primeira comissão. Ferramentas de espionar anúncio pago (PiPiADS, Minea e parecidas) não servem para afiliado de vídeo orgânico.
+Ler um vídeo vencedor custa de US$ 0,001 a 0,009 🧮. **De onde sai esse crédito:** do saldo da OpenAI que já existe (cerca de US$ 5,77). As contas do Gemini e do Claude estão sem crédito, e o agente não usa cobrança extra do Claude. Quando o saldo acabar, eu aviso antes (decisão 10).
 
-**Limite:** coletar dados raspando as redes viola os termos delas. O agente usa API oficial e serviço terceirizado, nunca a conta que posta nem a internet da sua casa para raspar.
+**Limites:** raspar as redes viola os termos delas; o agente usa API oficial e serviço terceirizado, nunca a conta que posta nem a internet da sua casa. De perfis de outras pessoas guarda só dados públicos necessários, por 90 dias 💭 (LGPD).
 
 ### 7.2 Contas: o que é automático e o que é seu (R21)
 
-Você pediu criação automática de contas e configuração automática "para viralizar". A resposta honesta:
+- **Criar conta por robô é proibido** pelos termos de TikTok, Meta, YouTube e Pinterest. O TikTok removeu 86 milhões de contas falsas num trimestre 📊. Quando uma cai, caem as ligadas à mesma pessoa. **Não vou construir isso**, nem disfarce de aparelho ou de rede.
+- **Várias contas legítimas, uma por marca, são permitidas.** Criar à mão leva cerca de 10 minutos por projeto com 3 redes e de 25 a 40 com 5 a 7 redes 💭.
+- **"Configuração que faz viralizar" é quase toda dica de curso.** Não achamos base oficial para "aquecer conta". O que pesa é o vídeo.
 
-- **Criar conta por robô é proibido** pelos termos de TikTok, Meta, YouTube e Pinterest. O TikTok removeu 86 milhões de contas falsas em um trimestre 📊. Quando uma cai, caem as ligadas à mesma pessoa: todos os projetos de uma vez. **Não vou construir isso**, nem disfarce de aparelho ou de rede.
-- **Ter várias contas legítimas, uma por marca, é permitido.** Criar à mão leva cerca de 10 minutos por projeto com 3 redes e de 25 a 40 minutos com 5 a 7 redes 💭.
-- **"Configuração que faz viralizar" é quase toda dica de curso.** Não achamos base oficial para "aquecer conta". O que pesa de verdade é o próprio vídeo (quanto foi visto, revisto e enviado).
-
-**O que a máquina faz por você (o "kit de conta"):** para cada projeto novo ela gera nome e sugestões de @, bio com as palavras que as pessoas buscam, foto de perfil, página de links com link rastreado, e uma lista de conferência por rede (tipo de conta, categoria, selo de perfil de IA, aviso de publicidade). Você cria a conta seguindo a lista, conecta uma vez, e daí em diante a máquina cuida de legenda, capa, selo de IA, aviso de publicidade, horário e limite diário em cada postagem.
+**O que você recebe (o "kit de conta"):** nome e sugestões de @, bio com as palavras que as pessoas buscam, foto de perfil, texto do link e uma lista de conferência por rede. Na primeira semana eu entrego o kit como um arquivo; no painel, ele entra na fatia 3. Depois de conectada a conta, cada postagem sai com legenda, capa, selo de IA, aviso de publicidade e horário definidos pela máquina.
 
 ### 7.3 Publicação em três fases (R21)
 
 | Fase | Como posta | Custo por mês | Quando |
 |---|---|---|---|
-| 1 | pasta pronta com agenda por conta; no TikTok, o vídeo chega como rascunho e uma pessoa marca o produto da loja, escolhe a música e publica (cerca de 2 minutos por post 💭) | US$ 0 a 24 | já na primeira fatia |
-| 2 | serviço de postagem já aprovado pelas redes, que repassa o selo de IA em TikTok, Instagram, YouTube, X e Threads; a pessoa só aprova | US$ 24 a 50 | com 2 a 6 projetos ativos |
-| 3 | o mesmo em plano maior, ou dois fornecedores | cerca de US$ 147 a 200 | dezenas de projetos |
+| 1 | pasta pronta com agenda por conta e um arquivo por rede; a pessoa posta (no TikTok, marca o produto e escolhe a música no aplicativo) | US$ 0 | agora |
+| 2 | serviço de postagem já aprovado pelas redes, que repassa o selo de IA em TikTok, Instagram, YouTube, X e Threads; a pessoa aprova | US$ 24 a 50 | com 2 a 6 projetos ativos |
+| 3 | plano maior, ou dois fornecedores | cerca de US$ 147 a 200 | dezenas de projetos |
 
-Regras fixas da máquina: nada é publicado sem aprovação registrada; selo de IA ligado por padrão (sua decisão; desde 2/12/2026 o Instagram tira das recomendações o vídeo realista de IA sem selo 📊); aviso de publicidade em toda postagem de afiliado (guia do CONAR de 2026 📊); arquivo limpo para cada rede, sem logotipo de outra.
+**Regras fixas:**
+- Nada é publicado sem aprovação registrada.
+- **Selo de IA ligado por padrão** (sua decisão). Em conta de loja (TikTok Shop, Shopee) o selo é exigência da própria loja: na Shopee, postar sem ele custa 12 pontos e com 15 a conta perde vídeos e comissão 📊 (regra de Singapura; a brasileira não foi confirmada). Recomendo que nessas contas o painel não ofereça desligar. Não há dado público sobre o efeito do selo nas vendas; o campeão da sua amiga vendeu com ele.
+- Aviso de publicidade em toda postagem de afiliado (guia do CONAR de 2026 📊).
+- **Cadência:** conta nova, 1 a 2 vídeos por dia; no máximo 3; 4 ou 5 só depois de 30 dias sem nenhum aviso da rede 💭.
+- Repostar o vídeo vencedor em outras redes é permitido, com arquivo limpo.
 
-**Cadência:** conta nova, 1 a 2 vídeos por dia; de 3 a 5 quando a conta tiver uns 30 posts e uma mediana firme 💭. O mesmo vídeo vencedor é repostado nas outras redes: isso é permitido e multiplica o alcance sem custo.
+**Música, por rede:**
 
-### 7.4 Métricas e o botão "faça mais disto" (R23)
+| Rede | Música |
+|---|---|
+| TikTok (conta comercial e vídeo de loja) | só a biblioteca comercial do TikTok, escolhida no aplicativo na hora de postar 📊; ou sem música |
+| Shopee Vídeo | sem música com direito autoral 📊: música gerada por nós ou de banco livre |
+| Reels, Shorts, Kwai | música gerada por nós (ACE-Step, uso comercial declarado na página do modelo) ou de banco livre |
 
-- **A régua é a mediana da própria conta** (últimos 30 posts), não um número absoluto.
-- **24 horas:** decide-se o gancho. Retenção nos 3 primeiros segundos abaixo de 70% da mediana tira aquele gancho da fila.
+### 7.4 Métricas e o "faça mais disto" (R23)
+
+- **A régua é a mediana da própria conta** (últimos 30 posts).
+- **24 horas:** decide-se o gancho. Retenção nos 3 primeiros segundos abaixo de 70% da mediana tira o gancho da fila.
 - **72 horas:** "promissor" é o vídeo com 3 vezes a mediana de visualizações, ou com envios no quarto de cima.
-- **7 dias:** "vencedor" é o promissor que também vendeu na mediana da conta ou acima (régua inicial: R$ 5,5 de comissão por mil visualizações).
-- **Vencedor dispara:** 3 a 5 ganchos novos, 1 a 2 ângulos novos, repostagem nas outras redes e candidatura a dublagem.
-- **Produto sem vencedor depois de 40 a 60 vídeos:** arquivar.
-- **Aviso de "conteúdo não original" numa conta:** 30 dias sem variação rasa nela.
+- **7 dias: "vencedor" se mede em reais.** É o promissor cuja comissão por mil visualizações ficou na mediana da conta ou acima. Em conta que ainda não vende, usam-se os cliques no link.
+- **Vencedor dispara:** até 3 ganchos novos na mesma conta, ângulos novos, repostagem nas outras redes.
+- **Produto sem vencedor depois de 40 a 60 vídeos somando todas as redes:** arquivar.
+- **Aviso de "conteúdo não original" numa conta:** 30 dias sem variação nela.
 
-De onde vêm os números: visualizações e retenção pelas APIs oficiais e pelo serviço de postagem; cliques por link rastreado próprio; vendas e comissão do TikTok Shop por arquivo exportado do painel do afiliado (não confirmei API para isso no Brasil); Hotmart e Kiwify por aviso automático de venda (a confirmar). Todos esses limites iniciais são 💭 e serão recalibrados com cerca de 300 vídeos reais.
+**De onde vêm os números no começo:** digitados ou exportados dos painéis (o do afiliado do TikTok Shop, o da Shopee, o de cada rede). O link rastreado próprio fica congelado: precisa de um servidor público no ar e não enxerga a venda feita dentro do TikTok Shop. Os limites acima são 💭 e serão recalibrados com cerca de 300 vídeos reais.
 
 ---
 
 ## 8. Vozes e idiomas, passo a passo (R23)
 
-**Por que a voz de teste saiu "um pouco rouca":** o conversor que usei trabalha com qualidade de som baixa (22 kHz), recebeu uma amostra curta e sintética, com poucos passos e sem ajuste de tom 💭. São causas conhecidas e têm conserto.
+**Por que a voz de teste saiu "um pouco rouca":** o conversor que usei trabalha com qualidade de som baixa (22 kHz), recebeu uma amostra curta e sintética, com poucos passos e sem ajuste de tom 💭. São causas conhecidas, com conserto.
 
-**O plano:**
+**O plano (o passo 1 é uma prova barata; os outros ficam congelados até o primeiro dinheiro):**
 
-1. **Prova de voz (uma sessão, US$ 1 a 2):** teste cego em português do Brasil com quatro ou cinco modelos abertos de licença comercial (VoxCPM2, Qwen3-TTS, ZONOS3-Mini, MOSS-TTS, Chatterbox), contra o ElevenLabs como régua. Dez frases comuns e três de venda. Você e mais dois ouvintes escolhem sem saber qual é qual. Na mesma sessão, refaço a conversão do vídeo que você ouviu com os consertos. Critério: ninguém achar a voz rouca nem de robô.
-2. **Biblioteca de 50 a 100 vozes originais (US$ 8 a 12):** cada voz nasce de uma descrição ("mulher de 30 anos, voz calorosa, sotaque paulistano, fala como amiga contando um achado"), variando sexo, idade, tom, ritmo, sotaque e jeito. A melhor tomada vira a referência fixa daquela voz. Um teste automático garante que nenhuma voz é parecida com gente real nem com outra da biblioteca. **Nenhuma voz é copiada de pessoa real** sem autorização escrita.
-3. **Ficha da voz ligada ao personagem:** uma voz por personagem e por idioma, a mesma do vídeo 1 ao 500.
-4. **Humanização:** vem da voz desenhada com jeito de falar, do texto escrito como fala (pausas, hesitação leve) e de um acabamento de som leve. Fala nova é gerada direto na voz do personagem, sem a corrente dupla que causou a rouquidão.
-5. **Idiomas:** dublar só os vencedores, com a mesma personagem falando o idioma novo; revisão de um nativo nos 20 primeiros roteiros de cada idioma.
+1. **Prova de voz (P3, US$ 1 a 2):** teste cego em português do Brasil com quatro ou cinco modelos abertos de licença comercial (VoxCPM2, Qwen3-TTS, ZONOS3-Mini, MOSS-TTS, Chatterbox), contra o ElevenLabs como régua. Você e mais dois ouvintes escolhem sem saber qual é qual. Critério: ninguém achar a voz rouca nem de robô. Nenhum desses modelos tem avaliação publicada em português.
+2. **Biblioteca de 50 a 100 vozes originais (US$ 8 a 12 💭):** cada voz nasce de uma descrição ("mulher de 30 anos, voz calorosa, sotaque paulistano, fala como amiga contando um achado"). Um teste automático garante que nenhuma é parecida com gente real nem com outra da biblioteca. **Nenhuma voz é copiada de pessoa real** sem autorização escrita.
+3. **Ficha da voz ligada ao personagem:** uma voz por personagem e idioma, a mesma do vídeo 1 ao 500.
+4. **Humanização:** voz desenhada com jeito de falar, texto escrito como fala e acabamento de som leve. Fala nova é gerada direto na voz do personagem.
+5. **Idiomas:** só nos vencedores e só com fonte de renda definida (seção 6.3).
 
-**Custo no uso diário:** cerca de R$ 0,02 a 0,10 por minuto de fala 🧮. Voz é questão de qualidade, não de custo.
+**Custo no uso diário:** R$ 0,02 a 0,10 por minuto de fala 🧮.
 
-**Ponto em aberto:** se o TikTok Shop proíbe voz de IA em vídeo gravado ou só em transmissão ao vivo (as fontes discordam; no Brasil não foi confirmado). Enquanto não fecharmos, os primeiros vídeos de loja usam texto e música, ou uma voz humana gravada (a sua, que já converti bem).
+**Voz em vídeo de loja:** o TikTok Shop proíbe voz de IA em transmissão ao vivo 📊; para vídeo gravado as fontes discordam e no Brasil não confirmei. Enquanto isso, os primeiros vídeos de loja vão com **texto e música, ou com narração gravada ao vivo por uma pessoa** (20 segundos no celular). Atenção: a "sua voz" que eu gerei na rodada 3 é a fala do Dr. Renan convertida por IA; ela conta como voz de IA, não como gravação.
 
 ---
 
 ## 9. O painel
 
-Você pediu fazer e acompanhar tudo pelo painel. As telas, em ordem de importância (R24):
+Você pediu fazer e acompanhar tudo pelo painel. As telas, por ordem de importância (R24), e quando entram:
 
-1. **Hoje:** o que precisa de você, gasto do dia contra o teto, publicações do dia por conta, alertas.
-2. **Revisão em lote:** vídeos lado a lado com nota do juiz; aprovar, reprovar ou pedir correção pelo teclado.
-3. **Sugestões do agente:** cartões "crie estes" e "faça mais disto", com custo previsto.
-4. **Linha de produção:** lotes e vídeos, custo real contra o estimado.
-5. **Projeto:** padrões, ofertas, contas, campanhas, resultados.
-6. **Biblioteca:** personagens, vozes, cenários, roupas, músicas.
-7. **Calendário:** semana por conta, arrastar para mudar, pausar uma conta.
-8. **Resultados:** por vídeo, oferta, formato e projeto, sempre em "vezes a mediana da conta".
-9. **Saúde das contas:** postagens contra o limite, quedas de alcance, avisos.
-10. **Gastos:** por dia, projeto e provedor; reais gastos por real de comissão.
-
-As telas 1 a 4 e 7 a 10 são novas. A 5 e a 6 crescem a partir do que já existe.
+| Tela | O que mostra | Entra na |
+|---|---|---|
+| Revisão em lote | vídeos lado a lado com nota do juiz; aprovar pelo teclado | fatia 1 |
+| Projeto (ofertas e contas) | cadastro de oferta e de conta | fatia 1 |
+| Linha de produção | lotes e vídeos, custo real contra o estimado | fatia 1 |
+| Resultados | por vídeo, oferta e formato, em "vezes a mediana" e em reais | fatia 1 (simples), fatia 3 (completo) |
+| Hoje | o que precisa de você, gasto do dia, publicações do dia | fatia 3 |
+| Sugestões do agente | cartões "crie estes" e "faça mais disto" | fatia 3 |
+| Calendário | semana por conta | fatia 4 |
+| Saúde das contas | postagens contra o limite, quedas, avisos | fatia 4 |
+| Biblioteca | personagens, vozes, cenários | fatia 5 |
+| Gastos | por dia, projeto e provedor; reais gastos por real de comissão | fatia 1 (simples) |
 
 ---
 
 ## 10. O que copiamos de quem já faz e o que usamos pronto (R24)
 
-**Ideias copiadas dos líderes:**
-
 | Ideia | De quem | Onde entra |
 |---|---|---|
-| Marca no topo, formato dentro | todos (Creatify, Arcads, MakeUGC, HeyGen) | estrutura da seção 6 |
-| "Cole o link do produto" e saem 10 vídeos | MakeUGC, Creatify | cadastro de oferta e lote de 10 |
+| Marca no topo, formato dentro | todos (Creatify, Arcads, MakeUGC, HeyGen) | seção 6 |
+| "Cole o link do produto" e saem 10 vídeos | MakeUGC, Creatify | cadastro de oferta e lote |
 | Lote de variações de um vídeo-base | MakeUGC, Higgsfield Genjutsu | variações |
-| Desempenho contra a própria média | ReelFarm | tela Resultados |
-| Agente que propõe e espera aprovação | Creatify "Max" | tela Sugestões |
+| Desempenho contra a própria média | ReelFarm | Resultados |
+| Agente que propõe e espera aprovação | Creatify "Max" | Sugestões |
 | Vendas por vídeo | Pippit (CapCut) | métricas |
 | Personagem como bem de biblioteca | Arcads, HeyGen | Biblioteca |
-| Rascunho como modo seguro de postagem | ReelFarm | publicação fase 1 |
+| Rascunho e pasta pronta como modo seguro | ReelFarm | publicação fase 1 |
 
-**Peças abertas usadas inteiras:** FFmpeg (montagem), WhisperX e faster-whisper (transcrição e tempo das palavras), ComfyUI na placa alugada, pycaps (legenda animada), Shlink (link com contagem de cliques), LittleLink (página de links), yt-dlp (baixar a referência), ACE-Step (música com uso comercial declarado), Claude Agent SDK (o agente).
+**Peças abertas usadas inteiras:** FFmpeg (montagem), WhisperX e faster-whisper (transcrição), ComfyUI na placa alugada, pycaps (legenda animada), yt-dlp (baixar a referência), ACE-Step (música). Mais tarde: Shlink (link com contagem de cliques) e LittleLink (página de links).
 
-**Usadas como fonte de ideias, sem adotar inteiras:** MoneyPrinterTurbo (fluxo de narração com cenas de apoio).
+**Só como fonte de ideias:** MoneyPrinterTurbo (narração com cenas de apoio).
 
-**Evitadas por licença ou risco:** n8n (a licença proíbe revender), Remotion (pago para automação), programas AGPL modificados, provadores virtuais famosos (CatVTON, IDM-VTON e outros: uso não comercial), modelos de som não comerciais.
+**Evitadas por licença ou risco:** n8n (a licença proíbe revender), Remotion (pago para automação), programas AGPL modificados, provadores virtuais famosos (uso não comercial), modelos de som não comerciais.
 
-**Não vale construir:** orquestrador novo (o motor atual serve), postador por navegador automatizado, painel de analítica pesado, encurtador próprio, versão hospedada para vários clientes.
+**Não vale construir:** orquestrador novo, postador por navegador automatizado, analítica pesada, versão hospedada para vários clientes.
 
-**Vender a estrutura depois:** o modelo que combina com "preço de custo" é a instalação própria por cliente com taxa de atualização (nota 85): o cliente paga a própria placa e as próprias chaves. O que já respeitamos desde agora: uma instalação = uma pasta, segredos fora do código, custo por projeto, formatos como peças trocáveis. Nada disso é construído agora.
+**Vender a estrutura depois:** instalação própria por cliente com taxa de atualização (nota 85); o cliente paga a própria placa e as próprias chaves. Já respeitamos: uma instalação = uma pasta, segredos fora do código, custo por projeto. Nada disso é construído agora.
 
 ---
 
@@ -396,93 +494,136 @@ As telas 1 a 4 e 7 a 10 são novas. A 5 e a 6 crescem a partir do que já existe
 
 | Você pediu ou cogitou | Por que não | O que entra no lugar |
 |---|---|---|
-| Criar as contas automaticamente | proibido pelos termos das redes; o banimento leva todas as contas ligadas | kit de conta + criação guiada de 10 a 40 minutos por projeto; depois, tudo automático |
-| Configurações "para viralizar" e aquecimento por robô | sem base oficial; automação desse tipo é proibida | lista de conferência por rede e foco no que as redes medem: o vídeo |
-| Modelo "muito parecida" com atriz famosa | no Brasil, usar imagem identificável para vender gera indenização mesmo sem provar prejuízo (Código Civil art. 20; Súmula 403 do STJ, texto a conferir); nos EUA, "lembrar" a pessoa já basta; Meta e YouTube comparam rostos com famosos automaticamente (R23) | personagens originais com estilo definido (idade, biotipo, estética), conferidos por busca reversa antes de aprovar |
-| "Dr." de IA vendendo em saúde, como perfil próprio | YouTube não monetiza persona de IA dando conselho de saúde ou finanças; TikTok Shop proíbe "médico" de IA; a Anvisa alertou em 21/07/2026 sobre médicos fictícios; personagem que se diz médico cai no Código do Consumidor e pode cair no Código Penal (R19, R24) | (a) o mesmo formato em nicho sem jaleco: cozinha, organização, idiomas, pets, uso de IA no trabalho; (b) em saúde ou finanças, parceria com profissional de verdade, que empresta rosto, voz e registro, aprova os roteiros e divide a receita |
-| Reaproveitar as cenas do produto do vídeo de outro afiliado | reprodução sem autorização; conteúdo não original congela comissão | material real do vendedor, amostra, ou geração a partir das fotos do anúncio com o produto real colado |
-| Repetir a fala do especialista palavra por palavra | a fala é protegida; a ideia e a estrutura não | roteiro reescrito (seção 5.5) |
-| Mudanças invisíveis para o vídeo "parecer único" | o YouTube nomeia como violação; Instagram e TikTok rebaixam | variação criativa de verdade, que é o que a máquina sabe fazer barato |
-| Depoimento de personagem ("eu usei e amei") | experiência inventada é publicidade enganosa | personagem apresenta o produto sem fingir experiência pessoal |
+| Criar as contas automaticamente | proibido pelos termos; o banimento leva as contas ligadas | kit de conta e criação guiada; depois, tudo automático |
+| Configurações "para viralizar" e aquecimento por robô | sem base oficial; automação proibida | lista de conferência por rede; foco no vídeo |
+| Modelo "muito parecida" com atriz famosa | no Brasil, uso comercial de imagem identificável gera indenização sem provar prejuízo (Código Civil art. 20; Súmula 403 do STJ, texto a conferir); nos EUA, "lembrar" a pessoa basta; Meta e YouTube comparam rostos com famosos (R23) | personagens originais com estilo definido, conferidos por busca reversa |
+| "Dr." de IA em saúde | YouTube não monetiza persona de IA dando conselho de saúde ou finanças 📊; TikTok Shop proíbe "médico" de IA (EUA) 📊; a Anvisa alertou em 21/07/2026 sobre médicos fictícios 📊; quem se diz médico sem ser cai no Código do Consumidor e pode cair no Código Penal | o mesmo formato em nicho sem jaleco (cozinha, organização, idiomas, pets, uso de IA no trabalho). Em saúde: personagem sem título, sem jaleco, sem consultório e sem conselho de tratamento |
+| Publicar com a fala e a atuação de um especialista sem autorização | a fala é protegida; a atuação usada como guia é adaptação ou zona cinzenta (R20) | atuação de pessoa autorizada sobre roteiro reescrito (seção 5.6) |
+| Reaproveitar cenas do vídeo de outro afiliado | reprodução sem autorização; conteúdo não original | filmagem própria da amostra |
+| Mudanças invisíveis para o vídeo "parecer único" | o YouTube nomeia como violação; Instagram e TikTok rebaixam | variação criativa de verdade, com teto por conta |
+| Depoimento de personagem ("eu usei e amei") | experiência inventada é publicidade enganosa (CDC art. 37) | personagem apresenta o produto sem fingir experiência |
 
-Nada disso é parecer jurídico. Os pontos que pedem advogado ou contador estão na seção 13.
+**Parceria com profissional de saúde de verdade** (ele empresta rosto, voz e registro): tirei desta fase. Traz riscos novos (regras do conselho profissional sobre publicidade, responsabilidade dele pelo que o avatar diz). Fica como serviço futuro, com o advogado do próprio profissional e só para conteúdo educativo.
+
+Nada disso é parecer jurídico.
 
 ---
 
-## 12. Ordem de construção e provas pagas
+## 12. A sequência
 
-### 12.1 Fatias (cada uma já deixa algo utilizável; tamanhos são 💭)
+### 12.1 Etapa 0: duas semanas rodando à mão, com o que já existe
 
-| Fatia | O que entrega | Tamanho |
+Sem construir nada novo no motor. Objetivo: os primeiros 20 a 30 vídeos no ar e os primeiros lojistas abordados.
+
+- **Produto:** 3 a 5 itens de casa e cozinha, de R$ 30 a 120, comprados como amostra e filmados no celular.
+- **Formato:** 1 e 2 (filmagem própria + texto + música ou narração gravada; achadinhos).
+- **Quem faz o quê:** você compra e filma (20 a 60 segundos por produto, 3 ou 4 ângulos) e cria as contas; eu monto os vídeos com as peças que já existem (cortes, legenda, texto, som), em 2 ou 3 ganchos por produto, e entrego a pasta pronta com a agenda; você revisa e posta.
+- **Onde posta:** TikTok, Reels, Shorts e Shopee Vídeo, com links de afiliado da Shopee e do Mercado Livre desde o primeiro dia.
+- **Em paralelo:** oferta de pacote de 10 vídeos a 3 lojistas, usando esses mesmos vídeos como amostra.
+- **Em paralelo, com a sua parceira, se ela quiser:** seção 12.5.
+
+### 12.2 Fatias de construção (tamanhos são 💭; cada uma só começa se a anterior mostrou valor)
+
+| Fatia | O que entrega | Tamanho 💭 |
 |---|---|---|
-| **1. Primeira venda** | Oferta e Conta no projeto (link de afiliado, link rastreado, aviso de publicidade, selo de IA); formatos 1 a 3 (produto real + texto, música ou narração; achadinhos; roupa dobrada); lote de 10; revisão em lote com aprovação registrada; pasta pronta com agenda por conta; métricas por vídeo (digitadas ou importadas) | cerca de 2 semanas |
-| **2. Formatos da loja** | sessão de placa dentro do motor; produto na mão (formato 5) e manequim (formato 6), se passarem nas provas; carrossel; conferência automática do rótulo; variações em camadas com ganchos | 2 semanas |
-| **3. Aprender sozinho** | campanha e experimento; tela Resultados com "faça mais disto"; agente de inteligência nível 0 com histórico diário; telas Hoje e Sugestões; kit de conta | 1 a 2 semanas |
-| **4. Postar sozinho** | serviço de postagem aprovado, com selo de IA; métricas lidas por API; calendário e saúde das contas | 1 a 2 semanas |
-| **5. Gente falando** | especialista modelado dentro do motor, com roteiro reescrito e fala nova; apresentador criado do zero; biblioteca de vozes; idiomas nos vencedores | 2 a 3 semanas |
-| **6. Preparar a venda da estrutura** | biblioteca compartilhada, exportar e importar projeto, instalação para o primeiro cliente | 1 a 2 semanas |
+| **1. Tirar o trabalho braçal da etapa 0** | Oferta e Conta no projeto (com prova de origem, música por rede, titular); formatos 1 a 3 como receitas; lote de 10; revisão em lote com aprovação registrada; pasta pronta com agenda e um arquivo por rede; métricas digitadas ou importadas; conferência de trechos repetidos entre vídeos | 3 a 4 semanas |
+| **2. Formatos da loja** (só o que passar nas provas) | placa alugada dentro do motor; produto na mão; manequim; conferência automática do rótulo; variações em camadas com teto por conta | 2 a 3 semanas |
+| *Daqui para baixo: congelado até entrar o primeiro dinheiro* | | |
+| 3. Aprender sozinho | campanha e experimento; "faça mais disto"; agente de inteligência com histórico diário; telas Hoje e Sugestões; kit de conta no painel | 2 semanas |
+| 4. Postar sozinho | serviço de postagem aprovado; métricas por API; calendário; saúde das contas | 1 a 2 semanas |
+| 5. Gente falando | especialista dentro do motor pelo caminho A; apresentador do zero; biblioteca de vozes; idiomas | 3 semanas |
+| 6. Preparar a venda da estrutura | biblioteca compartilhada, exportar e importar projeto, instalação para cliente | 1 a 2 semanas |
 
-A fatia 1 não depende de nenhuma prova paga: usa peças que já existem e material real do produto. As provas abaixo correm em paralelo a ela.
+Por que 3 a 4 semanas na fatia 1, e não 2: só a fila em lote e a revisão somam de 7 a 9 dias no ROTEIRO, e a máquina local é lenta para testar.
 
-### 12.2 Provas pagas (uma pergunta por sessão, critério escrito antes)
+### 12.3 Provas pagas (uma pergunta por sessão, critério escrito antes)
 
-| Prova | Pergunta | Custo 🧮 |
+| Prova | Pergunta | Custo 🧮 | Se falhar |
+|---|---|---|---|
+| P1 Produto colado de volta | num vídeo nosso de mãos com um produto de rótulo, dá para trocar fundo e mãos e devolver o produto real sem costura visível e com o rótulo igual? | US$ 0,71 a 0,90 | formato 5 fica com filmagem real e edição simples |
+| P2 Manequim (e carrossel) | com três peças (estampada, plus size, vestido), sai um giro de 10 segundos com cor e estampa fiéis em até três tentativas? Inclui comparação com serviço pago | cerca de US$ 1,30 | roupa fica nos formatos 1 e 3; serviço pago vira decisão sua |
+| P3 Vozes | teste cego em português e conserto da rouquidão | US$ 1 a 2 | segue o ElevenLabs para amostras, centavos por voz |
+| P4 Fala nova | sobre um vídeo modelado nosso, um áudio novo fica com a boca certa? E um apresentador do zero de 20 segundos? | US$ 0,60 a 0,90 | fala nova só pelo caminho A (pessoa grava) |
+
+**Total previsto: US$ 3,6 a 5,1.** Sessões falham: no histórico, cada sessão gasta de 7 a 40 minutos só para ligar, e já tivemos provas em que 3 de 4 sessões deram errado. **Teto pedido: US$ 8.** O saldo no RunPod é US$ 4,36. Ordem: P1 e P2 primeiro (decidem os seus formatos 2 e 3); P3 e P4 depois. Aviso antes de cada sessão e digo quanto custou.
+
+### 12.4 A sua primeira semana, dia a dia
+
+| Dia | Você | Eu |
 |---|---|---|
-| P1 Produto colado de volta | num vídeo real de mãos com um produto de rótulo, dá para trocar fundo e mãos e devolver o produto real sem costura visível e com o rótulo igual? | US$ 0,71 a 0,90 |
-| P2 Manequim | com três peças (uma estampada, uma plus size, um vestido), sai um giro de 10 segundos com a peça fiel em até três tentativas? Inclui comparação com um serviço pago | cerca de US$ 1,16 |
-| P3 Vozes | teste cego de vozes em português e conserto da rouquidão | US$ 1 a 2 |
-| P4 Fala nova | sobre o nosso vídeo modelado, um áudio novo (roteiro reescrito) fica com a boca certa? E um apresentador do zero de 20 segundos? | US$ 0,60 a 0,90 |
-| P5 Carrossel e música | 8 fotos com o rosto consistente e a peça fiel; 10 músicas | cerca de US$ 0,15 (junto com a P2) |
+| 1 | Lê este plano e responde as decisões da seção 13. Faz os dois depósitos | Entrego o kit de conta (nomes, bio, foto, lista de conferência) e a lista de 10 produtos candidatos de casa e cozinha |
+| 2 | Cria as contas com o kit (TikTok, Instagram, YouTube) e os cadastros de afiliado da Shopee e do Mercado Livre. Escolhe 3 a 5 produtos e compra as amostras | Roteiros e ganchos de cada produto; modelo de mensagem para lojistas e de acordo para a parceira |
+| 3 | Conversa com a sua amiga (seção 12.5). Manda a mensagem a 3 lojistas | Prova P1 ou P2 (a que não depender das amostras), com aviso antes |
+| 4 a 5 | Quando as amostras chegarem: filma cada produto (20 a 60 segundos, 3 ou 4 ângulos, de frente para a janela) e grava as narrações | Monto os primeiros 10 vídeos e a pasta pronta com a agenda |
+| 6 | Revisa os 10 vídeos (10 minutos) e posta os 2 primeiros | Ajusto o que você reprovar; começo a fatia 1 |
+| 7 | Posta 2; anota os números de ontem na planilha que eu entrego | Leitura dos primeiros números; próximos 10 vídeos |
 
-**Total: cerca de US$ 3,6 a 5,1.** O saldo de hoje no RunPod é US$ 4,36. Com o seu depósito de US$ 10 sobra folga para repetir uma prova e para o primeiro lote de verdade. Cada sessão só roda depois de eu avisar no chat, e eu digo quanto custou.
+Se as amostras demorarem, os dias 4 a 7 escorregam e eu adianto as provas e a fatia 1.
 
-### 12.3 Quanto custa manter a máquina por mês na etapa 1 (💭)
+### 12.5 A parceria com a sua amiga: como fazer sem pôr a conta dela em risco
+
+A conta dela vale cerca de R$ 6 mil por mês 📊. Um erro nosso pode custar isso a ela. Por isso:
+
+1. **Acordo escrito antes de qualquer postagem** (eu redijo um modelo de uma página): o que cada um entrega, a divisão da comissão dos vídeos feitos pela máquina, e que ela aprova e posta cada vídeo.
+2. **No máximo 1 vídeo nosso a cada 2 dias** na conta dela, para não tomar o lugar dos vídeos que já rendem.
+3. **Só produtos que ela tem em mãos** (ela filma) ou peças aprovadas na prova P2.
+4. **Selo de IA sempre.** Qualquer aviso da rede: paramos na hora.
+5. **Plano B, se ela não quiser ou se parar:** nada do plano depende dela. As contas próprias, os links de Shopee e Mercado Livre e os pacotes para lojistas seguem iguais. O que se perde é o atalho para o carrinho do TikTok Shop.
+
+Outra forma, mais simples: ela vira a primeira cliente de pacote de vídeos (recebe os vídeos e usa como quiser), sem divisão de comissão.
+
+### 12.6 Quanto custa o primeiro mês 🧮💭
 
 | Item | Valor |
 |---|---|
-| Produção: 300 vídeos dos formatos baratos | R$ 60 a 450 |
-| Postagem | US$ 0 a 24 |
-| Inteligência | R$ 0 |
-| Leitura de vídeos e textos por IA | menos de R$ 30 |
-| Amostras de produto (uma vez) | R$ 200 a 500 |
+| Depósitos (RunPod US$ 10 e Vast.ai US$ 5), que cobrem as provas e a produção do mês | cerca de R$ 86 |
+| Amostras de 3 a 5 produtos | R$ 200 a 500 |
+| Produção de 30 a 60 vídeos dos formatos 1 a 3 | R$ 1 a 25 (já dentro dos depósitos) |
+| Leitura por IA | saldo que já existe |
+| Postagem | R$ 0 (à mão) |
+| **Total em dinheiro** | **cerca de R$ 290 a 590** |
+| **Seu tempo** | **criar contas (1 hora), filmar (2 horas), revisar e postar (4 a 6 horas)** |
 
-Menos de R$ 700 no primeiro mês, com as amostras. Nada disso é contratado sem aviso antes.
+Nada é contratado sem aviso antes.
 
 ---
 
 ## 13. O que eu preciso de você
 
-Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada disso para o projeto: enquanto você decide, eu começo a fatia 1 com a minha recomendação.
+Cada item tem a minha recomendação, a nota e o efeito de cada opção. Nada disso para o projeto.
 
 | # | Decisão | Recomendação e nota | Efeito de cada opção |
 |---|---|---|---|
-| 1 | Aprovar a ordem deste plano | **Construir a máquina agora, formatos baratos primeiro, especialista em paralelo (92)** | Sim: primeira fatia em cerca de 2 semanas. Continuar só afunilando o especialista (40): vídeo melhor, mas nada postando nem medindo |
-| 2 | Primeiro projeto real | **Piloto com a sua amiga (90):** ela entra com a conta que já vende, a escolha de produtos e as amostras; a máquina entra com volume de vídeos; vocês combinam a divisão | Conta nova do zero (70): 3 a 6 semanas até poder vender. Pacotes de vídeos para lojistas (75): dinheiro mais rápido, pede você vendendo; pode correr junto |
-| 3 | Material real dos produtos | **Pedir vídeos e fotos aos vendedores e separar R$ 200 a 500 para amostras dos 3 a 5 primeiros produtos (88)** | Sem material real, só os formatos de roupa a partir das fotos do anúncio; produto com rótulo fica fora |
-| 4 | Perfil de especialista | **Nicho sem jaleco com personagem original (80)**, ou **parceria com profissional de verdade para saúde e finanças (85 nesses nichos)** | "Dr." de IA em saúde: eu não construo o personagem se apresentando como médico |
-| 5 | Modelo parecida com famosa | **Não; personagens originais (95)** | Sósia: risco de indenização e de perder a conta |
-| 6 | Contas | **Você (ou um assistente) cria as contas com o kit, 10 a 40 minutos por projeto (90)** | Robô de contas: eu não construo |
-| 7 | Depósitos | **US$ 10 no RunPod e cerca de US$ 5 no Vast.ai agora (90)** | Sem eles: o saldo cobre só parte das provas e nenhum lote |
-| 8 | Ferramenta paga de dados do TikTok Shop | **Esperar a primeira comissão (85)**; depois cerca de R$ 280 por mês | Assinar já (50): dado melhor antes de ter para onde postar |
-| 9 | Chave nova do ElevenLabs e conta grátis para a régua de voz | **Fazer quando puder (70)** | Sem ela, a régua do teste de voz fica menor |
-| 10 | Advogado e contador | **Uma consulta quando entrar a primeira comissão (80):** modelagem com roteiro reescrito, contrato de pacote de vídeos, como declarar renda de afiliado (MEI ou outro) | Sem consulta: seguimos só no que as regras escritas permitem com folga |
-| 11 | Idiomas | **Português agora; espanhol do México e inglês quando houver o primeiro vencedor (85)** | Começar em três idiomas (45): triplica contas e revisão antes de saber o que vende |
+| 1 | A ordem deste plano | **Etapa 0 à mão por duas semanas + pacotes para lojistas + construir a fatia 1 em paralelo (90)** | Construir tudo antes de postar (50): mais bonito e sem aprendizado. Continuar só afunilando o especialista (35): nada postando |
+| 2 | Primeiro nicho e quem filma | **Casa e cozinha, 3 a 5 amostras de R$ 30 a 120, você filma (88)** | Moda primeiro (70): é onde está a prova da sua amiga, mas depende da prova P2 |
+| 3 | Vender pacotes de vídeos a lojistas | **Sim, já: pacote de 10 vídeos, preço de entrada de R$ 500 💭; o mercado cobra de R$ 100 a 250 por vídeo feito por pessoa (85)** | Não vender (60): a única entrada rápida some |
+| 4 | Parceria com a sua amiga | **Conversar esta semana, com acordo escrito e as regras da 12.5 (85)** | Sem ela: o plano segue igual, com o carrinho do TikTok Shop mais longe |
+| 5 | Contas | **Você cria as próprias agora, com o kit (90)**; conta de outra pessoa só com acordo e participação dela | Robô de contas: eu não construo |
+| 6 | Depósitos e teto das provas | **US$ 10 no RunPod, cerca de US$ 5 no Vast.ai, teto de US$ 8 para as quatro provas (90)** | Sem depósito: o saldo cobre só parte das provas |
+| 7 | Formato do especialista: de onde vem a atuação | **Caminho A: pessoa autorizada grava o roteiro reescrito (90)** | Caminho C, atuação do especialista como guia (45): só depois de um advogado |
+| 8 | Nicho do especialista | **Nicho sem jaleco (80)** | Saúde (35): só sem título, sem jaleco, sem consultório e sem conselho de tratamento |
+| 9 | Modelo parecida com famosa | **Não; personagens originais (95)** | Sósia: risco de indenização e de perder a conta |
+| 10 | Crédito de IA quando o saldo da OpenAI acabar | **Decidir na hora, com o gasto real na mão; previsão de US$ 5 a 10 por mês 💭 (80)** | Sem crédito: o agente de inteligência não lê vídeos |
+| 11 | Advogado | **Uma consulta antes de publicar qualquer vídeo de especialista feito sobre a atuação de terceiros (90).** Perguntas, em ordem: (1) usar a atuação como guia de movimento; (2) roteiro reescrito; (3) contrato do pacote de vídeos | Sem consulta: só o caminho A vai ao ar |
+| 12 | Contador | **30 minutos antes da primeira venda a lojista e do acordo com a parceira (85):** como emitir e declarar | Deixar para depois (40): problema quando o dinheiro entrar |
+| 13 | A lista de congelados | **Aprovar (88):** formatos 4 e 7 a 9, fatias 3 a 6, idiomas, biblioteca de vozes, ferramenta paga de dados e link rastreado esperam o primeiro dinheiro | Fazer tudo junto (40): espalha o esforço |
 
 ---
 
 ## 14. O que não foi confirmado
 
-A cota de buscas das pesquisas acabou antes do fim. Os pontos abaixo ficam como pendência de uma segunda rodada curta, e nenhum trava a fatia 1:
+Pendências de uma segunda rodada curta de pesquisa. Nenhuma trava a etapa 0.
 
-- Exigência oficial de seguidores e limite diário de vídeos do afiliado do TikTok Shop **Brasil** (relatos: 1.000 seguidores).
-- Se a proibição de voz de IA do TikTok Shop vale para vídeo gravado (só confirmada para transmissão ao vivo).
+- Mínimo oficial de seguidores e limite diário de vídeos do afiliado do TikTok Shop **Brasil**; se o cadastro é um por CPF.
+- Se a proibição de voz de IA do TikTok Shop vale para vídeo gravado.
 - Se a marcação de produto por API e a API de afiliado do TikTok Shop estão abertas no Brasil.
-- Regras e API do Kwai e da Shopee Vídeo; versão brasileira das regras de IA da Shopee.
-- Preços oficiais de várias ferramentas pagas (alguns vieram de relatos).
-- Velocidade real dos modelos novos numa placa RTX 5090 (as contas da seção 2.3 usam números de terceiros): é o que as provas P1 a P5 medem.
-- Nenhum modelo de voz aberto tem avaliação publicada em português do Brasil: decide o teste cego.
-- Texto atual de alguns termos (Instagram, CONAR, Súmula 403): conferir na fonte oficial.
-- Relatos de operadores de "afiliado de IA" não puderam ser lidos (Reddit bloqueia leitura automática).
+- Regras e API do Kwai e da Shopee Vídeo; versão brasileira das regras de IA e de pontos da Shopee; exigências do cadastro de afiliado da Shopee e do Mercado Livre.
+- Regras do TikTok Shop Brasil sobre vídeo só de fotos e sobre os 3 segundos de movimento (as citadas são dos EUA, de fonte secundária).
+- Efeito do selo de IA nas vendas (não há dado público).
+- Preços oficiais de várias ferramentas pagas.
+- Velocidade real dos modelos novos numa placa RTX 5090.
+- Texto atual de alguns termos (Instagram, CONAR, Súmula 403).
+- Relatos de operadores de "afiliado de IA" (não puderam ser lidos).
 
 ---
 
@@ -491,10 +632,11 @@ A cota de buscas das pesquisas acabou antes do fim. Os pontos abaixo ficam como 
 | O que você pediu | Seção |
 |---|---|
 | Panorama e custo de cada vídeo | 2 |
-| Afunilar ou já montar a máquina | 3 |
+| Afunilar ou já montar a máquina; expectativa | 3 |
 | Monetizações e nichos mais rentáveis | 4 |
 | Os 3 formatos, mais 5 fáceis, UGC, rosto ou sem rosto, carrossel, ganchos | 5 |
-| Produto idêntico e variações baratas | 5.2 e 5.3 |
+| Produto idêntico e variações baratas | 5.2 e 5.4 |
+| O formato do Dr. Renan daqui para a frente | 2.4 e 5.6 |
 | Aplicativo → projeto → vídeos, ou melhor | 6 |
 | Idiomas e países | 6.3 e 8 |
 | Mineração, espionagem e agente que sugere | 7.1 |
@@ -505,8 +647,41 @@ A cota de buscas das pesquisas acabou antes do fim. Os pontos abaixo ficam como 
 | Tudo pelo painel | 9 |
 | O que copiar do mundo e do GitHub | 10 |
 | O que fica fora e por quê | 11 |
-| Sequência e o que entra agora | 12 |
+| Sequência, primeira semana e o que entra agora | 12 |
 | As suas tarefas | 13 |
+
+---
+
+## 16. O que mudou da versão 1 para a versão 2
+
+Resposta aos pareceres do juiz (J) e do time vermelho (V):
+
+| Crítica | O que mudou |
+|---|---|
+| J1, V17: o cabeçalho dava o julgamento como feito | cabeçalho reescrito no tempo verdadeiro |
+| J2, V9: contas de dinheiro não fechavam; tempo de gente fora | tetos da 4.2 refeitos (2.250, 9.000, 45.000); primeiro mês refeito (12.6); coluna de minutos de gente (2.3); origem do crédito de IA (7.1 e decisão 10) |
+| J3, V7: risco da atuação copiada no especialista | seção 5.6 nova; linha na seção 11; primeira pergunta ao advogado; caminho A como padrão |
+| J4, V1, V3: primeira venda dependia de conta que não existe; sem plano B | seção 3 (caixa de 90 dias, marcos, critério de parar); etapa 0; contas próprias no dia 2; links de Shopee e Mercado Livre desde o início; seção 12.5 com acordo e plano B |
+| V2: quantas contas e de quem | seção 4.3 |
+| J5: idioma e voz com rosto vendidos como baratos | linha refeita na 5.4, condicionada à prova P4 |
+| J6, V19, V20: evidências fora de contexto e marcas trocadas | 2.2 (R$ 3,63 como calculado; totais com a mesma base), 2.4, 4.1 (Kwai), 5.5 (anúncio, EUA, fonte secundária), item 1 do resumo |
+| V4: vídeo do vendedor é o mais exposto a "não original" | filmagem própria como padrão (5.2); conferência de trechos repetidos (fatia 1) |
+| V5, V23: variações e cadência acima do seguro | teto de 3 variações por conta com 48 horas; cadência máxima de 3 por dia; vencedor medido em reais |
+| V6: a "sua voz" é IA | corrigido na seção 8 |
+| V8: fatia 1 subestimada; link rastreado | 3 a 4 semanas; link rastreado congelado; "placa no motor" declarada como inexistente |
+| V10, V16: e se as provas falharem; orçamento sem folga | coluna "se falhar" (12.3); teto de US$ 8; seções 5.2 e 5.3 |
+| V11: selo de IA | regra para conta de loja (7.3) |
+| V12: parceria com profissional de saúde | retirada desta fase (seção 11) |
+| V13: régua de R$ 5,55 frágil | ressalvas na 4.2 |
+| V14: material real sem caminho prático | tabela de origens e prova de origem (5.2) |
+| V15: música por rede | tabela na 7.3 |
+| V18: imposto e acordo antes, não depois | decisões 11 e 12; acordo na 12.5 |
+| V21: LGPD | 7.1 |
+| V22: idiomas sem fonte de renda | 6.3 |
+| Os 3 cortes do time vermelho | adotados: etapa 0 à mão, pacotes a lojistas primeiro, lista de congelados |
+| J, melhoria 4: agenda da primeira semana | seção 12.4 |
+
+**Conferência do conserto por juiz novo:** pendente.
 
 ## Relatórios de base
 
@@ -516,4 +691,5 @@ A cota de buscas das pesquisas acabou antes do fim. Os pontos abaixo ficam como 
 - `docs/pesquisa/R22-formatos-de-video-e-producao-barata.md`
 - `docs/pesquisa/R23-viralizacao-variacoes-vozes-e-idiomas.md`
 - `docs/pesquisa/R24-quem-ja-faz-e-o-que-copiar.md`
-- Medidas próprias: `docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md` (seções 9 a 11)
+- Medidas próprias: `docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md` (seções 8 a 11)
+- Pareceres: `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-juiz.md` e `docs/specs/pareceres/2026-12-11-plano-maquina-de-vendas-time-vermelho.md`
