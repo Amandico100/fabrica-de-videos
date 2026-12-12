@@ -155,6 +155,10 @@ class ProviderError(RuntimeError):
 
     `custo_parcial_usd`: o que o provedor JÁ sabe que foi cobrado antes de falhar (ex.: duas
     chamadas pagas com resposta fora do formato). O motor grava o maior entre isto e a reserva.
+
+    `custo_exato`: o provedor garante que `custo_parcial_usd` é TUDO o que foi cobrado (ex.:
+    placa alugada por tempo, já apagada e conferida). Só então o motor grava esse valor no
+    lugar da reserva, mesmo sendo menor: o gasto registrado é o medido, não o teto.
     """
 
     def __init__(
@@ -162,10 +166,12 @@ class ProviderError(RuntimeError):
         *args: object,
         custo_parcial_usd: float | None = None,
         base_custo_parcial: dict[str, Any] | None = None,
+        custo_exato: bool = False,
     ) -> None:
         super().__init__(*args)
         self.custo_parcial_usd = custo_parcial_usd
         self.base_custo_parcial = base_custo_parcial or {}
+        self.custo_exato = custo_exato
 
 
 class NotCharged(ProviderError):

@@ -469,3 +469,34 @@ def test_espelhar_inverte_a_imagem_de_graca(tmp_path, clipe_sintetico):
     ia = cv2.imdecode(np.fromfile(str(a), np.uint8), cv2.IMREAD_COLOR).astype(int)
     ic = cv2.imdecode(np.fromfile(str(c), np.uint8), cv2.IMREAD_COLOR).astype(int)
     assert np.abs(ia - ic).mean() < 6  # espelhar duas vezes volta ao original
+
+
+def test_voz_que_falha_diz_o_porque_e_o_gasto_e_o_medido(tmp_path, clipe_sintetico):
+    """Primeira sessão real (12/12/2026): a voz falhou e a fábrica não guardou o motivo, e o
+    trabalho ficou com o teto reservado (US$ 0,80) no lugar do gasto medido (US$ 0,10)."""
+    prov, api = _provedor(tmp_path, falhar={"voz"})
+    with pytest.raises(ErroPlaca) as erro:
+        prov.run(_ctx(tmp_path, clipe_sintetico, teto_placa_usd=0.8))
+    texto = str(erro.value)
+    assert "falta a voz" in texto and "o que a placa registrou" in texto
+    assert "Seed-VC" in texto and "erro de mentira no ambiente da voz" in texto
+    assert api.pods == {}
+    # máquina apagada e conta conferida: o medido é tudo o que foi cobrado
+    assert erro.value.custo_exato is True
+    assert 0 < erro.value.custo_parcial_usd < 0.8
+
+
+def test_so_a_voz_faltando_nao_instala_o_video_de_novo(tmp_path, clipe_sintetico):
+    """A tentativa seguinte a uma falha de voz só paga a voz: a animação vem do que ficou
+    guardado e a placa não baixa de novo o modelo de vídeo (WAN=0 no setup)."""
+    prov, api = _provedor(tmp_path, falhar={"voz"})
+    with pytest.raises(ErroPlaca):
+        prov.run(_ctx(tmp_path, clipe_sintetico, teto_placa_usd=0.8))
+    assert "WAN=1" in api.estados["setup"] and len(api.estados["geracoes"]) == 1
+    api.falhar.discard("voz")
+    ctx2 = _ctx(tmp_path, clipe_sintetico, teto_placa_usd=0.8)
+    ctx2.workdir = tmp_path / "trabalho" / "att_teste02"
+    prov.run(ctx2)
+    assert "WAN=0" in api.estados["setup"] and "VOZ=1" in api.estados["setup"]
+    assert len(api.estados["geracoes"]) == 1  # nenhuma geração nova
+    assert api.pods == {}

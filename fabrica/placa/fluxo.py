@@ -398,7 +398,8 @@ class Fluxo:
             if not so_fala:  # só a fala faltando (tentativa anterior caiu nela): sem o Wan-Animate
                 m.rodar(f"cd {W} && sed -i 's/\\r$//' {W}/*.sh {W}/*.py && "
                         f"(SAGE={int(sage)} VOZ={int(usa_voz)} CAMADAS={int(bool(recortes or fundo_falta))} "
-                        f"FUNDO={int(fundo_falta)} nohup bash {W}/setup.sh > {W}/setup.out 2>&1 &)")  # fmt: skip
+                        f"FUNDO={int(fundo_falta)} WAN={int(bool(gens or recortes or fundo_falta))} "
+                        f"nohup bash {W}/setup.sh > {W}/setup.out 2>&1 &)")  # fmt: skip
             if com_fala:  # instala o InfiniteTalk junto (espera o setup.sh; sozinho se só falta a fala)
                 from fabrica.placa.fala import instalar_fala
 
@@ -480,14 +481,20 @@ class Fluxo:
         self._evento(f"{nome}: {info.get('status')} em {info.get('execucao_s') or '?'} s")
 
     def _voz(self, s: Sessao, m: Maquina, itens: dict[str, dict[str, Any]], vozes: list[str]) -> None:
+        # O ComfyUI segura o modelo de vídeo na memória da placa depois da geração; a voz roda em
+        # outro processo e precisa de espaço. Pedir para soltar não custa nada (sem ComfyUI, não faz nada).
+        m.rodar("curl -s -m 20 -X POST -H 'Content-Type: application/json' "
+                "-d '{\"unload_models\":true,\"free_memory\":true}' 127.0.0.1:8188/free "
+                ">/dev/null 2>&1; true")  # fmt: skip
         m.rodar(f"cd {W} && mkdir -p out log && nohup bash {W}/voz.sh in/alvo.wav "
                 f"{' '.join(vozes)} > out/voz.out 2>&1 &")  # fmt: skip
         fim = self._esperar(s, m, f"{W}/out/VOZ_FIM", 20)
         if not fim:
-            self._evento("troca de voz: não terminou no prazo")
+            self._evento("troca de voz: não terminou no prazo" + self._rabo(m, "out/voz.out"))
             return
         if "ambiente_da_voz_falhou" in fim:
-            self._evento("troca de voz: o ambiente do Seed-VC não instalou na placa")
+            self._evento("troca de voz: o ambiente do Seed-VC não instalou na placa"
+                         + self._rabo(m, "VOZ_FALHOU") + self._rabo(m, "log/voz.log"))  # fmt: skip
             return
         for linha in fim.splitlines():
             partes = linha.split()
@@ -499,7 +506,16 @@ class Fluxo:
                 if m.baixar(f"{W}/out/{k}_voz.wav", tmp):
                     tmp.replace(itens[k]["voz_cache"])
             else:
-                self._evento(f"troca de voz de {k}: falhou (rc={rc})")
+                self._evento(f"troca de voz de {k}: falhou (rc={rc})" + self._rabo(m, f"log/voz_{k}.log"))
+
+    def _rabo(self, m: Maquina, arquivo: str, linhas: int = 12) -> str:
+        """Fim de um registro da máquina, para a falha dizer o PORQUÊ (a máquina é apagada logo
+        depois e o registro se perde). Nunca levanta."""
+        try:
+            texto = m.rodar(f"tail -n {linhas} {W}/{arquivo} 2>/dev/null").strip()
+        except Exception:  # noqa: BLE001
+            return ""
+        return f" | {arquivo}: {texto[-900:]}" if texto else ""
 
     # ---------------------------------------------------------------- montagem local (CPU)
 
@@ -703,6 +719,9 @@ class Fluxo:
             if sem_camadas:
                 partes.append(f"faltam as camadas (fundo ou recorte) das tomadas {', '.join(sem_camadas)}")
             motivo = str(erro) if erro is not None else "; ".join(partes)
+            porques = [e for e in self.relatorio.get("eventos", []) if "falhou" in e or "não " in e]
+            if porques:
+                motivo += " [o que a placa registrou: " + " // ".join(porques[-4:]) + "]"
             raise ErroPlaca(
                 f"a sessão de placa não terminou tudo: {motivo}. O que já foi gerado ficou "
                 "guardado: tentar de novo não paga essas partes outra vez."

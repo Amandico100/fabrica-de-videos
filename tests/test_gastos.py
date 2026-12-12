@@ -299,3 +299,23 @@ def test_custo_medido_pelo_servico_troca_a_reserva(
     outro = _trabalho_pago(clipe_sintetico, tmp_path, "Projeto Pago 2")
     assert engine.run_job(outro) == Status.DONE
     assert _ultima(outro).cost_usd == pytest.approx(0.15, abs=0.01)
+
+
+def test_falha_com_custo_exato_registra_o_medido_e_nao_a_reserva(
+    monkeypatch, clipe_sintetico: Path, tmp_path: Path
+):
+    """Placa alugada por tempo, já apagada e conferida: o provedor sabe exatamente quanto foi
+    cobrado. O trabalho que falha fica com esse valor, não com a reserva (o teto)."""
+
+    def _call(model, arguments, files):
+        raise ProviderError("a voz falhou na placa", custo_parcial_usd=0.03, custo_exato=True)
+
+    monkeypatch.setattr(fal_ai, "_call", _call)
+    job_id = _trabalho_pago(clipe_sintetico, tmp_path)
+    _teto(monkeypatch, 5)
+    assert engine.run_job(job_id) == Status.FAILED
+    falha = _ultima(job_id)
+    assert falha.cost_usd == pytest.approx(0.03)
+    assert falha.cost_basis["reservado"] is False
+    assert falha.cost_basis["reservado_usd"] == pytest.approx(0.15, abs=0.01)
+    assert "gasto medido" in falha.cost_basis["aviso"]

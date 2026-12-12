@@ -80,6 +80,12 @@ class MaquinaFalsa:
         self.relogio.dormir(1)
         if comando.strip() == "echo ok":
             return "ok"
+        if achado := re.match(r"tail -n (\d+) (\S+)", comando.strip()):
+            registro = self._local(achado.group(2))
+            if not registro.is_file():
+                return ""
+            linhas = registro.read_text(encoding="utf-8", errors="replace").splitlines()
+            return "\n".join(linhas[-int(achado.group(1)):])
         if achado := re.fullmatch(r"test -f (\S+) && echo sim", comando.strip()):
             return "sim" if self._local(achado.group(1)).is_file() else ""
         if "saude.sh" in comando and "nohup" in comando:
@@ -102,7 +108,8 @@ class MaquinaFalsa:
         # Fala para fala (fabrica/placa/fala_para_fala.py): só o ambiente do Seed-VC.
         if "vc_setup.sh" in comando and "nohup" in comando:
             self.relogio.dormir(150)
-            self._escrever(f"{W}/VOZ_FALHOU" if "voz" in self.falhar else f"{W}/VOZ_OK", "")
+            self._escrever(f"{W}/VOZ_FALHOU" if "voz" in self.falhar else f"{W}/VOZ_OK",
+                               "erro de mentira no ambiente da voz\n" if "voz" in self.falhar else "")
             self._escrever(f"{W}/out/vc_setup.txt", "ok\n")  # o setup de verdade cria out/
             self.estados.setdefault("vc_setup", []).append(comando)
             return ""
@@ -129,7 +136,8 @@ class MaquinaFalsa:
             self._escrever(f"{W}/SETUP_OK", "pronto")
             self._escrever(f"{W}/V2_PESO_OK", "")
             if "VOZ=1" in comando:
-                self._escrever(f"{W}/VOZ_FALHOU" if "voz" in self.falhar else f"{W}/VOZ_OK", "")
+                self._escrever(f"{W}/VOZ_FALHOU" if "voz" in self.falhar else f"{W}/VOZ_OK",
+                               "erro de mentira no ambiente da voz\n" if "voz" in self.falhar else "")
             if "SAGE=1" in comando:
                 self._escrever(f"{W}/SAGE_OK", "")
             if "CAMADAS=1" in comando:
@@ -284,6 +292,9 @@ class MaquinaFalsa:
         partes = shlex.split(comando.split("voz.sh", 1)[1].split(">", 1)[0])
         nomes = partes[1:]
         self.relogio.dormir(5 * len(nomes))
+        if "voz" in self.falhar:  # como o voz.sh de verdade quando o ambiente não instalou
+            self._escrever(f"{W}/out/VOZ_FIM", "ambiente_da_voz_falhou\n")
+            return
         linhas = []
         for nome in nomes:
             if "voz" in self.falhar:
@@ -293,6 +304,7 @@ class MaquinaFalsa:
             # simulado o som gravado do original chega ao vídeo final.
             fala = self._local(f"{W}/in/{nome}_fala.wav")
             dur = audio.duracao(fala) if fala.is_file() else 1.0
+            self._local(f"{W}/out").mkdir(parents=True, exist_ok=True)  # o comando faz mkdir -p out
             ffmpeg._ffmpeg("-f", "lavfi", "-t", f"{dur:.3f}", "-i", "sine=frequency=220:sample_rate=44100",
                            "-ac", "1", str(self._local(f"{W}/out/{nome}_voz.wav")))  # fmt: skip
             linhas.append(f"{nome} 0")

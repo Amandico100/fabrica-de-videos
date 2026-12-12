@@ -584,9 +584,13 @@ def _fail_attempt(
     *,
     charged: bool = True,
     partial: tuple[float, dict[str, Any]] | None = None,
+    exact: bool = False,
 ) -> None:
     """Fecha a tentativa como falha. Em provedor pago, a reserva de custo só é zerada quando
     a falha aconteceu com certeza antes da cobrança (`charged=False`).
+
+    `exact`: o provedor garante que `partial` é tudo o que foi cobrado (placa alugada já
+    apagada e conferida): fica o medido no lugar da reserva, mesmo sendo menor.
 
     `partial`: custo que o provedor JÁ mediu antes de falhar (ex.: duas chamadas cobradas).
     Fica o MAIOR entre ele e a reserva: a conta do teto nunca registra menos que o cobrado.
@@ -599,7 +603,15 @@ def _fail_attempt(
         attempt.error = get_settings().scrub(error)
         attempt.finished_at = now()
         attempt.duration_s = round(elapsed, 3)
-        if charged and partial is not None and partial[0] > 0:
+        if charged and exact and partial is not None and partial[0] > 0:
+            usd, basis = partial
+            attempt.cost_basis = {
+                **attempt.cost_basis, "reservado": False, "reservado_usd": attempt.cost_usd,
+                "custo_parcial_usd": round(usd, 6), "base_custo_parcial": basis,
+                "aviso": "falhou depois de gastar: ficou o gasto medido (sessão conferida)",
+            }  # fmt: skip
+            attempt.cost_usd = round(usd, 6)
+        elif charged and partial is not None and partial[0] > 0:
             usd, basis = partial
             extra = {"custo_parcial_usd": round(usd, 6), "base_custo_parcial": basis,
                      "aviso": MAYBE_CHARGED}  # fmt: skip
@@ -830,6 +842,7 @@ def _run_task(job_id: str, task_id: str, emit: EventFn) -> bool | str:
             time.monotonic() - started,
             charged=not isinstance(exc, NotCharged),
             partial=partial,
+            exact=bool(getattr(exc, "custo_exato", False)),
         )
         emit("tarefa_falhou", {"tarefa": prepared.task_key, "erro": error.splitlines()[0]})
         return False

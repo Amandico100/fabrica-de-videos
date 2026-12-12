@@ -433,6 +433,13 @@ class Sessao:
         agora = self.relogio()
         return sum(t.pior_caso(agora) for t in self.tentativas)
 
+    def custo_e_exato(self) -> bool:
+        """O gasto medido é tudo o que foi cobrado: toda máquina confirmada como apagada e a
+        conferência final da conta deu zero. Só então o motor pode gravar o medido no lugar da
+        reserva quando o trabalho falha."""
+        return (bool(self.tentativas) and all(t.apagada for t in self.tentativas)
+                and bool(self.conferencia) and bool(self.conferencia.get("zero")))  # fmt: skip
+
     def minutos_ligada(self) -> float:
         return self.atual.minutos(self.relogio()) if self.atual else 0.0
 

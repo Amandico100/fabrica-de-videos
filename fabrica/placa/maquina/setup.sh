@@ -9,6 +9,7 @@
 #   VOZ=1   instala o Seed-VC v1 num ambiente separado (VOZ_OK / VOZ_FALHOU)
 #   CAMADAS=1  baixa SAM 3.1 + BiRefNet_HR-matting (CAM_OK / CAM_FALHOU), depois do SETUP_OK
 #   FUNDO=1    baixa o Wan 2.2 I2V 14B + LoRA lightx2v para a placa de fundo (FUNDO_OK / FUNDO_FALHOU)
+#   WAN=0      só falta a voz (tentativa anterior já gerou o vídeo): não instala ComfyUI nem baixa o Wan
 set -u
 W=/root/prova
 C=/root/ComfyUI
@@ -21,6 +22,7 @@ SAGE="${SAGE:-0}"
 VOZ="${VOZ:-0}"
 CAMADAS="${CAMADAS:-0}"
 FUNDO="${FUNDO:-0}"
+WAN="${WAN:-1}"
 
 marca setup_inicio
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv > "$W/gpu.txt" 2>&1
@@ -42,6 +44,12 @@ if [ "$VOZ" = "1" ]; then
       && touch "$W/VOZ_OK" || (tail -n 20 log/voz.log > "$W/VOZ_FALHOU")
     marca voz_fim
   ) > /dev/null 2>&1 &
+fi
+
+if [ "$WAN" = "0" ]; then  # só a voz: espera o ambiente dela e termina (sem ~25 GB de pesos à toa)
+  wait
+  marca setup_fim
+  exit 0
 fi
 
 marca clone_inicio

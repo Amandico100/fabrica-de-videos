@@ -207,7 +207,8 @@ class _FalaBase:
             elif sessao.conferencia and not sessao.conferencia.get("zero", True):
                 base["aviso"] = "a conferência final da conta não deu zero: " + (sessao.aviso_de_sobra() or "")
         texto = f"{motivo} Gasto desta sessão: US$ {gasto:.2f} (teto US$ {est.teto_usd:.2f})."
-        return ErroPlaca(texto, custo_parcial_usd=gasto if gasto > 0 else None, base_custo_parcial=base)
+        return ErroPlaca(texto, custo_parcial_usd=gasto if gasto > 0 else None, base_custo_parcial=base,
+                         custo_exato=sessao is not None and sessao.custo_e_exato())  # fmt: skip
 
     def _resultado(self, outputs: dict[str, Path], sessao: Sessao | None, est: custo.Estimativa,
                    relatorio: dict[str, Any]) -> RunResult:  # fmt: skip
