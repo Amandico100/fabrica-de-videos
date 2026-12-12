@@ -1,0 +1,87 @@
+# Antes e depois (trend): gancho → o antes e depois → o produto → como fez → chamada.
+id: antes_e_depois_trend
+nome: Antes e depois (trend)
+descricao: A transformação na hora, com cortina ou lado a lado, seguida do produto que fez a diferença.
+entradas:
+  gancho:
+    rotulo: Frase de abertura (gancho)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Ninguém acreditou nesse antes e depois
+  antes:
+    rotulo: Foto ou vídeo do ANTES
+    tipo: material
+    obrigatoria: true
+    exemplo: art_ANTES
+  depois:
+    rotulo: Foto ou vídeo do DEPOIS
+    tipo: material
+    obrigatoria: true
+    exemplo: art_DEPOIS
+  produto:
+    rotulo: Produto que fez a diferença (oferta)
+    tipo: oferta
+    exemplo: ofr_EXEMPLO
+  frase_produto:
+    rotulo: Frase no produto
+    tipo: texto
+    padrao: O segredo foi esse
+  como:
+    rotulo: Como você fez (uma frase)
+    tipo: texto
+    exemplo: Duas aplicações por semana
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Link na bio
+global:
+  estilo: impacto
+blocos:
+  - id: gancho
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{gancho}}"}
+    estilo: {entrada: pop}
+    variar: [texto, legenda, entrada]
+  - id: resultado
+    tipo: antes_e_depois
+    duracao_s: 4
+    movel: false
+    fonte: {material: ["{{antes}}", "{{depois}}"]}
+    estilo: {comparacao: cortina, transicao: fusao}
+  - id: produto
+    tipo: close_do_produto
+    duracao_s: 3
+    se: [produto]
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{frase_produto}}"}
+    estilo: {camera: aproximar, transicao: fusao}
+  - id: como
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    se: [como]
+    opcional: true
+    texto: {tela: "{{como}}"}
+    estilo: {posicao_texto: meio}
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {entrada: subir}
+variar:
+  textos:
+    gancho:
+      - "Eu não acreditei até ver lado a lado"
+      - "Olha a diferença em poucos dias"
+      - "Antes e depois sem filtro"
+  legenda: [impacto, neon, classico, revista]
+  comparacao: [cortina, lado_a_lado]
+  transicao: [corte, fusao]
+  entrada: [pop, subir]
+  fundo: ["#111111,#3A3A3A", "#0B0221,#2A0A4A", "#14141F,#E94560"]
+  ordem: true
+  duracao:
+    resultado: [3.5, 5]
+  mesma_cara: false

@@ -387,7 +387,13 @@ def _job_brief(session: Session, job: Job) -> dict[str, Any]:
         "videos": {name.split("/")[1]: _artifact_url(aid) for name, aid in summary.outputs.items()},
         # Vídeo pronto feito com material de terceiros (ex.: foto de produto de outra loja):
         # só teste, nunca vai para a pasta de postar. None = ainda não há vídeo pronto.
-        "material_terceiros": _material_terceiros(session, summary.outputs),
+        "material_terceiros": (terceiros := _material_terceiros(session, summary.outputs)),
+        # Rótulo honesto ao lado: MODELADO de vídeo de terceiros (modelar na placa, nada da
+        # imagem nem do som gravado do original) pode ir para a pasta de postar e para a rede.
+        "modelado_de_terceiros": (
+            None if terceiros is None
+            else bool(terceiros and procedencia.modelado_sem_material_original(job))
+        ),
     }
 
 
@@ -520,6 +526,8 @@ def _project(session: Session, project: Project, *, full: bool = False) -> dict[
         "idioma": project.language,
         "config": project.settings,
         "padroes_versao": padroes.versao_em_vigor(project),
+        # Trava de vídeo de terceiros (SPEC-017, K25): nível atual, quem e quando mudou.
+        "terceiros": procedencia.info_terceiros(project),
         "fontes_total": len(project.sources),
         "personagens_total": len(project.characters),
         "trabalhos_total": len(jobs),
@@ -751,6 +759,39 @@ def ver_projeto(slug: str) -> dict[str, Any]:
         except services.ServiceError as exc:
             raise HTTPException(404, str(exc)) from exc
         return _project(session, project, full=True)
+
+
+class NivelTerceiros(BaseModel):
+    nivel: str
+    confirmacao: str = ""
+
+
+@app.get("/api/projetos/{slug}/terceiros")
+def ver_terceiros(slug: str) -> dict[str, Any]:
+    """Nível da trava de vídeo de terceiros deste projeto (SPEC-017, K25)."""
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        return procedencia.info_terceiros(project)
+
+
+@app.post("/api/projetos/{slug}/terceiros")
+def mudar_terceiros(slug: str, body: NivelTerceiros) -> dict[str, Any]:
+    """Muda o nível da trava (fechado · placa_alugada · servicos) com confirmação escrita;
+    grava quem (painel) e quando. Não é padrão nem parâmetro de trabalho."""
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, slug)
+        except services.ServiceError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        try:
+            return procedencia.mudar_nivel_terceiros(
+                session, project, body.nivel, body.confirmacao, por="painel"
+            )
+        except ValueError as exc:
+            raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/projetos/{slug}/fontes", status_code=201)
@@ -996,6 +1037,8 @@ def gerar_ficha(character_id: str, body: NovaFicha) -> dict[str, Any]:
 def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, Any]:
     """Custo ANTES de gerar rostos ou ficha: monta o plano como na criação, estima cada etapa
     paga e desfaz tudo (nada fica gravado). Mesmo formato de POST /api/trabalhos/estimar."""
+    from fabrica import custos_tabela
+
     with session_scope() as session:
         character = _or_404(session.get(Character, character_id), "personagem")
         try:
@@ -1018,11 +1061,20 @@ def _estimar_personagem(character_id: str, create, receita: str) -> dict[str, An
         )
         por_grupo = _custo_por_grupo(job.tasks, tarefas, vezes)
         gasto = gastos.gasto_pago_usd(session, metered_ids())
+        tipico = custos_tabela.tipico_da_ficha(session, list(job.tasks), tarefas)
         session.rollback()
     resultado = _resumir_estimativa(receita, tarefas, gasto, rights="", versoes=1)
     if por_grupo:
+        for g in por_grupo:
+            g["tipico_usd"] = round(tipico["por_grupo"].get(g["grupo"], 0.0), 4)
         resultado["por_grupo"] = por_grupo
     resultado["minimo_usd"] = resultado["total_usd"]
+    # O que se MOSTRA é o típico (cada imagem passa de primeira); a reserva (pior caso, tudo
+    # refeito) vai ao lado, em letra pequena (fabrica/custos_tabela.py).
+    resultado["tipico_usd"] = tipico["tipico_usd"]
+    resultado["tipico_brl"] = _brl(tipico["tipico_usd"])
+    resultado["reserva_usd"] = round(max(maximo, resultado["total_usd"], tipico["tipico_usd"]), 4)
+    resultado["tipico_texto"] = custos_tabela.texto_da_ficha(tipico, maximo)
     if maximo > resultado["total_usd"] + 1e-9:
         # "até": se todas as imagens forem refeitas até o limite de tentativas.
         resultado["total_usd"] = round(maximo, 4)
@@ -1207,7 +1259,9 @@ _PAPEIS_IMAGEM = ("quadro", "personagem", *referencias.TIPOS)
 _PARAMS_SO_DO_SERVIDOR = frozenset({"ficha", "referencia_artifact", "referencias_por_papel",
                                     "ficha_versao", "dentes", "corpo_mestre", "biblia_pedido",
                                     "ficha_versao_base", "personagem_id",
-                                    "oferta"})  # fmt: skip
+                                    "oferta",
+                                    # trava de terceiros: só pela rota própria (K25, K27)
+                                    "terceiros", "terceiros_nivel"})  # fmt: skip
 # Receitas que só nascem pelas rotas do personagem (elas validam bíblia, mestre e corpo).
 _RECEITAS_DO_PERSONAGEM = frozenset({"ficha", "rostos"})
 
@@ -1583,6 +1637,7 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         session.flush()
         fotografia = dict(job.padroes or {})
         rights = source.rights if source else ""
+        terceiros_nivel = procedencia.nivel_terceiros(session.get(Project, project_id))
         tarefas = [_estimar_tarefa(session, t) for t in job.tasks]
         repete = _repeticoes_no_pior_caso(job)
         maximo = sum(
@@ -1593,7 +1648,8 @@ def estimar_trabalho(body: NovoTrabalho) -> dict[str, Any]:
         gasto = gastos.gasto_pago_usd(session, metered_ids())
         tem_legenda = any(t.capability == Cap.CAPTIONS for t in job.tasks)
         session.rollback()  # o plano foi só para a conta: nada fica no banco
-    resultado = _resumir_estimativa(body.receita, tarefas, gasto, rights=rights, versoes=versoes)
+    resultado = _resumir_estimativa(body.receita, tarefas, gasto, rights=rights, versoes=versoes,
+                                    terceiros_nivel=terceiros_nivel)  # fmt: skip
     if repete:
         _aplicar_pior_caso(resultado, maximo * versoes, max(repete.values()))
     if tem_legenda and body.fonte_id:
@@ -1665,6 +1721,7 @@ def _resumir_estimativa(
     *,
     rights: str,
     versoes: int,
+    terceiros_nivel: str = "fechado",
 ) -> dict[str, Any]:
     """Agrupa as etapas estimadas por capacidade e modelo, soma e escreve os avisos."""
     settings = get_settings()
@@ -1698,12 +1755,17 @@ def _resumir_estimativa(
                 f"{e['modelo']}: falta a chave {e['chave']} no arquivo .env. Sem ela, esta "
                 "etapa para com erro. Escolha outro modelo ou peça a chave."
             )
-        if rights == Rights.REFERENCE and e.get("externo"):
+        if (rights == Rights.REFERENCE and e.get("externo")
+                and not procedencia.pode_sair(terceiros_nivel, e.get("provedor", ""), True)):
+            # Mesma regra do motor (procedencia.pode_sair), pelo nível do projeto.
             avisos.append(
                 f"{e['modelo']} manda imagens para fora desta máquina, e este vídeo é de "
-                "terceiros (referência, só para estudo): a fábrica vai recusar. Use um vídeo "
-                "próprio, licenciado ou sintético."
-            )
+                f"terceiros (referência) com a trava do projeto no nível '{terceiros_nivel}': "
+                "a fábrica vai recusar. Use um vídeo próprio, licenciado ou sintético, um "
+                "modelo que rode nesta máquina, ou peça a quem cuida da instalação para "
+                "mudar o nível (fabrica terceiros -p <projeto> --nivel servicos --confirmo "
+                "\"…\")."
+            )  # fmt: skip
     if pagas and teto <= 0:
         avisos.append(
             "O gasto pago está desligado (FABRICA_SPEND_CAP_USD=0 no .env): o vídeo vai parar "
@@ -2229,6 +2291,18 @@ app.include_router(_rotas_da_placa)
 from fabrica.api_loja import router as _rotas_da_loja  # noqa: E402 (formatos de loja)
 
 app.include_router(_rotas_da_loja)
+
+from fabrica.api_custos import router as _rotas_de_custos  # noqa: E402 (tabela de custos)
+
+app.include_router(_rotas_de_custos)
+
+from fabrica.api_tomadas import router as _rotas_das_tomadas  # noqa: E402 (cortes à mão)
+
+app.include_router(_rotas_das_tomadas)
+
+from fabrica.api_blocos import router as _rotas_dos_blocos  # noqa: E402 (formatos de blocos)
+
+app.include_router(_rotas_dos_blocos)
 
 # O painel compilado (web/dist) é servido na raiz. Precisa vir depois das rotas /api.
 if WEB_DIST.is_dir():

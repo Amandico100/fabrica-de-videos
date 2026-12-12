@@ -477,7 +477,13 @@ TERCEIROS = ("este vídeo foi feito a partir de material de terceiros (vídeo ou
 
 def _motivo_terceiros(session: Session, job: Job) -> str | None:
     """Vídeo que descende de material de terceiros (fonte 'referência', arquivo de entrada ou
-    o próprio vídeo entregue com essa origem) nunca vai para a rede."""
+    o próprio vídeo entregue com essa origem) nunca vai para a rede.
+
+    Exceção única (procedencia.modelado_sem_material_original): `modelar` na placa, em que o
+    vídeo final não leva imagem nem som gravado do original (modelado de vídeo de terceiros).
+    """
+    if procedencia.modelado_sem_material_original(job):
+        return None
     if job.source is not None and job.source.rights == Rights.REFERENCE:
         return TERCEIROS
     alvos: list[str] = []

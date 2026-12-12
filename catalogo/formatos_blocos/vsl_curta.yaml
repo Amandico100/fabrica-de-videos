@@ -1,0 +1,113 @@
+# VSL curta: problema → agitação → solução → prova → oferta → chamada. A ordem é a do
+# argumento de venda: nenhum bloco troca de lugar; variam o texto do problema e a cara.
+id: vsl_curta
+nome: VSL curta (carta de vendas em vídeo)
+descricao: Problema, agitação, a solução (o produto), a prova, a oferta e a chamada, em menos de 25 segundos.
+entradas:
+  problema:
+    rotulo: O problema (a dor do cliente)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Seu café esfria antes de você terminar?
+  agitacao:
+    rotulo: Agitação (por que isso é pior do que parece)
+    tipo: texto
+    obrigatoria: true
+    exemplo: E você joga fora metade todo dia
+  solucao:
+    rotulo: A solução (frase no produto)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Essa caneca mantém quente por 6 horas
+  produto:
+    rotulo: Produto (oferta com fotos ou vídeos reais)
+    tipo: oferta
+    obrigatoria: true
+    exemplo: ofr_EXEMPLO
+  prova:
+    rotulo: A prova (números, avaliações)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Mais de 2 mil avaliações 5 estrelas
+  antes:
+    rotulo: Foto ou vídeo do ANTES (prova visual)
+    tipo: material
+  depois:
+    rotulo: Foto ou vídeo do DEPOIS (prova visual)
+    tipo: material
+  imagem_problema:
+    rotulo: Foto ou vídeo de fundo do problema (escurecido)
+    tipo: material
+  oferta:
+    rotulo: A oferta (preço, desconto, frete)
+    tipo: texto
+    obrigatoria: true
+    exemplo: De R$ 129 por R$ 79 com frete grátis
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Toca no link e garante a sua
+global:
+  estilo: classico
+blocos:
+  - id: problema
+    tipo: cartela_de_texto
+    duracao_s: 3
+    movel: false
+    fonte: {material: "{{imagem_problema}}"}
+    texto: {tela: "{{problema}}"}
+    estilo: {entrada: pop, legenda: impacto}
+    variar: [texto]
+  - id: agitacao
+    tipo: cartela_de_texto
+    duracao_s: 3
+    movel: false
+    texto: {tela: "{{agitacao}}"}
+    estilo: {entrada: subir, fundo: "#111111,#3A3A3A"}
+  - id: solucao
+    tipo: close_do_produto
+    duracao_s: 4
+    movel: false
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{solucao}}"}
+    estilo: {camera: aproximar, transicao: fusao}
+  - id: prova_visual
+    tipo: antes_e_depois
+    duracao_s: 3
+    movel: false
+    se: [antes, depois]
+    opcional: true
+    fonte: {material: ["{{antes}}", "{{depois}}"]}
+    estilo: {comparacao: lado_a_lado}
+  - id: prova
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    texto: {tela: "{{prova}}"}
+    estilo: {entrada: pop}
+  - id: oferta
+    tipo: cartela_de_texto
+    duracao_s: 3
+    movel: false
+    texto: {tela: "{{oferta}}"}
+    estilo: {legenda: achado, entrada: pop}
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {entrada: subir}
+variar:
+  textos:
+    problema:
+      - "Ninguém te contou o motivo disso"
+      - "Se isso acontece com você, assiste até o fim"
+  legenda: [classico, impacto, revista, neon]
+  fundo: ["#14141F,#34344F", "#111111,#3A3A3A", "#1C1A17,#4A4033", "#0B0221,#2A0A4A"]
+  transicao: [corte, fusao]
+  camera: [aproximar, deslizar-direita]
+  comparacao: [lado_a_lado, cortina]
+  duracao:
+    problema: [2.5, 3.5]
+    solucao: [3.5, 5]
+  mesma_cara: false

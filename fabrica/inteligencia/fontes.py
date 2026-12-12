@@ -684,7 +684,6 @@ def _coletar_cruvalytics(ctx: Contexto, pais: str) -> list[Item]:
 # Prontas para quando o dono criar a conta. Sem a chave no .env elas não rodam (e dizem qual
 # variável falta). O formato das respostas segue a documentação pública lida em 11/12/2026.
 
-ECHOTIK_URL = "https://open.echotik.live/api/v3/echotik/product/list"
 ECHOTIK_CHAVES = ("ECHOTIK_USUARIO", "ECHOTIK_SENHA")
 
 
@@ -706,48 +705,458 @@ def _json_ou_erro(resposta: httpx.Response, fonte_id: str) -> Any:
     return resposta.json()
 
 
-def ler_echotik(dados: dict[str, Any], pais: str) -> list[Item]:
+# ---------------------------------------------------------------- EchoTik (TikTok Shop)
+# Formato conferido com chamadas reais em 12/12/2026 (respostas cruas guardadas em
+# dados/insumos/echotik/2026-12-12/). O que a resposta real mostrou:
+# - BR existe e vem com dados (produtos, vídeos e criadores);
+# - preço médio (spu_avg_price), mínimo/máximo e GMV vêm em DÓLAR, também no Brasil; o preço em
+#   reais de cada variação está em `skus` (real_price.sale_price_decimal);
+# - `cover_url` (servidor da EchoTik) não abre direto; `original_cover_url` (servidor de imagem
+#   do TikTok) abre: é dali que saem as fotos do produto;
+# - nos rankings, o número do período vem em total_*_cnt e o acumulado em total_*_history_cnt;
+# - capa de vídeo só abre pelo /batch/cover/download (grátis pela documentação; link vale 3 dias).
+# Economia de cota (plano grátis = cerca de 100 chamadas no total): cada resposta fica guardada
+# em disco; produtos valem pelo dia, rankings mensais valem pelo mês inteiro. Há um teto de
+# chamadas por dia (FABRICA_ECHOTIK_CHAMADAS_DIA, padrão 6).
+
+ECHOTIK_API = "https://open.echotik.live/api/v3/echotik"
+ECHOTIK_URL = f"{ECHOTIK_API}/product/list"
+ECHOTIK_LIMITE_PADRAO = 6
+ECHOTIK_HOST_CAPA = "echosell-images.tos-ap-southeast-1.volces.com"
+ECHOTIK_PLANO_PAGO = (
+    "o plano pago mais barato da API é o Pro, US$ 199 por mês com 100 mil chamadas (página "
+    "echotik.live/mcp lida em 12/12/2026; a tela de compra echotik.live/platform/pricing só abre "
+    "no navegador). Nada é assinado sem o dono decidir"
+)
+ECHOTIK_PAUSA_DA_COTA_DIAS = 7
+_PALAVRAS_DE_COTA = (
+    "quota", "limit", "insufficient", "balance", "exceed", "credit", "expire", "times",
+    "次数", "额度", "余额", "不足", "上限", "过期",
+)  # fmt: skip
+_TENDENCIA: dict[int | None, str] = {0: "estável", 1: "subindo", 2: "caindo"}
+
+
+class CotaEchotik(Barrado):
+    """A cota acabou (no plano ou no limite diário da fábrica)."""
+
+
+def echotik_limite_dia() -> int:
+    bruto = segredo("FABRICA_ECHOTIK_CHAMADAS_DIA")
+    try:
+        return max(int(bruto), 0) if bruto is not None else ECHOTIK_LIMITE_PADRAO
+    except ValueError:
+        return ECHOTIK_LIMITE_PADRAO
+
+
+def _echotik_raiz() -> Path:
+    from fabrica.config import get_settings
+
+    return get_settings().data_dir / "insumos" / "echotik"
+
+
+def _echotik_hoje() -> str:
+    return datetime.now().date().isoformat()
+
+
+def _echotik_registro(pasta: Path) -> list[dict[str, Any]]:
+    arquivo = pasta / "_chamadas.json"
+    if not arquivo.exists():
+        return []
+    try:
+        return list(json.loads(arquivo.read_text(encoding="utf-8")))
+    except (ValueError, OSError):
+        return []
+
+
+def echotik_chamadas_hoje() -> int:
+    """Chamadas que gastam cota feitas hoje (as grátis, como a de capas, não contam)."""
+    return sum(1 for r in _echotik_registro(_echotik_raiz() / _echotik_hoje()) if r.get("conta"))
+
+
+def _echotik_guardado(nome: str, valido_hoje: bool) -> dict[str, Any] | None:
+    """Resposta já guardada: a de hoje (produtos) ou a de qualquer dia (ranking do período)."""
+    raiz = _echotik_raiz()
+    candidatos = (
+        [raiz / _echotik_hoje() / f"{nome}.json"] if valido_hoje
+        else sorted(raiz.glob(f"*/{nome}.json"), reverse=True)
+    )  # fmt: skip
+    for arquivo in candidatos:
+        if not arquivo.exists():
+            continue
+        try:
+            corpo = json.loads(arquivo.read_text(encoding="utf-8")).get("corpo")
+        except (ValueError, OSError, AttributeError):
+            continue
+        if isinstance(corpo, dict) and int(corpo.get("code", -1) or 0) == 0:
+            return corpo
+    return None
+
+
+def _echotik_cota_esgotada() -> str | None:
+    arquivo = _echotik_raiz() / "cota_esgotada.json"
+    if not arquivo.exists():
+        return None
+    try:
+        dados = json.loads(arquivo.read_text(encoding="utf-8"))
+        quando = datetime.fromisoformat(dados["em"])
+    except (ValueError, OSError, KeyError, TypeError):
+        return None
+    if (datetime.now(UTC) - quando).days >= ECHOTIK_PAUSA_DA_COTA_DIAS:
+        return None  # tenta de novo uma vez por semana (o dono pode ter assinado)
+    return str(dados.get("mensagem") or "")
+
+
+def _echotik_mensagem_cota(detalhe: str) -> str:
+    return (f"echotik: barrada: cota do plano grátis acabou ({detalhe}). As respostas já "
+            f"guardadas continuam valendo; {ECHOTIK_PLANO_PAGO}.")  # fmt: skip
+
+
+def _echotik_marcar_cota(mensagem: str) -> None:
+    raiz = _echotik_raiz()
+    raiz.mkdir(parents=True, exist_ok=True)
+    (raiz / "cota_esgotada.json").write_text(json.dumps(
+        {"em": datetime.now(UTC).isoformat(), "mensagem": mensagem}, ensure_ascii=False),
+        encoding="utf-8")  # fmt: skip
+
+
+def _echotik_pedir(
+    ctx: Contexto, nome: str, caminho: str, params: dict[str, Any], *,
+    valido_hoje: bool = True, gratis: bool = False,
+) -> dict[str, Any]:  # fmt: skip
+    """Uma chamada à API, com resposta guardada e teto diário. `nome` identifica a resposta
+    guardada; `gratis` = não gasta cota pela documentação (não entra no teto)."""
+    guardado = _echotik_guardado(nome, valido_hoje)
+    if guardado is not None:
+        return guardado
+    esgotada = _echotik_cota_esgotada()
+    if esgotada is not None:
+        raise CotaEchotik(esgotada)
+    pasta = _echotik_raiz() / _echotik_hoje()
+    registro = _echotik_registro(pasta)
+    limite = echotik_limite_dia()
+    if not gratis and sum(1 for r in registro if r.get("conta")) >= limite:
+        raise CotaEchotik(
+            f"echotik: limite da fábrica de {limite} chamadas por dia atingido "
+            "(FABRICA_ECHOTIK_CHAMADAS_DIA no .env); amanhã volta. O que já foi lido hoje "
+            "continua no painel."
+        )
+    usuario, senha = (segredo(n) for n in ECHOTIK_CHAVES)
+    if not usuario or not senha:
+        raise _sem_chave("echotik", ECHOTIK_CHAVES)
+    url = f"{ECHOTIK_API}{caminho}"
+    ctx.rede.pedidos.append(url)
+    r = httpx.get(url, params=params, auth=(usuario, senha), timeout=30)
+    try:
+        corpo: Any = r.json()
+    except ValueError:
+        corpo = {"_texto": r.text[:2000]}
+    pasta.mkdir(parents=True, exist_ok=True)
+    code = corpo.get("code") if isinstance(corpo, dict) else None
+    registro.append({
+        "n": len(registro) + 1, "nome": nome, "caminho": caminho, "params": params,
+        "status": r.status_code, "code": code,
+        "message": str(corpo.get("message") or "")[:200] if isinstance(corpo, dict) else "",
+        "em": datetime.now(UTC).isoformat(), "conta": not gratis,
+    })  # fmt: skip
+    (pasta / "_chamadas.json").write_text(json.dumps(registro, ensure_ascii=False, indent=1),
+                                         encoding="utf-8")  # fmt: skip
+    if r.status_code in (402, 429):
+        mensagem = _echotik_mensagem_cota(f"HTTP {r.status_code}")
+        _echotik_marcar_cota(mensagem)
+        raise CotaEchotik(mensagem)
+    corpo = _json_ou_erro(r, "echotik")
+    if not isinstance(corpo, dict):
+        raise Barrado("echotik: resposta fora do formato (não é um objeto JSON)")
+    if int(corpo.get("code", 0) or 0) != 0:
+        texto = str(corpo.get("message") or "erro")[:200]
+        if any(p in texto.lower() for p in _PALAVRAS_DE_COTA):
+            mensagem = _echotik_mensagem_cota(f"a API disse: {texto}")
+            _echotik_marcar_cota(mensagem)
+            raise CotaEchotik(mensagem)
+        raise Barrado(f"echotik: a API recusou o pedido (código {corpo.get('code')}): {texto}")
+    (pasta / f"{nome}.json").write_text(json.dumps(
+        {"status": r.status_code, "url": url, "params": params, "corpo": corpo},
+        ensure_ascii=False), encoding="utf-8")  # fmt: skip
+    return corpo
+
+
+def _lista_json(valor: Any) -> list[Any]:
+    """Campos da EchoTik que vêm como texto com JSON dentro ('[{...}]')."""
+    if isinstance(valor, list):
+        return valor
+    if not isinstance(valor, str) or not valor.strip().startswith("["):
+        return []
+    try:
+        dados = json.loads(valor)
+    except ValueError:
+        return []
+    return dados if isinstance(dados, list) else []
+
+
+def _preco_local(p: dict[str, Any]) -> tuple[float | None, str]:
+    """Menor preço de venda entre as variações, na moeda da loja (ex.: R$ 19,63)."""
+    precos, simbolo = [], ""
+    for sku in _lista_json(p.get("skus")):
+        real = (sku or {}).get("real_price") or {}
+        valor = numero(real.get("sale_price_decimal") or real.get("price_val"))
+        if valor:
+            precos.append(valor)
+            simbolo = simbolo or str(real.get("currency_symbol") or real.get("currency") or "")
+    return (min(precos) if precos else None), simbolo
+
+
+def _checar_echotik(dados: dict[str, Any]) -> list[dict[str, Any]]:
     if int(dados.get("code", 0) or 0) not in (0, 200):
         raise Barrado(f"echotik: {str(dados.get('message') or 'erro')[:200]}")
+    linhas = dados.get("data") or []
+    return [x for x in linhas if isinstance(x, dict)] if isinstance(linhas, list) else []
+
+
+def ler_echotik(dados: dict[str, Any], pais: str) -> list[Item]:
+    """Produtos do TikTok Shop mais vendidos em 30 dias (product/list, ordem 5 = vendas 30 d)."""
     itens: list[Item] = []
-    for i, p in enumerate(dados.get("data") or []):
+    for p in _checar_echotik(dados):
         pid = str(p.get("product_id") or "")
         if not pid:
             continue
+        fotos = [str(u) for u in _lista_json(p.get("original_cover_url")) if str(u).startswith(
+            "https://")]  # fmt: skip
+        capas = [str(c.get("url")) for c in _lista_json(p.get("cover_url"))
+                 if isinstance(c, dict) and c.get("url")]  # fmt: skip
+        if not capas and isinstance(p.get("cover_url"), str) and p["cover_url"].startswith("http"):
+            capas = [p["cover_url"]]  # formato antigo da documentação: texto simples
+        local, simbolo = _preco_local(p)
         itens.append(Item(
             tipo="produto",
             id_externo=pid,
-            titulo=str(p.get("product_name") or pid),
+            titulo=str(p.get("product_name") or pid).strip(),
             link=f"https://shop.tiktok.com/view/product/{pid}",
-            categoria=f"EchoTik: produtos do TikTok Shop ({pais})",
-            miniatura_url=str(p.get("cover_url") or ""),
-            posicao=i + 1,
+            categoria=f"EchoTik: mais vendidos do TikTok Shop em 30 dias ({pais})",
+            miniatura_url=(fotos or [c for c in capas if ECHOTIK_HOST_CAPA not in c] or [""])[0],
+            posicao=len(itens) + 1,
             preco=numero(p.get("spu_avg_price") or p.get("min_price")),
-            moeda="R$" if pais == "BR" else "US$",
+            moeda="US$",
             avaliacoes=inteiro(p.get("review_count")),
             nota=numero(p.get("product_rating")),
             valor=numero(p.get("total_sale_gmv_30d_amt")),
-            valor_rotulo="GMV de 30 dias (estimado pela EchoTik)",
+            valor_rotulo="faturamento (GMV) em 30 dias, em dólar (estimado pela EchoTik)",
             vendas_estimadas=numero(p.get("total_sale_30d_cnt")),
             evidencia=ESTIMADO,
-            extra={"comissao": numero(p.get("product_commission_rate")),
-                   "videos": inteiro(p.get("total_video_cnt")),
-                   "criadores": inteiro(p.get("total_ifl_cnt")),
-                   "visualizacoes": inteiro(p.get("total_views_cnt")),
-                   "vendas_7d": numero(p.get("total_sale_7d_cnt")),
-                   "primeira_vez": p.get("first_crawl_dt")},
+            extra={
+                "fotos": fotos[:12], "fotos_echotik": capas[:12],
+                "preco_local": local, "moeda_local": simbolo,
+                "preco_rotulo": "preço médio em dólar (EchoTik); preço na loja em preco_local",
+                "comissao": numero(p.get("product_commission_rate")),
+                "videos": inteiro(p.get("total_video_cnt")),
+                "videos_30d": inteiro(p.get("total_video_30d_cnt")),
+                "criadores": inteiro(p.get("total_ifl_cnt")),
+                "visualizacoes": inteiro(p.get("total_views_cnt")),
+                "vendas_7d": numero(p.get("total_sale_7d_cnt")),
+                "gmv_7d": numero(p.get("total_sale_gmv_7d_amt")),
+                "vendas_total": numero(p.get("total_sale_cnt")),
+                "vendas_por_video_30d": numero(p.get("total_video_sale_30d_cnt")),
+                "tendencia_7d": _TENDENCIA.get(inteiro(p.get("sales_trend_flag"))),
+                "desconto": p.get("discount") or "",
+                "categoria_id": p.get("category_id"), "loja_id": p.get("seller_id"),
+                "primeira_vez": p.get("first_crawl_dt"),
+                "fonte_dos_numeros": "EchoTik (estimativa de terceiros)",
+            },
         ))  # fmt: skip
     return itens
 
 
+def _quando_epoch(valor: Any) -> datetime | None:
+    segundos = inteiro(valor)
+    if not segundos or segundos < 1_000_000_000:
+        return None
+    try:
+        return datetime.fromtimestamp(segundos, UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _periodo_ou_total(v: dict[str, Any], campo: str) -> int | None:
+    """Nos rankings, o número do período vem zerado quando a EchoTik não mediu; aí vale o
+    acumulado (`*_history_*`)."""
+    periodo = inteiro(v.get(f"total_{campo}_cnt"))
+    if periodo:
+        return periodo
+    total = inteiro(v.get(f"total_{campo}_history_cnt"))
+    return total if total is not None else periodo
+
+
+def ler_echotik_videos(dados: dict[str, Any], pais: str, periodo: str = "") -> list[Item]:
+    """Vídeos que mais venderam: ranking de vídeos (video/ranklist, ordem 2 = vendas) ou vídeos de
+    um produto (product/video/list). Venda e faturamento do vídeo são ESTIMADOS pela EchoTik."""
+    itens: list[Item] = []
+    for v in _checar_echotik(dados):
+        vid = str(v.get("video_id") or "")
+        if not vid:
+            continue
+        arroba = str(v.get("unique_id") or "").strip().lstrip("@")
+        produtos = [str(x) for x in _lista_json(v.get("video_products"))] or (
+            [str(v["product_id"])] if v.get("product_id") else [])  # fmt: skip
+        categorias = [str(c.get("category_name")) for c in _lista_json(
+            v.get("product_category_list")) if isinstance(c, dict)]  # fmt: skip
+        descricao = re.sub(r"\s+", " ", str(v.get("video_desc") or "")).strip()
+        quando = f"em {periodo}" if periodo else "no total"
+        grupo = f"echotik:{pais}:" + (
+            "ranking" if periodo else f"produto {produtos[0] if produtos else ''}".strip())
+        itens.append(Item(
+            tipo="video",
+            id_externo=vid,
+            titulo=descricao or (f"Vídeo de @{arroba}" if arroba else f"Vídeo {vid}"),
+            link=(f"https://www.tiktok.com/@{arroba}/video/{vid}" if arroba
+                  else f"https://m.tiktok.com/v/{vid}.html"),
+            categoria=(f"EchoTik: vídeos que mais venderam no TikTok Shop ({pais}"
+                       + (f", {periodo})" if periodo else ")")),
+            autor=f"@{arroba}" if arroba else "",
+            miniatura_url="",  # preenchida pela troca de capa (a capa crua não abre)
+            publicado_em=_quando_epoch(v.get("create_time")),
+            posicao=len(itens) + 1,
+            visualizacoes=_periodo_ou_total(v, "views"),
+            curtidas=_periodo_ou_total(v, "digg"),
+            comentarios=_periodo_ou_total(v, "comments"),
+            compartilhamentos=_periodo_ou_total(v, "shares"),
+            moeda="US$",
+            valor=numero(v.get("total_video_sale_gmv_amt")),
+            valor_rotulo=f"faturamento atribuído ao vídeo {quando}, em dólar (estimado pela "
+                         "EchoTik)",
+            vendas_estimadas=numero(v.get("total_video_sale_cnt")),
+            evidencia=ESTIMADO,
+            grupo=grupo,
+            duracao=numero(v.get("duration")),
+            extra={
+                "plataforma": "tiktok", "produtos": produtos, "categorias_produto": categorias,
+                "capa_echotik": str(v.get("reflow_cover") or ""),
+                "vendas_total": numero(v.get("total_video_sale_history_cnt")),
+                "gmv_total": numero(v.get("total_video_sale_gmv_history_amt")),
+                "criado_por_ia": str(v.get("created_by_ai") or "").lower() == "true",
+                "anuncio": inteiro(v.get("is_ad")) == 1 if v.get("is_ad") is not None else None,
+                "criador_id": v.get("user_id"), "periodo": periodo,
+                "fonte_dos_numeros": "EchoTik (estimativa de terceiros)",
+            },
+        ))  # fmt: skip
+    return itens
+
+
+def ler_echotik_criadores(dados: dict[str, Any], pais: str, periodo: str = "") -> list[Item]:
+    """Criadores que mais venderam no período (influencer/ranklist, ordem 2 = vendas)."""
+    itens: list[Item] = []
+    for c in _checar_echotik(dados):
+        arroba = str(c.get("unique_id") or "").strip().lstrip("@")
+        if not arroba:
+            continue
+        nome = str(c.get("nick_name") or "").strip()
+        itens.append(Item(
+            tipo="criador",
+            id_externo=arroba.lower(),
+            titulo=f"@{arroba}" + (f" ({nome})" if nome else ""),
+            link=f"https://www.tiktok.com/@{arroba}",
+            categoria=f"EchoTik: criadores que mais venderam no TikTok Shop ({pais}, {periodo})",
+            autor=f"@{arroba}",
+            posicao=len(itens) + 1,
+            moeda="US$",
+            valor=numero(c.get("total_sale_gmv_amt")),
+            valor_rotulo=f"faturamento gerado em {periodo}, em dólar (estimado pela EchoTik)",
+            vendas_estimadas=numero(c.get("total_sale_cnt")),
+            evidencia=ESTIMADO,
+            extra={
+                "seguidores": inteiro(c.get("total_followers_history_cnt")),
+                "seguidores_ganhos": inteiro(c.get("total_followers_cnt")),
+                "videos_no_periodo": inteiro(c.get("total_post_video_cnt")),
+                "produtos_no_periodo": inteiro(c.get("total_product_cnt")),
+                "lives_no_periodo": inteiro(c.get("total_live_cnt")),
+                "criador_id": c.get("user_id"), "periodo": periodo,
+            },
+        ))  # fmt: skip
+    return itens
+
+
+def ler_echotik_capas(dados: dict[str, Any]) -> dict[str, str]:
+    """Resposta do /batch/cover/download: lista de {capa crua: link temporário que abre}."""
+    if int(dados.get("code", 0) or 0) != 0:
+        return {}
+    troca: dict[str, str] = {}
+    linhas = dados.get("data") or []
+    for par in linhas if isinstance(linhas, list) else [linhas]:
+        if isinstance(par, dict):
+            for origem, destino in par.items():
+                if str(origem).startswith("https://") and str(destino).startswith("https://"):
+                    troca[str(origem)] = str(destino)
+    return troca
+
+
+def echotik_periodo_mensal(hoje: datetime | None = None) -> str:
+    """O ranking mensal mais novo já fechado: 1º dia do mês anterior (T+1: nos dois primeiros
+    dias do mês ainda vale o de dois meses atrás)."""
+    dia = (hoje or datetime.now()).date()
+    ano, mes = dia.year, dia.month - (2 if dia.day <= 2 else 1)
+    while mes <= 0:
+        ano, mes = ano - 1, mes + 12
+    return f"{ano:04d}-{mes:02d}-01"
+
+
+def _trocar_capas(ctx: Contexto, videos: list[Item], nome: str) -> None:
+    cruas = [v.extra["capa_echotik"] for v in videos
+             if ECHOTIK_HOST_CAPA in v.extra.get("capa_echotik", "")][:10]  # fmt: skip
+    if not cruas:
+        return
+    troca = ler_echotik_capas(_echotik_pedir(ctx, f"capas_{nome}", "/batch/cover/download",
+                                             {"cover_urls": ",".join(cruas)}, valido_hoje=False,
+                                             gratis=True))  # fmt: skip
+    for v in videos:
+        v.miniatura_url = troca.get(v.extra.get("capa_echotik", ""), "")
+
+
 def _coletar_echotik(ctx: Contexto, pais: str) -> list[Item]:
+    """Produtos (do dia), vídeos que mais venderam e criadores que mais venderam (do mês)."""
     usuario, senha = (segredo(n) for n in ECHOTIK_CHAVES)
     if not usuario or not senha:
         raise _sem_chave("echotik", ECHOTIK_CHAVES)
-    ctx.rede.pedidos.append(ECHOTIK_URL)
-    r = httpx.get(ECHOTIK_URL, params={"region": pais, "page_num": 1, "page_size": 10},
-                  auth=(usuario, senha), timeout=30)  # fmt: skip
-    return ler_echotik(_json_ou_erro(r, "echotik"), pais)
+    sigla = pais.lower()
+    periodo = echotik_periodo_mensal()
+    mes = f"{periodo[5:7]}/{periodo[:4]}"
+    itens: list[Item] = []
+    falhas: list[str] = []
+    primeira: Barrado | None = None
+    partes: list[tuple[str, Callable[[], list[Item]]]] = [
+        ("produtos", lambda: ler_echotik(_echotik_pedir(
+            ctx, f"produtos_{sigla}", "/product/list",
+            {"region": pais, "page_num": 1, "page_size": 10, "product_sort_field": 5,
+             "sort_type": 1, "off_mark": 0}), pais)),
+        ("vídeos", lambda: _videos_do_mes(ctx, pais, sigla, periodo, mes)),
+        ("criadores", lambda: ler_echotik_criadores(_echotik_pedir(
+            ctx, f"criadores_rank_{sigla}_{periodo}", "/influencer/ranklist",
+            {"date": periodo, "region": pais, "influencer_rank_field": 2, "rank_type": 3,
+             "page_num": 1, "page_size": 10}, valido_hoje=False), pais, mes)),
+    ]  # fmt: skip
+    for rotulo, parte in partes:
+        try:
+            itens.extend(parte())
+        except Barrado as exc:
+            falhas.append(f"{rotulo}: {exc}")
+            primeira = primeira or exc
+            if isinstance(exc, CotaEchotik) and "plano grátis" in str(exc):
+                break  # a cota do plano acabou: não adianta tentar as outras partes
+    if falhas:
+        ctx.avisos.extend(f"echotik-{sigla} {f}" for f in falhas)
+    if not itens and primeira is not None:
+        raise primeira
+    return itens
+
+
+def _videos_do_mes(ctx: Contexto, pais: str, sigla: str, periodo: str, mes: str) -> list[Item]:
+    nome = f"videos_rank_{sigla}_{periodo}"
+    videos = ler_echotik_videos(_echotik_pedir(
+        ctx, nome, "/video/ranklist",
+        {"date": periodo, "region": pais, "video_rank_field": 2, "rank_type": 3,
+         "page_num": 1, "page_size": 10}, valido_hoje=False), pais, mes)  # fmt: skip
+    try:
+        _trocar_capas(ctx, videos, nome)
+    except Barrado as exc:  # sem capa o vídeo continua valendo
+        ctx.avisos.append(f"echotik-{sigla} capas: {exc}")
+    return videos
 
 
 SHOPEE_URL = "https://open-api.affiliate.shopee.com.br/graphql"
@@ -1024,15 +1433,20 @@ FONTES: tuple[Fonte, ...] = (
         ("BR", "US"),
         "produto",
         PRECISA_DE_CHAVE,
-        "Produtos do TikTok Shop com vendas e GMV de 30 dias ESTIMADOS, comissão, nº de "
-        "vídeos e de criadores.",
-        "Plano grátis (100 chamadas de teste no cadastro); Basic US$ 6,9, Pro US$ 13,4, "
-        "Enterprise US$ 20,4 por mês (anual)",
-        "Autenticação Basic (usuário e senha da API; no .env: ECHOTIK_USUARIO e ECHOTIK_SENHA). "
-        "page_size máximo 10. Brasil não citado por nome na página.",
-        "Documentação (espelho apifox) lida em 11/12/2026: GET /api/v3/echotik/product/list, "
-        "parâmetros region, page_num, page_size. opendoc.echotik.live respondeu 402. "
-        "Adaptador testado só com resposta gravada.",
+        "Top 10 produtos do TikTok Shop por vendas em 30 dias (vendas, GMV em dólar, comissão, nº "
+        "de vídeos e criadores, fotos do produto e preço na loja), top 10 vídeos que mais "
+        "venderam no mês (link, visualizações, vendas e duração) e top 10 criadores que mais "
+        "venderam. Vendas e GMV ESTIMADOS pela EchoTik.",
+        "Plano grátis: cerca de 100 chamadas de teste no total. Pago mais barato da API: Pro "
+        "US$ 199/mês (100 mil chamadas), pela página echotik.live/mcp em 12/12/2026",
+        "Autenticação Basic (no .env: ECHOTIK_USUARIO e ECHOTIK_SENHA). 10 itens por chamada. "
+        "Economia de cota: produtos 1 chamada por país por dia; rankings mensais 1 chamada por "
+        "país por mês (guardados em dados/insumos/echotik); teto de "
+        f"{ECHOTIK_LIMITE_PADRAO} chamadas por dia (FABRICA_ECHOTIK_CHAMADAS_DIA). Troca de capa "
+        "de vídeo é grátis.",
+        "Chamadas reais em 12/12/2026 com a conta grátis: product/list, video/ranklist, "
+        "influencer/ranklist, product/video/list e batch/cover/download responderam code 0 "
+        "com 10 linhas, no Brasil e nos EUA. Preço médio e GMV vêm em dólar também no Brasil.",
         _coletar_echotik,
         ECHOTIK_URL,
         ECHOTIK_CHAVES,

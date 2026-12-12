@@ -27,6 +27,37 @@ MEDIDO, CALCULADO, ESTIMADO = "📊 medido", "🧮 calculado", "💭 estimado"
 PASSOS = 4  # medido: 6 e 10 passos não melhoram (R15)
 LARGURA, ALTURA = 480, 832  # retrato; paisagem inverte
 
+# Resolução da geração na placa (parâmetro `resolucao_placa` do trabalho). 480 é a provada
+# (provas 18 a 21); 720 serve para letras pequenas (rótulo de produto) que embaralham a 480.
+RESOLUCAO_PADRAO = "480"
+TAMANHOS_PLACA: dict[int, tuple[int, int]] = {480: (480, 832), 720: (720, 1280)}  # retrato
+
+
+def lado_curto_da_placa(valor: Any = None) -> int:
+    """`resolucao_placa` do pedido → lado curto (480 ou 720). Vazio = 480 (o de sempre)."""
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        valor = RESOLUCAO_PADRAO
+    if isinstance(valor, float) and valor.is_integer():
+        valor = int(valor)
+    chave = str(valor).strip().lower().removesuffix("p")
+    if not chave.isdigit() or int(chave) not in TAMANHOS_PLACA:
+        raise ValueError(
+            f"resolução da placa '{valor}' não existe: use 480 (padrão, 480×832) ou 720 "
+            "(720×1280, para letras pequenas como o rótulo do produto; gera mais devagar)"
+        )
+    return int(chave)
+
+
+def tamanho_da_placa(lado_curto: int = LARGURA, retrato: bool = True) -> tuple[int, int]:
+    """(largura, altura) da geração: retrato 480×832 / 720×1280; paisagem inverte."""
+    w, h = TAMANHOS_PLACA[lado_curto_da_placa(lado_curto)]
+    return (w, h) if retrato else (h, w)
+
+
+def texto_da_resolucao(lado_curto: int = LARGURA) -> str:
+    w, h = tamanho_da_placa(lado_curto)
+    return f"{w}×{h}"
+
 
 @dataclass(frozen=True)
 class Nivel:
@@ -100,6 +131,23 @@ COMPOR_S_POR_S = Medida(148 / 5, MEDIDO, "prova 19: 148 s de CPU local por 5 s (
 # A partir de quantos minutos de geração vale compilar o SageAttention (~7 min em segundo plano,
 # medido na prova 19) e reiniciar o ComfyUI com ele.
 SAGE_VALE_A_PARTIR_MIN = 12.0
+# 720×1280, medido na primeira prova real (12/12/2026, A40, UGC de skincare, tomadas de 2,2 a 3 s):
+# 170 s de placa por segundo de vídeo, contra 64,5 s a 480×832 nas mesmas tomadas (2,64 vezes).
+# Pico de memória 36,3 GB: NÃO cabe na RTX 5090 (32 GB); a sessão 720 só usa placas de 48 GB.
+# Tomada de 3,8 s (93 quadros) levou 440 s por segundo: sem folga de memória fica 2,6 vezes pior.
+FATOR_720 = Medida(2.64, MEDIDO,
+                   "prova de 12/12/2026 (A40): 170 s de placa por segundo de vídeo a 720×1280 contra "
+                   "64,5 s a 480×832, em tomadas de até 3 s")  # fmt: skip
+# Em 720, acima deste tamanho de tomada a geração fica muito mais lenta (medido uma vez).
+TOMADA_LONGA_720_S = 3.2
+FATOR_TOMADA_LONGA_720 = Medida(2.6, MEDIDO,
+                                "prova de 12/12/2026 (A40): tomada de 3,8 s a 720×1280 levou 440 s "
+                                "por segundo de vídeo, contra 170 s nas de até 3 s")  # fmt: skip
+
+
+def fator_da_resolucao(lado_curto: int = LARGURA) -> Medida | None:
+    """Quanto a geração demora a mais que a 480 medida (None em 480: é o medido)."""
+    return FATOR_720 if lado_curto_da_placa(lado_curto) == 720 else None
 
 
 def quadros_para(duracao_s: float, qps: int) -> int:
@@ -109,12 +157,14 @@ def quadros_para(duracao_s: float, qps: int) -> int:
 
 
 def segundos_de_geracao(duracao_s: float, qps: int, placa: str = PLACA_REFERENCIA,
-                        sage: bool = False) -> float:  # fmt: skip
+                        sage: bool = False, lado_curto: int = LARGURA) -> float:  # fmt: skip
     vel = VELOCIDADE_24QPS.get(placa, VELOCIDADE_24QPS[PLACA_REFERENCIA]).valor
     if qps != 24:
         vel *= FATOR_16QPS.valor if qps <= 16 else qps / 24
     if sage:
         vel *= FATOR_SAGE.valor
+    if (fator := fator_da_resolucao(lado_curto)) is not None:
+        vel *= fator.valor
     # o modelo gera os quadros 4k+1 (um pouco mais que a duração)
     return vel * quadros_para(duracao_s, qps) / qps
 
@@ -131,6 +181,7 @@ class Estimativa:
     usd: float = 0.0
     teto_usd: float = 0.0
     usd_brl: float = 5.70
+    resolucao: str = "480×832"  # tamanho da geração na placa (retrato)
 
     @property
     def brl(self) -> float:
@@ -154,6 +205,7 @@ class Estimativa:
             "previsto_brl": self.brl,
             "brl_por_minuto": self.brl_por_minuto,
             "teto_usd": round(self.teto_usd, 2),
+            "resolucao_placa": self.resolucao,
             "marca": CALCULADO,
             "como_ler": (
                 f"{CALCULADO} = minutos de placa previstos × US$ {self.usd_por_hora:.2f}/h. "
@@ -170,8 +222,10 @@ class Estimativa:
 
         por_min = self.brl_por_minuto
         por_min_txt = f"R$ {br(por_min)} por minuto de vídeo" if por_min is not None else "-"
+        marca = CALCULADO  # 480 e 720 têm tempo medido em placa (720: prova de 12/12/2026)
         return (
-            f"{NIVEIS[self.nivel].nome}: {CALCULADO} cerca de R$ {br(self.brl)} de placa para "
+            f"{NIVEIS[self.nivel].nome}, gerado em {self.resolucao}: {marca} cerca de R$ "
+            f"{br(self.brl)} de placa para "
             f"{self.segundos_video:.0f} s de vídeo ({por_min_txt}; {self.minutos_placa:.0f} min "
             f"de {self.placa.replace('NVIDIA ', '')} a US$ {br(self.usd_por_hora)}/h). Teto da "
             f"sessão: US$ {br(self.teto_usd)}; a placa é apagada antes de passar dele."
@@ -194,13 +248,23 @@ def estimar(
     voz: bool | None = None,
     camadas: bool = False,
     fundo_pronto: bool = False,
+    lado_curto: int = LARGURA,
 ) -> Estimativa:
-    """Custo previsto da sessão de placa para estas tomadas, ANTES de gerar."""
+    """Custo previsto da sessão de placa para estas tomadas, ANTES de gerar.
+
+    `lado_curto`: 480 (medido) ou 720 (o tempo de geração × a proporção de pixels, 💭 estimado).
+    """
     niv = nivel(qualidade)
+    lado = lado_curto_da_placa(lado_curto)
+    fator = fator_da_resolucao(lado)
+    resolucao = texto_da_resolucao(lado)
     preco = float(usd_por_hora if usd_por_hora is not None else PRECO_REFERENCIA_H.valor)
     com_voz = niv.voz if voz is None else voz
     total_video = float(sum(duracoes_s))
-    geracao_s = sum(segundos_de_geracao(d, niv.qps, placa) for d in duracoes_s) * niv.tentativas
+    longas = [d for d in duracoes_s if d > TOMADA_LONGA_720_S] if fator is not None else []
+    geracao_s = sum(segundos_de_geracao(d, niv.qps, placa, lado_curto=lado)
+                    * (FATOR_TOMADA_LONGA_720.valor if d in longas else 1.0)
+                    for d in duracoes_s) * niv.tentativas  # fmt: skip
     sage = geracao_s / 60 >= SAGE_VALE_A_PARTIR_MIN
     if sage:
         geracao_s *= FATOR_SAGE.valor
@@ -208,11 +272,12 @@ def estimar(
     itens: list[dict[str, Any]] = [
         {"o_que": "ligar, testar e instalar a placa", "minutos": FIXO_MIN.valor,
          "marca": FIXO_MIN.marca, "fonte": FIXO_MIN.fonte},
-        {"o_que": f"gerar {len(duracoes_s)} tomada(s) a {niv.qps} qps"
+        {"o_que": f"gerar {len(duracoes_s)} tomada(s) a {niv.qps} qps em {resolucao}"
          + (f", {niv.tentativas} tentativas cada" if niv.tentativas > 1 else "")
          + (" (com SageAttention)" if sage else ""),
-         "minutos": round(geracao_s / 60, 2), "marca": CALCULADO,
-         "fonte": VELOCIDADE_24QPS.get(placa, VELOCIDADE_24QPS[PLACA_REFERENCIA]).fonte},
+         "minutos": round(geracao_s / 60, 2), "marca": CALCULADO if fator is None else fator.marca,
+         "fonte": VELOCIDADE_24QPS.get(placa, VELOCIDADE_24QPS[PLACA_REFERENCIA]).fonte
+         + ("" if fator is None else f"; × {fator.fonte}")},
         {"o_que": "baixar cada saída", "minutos": BAIXAR_MIN_POR_TOMADA.valor * len(duracoes_s),
          "marca": BAIXAR_MIN_POR_TOMADA.marca, "fonte": BAIXAR_MIN_POR_TOMADA.fonte},
     ]  # fmt: skip
@@ -233,8 +298,16 @@ def estimar(
     est = Estimativa(
         nivel=niv.id, segundos_video=total_video, tomadas=len(duracoes_s), placa=placa,
         usd_por_hora=preco, itens=itens, minutos_placa=minutos, usd=usd, usd_brl=usd_brl,
+        resolucao=resolucao,
     )  # fmt: skip
     est.teto_usd = float(teto_usd) if teto_usd else teto_sugerido(usd)
+    if fator is not None:
+        aviso = (f"aviso: {resolucao} precisa de placa de 48 GB (medido: pico de 36 GB) e gera "
+                 "cerca de 2,6 vezes mais devagar que 480×832")
+        if longas:
+            aviso += (f"; {len(longas)} tomada(s) com mais de {TOMADA_LONGA_720_S:.1f} s ficam ainda "
+                      "mais lentas (medido: 2,6 vezes): se der, corte a tomada ou use 480 nela")
+        est.itens.append({"o_que": aviso, "minutos": 0.0, "marca": fator.marca, "fonte": fator.fonte})
     if camadas:
         est.itens.append({"o_que": "compor as camadas nesta máquina (CPU, grátis; só tempo)",
                           "minutos": 0.0, "minutos_cpu_local": round(COMPOR_S_POR_S.valor * total_video / 60, 1),

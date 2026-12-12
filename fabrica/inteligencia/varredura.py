@@ -34,6 +34,19 @@ HOSTS_DE_IMAGEM = (
     "http2.mlstatic.com", "encrypted-tbn0.gstatic.com", "encrypted-tbn1.gstatic.com",
     "encrypted-tbn2.gstatic.com", "encrypted-tbn3.gstatic.com",
 )  # fmt: skip
+# Servidores de imagem com nome variável (p16-oec-sg.ibyteimg.com etc.): fotos de produto do
+# TikTok Shop vindas da EchoTik e a capa de vídeo trocada pela EchoTik (link assinado).
+SUFIXOS_DE_IMAGEM = (
+    ".ibyteimg.com", ".tiktokcdn.com", ".tiktokcdn-us.com",
+    "echosell-images.tos-ap-southeast-1.volces.com",
+)  # fmt: skip
+
+
+def _host_de_imagem(host: str) -> bool:
+    return host in HOSTS_DE_IMAGEM or any(
+        host.endswith(s) if s.startswith(".") else host == s for s in SUFIXOS_DE_IMAGEM
+    )
+
 
 # Perfis-semente confirmados pelo yt-dlp, com país, nicho e de onde veio a indicação.
 ARQUIVO_SEMENTES = Path(__file__).with_name("sementes.json")
@@ -285,7 +298,7 @@ def pasta_miniaturas() -> Path:
 def _baixar_miniatura(url: str, destino: Path) -> bool:
     """Imagem pequena, só de servidores de imagem conhecidos. Os testes trocam esta função."""
     partes = urlsplit(url)
-    if partes.scheme != "https" or (partes.hostname or "") not in HOSTS_DE_IMAGEM:
+    if partes.scheme != "https" or not _host_de_imagem(partes.hostname or ""):
         return False
     try:
         with httpx.Client(headers={"User-Agent": AGENTE}, timeout=20,
@@ -397,9 +410,10 @@ def varrer(
                         registro["itens"] = gravar(session, fonte.id, pais, itens,
                                                    varredura_id, agora, nicho_do_grupo)  # fmt: skip
                     registro["situacao"] = "ok" if itens else "vazia"
-                    if fonte.id == "cruvalytics-tiktok-shop":
+                    if fonte.id in ("cruvalytics-tiktok-shop", "echotik"):
+                        nome = "Cruvalytics" if fonte.id != "echotik" else "EchoTik"
                         registro["perfis_candidatos_novos"] = candidatos_dos_rankings(
-                            itens, pais, f"Cruvalytics top 10 criadores {pais} (varredura)"
+                            itens, pais, f"{nome} top 10 criadores {pais} (varredura)"
                         )
                 except Barrado as exc:
                     registro.update(situacao="barrado", erro=str(exc))

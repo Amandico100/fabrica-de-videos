@@ -29,6 +29,11 @@ FERRAMENTA = REPO_ROOT / "dados" / "ferramentas" / "syncnet_python"
 PISO_LSE_C = 5.9
 REFERENCIA_LSE_C = 6.45  # original do Dr. Renan (📊 média de 5 cópias)
 TEMPO_MAX_S = 30 * 60
+# O SyncNet só mede trecho de rosto com mais de 100 quadros seguidos a 30 qps (3,4 s). Tomada mais
+# curta nunca dá nota: na primeira sessão real de UGC (12/12/2026, seis tomadas de 0,9 a 3,8 s) o
+# medidor rodou 60 cópias, não mediu nenhuma e segurou a entrega por 30 minutos. Agora a tomada
+# curta nem entra na fila.
+DURACAO_MINIMA_S = 3.5
 _EXTRAS = ("torch", "scipy", "python_speech_features", "opencv-python", "tqdm")
 
 
@@ -79,6 +84,30 @@ def medir(videos: dict[str, Path], *, tempo_max_s: float = TEMPO_MAX_S) -> dict[
     ok, motivo = disponivel()
     if not ok:
         return {n: {"medido": False, "motivo": motivo} for n in videos}
+    curtos = {n: _curto_demais(v) for n, v in videos.items()}
+    curtos = {n: m for n, m in curtos.items() if m}
+    if curtos:
+        longos = {n: v for n, v in videos.items() if n not in curtos}
+        medidos = _medir_todos(longos, tempo_max_s=tempo_max_s) if longos else {}
+        return {n: medidos.get(n) or {"medido": False, "motivo": curtos[n]} for n in videos}
+    return _medir_todos(videos, tempo_max_s=tempo_max_s)
+
+
+def _curto_demais(video: Path) -> str:
+    """Motivo (em português) se o vídeo é curto demais para o SyncNet; vazio se dá para medir."""
+    from fabrica.media import ffmpeg
+
+    try:
+        duracao = float(ffmpeg.probe(video).duration or 0)
+    except Exception:  # noqa: BLE001 - sem duração conhecida, deixa o medidor tentar
+        return ""
+    if duracao >= DURACAO_MINIMA_S:
+        return ""
+    return (f"tomada curta demais para o medidor de boca ({duracao:.1f} s; ele precisa de "
+            f"{DURACAO_MINIMA_S:.1f} s de rosto sem corte). Confira a boca no olho.")  # fmt: skip
+
+
+def _medir_todos(videos: dict[str, Path], *, tempo_max_s: float) -> dict[str, dict[str, Any]]:
     pasta = Path(tempfile.mkdtemp(prefix="fabrica_boca_"))
     saida = pasta / "resumo.json"
     # o bash/ffmpeg chamados lá dentro não abrem caminho com acento: copia para a pasta temporária

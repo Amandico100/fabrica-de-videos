@@ -59,6 +59,14 @@ def _duracoes(params: dict[str, Any]) -> list[float]:
     return [float(t["duracao"]) for t in tomadas]
 
 
+def _lado_curto(params: dict[str, Any]) -> int:
+    """`resolucao_placa` do trabalho: 480 (padrão) ou 720. Inválido: recusa antes de cobrar."""
+    try:
+        return custo.lado_curto_da_placa(params.get("resolucao_placa"))
+    except ValueError as exc:
+        raise NotCharged(f"{exc}. Nada foi cobrado.") from exc
+
+
 class _PlacaBase:
     """O encanamento comum ao provedor de verdade e ao simulado."""
 
@@ -81,10 +89,12 @@ class _PlacaBase:
 
     def estimativa(self, ctx: RunContext) -> custo.Estimativa:
         p = ctx.params
+        lado = _lado_curto(p)
         if p.get("fala_nova"):  # fala nova na mesma sessão: placa de 48 GB (A40) + InfiniteTalk
             est = custo.estimar(
                 _duracoes(p), p.get("qualidade"), placa=custo.PLACA_FALA,
                 usd_por_hora=custo.PRECO_FALA_H.valor, usd_brl=get_settings().usd_brl, voz=False,
+                lado_curto=lado,
             )  # fmt: skip
             audio = ctx.inputs.get("audio_novo")
             audio = audio[0] if isinstance(audio, list) and audio else audio
@@ -98,7 +108,7 @@ class _PlacaBase:
         return custo.estimar(
             _duracoes(p), p.get("qualidade"), usd_por_hora=self._preco_referencia(ctx),
             usd_brl=get_settings().usd_brl, teto_usd=p.get("teto_placa_usd") or None,
-            camadas=bool(p.get("camadas")),
+            camadas=bool(p.get("camadas")), lado_curto=lado,
         )  # fmt: skip
 
     def _pedido(self, ctx: RunContext) -> Pedido:
@@ -106,6 +116,7 @@ class _PlacaBase:
 
         p = ctx.params
         nivel = custo.nivel(p.get("qualidade"))
+        lado = _lado_curto(p)
         guias, imagens = ctx.many("guias"), ctx.many("imagens")
         tomadas_p = p.get("tomadas") or []
         if not (len(guias) == len(imagens) == len(tomadas_p)):
@@ -149,6 +160,7 @@ class _PlacaBase:
             texto_fundo=str(p.get("texto_fundo") or "").strip() or TEXTO_FUNDO_PADRAO,
             recorte_extra=str(p.get("recorte_extra") or "").strip(),
             audio_novo=audio_novo, texto_fala=str(p.get("texto_fala") or "").strip(),
+            lado_curto=lado,
         )  # fmt: skip
 
     def _procedencia(self, ctx: RunContext) -> dict[str, Any]:
@@ -305,7 +317,8 @@ class RunPodPlacaWan(_PlacaBase):
             "texto": est.texto(),
             "niveis": custo.todos_os_niveis(_duracoes(ctx.params),
                                             usd_por_hora=self._preco_referencia(ctx),
-                                            usd_brl=get_settings().usd_brl),  # fmt: skip
+                                            usd_brl=get_settings().usd_brl,
+                                            lado_curto=_lado_curto(ctx.params)),  # fmt: skip
         }
 
     def _resultado(self, outputs: dict[str, Path], sessao: Sessao | None, est: custo.Estimativa,

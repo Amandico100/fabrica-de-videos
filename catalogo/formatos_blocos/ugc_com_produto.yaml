@@ -1,0 +1,121 @@
+# UGC com produto: gancho → pessoa (trecho real) → close do produto → prova → chamada.
+# Grátis por padrão (montagem do material real). A pessoa animada na placa é opcional: só
+# entra se você der o vídeo de origem, o trecho dele e o personagem (custa à parte: placa).
+id: ugc_com_produto
+nome: UGC com produto
+descricao: Gancho, uma pessoa usando o produto, o produto de perto, a prova e a chamada, com o seu material real.
+entradas:
+  gancho:
+    rotulo: Frase de abertura (gancho)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Eu não acreditei até testar
+  produto:
+    rotulo: Produto (oferta com fotos ou vídeos reais)
+    tipo: oferta
+    obrigatoria: true
+    exemplo: ofr_EXEMPLO
+  beneficio:
+    rotulo: Benefício principal (aparece no close)
+    tipo: texto
+    obrigatoria: true
+    exemplo: Fica gelada por 24 horas
+  video_pessoa:
+    rotulo: Vídeo de uma pessoa usando o produto
+    tipo: material
+    exemplo: art_VIDEO_DA_PESSOA
+    ajuda: um vídeo seu ou do seu UGC; fica de fora se você não mandar
+  trecho_pessoa:
+    rotulo: Trecho do vídeo da pessoa (segundos)
+    tipo: trecho
+    exemplo: 0-3
+  frase_pessoa:
+    rotulo: Frase por cima da pessoa
+    tipo: texto
+    exemplo: Usei a semana toda
+  antes:
+    rotulo: Foto ou vídeo do ANTES (prova)
+    tipo: material
+    exemplo: art_ANTES
+  depois:
+    rotulo: Foto ou vídeo do DEPOIS (prova)
+    tipo: material
+    exemplo: art_DEPOIS
+  selo:
+    rotulo: Imagem por cima do close (selo, preço, logo)
+    tipo: imagem
+  video_origem:
+    rotulo: Vídeo de origem da pessoa animada (opcional, placa alugada)
+    tipo: video_de_origem
+    ajuda: o vídeo de onde vêm o movimento e a fala; custa à parte (placa alugada)
+  trecho_animado:
+    rotulo: Trecho do vídeo de origem para animar (segundos)
+    tipo: trecho
+  personagem:
+    rotulo: Personagem do projeto que vai falar
+    tipo: personagem
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Link na bio
+global:
+  estilo: classico
+blocos:
+  - id: gancho
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{gancho}}"}
+    estilo: {entrada: pop, posicao_texto: meio}
+    variar: [texto, legenda, entrada]
+  - id: pessoa
+    tipo: b_roll
+    duracao_s: 3
+    se: [video_pessoa]
+    fonte: {material: "{{video_pessoa}}", trecho: "{{trecho_pessoa}}"}
+    texto: {tela: "{{frase_pessoa}}"}
+    estilo: {transicao: fusao, posicao_texto: baixo}
+  - id: pessoa_animada
+    tipo: fala_para_camera
+    duracao_s: "{{trecho_animado}}"
+    se: [video_origem, trecho_animado, personagem]
+    fonte: {trecho: "{{trecho_animado}}"}
+    elementos: {personagem: "{{personagem}}", produto: "{{produto}}"}
+  - id: produto
+    tipo: close_do_produto
+    duracao_s: 3
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{beneficio}}"}
+    estilo: {transicao: fusao, camera: aproximar}
+    sobreposicoes:
+      - {imagem: "{{selo}}", de_s: 0.5, ate_s: 2.5, posicao: canto_direito, largura: 0.3}
+  - id: prova
+    tipo: antes_e_depois
+    duracao_s: 3
+    se: [antes, depois]
+    opcional: true
+    fonte: {material: ["{{antes}}", "{{depois}}"]}
+    estilo: {comparacao: cortina, transicao: fusao}
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {entrada: subir}
+variar:
+  textos:
+    gancho:
+      - "Ninguém me contou isso antes de eu comprar"
+      - "Para tudo: olha o que esse produto faz"
+      - "{{beneficio}}? Eu testei"
+  legenda: [classico, impacto, neon, achado, revista]
+  transicao: [corte, fusao]
+  camera: [aproximar, afastar, deslizar-direita]
+  entrada: [pop, subir, deslize]
+  fundo: ["#14141F,#34344F", "#111111,#3A3A3A", "#0B0221,#2A0A4A", "#FFB800,#FF6A00"]
+  comparacao: [cortina, lado_a_lado]
+  ordem: true
+  duracao:
+    gancho: [1.5, 2.5]
+    produto: [2.5, 4]
+  mesma_cara: false

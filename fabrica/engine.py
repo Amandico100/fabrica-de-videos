@@ -134,7 +134,50 @@ def create_job(
         motivo = motivo_para_nao_seguir_sozinho(tasks, task) or _encadeia_identidade(tasks, task)
         if motivo:
             raise EngineError(motivo)
+    _conferir_terceiros_na_criacao(job, tasks)
     return job
+
+
+def _fonte_inteira_para_fora(job: Job, task: Task) -> str | None:
+    """K25b: com fonte de terceiros, etapa de fora nunca recebe o vídeo INTEIRO da fonte
+    (só recorte de tomada, quadro e derivados). Quem chama já sabe que o provedor é de fora."""
+    if job.source is None:
+        return None
+    fonte = job.source.artifact_id
+    if fonte in _artifact_inputs(task):
+        return (
+            f"{task.key} mandaria o vídeo inteiro de terceiros para um serviço de fora, e só "
+            "pode sair o trecho necessário (recorte da tomada ou quadro). Escolha um modelo que "
+            "rode nesta máquina para esta etapa ou peça só as tomadas que precisa."
+        )
+    return None
+
+
+def _conferir_terceiros_na_criacao(job: Job, tasks: dict[str, Task]) -> None:
+    """Trava de terceiros na criação (K23-K25b), com a trava ABERTA (placa_alugada/servicos):
+    toda etapa de fora precisa ser permitida pelo nível e nenhuma recebe a fonte inteira.
+    Trava fechada: as receitas que só fazem sentido com IA de fora recusam no plano (ex.:
+    `modelar` na placa) e o motor recusa na execução, como sempre."""
+    source = job.source
+    if source is None or source.rights != Rights.REFERENCE:
+        return
+    nivel = procedencia.nivel_terceiros(job.project)
+    if nivel == procedencia.FECHADO:
+        return
+    for task in tasks.values():
+        try:
+            entry = catalog.choose(task.capability, task.provider_override)
+            provider = get_provider(entry.provider)
+        except Exception:  # noqa: BLE001 - sem modelo escolhido: a execução explica
+            continue
+        if not getattr(provider, "externo", False):
+            continue
+        if not procedencia.pode_sair(nivel, entry.provider, True, entrada=entry.raw):
+            raise EngineError(f"{task.key}: " + procedencia.motivo_trava_terceiros(
+                nivel, entry.provider, projeto_slug=job.project.slug,
+                fonte_id=source.id))  # fmt: skip
+        if motivo := _fonte_inteira_para_fora(job, task):
+            raise EngineError(motivo)
 
 
 MIN_TENTATIVAS, MAX_TENTATIVAS = 1, 5
@@ -461,14 +504,17 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
         # De novo na hora de chamar: refazer pode ter trocado o modelo do vídeo ou do juiz.
         if motivo := motivo_para_nao_seguir_sozinho(tasks, task):
             raise EngineError(motivo)
+        externo = bool(getattr(provider, "externo", False))
         third_party = job.source is not None and job.source.rights == Rights.REFERENCE
-        if third_party and getattr(provider, "externo", False):
-            # Vídeo de terceiros é régua local: não sai desta máquina para serviço nenhum.
-            raise EngineError(
-                f"{entry.provider} envia o vídeo para um serviço de fora, e esta fonte está "
-                'marcada como "referência" (vídeo de terceiros, só para estudo). Use uma '
-                "fonte própria, licenciada ou sintética, ou um modelo que rode nesta máquina."
-            )
+        # Trava de terceiros por projeto (SPEC-017, K25): sempre o nível ATUAL do projeto.
+        nivel = procedencia.nivel_terceiros(job.project)
+        if third_party and externo:
+            if not procedencia.pode_sair(nivel, entry.provider, True, entrada=entry.raw):
+                raise EngineError(procedencia.motivo_trava_terceiros(
+                    nivel, entry.provider, projeto_slug=job.project.slug,
+                    fonte_id=job.source_id))  # fmt: skip
+            if motivo := _fonte_inteira_para_fora(job, task):
+                raise EngineError(motivo)
         inputs, input_ids = _resolve_inputs(session, tasks, task.inputs)
         # Arquivo direto de OUTRO projeto não entra nem em etapa local: o resultado nasceria
         # "deste projeto" e poderia sair depois para fora (time vermelho 3, V3: lavagem).
@@ -476,12 +522,14 @@ def _prepare(job_id: str, task_id: str) -> _Prepared:
             motivo = procedencia.motivo_de_outro_projeto(session, artifact_id, job.project_id)
             if motivo:
                 raise EngineError(f"{task.key}: {motivo}")
-        if getattr(provider, "externo", False):
+        if externo:
             # Vale para QUALQUER chamador (API, linha de comando, MCP): cada arquivo que vai
-            # sair desta máquina precisa ser deste projeto e não descender de vídeo de
-            # terceiros. Procedência desconhecida também não sai.
+            # sair desta máquina precisa ser deste projeto e, se descende de terceiros, a
+            # trava do projeto precisa deixar. Procedência desconhecida também não sai.
             for artifact_id in sorted(input_ids):
-                motivo = procedencia.motivo_para_nao_enviar(session, artifact_id, job.project_id)
+                motivo = procedencia.motivo_para_nao_enviar(
+                    session, artifact_id, job.project_id, nivel=nivel, provedor=entry.provider
+                )
                 if motivo:
                     raise EngineError(f"{entry.provider} manda arquivos para fora, mas {motivo}")
         number = len(task.attempts) + 1

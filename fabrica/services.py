@@ -180,11 +180,13 @@ def measure_framing(
         if measurer is None:
             raise ProviderError(f"{entry.provider} não sabe medir enquadramento")
         if referencia and getattr(get_provider(entry.provider), "externo", False):
-            # Roda fora do motor, então a regra do motor é repetida aqui: vídeo de terceiros
-            # ("referência") não sai desta máquina.
+            # Roda fora do motor e mede o vídeo INTEIRO na importação: continua só local em
+            # qualquer nível da trava de terceiros (SPEC-017, 4.3 d; K25b: a fonte inteira
+            # nunca sai).
             raise ProviderError(
                 f"{entry.provider} manda imagens para fora e este vídeo é de terceiros "
-                "(referência): use um medidor que rode nesta máquina"
+                "(referência): o medidor de enquadramento é sempre local para vídeo de "
+                "terceiros, em qualquer nível da trava. Use um medidor que rode nesta máquina"
             )
     except (catalog.CatalogError, ProviderError) as exc:
         return [{"erro": f"sem medidor de enquadramento: {exc}"} for _ in shots]

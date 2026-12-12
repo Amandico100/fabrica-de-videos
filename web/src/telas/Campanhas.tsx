@@ -984,7 +984,8 @@ function NovaCampanha({
   const ofertasOk = !ehAchadinhos || (ofertasIds.length >= 3 && ofertasIds.length <= 7);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const ordenados = [...formatos].sort(
+  // Formatos de blocos (aceita_campanha: false) são criados pela tela própria, não por campanha.
+  const ordenados = formatos.filter((f) => f.aceita_campanha !== false).sort(
     (a, b) => Number(b.situacao === "pronto") - Number(a.situacao === "pronto") || a.ordem - b.ordem,
   );
 

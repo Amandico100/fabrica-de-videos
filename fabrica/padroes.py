@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fabrica import catalog, gastos, services
+from fabrica import catalog, gastos, procedencia, services
 from fabrica.config import get_settings
 from fabrica.db import Character, Job, PadroesProjeto, Project, Referencia, Source, now
 from fabrica.providers import metered_ids
@@ -41,10 +41,16 @@ ROTEIRO_SEMPRE_LIDO = "o roteiro escrito por IA sempre passa pela sua leitura"
 TRAVAS = {
     "aprovar_roteiro": ROTEIRO_SEMPRE_LIDO,
     "selo_ia": "o selo de IA é obrigatório em todo vídeo gerado",
-    "referencia_nao_sai": "vídeo de terceiros (referência) nunca sai desta máquina",
+    # K20: o texto mostrado sai do nível do projeto (procedencia.texto_da_trava); este é o
+    # geral. Muda só por POST /api/projetos/{slug}/terceiros ou `fabrica terceiros`.
+    "terceiros": "vídeo de terceiros: nível da trava escolhido por projeto, com confirmação "
+                 "escrita; nunca entra no git, nunca é publicado como está",
     "teto_instalacao": "o teto da instalação só muda no arquivo .env (FABRICA_SPEND_CAP_USD)",
     "sem_queda_para_simulado": "a fábrica nunca troca sozinha um modelo por um simulado",
 }
+
+# Nome antigo da trava de terceiros: continua recusado em PUT /padroes como sinônimo (K20).
+SINONIMOS_DE_TRAVA = {"referencia_nao_sai": "terceiros"}
 
 ORIGEM_TRABALHO, ORIGEM_PROJETO, ORIGEM_FABRICA = "trabalho", "projeto", "fabrica"
 
@@ -285,8 +291,9 @@ def validar(session: Session, project: Project, valores: dict[str, Any]) -> dict
     erros: list[str] = []
     limpos: dict[str, Any] = {}
     for nome, valor in valores.items():
-        if nome in TRAVAS:
-            erros.append(f"'{nome}' não é um padrão, é uma trava: {TRAVAS[nome]}")
+        trava = SINONIMOS_DE_TRAVA.get(nome, nome)
+        if trava in TRAVAS:
+            erros.append(f"'{nome}' não é um padrão, é uma trava: {TRAVAS[trava]}")
             continue
         d = POR_NOME.get(nome)
         if d is None:
@@ -795,7 +802,12 @@ def efetivos(session: Session, project: Project) -> dict[str, Any]:
         "provedores": preferidos,
         "personagem_id": valores.get("personagem_id"),
         "campos": campos,
-        "travas": [{"nome": k, "texto": v} for k, v in TRAVAS.items()],
+        "travas": [
+            {"nome": k, "texto": procedencia.texto_da_trava(procedencia.nivel_terceiros(project))
+             if k == "terceiros" else v}
+            for k, v in TRAVAS.items()
+        ],  # fmt: skip
+        "terceiros": procedencia.info_terceiros(project),
         "avisos": avisos,
         "ficha_atual": ficha_atual,
         "teto_instalacao_usd": get_settings().spend_cap_usd,

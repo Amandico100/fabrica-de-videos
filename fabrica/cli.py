@@ -330,6 +330,37 @@ def projeto(
         _say(f"Projeto criado: {project.slug}  ({project.id})")
 
 
+@app.command("terceiros")
+def terceiros(
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    nivel: Annotated[
+        str | None,
+        typer.Option(help="fechado, placa_alugada ou servicos (sem isto, só mostra o nível)"),
+    ] = None,
+    confirmo: Annotated[
+        str, typer.Option("--confirmo", help="Frase escrita de confirmação (obrigatória)")
+    ] = "",
+) -> None:
+    """Trava de vídeo de terceiros do projeto: mostra ou muda o nível (com confirmação)."""
+    from fabrica import procedencia
+
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, projeto)
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        if nivel is None:
+            info = procedencia.info_terceiros(project)
+        else:
+            try:
+                info = procedencia.mudar_nivel_terceiros(session, project, nivel, confirmo,
+                                                         por="cli")  # fmt: skip
+            except ValueError as exc:
+                _fail(str(exc))
+        _say(f"Vídeo de terceiros em {project.slug}: nível {info['nivel']} "
+             f"(origem: {info['origem']}). {info['texto']}.")  # fmt: skip
+
+
 @app.command("projetos")
 def projetos() -> None:
     """Lista os projetos."""
@@ -1570,6 +1601,35 @@ def fonte_redividir(
     _say(f"Fonte {fonte} redividida: {total} tomadas de até {maximo:g} s.")
 
 
+@fonte_app.command("cortar")
+def fonte_cortar(
+    fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
+    instantes: Annotated[list[str], typer.Argument(help="Segundos do vídeo, ex.: 11.35 20.1")],
+) -> None:
+    """Acrescenta cortes à mão nas tomadas (antes de criar o primeiro vídeo com a fonte)."""
+    from fabrica import tomadas
+
+    with session_scope() as session:
+        try:
+            source = services.get_source(session, fonte)
+            resumo = tomadas.dividir(session, source, [i.replace(",", ".") for i in instantes])
+            lista = sorted(source.shots, key=lambda s: s.index)
+            linhas = [f"  tomada {s.index + 1}: {s.start:g} a {s.end:g} s"
+                      + ("  (corte seu)" if (s.meta or {}).get("corte_manual") else "")
+                      for s in lista]  # fmt: skip
+        except services.ServiceError as exc:
+            _fail(str(exc))
+    if resumo["cortes_novos"]:
+        _say(f"Cortes feitos em {', '.join(f'{t:g}' for t in resumo['cortes_novos'])} s; "
+             f"agora são {resumo['tomadas']} tomadas:")  # fmt: skip
+        for linha in linhas:
+            _say(linha)
+    else:
+        _say("Nenhum corte novo: esses instantes já eram cortes.")
+    if resumo["ignorados"]:
+        _say(f"Já eram cortes (ignorados): {', '.join(f'{t:g}' for t in resumo['ignorados'])} s.")
+
+
 coletar_app = typer.Typer(
     no_args_is_help=True,
     help="Coleta de vídeos de referência: acompanhar perfis, achar os que estouraram, baixar.",
@@ -2119,9 +2179,9 @@ def _lista_virgula(texto: str | None) -> list[str] | None:
 
 
 def _mostrar_custo_da_ficha(criar) -> None:
-    """Custo ANTES de gerar, pelo mesmo cálculo do painel (nada fica gravado): mínimo (uma
-    tentativa por imagem) e pior caso (todas refeitas até o limite), por grupo na completa."""
-    from fabrica import api
+    """Custo ANTES de gerar (nada fica gravado): típico (mediana do já cobrado, ou a conta de uma
+    rodada) e, ao lado, a reserva de segurança (pior caso: todas refeitas até o limite)."""
+    from fabrica import api, custos_tabela
 
     with session_scope() as session:
         try:
@@ -2135,20 +2195,22 @@ def _mostrar_custo_da_ficha(criar) -> None:
         def vezes(t) -> int:
             return repete.get(t.key) or (t.max_tentativas if t.confere else 1)
 
-        minimo = sum(i.get("usd", 0.0) for i in itens if i["estimado"])
         maximo = sum(i.get("usd", 0.0) * vezes(t) for t, i in zip(job.tasks, itens, strict=True)
                      if i["estimado"])  # fmt: skip
         grupos = api._custo_por_grupo(job.tasks, itens, vezes)
+        tipico = custos_tabela.tipico_da_ficha(session, list(job.tasks), itens)
         simulado = any(i.get("tipo_custo") == "ficticio" for i in itens)
         session.rollback()
+    br = custos_tabela.br
     for g in grupos:
-        _say(f"  {g['rotulo']:<18} {g['imagens']:>2} imagem(ns)  US$ {g['minimo_usd']:.2f} "
-             f"(até US$ {g['ate_usd']:.2f} se todas forem refeitas)")  # fmt: skip
+        tip = tipico["por_grupo"].get(g["grupo"], 0.0)
+        _say(f"  {g['rotulo']:<18} {g['imagens']:>2} imagem(ns)  típico US$ {br(tip)} "
+             f"(reserva até US$ {br(g['ate_usd'])} se todas forem refeitas)")  # fmt: skip
     aviso = ""
     if simulado:
         aviso = (" Simulação: não custa nada de verdade." if maximo == 0
                  else " Atenção: parte das etapas é simulação (de teste).")  # fmt: skip
-    _say(f"Custo estimado: US$ {minimo:.2f} (até US$ {maximo:.2f} no pior caso).{aviso}")
+    _say(f"{custos_tabela.texto_da_ficha(tipico, maximo)}.{aviso}")
 
 
 @personagem_app.command("ficha")
@@ -2377,6 +2439,10 @@ app.add_typer(_redes_app, name="redes")
 from fabrica.inteligencia.cli import app as _inteligencia_app  # noqa: E402 (mercado)
 
 app.add_typer(_inteligencia_app, name="inteligencia")
+
+from fabrica.blocos.cli import app as _blocos_app  # noqa: E402 (formatos de blocos, F6)
+
+app.add_typer(_blocos_app, name="blocos")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,16 @@
+{
+ "code": 0,
+ "message": "success",
+ "data": [
+  {
+   "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/1002/7695104544522390802.jpeg": "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/1002/7695104544522390802.jpeg?X-Tos-Expires=259200&X-Tos-Signature=removido-no-teste"
+  },
+  {
+   "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/692/7686615789562121493.jpg": "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/692/7686615789562121493.jpg?X-Tos-Expires=259200&X-Tos-Signature=removido-no-teste"
+  },
+  {
+   "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/62/7689174616396467477.jpeg": "https://echosell-images.tos-ap-southeast-1.volces.com/video-cover/62/7689174616396467477.jpeg?X-Tos-Expires=259200&X-Tos-Signature=removido-no-teste"
+  }
+ ],
+ "requestId": "8257d370-7137-4b17-8b10-6141d4b2033d"
+}

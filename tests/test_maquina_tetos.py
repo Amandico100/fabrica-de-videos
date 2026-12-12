@@ -277,6 +277,8 @@ def test_formatos_trazem_estrategia_de_venda_e_nada_congelado(api: TestClient):
     cartoes = api.get("/api/formatos").json()
     assert "congelad" not in json.dumps(cartoes, ensure_ascii=False).lower()
     for cartao in cartoes:
+        if cartao.get("familia") == "blocos":
+            continue  # formato de blocos: a estratégia vem do próprio arquivo do formato
         e = cartao["estrategia"]
         assert len(e["ganchos"]) == 3 and len(e["chamadas"]) == 2, cartao["id"]
         assert [p["parte"] for p in e["estrutura"]] == ["gancho", "prova", "chamada"]

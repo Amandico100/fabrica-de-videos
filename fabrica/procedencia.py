@@ -222,6 +222,189 @@ def origens(
     return achadas
 
 
+# ------------------------------------------------------------------ trava de terceiros
+#
+# SPEC-017, seção 4.3 (d), K23-K25b. Decisão do dono (2026-12-10): vídeo de terceiros PODE ir
+# para a placa alugada e para serviços de geração, só o trecho necessário. A chave é por
+# projeto: `Project.settings["terceiros"] = {nivel, por, quando, confirmacao}`.
+#
+# - `fechado`: nada que descende de terceiros sai desta máquina (padrão sem a variável).
+# - `placa_alugada`: sai só para a placa alugada (máquina nossa, temporária, apagada no fim).
+#   Forma mais simples: provedor cujo id começa com `runpod-placa-` OU entrada do catálogo com
+#   `placa_alugada: true`. Os endpoints públicos do RunPod (`runpod-nanobanana-*`) são
+#   serviços, não placa.
+# - `servicos`: placa alugada + serviços de geração.
+# Em qualquer nível: a fonte INTEIRA nunca vai para fora (só recorte, quadro e derivados), o
+# medidor de enquadramento continua só local e o vídeo nunca é publicado como está.
+
+FECHADO, PLACA_ALUGADA, SERVICOS = "fechado", "placa_alugada", "servicos"
+NIVEIS_TERCEIROS = (FECHADO, PLACA_ALUGADA, SERVICOS)
+PREFIXO_PLACA_ALUGADA = "runpod-placa-"
+CONFIRMACAO_MINIMA = 10  # caracteres da frase de confirmação escrita
+
+
+def nivel_da_instalacao() -> str:
+    """Nível com que o projeto nasce: FABRICA_TERCEIROS_NIVEL_PADRAO (sem ela, `fechado`)."""
+    from fabrica.config import get_settings
+
+    valor = str(get_settings().terceiros_nivel_padrao or "").strip().lower()
+    return valor if valor in NIVEIS_TERCEIROS else FECHADO  # valor estranho = o lado seguro
+
+
+def nivel_terceiros(project: Any) -> str:
+    """Nível da trava deste projeto. Sem nível gravado, vale o da instalação."""
+    gravado = ((getattr(project, "settings", None) or {}).get("terceiros") or {}).get("nivel")
+    if gravado in NIVEIS_TERCEIROS:
+        return str(gravado)
+    return nivel_da_instalacao()
+
+
+def info_terceiros(project: Any) -> dict[str, Any]:
+    """O que o painel e a API mostram: nível, de onde veio, quem mudou e quando."""
+    gravado = dict((getattr(project, "settings", None) or {}).get("terceiros") or {})
+    nivel = nivel_terceiros(project)
+    return {
+        "nivel": nivel,
+        "origem": "projeto" if gravado.get("nivel") in NIVEIS_TERCEIROS else "instalacao",
+        "por": gravado.get("por"),
+        "quando": gravado.get("quando"),
+        "confirmacao": gravado.get("confirmacao"),
+        "niveis": list(NIVEIS_TERCEIROS),
+        "texto": texto_da_trava(nivel),
+    }
+
+
+def texto_da_trava(nivel: str) -> str:
+    """Texto da trava `terceiros` no painel (K20): sai do nível do projeto."""
+    if nivel == FECHADO:
+        return ("vídeo de terceiros: nível fechado neste projeto; não sai desta máquina, nunca "
+                "entra no git e nunca é publicado como está")  # fmt: skip
+    return (f"vídeo de terceiros: nível {nivel} neste projeto; nunca entra no git, nunca é "
+            "publicado como está, só sai o trecho necessário")  # fmt: skip
+
+
+def mudar_nivel_terceiros(
+    session: Session, project: Any, nivel: str, confirmacao: str, *, por: str
+) -> dict[str, Any]:
+    """Muda o nível da trava (só pelo painel ou pela linha de comando, com frase escrita)."""
+    nivel = str(nivel or "").strip().lower()
+    if nivel not in NIVEIS_TERCEIROS:
+        raise ValueError(
+            f"nível '{nivel}' não existe: use {', '.join(NIVEIS_TERCEIROS)}"
+        )
+    texto = str(confirmacao or "").strip()
+    if len(texto) < CONFIRMACAO_MINIMA:
+        raise ValueError(
+            "escreva a confirmação (pelo menos 10 letras), por exemplo: \"autorizo mandar o "
+            "trecho necessário de vídeo de terceiros para a placa e serviços de geração\""
+        )
+    from datetime import UTC, datetime
+
+    registro = {"nivel": nivel, "por": por, "quando": datetime.now(UTC).isoformat(),
+                "confirmacao": texto[:500]}  # fmt: skip
+    project.settings = {**(project.settings or {}), "terceiros": registro}  # dicionário novo
+    session.flush()
+    return info_terceiros(project)
+
+
+def e_placa_alugada(provedor: str, entrada: dict[str, Any] | None = None) -> bool:
+    """O provedor é a placa alugada (máquina nossa, temporária)?"""
+    if str(provedor or "").startswith(PREFIXO_PLACA_ALUGADA):
+        return True
+    if entrada is not None:
+        return bool(entrada.get("placa_alugada"))
+    from fabrica import catalog
+
+    try:
+        return any(bool(e.raw.get("placa_alugada")) for e in catalog.load()
+                   if provedor in (e.id, e.provider))  # fmt: skip
+    except catalog.CatalogError:
+        return False
+
+
+def pode_sair(
+    nivel: str, provedor: str, referencia: bool, *, entrada: dict[str, Any] | None = None
+) -> bool:
+    """A regra única: material que descende de terceiros (`referencia`) pode ir para este
+    provedor de fora com a trava neste nível? Sem terceiros, a trava não se aplica (as outras
+    regras de procedência continuam valendo)."""
+    if not referencia:
+        return True
+    if nivel == SERVICOS:
+        return True
+    if nivel == PLACA_ALUGADA:
+        return e_placa_alugada(provedor, entrada)
+    return False  # fechado ou valor desconhecido
+
+
+def comando_para_liberar(projeto_slug: str, nivel: str = SERVICOS) -> str:
+    return f"fabrica terceiros -p {projeto_slug} --nivel {nivel} --confirmo \"…\""
+
+
+def _o_que_o_nivel_deixa(nivel: str, provedor: str) -> str:
+    if nivel == PLACA_ALUGADA:
+        return (f"ele só vai para a placa alugada, não para {provedor or 'este serviço'}. "
+                "Escolha um modelo que rode na placa alugada ou nesta máquina, ou peça a quem "
+                "cuida da instalação para mudar o nível para 'servicos'.")  # fmt: skip
+    return ("ele não sai desta máquina para serviço nenhum. Use uma imagem própria, licenciada "
+            "ou gerada pela fábrica, ou um modelo que rode nesta máquina.")  # fmt: skip
+
+
+def motivo_trava_terceiros(
+    nivel: str, provedor: str, *, projeto_slug: str, fonte_id: str | None = None
+) -> str:
+    """Recusa da trava para fonte de terceiros (estilo do K24): diz o que fazer."""
+    if nivel == PLACA_ALUGADA:
+        return (
+            "este vídeo é de terceiros (vídeo de terceiros, marcado como \"referência\") e a "
+            f"trava deste projeto está no nível placa_alugada: ele só vai para a placa alugada, "
+            f"não para {provedor or 'este serviço'}. Escolha um modelo que rode na placa ou "
+            "nesta máquina, ou libere os serviços de geração: "
+            f"`{comando_para_liberar(projeto_slug)}`."
+        )
+    estudo = f"`fabrica acabar {fonte_id}`" if fonte_id else "`fabrica acabar <fonte>`"
+    return (
+        "este vídeo é de terceiros (vídeo de terceiros: entrou pela mineração ou como "
+        "\"referência\") e a trava deste projeto está fechada: ele não vai a nenhum serviço de "
+        f"fora{f' ({provedor})' if provedor else ''}. Para trocar a pessoa ou a voz, quem cuida "
+        f"da instalação libera a trava (`{comando_para_liberar(projeto_slug)}`). O que dá para "
+        "fazer agora, só nesta máquina, é um estudo, que não pode ser publicado: "
+        f"{estudo} (ou \"Acabar vídeo\" no painel)."
+    )
+
+
+# Receitas cujo vídeo final NÃO leva imagem nem som gravado do original: tudo gerado de novo.
+_CAPACIDADES_QUE_MANTEM_O_ORIGINAL = ("video.replace_character", "media.conform")
+
+
+def modelado_sem_material_original(job: Any) -> bool:
+    """O vídeo entregue foi MODELADO (não mostra imagem nem som gravado do original)?
+
+    Só a `modelar` no modo placa: cada tomada vira uma imagem-base gerada e animada na placa;
+    nos níveis padrão e máximo a voz do original é convertida para outro timbre (ou trocada
+    por fala nova); no rascunho sai sem som. Com fonte de terceiros, isso é "modelado de vídeo
+    de terceiros" e pode ir para a pasta de postar e para a publicação. Qualquer outro caminho
+    (modo serviço, montagem, acabar, legendar, narrar, traduzir, dublar...) continua mostrando
+    material do original e fica bloqueado como antes.
+    """
+    if getattr(job, "recipe", None) != "modelar":
+        return False
+    tarefas = list(getattr(job, "tasks", None) or [])
+    if any(t.capability in _CAPACIDADES_QUE_MANTEM_O_ORIGINAL for t in tarefas):
+        return False
+    placa = next((t for t in tarefas if t.key == "placa/animar"
+                  and t.capability == "video.animate_base"), None)  # fmt: skip
+    if placa is None:
+        return False
+    qualidade = str((placa.params or {}).get("qualidade") or "")
+    entradas = placa.inputs or {}
+    if qualidade == "rascunho":
+        return True  # sai sem som
+    if qualidade in ("padrao", "maximo"):
+        return bool(entradas.get("voz_alvo") or entradas.get("audio_novo"))
+    return False
+
+
 def descende_de_referencia(lista: list[dict[str, Any]]) -> bool:
     return any(o.get("referencia") for o in lista)
 
@@ -259,10 +442,18 @@ def motivo_de_outro_projeto(session: Session, artifact_id: str, project_id: str)
     return None
 
 
-def motivo_para_nao_enviar(session: Session, artifact_id: str, project_id: str) -> str | None:
-    """Por que este arquivo NÃO pode ir para um serviço de fora num trabalho deste projeto.
+def motivo_para_nao_enviar(
+    session: Session,
+    artifact_id: str,
+    project_id: str,
+    *,
+    nivel: str = "fechado",
+    provedor: str = "",
+) -> str | None:
+    """Por que este arquivo NÃO pode ir para `provedor` (de fora) num trabalho deste projeto.
 
-    Devolve None quando pode. Em dúvida, recusa (procedência desconhecida).
+    Devolve None quando pode. Em dúvida, recusa (procedência desconhecida). Arquivo que
+    descende de vídeo de terceiros sai só se a trava do projeto (`nivel`) deixa (`pode_sair`).
     """
     lista = origens(session, artifact_id)
     if not lista:
@@ -271,11 +462,11 @@ def motivo_para_nao_enviar(session: Session, artifact_id: str, project_id: str) 
             "ele não vai para um serviço de fora. Envie a imagem de novo pelo painel (biblioteca "
             "de referências ou imagens do personagem) ou use um modelo que rode nesta máquina."
         )
-    if descende_de_referencia(lista):
+    if descende_de_referencia(lista) and not pode_sair(nivel, provedor, True):
         return (
-            f"o arquivo {artifact_id} veio de um vídeo marcado como \"referência\" (de terceiros, "
-            "só para estudo) e não sai desta máquina para serviço nenhum. Use uma imagem "
-            "própria, licenciada ou gerada pela fábrica."
+            f"o arquivo {artifact_id} veio de material de terceiros (vídeo ou foto marcado como "
+            f"\"referência\") e a trava de terceiros deste projeto está no nível '{nivel}': "
+            + _o_que_o_nivel_deixa(nivel, provedor)
         )
     if project_id not in projetos(lista):
         return (

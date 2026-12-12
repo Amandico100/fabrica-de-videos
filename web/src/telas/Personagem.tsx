@@ -19,7 +19,7 @@ import {
   type VozPersonagem,
 } from "../api";
 import EscolhaModelo, { opcoesDe, utilizavel } from "../EscolhaModelo";
-import { data, usd } from "../texto";
+import { brl, data, usd } from "../texto";
 import { Aviso, Carregando, Erro, EstadoSelo, mensagem, useCarregar } from "../ui";
 import { PainelCusto } from "./NovoTrabalho";
 
@@ -710,6 +710,32 @@ function useEstimativa(chave: string, estimar: () => Promise<Estimativa>, ligado
   return { e, erro, estimando };
 }
 
+/**
+ * Rostos e ficha: o número grande é o custo TÍPICO (cada imagem passa de primeira); a reserva de
+ * segurança (todas refeitas até o limite) vai ao lado, pequena. Sem típico na resposta (fábrica
+ * antiga), devolve undefined e o painel mostra o total de sempre.
+ */
+function custoTipico(e: Estimativa | null): ReactNode | undefined {
+  if (!e || e.tipico_usd == null) return undefined;
+  const pagas = e.etapas.some((x) => x.pago);
+  if (!pagas) return undefined; // grátis ou simulação: o painel já diz isso
+  const reserva = e.reserva_usd ?? e.total_usd;
+  return (
+    <div>
+      <p className="text-[0.8rem] font-semibold text-muted">Custo típico</p>
+      <p className="font-display text-[2rem] leading-none tabular" data-testid="custo-tipico">
+        {usd(e.tipico_usd)}
+      </p>
+      {e.tipico_brl != null && e.tipico_usd > 0 && <p className="mt-1 text-muted tabular">cerca de {brl(e.tipico_brl)}</p>}
+      {reserva > e.tipico_usd + 1e-9 && (
+        <p className="mt-1 text-[0.78rem] text-muted tabular" data-testid="custo-reserva">
+          reserva de segurança: até {usd(reserva)}, só se tudo for refeito
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Pré-seleção sem gastar sozinho: só um modelo grátis já pronto; pago tem de ser escolhido. */
 function preSelecaoGratis(opcoes: ItemCatalogo[]): string {
   return opcoes.find((o) => utilizavel(o) && !o.pago && o.estado !== "bancada")?.id ?? "";
@@ -785,7 +811,7 @@ function SecaoRostos({
           </div>
           <div className="space-y-3">
             {escolhido ? (
-              <PainelCusto estimativa={custo.e} erro={custo.erro} estimando={custo.estimando} />
+              <PainelCusto estimativa={custo.e} erro={custo.erro} estimando={custo.estimando} principal={custoTipico(custo.e)} />
             ) : (
               <p className="rounded-md border border-dashed border-line-strong p-3 text-sm text-muted">
                 Escolha o modelo para ver o custo antes de gerar.
@@ -1145,8 +1171,8 @@ function SecaoFicha({
                           <span className="shrink-0 text-right text-[0.82rem] tabular">
                             {preco ? (
                               <>
-                                {usd(preco.minimo_usd)}
-                                <span className="block text-muted">até {usd(preco.ate_usd)}</span>
+                                {usd(preco.tipico_usd ?? preco.minimo_usd)}
+                                <span className="block text-[0.74rem] text-muted">reserva até {usd(preco.ate_usd)}</span>
                               </>
                             ) : custoGrupos.estimando ? (
                               <span className="text-muted">calculando…</span>
@@ -1173,11 +1199,14 @@ function SecaoFicha({
           <div className="space-y-3">
             {escolhido ? (
               <>
-                <PainelCusto estimativa={custo.e} erro={custo.erro} estimando={custo.estimando} />
-                {custo.e && custo.e.total_usd > 0 && custo.e.minimo_usd != null && (
+                <PainelCusto estimativa={custo.e} erro={custo.erro} estimando={custo.estimando} principal={custoTipico(custo.e)} />
+                {custo.e && custo.e.total_usd > 0 && custo.e.tipico_usd == null && custo.e.minimo_usd != null && (
                   <p className="text-[0.82rem] text-muted tabular">
                     “Até” conta todas as imagens refeitas 3 vezes. Se nenhuma for refeita: {usd(custo.e.minimo_usd)}.
                   </p>
+                )}
+                {custo.e?.tipico_texto && custo.e.tipico_usd != null && custo.e.tipico_usd > 0 && (
+                  <p className="text-[0.78rem] text-muted tabular">{custo.e.tipico_texto}.</p>
                 )}
               </>
             ) : (

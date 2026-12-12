@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Cabecalho, CartaoFormato } from "../componentes";
 import { caminhoCriar, carregarFormatos } from "../formatos";
@@ -19,6 +19,8 @@ export default function Criar() {
 
   if (receitas.erro && !receitas.dados) return <Erro>{receitas.erro}</Erro>;
   if (!receitas.dados) return <Carregando />;
+  // Formato de blocos tem tela própria (o projeto se escolhe lá).
+  if (escolhido?.blocos && escolhido.para) return <Navigate to={escolhido.para} replace />;
 
   if (!escolhido || !escolhido.pronto || !escolhido.receita) {
     const novos = formatos.filter((f) => f.tipo === "formato" && f.pronto);

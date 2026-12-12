@@ -105,7 +105,9 @@ def _montar(api: TestClient, *, formato: str = "produto_narrado", **campanha: An
 
 def test_formatos_descobrem_a_receita_sozinhos(api: TestClient, monkeypatch):
     monkeypatch.delitem(recipes._RECIPES, "achadinhos", raising=False)  # finge que ainda não há
-    cartoes = {c["id"]: c for c in api.get("/api/formatos").json()}
+    todos = api.get("/api/formatos").json()
+    assert any(c["familia"] == "blocos" for c in todos)  # F6: formatos de blocos vêm depois
+    cartoes = {c["id"]: c for c in todos if c["familia"] == "motor"}
     assert len(cartoes) == 10 and [c["ordem"] for c in cartoes.values()] == list(range(1, 11))
     assert cartoes["especialista"]["situacao"] == "pronto"  # `modelar` já existe no motor
     assert cartoes["especialista"]["receita"] == "modelar"
@@ -137,7 +139,7 @@ def test_receita_extra_quebrada_nao_derruba_a_lista(monkeypatch, tmp_path):
     monkeypatch.setattr(formatos, "_falhas_ao_carregar", {})
     falhas = _CARREGAR_REAL(de_novo=True)
     assert "meio feita" in falhas["fabrica.receitas_quebrada"]
-    assert len(formatos.cartoes()) == 10
+    assert len(formatos.cartoes(incluir_blocos=False)) == 10
 
 
 # ---------------------------------------------------------------- qualidade

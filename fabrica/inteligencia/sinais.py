@@ -377,6 +377,15 @@ def videos_para_modelar(
             if hoje.dias_no_ar is not None and hoje.dias_no_ar < 2:
                 pontos -= 6  # menos de 48 h: ainda não provou
             motivo = []
+            if hoje.vendas_estimadas:  # vídeo de TikTok Shop com venda atribuída (EchoTik)
+                numeros.append(_num("vendas atribuídas ao vídeo", hoje.vendas_estimadas, d,
+                                    hoje.evidencia, hoje.dia))  # fmt: skip
+                if hoje.valor is not None:
+                    numeros.append(_num(f"{hoje.valor_rotulo} ({hoje.moeda})", hoje.valor, d,
+                                        hoje.evidencia, hoje.dia))  # fmt: skip
+                pontos += min(math.log10(max(hoje.vendas_estimadas, 1)), 6) * 5
+                vendas = f"{round(hoje.vendas_estimadas):,}".replace(",", ".")
+                motivo.append(f"vendeu cerca de {vendas} unidades ({hoje.evidencia})")
             if nota.selo == "estourou":
                 motivo.append(f"{vezes:g}× a mediana de {nome_do_grupo(grupo)}")
             elif nota.selo == "acima_do_normal":

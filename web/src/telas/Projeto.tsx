@@ -99,6 +99,7 @@ export default function ProjetoTela() {
         ))}
       </nav>
 
+      {aba === "trabalhos" && <FotosDoProduto slug={slug} />}
       {aba === "trabalhos" && <AbaTrabalhos p={p} />}
       {aba === "campanhas" && temMaquina.dados && <Campanhas p={p} />}
       {aba === "ofertas" && temMaquina.dados && <Ofertas slug={slug} />}
@@ -115,6 +116,34 @@ export default function ProjetoTela() {
       {aba === "padroes" && <Padroes projeto={p} onMudou={() => void projeto.recarregar()} />}
       {aba === "mineracao" && <Mineracao slug={slug} onMudou={() => void projeto.recarregar()} />}
     </div>
+  );
+}
+
+/** Atalho: onde pôr as fotos do produto para ele sair igual no vídeo (biblioteca, tipo Produto). */
+function FotosDoProduto({ slug }: { slug: string }) {
+  return (
+    <section
+      aria-labelledby="tit-fotos-produto"
+      className="panel flex flex-wrap items-center gap-4 border-accent/40 p-4"
+    >
+      <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-[10px] bg-accent-soft text-accent-strong">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="7" y="7" width="10" height="14" rx="2" />
+          <path d="M9.5 7V4.5h5V7M9.5 12h5" />
+        </svg>
+      </span>
+      <div className="min-w-[14rem] flex-1">
+        <h2 id="tit-fotos-produto" className="font-semibold">
+          Fotos do produto
+        </h2>
+        <p className="text-[0.88rem] text-muted">
+          Ponha aqui as fotos do produto (frente, verso e o rótulo de perto) para ele sair igualzinho no vídeo.
+        </p>
+      </div>
+      <Link to={`/projeto/${slug}/referencias?tipo=produto`} className="btn btn-secondary">
+        Pôr fotos do produto
+      </Link>
+    </section>
   );
 }
 
@@ -219,6 +248,13 @@ function AbaFontes({ p }: { p: ProjetoCompleto }) {
                     {dur != null && <span>{duracao(dur)}</span>}
                   </div>
                   <div className="text-[0.78rem] text-muted">Enviado {data(f.criado_em)}</div>
+                  <Link
+                    to={`/projeto/${p.slug}/fontes/${f.id}/blocos`}
+                    className="btn btn-secondary btn-small mt-1"
+                    title="Sugere um bloco para cada tomada; também dá para cortar as tomadas à mão"
+                  >
+                    Dividir em blocos
+                  </Link>
                 </div>
               </li>
             );

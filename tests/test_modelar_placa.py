@@ -390,8 +390,10 @@ def test_plano_recusa_com_mensagem(tmp_path, clipe_sintetico, params, trecho):
 
 
 def test_video_de_terceiros_continua_travado(tmp_path, clipe_sintetico):
+    """Trava de terceiros fechada (padrão sem FABRICA_TERCEIROS_NIVEL_PADRAO): recusa na
+    criação. Os níveis abertos estão em tests/test_terceiros_trava.py."""
     pid, sid = _fonte(clipe_sintetico, Rights.REFERENCE)
-    with pytest.raises(ValueError, match="SPEC-017"):
+    with pytest.raises(ValueError, match="trava deste projeto está fechada"):
         _criar(sid, pid, tmp_path, clipe_sintetico)
 
 

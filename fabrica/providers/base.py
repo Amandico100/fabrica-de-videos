@@ -66,6 +66,9 @@ class Cap:
     # Fala nova e apresentador (fabrica/placa/fala.py, InfiniteTalk, prova 23)
     REDUB = "video.redub"  # vídeo + áudio novo -> o mesmo vídeo com a boca no áudio novo
     TALKING_HEAD = "video.talking_head"  # imagem do personagem + áudio -> vídeo falando
+    # Vídeo = sequência de blocos (fabrica/blocos): o vídeo de cada bloco grátis e a montagem
+    # final (corte/fusão, textos por bloco, imagens por cima). Provedor local: ffmpeg.
+    COMPOSE_BLOCKS = "compose.blocks"
 
 
 @dataclass

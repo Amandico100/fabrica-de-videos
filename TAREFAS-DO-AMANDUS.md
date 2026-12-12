@@ -7,9 +7,23 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (12/12/2026, 3h):** RunPod **US$ 3,56** (validação do modelar: US$ 0,14 de placa em três sessões; provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,3 (US$ 0,06 na imagem-base da validação) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (12/12/2026, 14h):** RunPod **US$ 12,24** de US$ 13,54 (hoje: US$ 0,30 no vídeo de skincare, US$ 0,32 no de cabelo, US$ 0,19 + US$ 0,45 nas provas de resolução maior) · OpenAI **cerca de US$ 1,1** de US$ 4,30 (hoje: US$ 0,24 em dois rostos de personagem, US$ 0,17 em fotos de produto e cenário, US$ 2,75 nas imagens de cada corte dos dois vídeos) · ElevenLabs: cota · EchoTik: grátis, sobram cerca de 89 consultas. Zero placas ligadas ao fim de cada sessão.
+- **Orçamento anterior (12/12/2026, 3h):** RunPod **US$ 3,56** (validação do modelar: US$ 0,14 de placa em três sessões; provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,3 (US$ 0,06 na imagem-base da validação) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 - Orçamento anterior (11/12/2026, 22h40): RunPod **US$ 3,68** (provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,41 (hoje: US$ 0,36 em copy, mercado e ficha no máximo) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 - Orçamento anterior (10/12/2026, fim da noite): RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+
+## [ ] Olhar os dois vídeos de UGC com produto e me dizer o que achou (3 minutos)
+- **Para quê:** são os dois testes que você pediu: um UGC de skincare e um de escova alisadora, tirados do TikTok e refeitos com outra pessoa, outro lugar, outra voz e outro produto. Só o seu olho diz se "não parece IA"
+- **Onde:** mandei no chat em 12/12 (cada vídeo, o lado a lado com o original e a versão 2 do skincare em resolução maior). No computador: `dados/provas/ugc_skincare/` e `dados/provas/ugc_cabelo/`
+- **O que responder no chat:** para cada vídeo, nota de 0 a 10 para a pessoa, para o produto (está igual em todos os cortes? o rótulo incomoda?) e para a voz. E qual dos dois ficou mais perto do que você quer
+- **Custo:** nada
+- **Minha recomendação:** olhar no celular, com som, e olhar de novo pausando no produto (nota 90)
+
+## [ ] Decidir se põe mais saldo na OpenAI (1 minuto)
+- **Para quê:** a imagem de cada corte do vídeo (a pessoa nova, no lugar novo, com o produto na mão) hoje é feita pela OpenAI. Sobrou cerca de US$ 1,1, que dá para uns 14 cortes no modo econômico (um vídeo de UGC tem de 6 a 8 cortes)
+- **Opções:** (a) pôr US$ 10 agora: dá para o terceiro teste (fone de ouvido), a versão final dos dois vídeos e folga para a semana (**recomendo, nota 85**); (b) não pôr: eu sigo no que é grátis e passo a fazer essa imagem na própria placa alugada, que é o caminho barato de qualquer jeito, mas ainda precisa ser construído e provado (nota 60 como única opção)
+- **Efeito de cada uma:** com (a) os testes continuam hoje; com (b) os testes pagos de imagem param até a alternativa ficar pronta
+- **Onde:** platform.openai.com → Billing → Add to credit balance
 
 ## [ ] Olhar o primeiro vídeo modelado pela fábrica e me dizer o que achou (2 minutos)
 - **Para quê:** é o primeiro vídeo feito inteiro pelo motor numa placa alugada. O medidor de boca não funciona com você de corpo inteiro (rosto pequeno), então só o seu olho e o seu ouvido dizem se está bom

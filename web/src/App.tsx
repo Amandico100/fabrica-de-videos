@@ -33,6 +33,9 @@ import Catalogo from "./telas/Catalogo";
 import PrecisoDeVoce from "./telas/PrecisoDeVoce";
 import OQueFalta from "./telas/OQueFalta";
 import PersonagemTela, { NovaPersonagemTela } from "./telas/Personagem";
+import Custos, { IconeCustos } from "./telas/Custos";
+import CriarBlocos from "./telas/CriarBlocos";
+import BlocosDaFonte from "./telas/BlocosDaFonte";
 
 interface ItemNav {
   para: string;
@@ -50,7 +53,7 @@ const CRIACAO: ItemNav[] = [
   { para: "/criar", rotulo: "Criar", icone: <IconeCriar /> },
   { para: "/projetos", rotulo: "Projetos", icone: <IconeProjetos />, tambem: /^\/projeto\/[^/]+(\/(?!personagens\/).*)?$/ },
   { para: "/biblioteca", rotulo: "Biblioteca", icone: <IconeBiblioteca />, tambem: /^\/projeto\/[^/]+\/personagens\// },
-  { para: "/formatos", rotulo: "Formatos", icone: <IconeFormatos />, tambem: /^\/formatos\// },
+  { para: "/formatos", rotulo: "Formatos", icone: <IconeFormatos />, tambem: /^\/(formatos\/|blocos(\/|$))/ },
   { para: "/producao", rotulo: "Produção", icone: <IconeProducao />, tambem: /^\/trabalho\// },
 ];
 
@@ -61,6 +64,7 @@ const VENDER: ItemNav[] = [
 
 const FABRICA: ItemNav[] = [
   { para: "/catalogo", rotulo: "Catálogo de modelos", icone: <IconeCatalogo /> },
+  { para: "/custos", rotulo: "Custos", icone: <IconeCustos /> },
   { para: "/preciso-de-voce", rotulo: "Preciso de você", icone: <IconePreciso /> },
   { para: "/o-que-falta", rotulo: "O que falta", icone: <IconeFalta /> },
 ];
@@ -222,12 +226,16 @@ export default function App() {
               <Route path="/producao" element={<Producao />} />
               <Route path="/mercado" element={<Mercado />} />
               <Route path="/redes" element={<Redes />} />
+              <Route path="/blocos" element={<CriarBlocos />} />
+              <Route path="/blocos/:formato" element={<CriarBlocos />} />
               <Route path="/projeto/:slug/fontes/enviar" element={<EnviarFonte />} />
+              <Route path="/projeto/:slug/fontes/:fonte/blocos" element={<BlocosDaFonte />} />
               <Route path="/projeto/:slug/personagens/nova" element={<NovaPersonagemTela />} />
               <Route path="/projeto/:slug/personagens/:id" element={<PersonagemTela />} />
               <Route path="/projeto/:slug/:aba?" element={<ProjetoTela />} />
               <Route path="/trabalho/:id" element={<TrabalhoTela />} />
               <Route path="/catalogo" element={<Catalogo />} />
+              <Route path="/custos" element={<Custos />} />
               <Route path="/preciso-de-voce" element={<PrecisoDeVoce />} />
               <Route path="/o-que-falta" element={<OQueFalta />} />
               <Route

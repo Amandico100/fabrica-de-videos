@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, type Referencia, type TipoReferencia } from "../api";
 import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
 
@@ -20,6 +21,9 @@ const SINGULAR_TIPO: Record<TipoReferencia, string> = {
 
 export default function Referencias({ slug }: { slug: string }) {
   const carga = useCarregar(() => api.referencias(slug), [slug]);
+  // Atalho "Fotos do produto" (tela do projeto) chega com ?tipo=produto: já escolhido no envio.
+  const [busca] = useSearchParams();
+  const pedido = busca.get("tipo") as TipoReferencia | null;
 
   if (carga.erro && !carga.dados) return <Erro>{carga.erro}</Erro>;
   if (!carga.dados) return <Carregando />;
@@ -29,6 +33,12 @@ export default function Referencias({ slug }: { slug: string }) {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
       <div className="space-y-5">
+        {pedido === "produto" && (
+          <p role="note" className="rounded-md border border-accent/50 bg-accent-soft/60 px-3 py-2 text-sm text-ink">
+            <strong>Fotos do produto:</strong> envie ao lado, com “Produto” já escolhido, uma foto de frente, uma do verso e uma
+            do rótulo de perto. A fábrica usa essas fotos para o produto sair igual no vídeo.
+          </p>
+        )}
         <p className="text-sm text-muted">
           Roupas, cenários e objetos que você quer ver no vídeo novo. Ao refazer um quadro, a fábrica
           pode trocar a roupa, o fundo ou pôr um objeto na cena usando estas imagens.{" "}
@@ -58,7 +68,15 @@ export default function Referencias({ slug }: { slug: string }) {
             ))
         )}
       </div>
-      <NovaReferencia slug={slug} tipos={tipos} cheia={cheia} limite={limite} onCriada={carga.recarregar} />
+      <NovaReferencia
+        key={pedido ?? ""}
+        slug={slug}
+        tipos={tipos}
+        inicial={pedido && tipos.includes(pedido) ? pedido : null}
+        cheia={cheia}
+        limite={limite}
+        onCriada={carga.recarregar}
+      />
     </div>
   );
 }
@@ -150,17 +168,19 @@ function CartaoReferencia({ r, onMudou }: { r: Referencia; onMudou: () => Promis
 function NovaReferencia({
   slug,
   tipos,
+  inicial,
   cheia,
   limite,
   onCriada,
 }: {
   slug: string;
   tipos: TipoReferencia[];
+  inicial: TipoReferencia | null;
   cheia: boolean;
   limite: number;
   onCriada: () => Promise<void>;
 }) {
-  const [tipo, setTipo] = useState<TipoReferencia>("roupa");
+  const [tipo, setTipo] = useState<TipoReferencia>(inicial ?? "roupa");
   const [nome, setNome] = useState("");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -224,7 +244,11 @@ function NovaReferencia({
           className="block w-full text-sm"
           required
         />
-        <p className="field-help">Foto nítida, de preferência só da peça, do lugar ou do objeto.</p>
+        <p className="field-help">
+          {tipo === "produto"
+            ? "Uma foto por lado: frente, verso e o rótulo de perto. Assim o produto sai igual no vídeo."
+            : "Foto nítida, de preferência só da peça, do lugar ou do objeto."}
+        </p>
       </div>
       <Erro>{erro}</Erro>
       <button type="submit" className="btn btn-primary" disabled={!arquivo || enviando || cheia}>

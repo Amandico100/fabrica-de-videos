@@ -542,6 +542,13 @@ export interface Estimativa {
   aproximado_fora_da_conta_usd?: { usd_min: number; usd_max: number; rotulo?: string } | null;
   /** Ficha completa: custo de cada grupo (mínimo e pior caso, com refações). */
   por_grupo?: CustoGrupo[];
+  /** Rostos e ficha: custo típico (cada imagem passa de primeira; mediana do já cobrado ou conta). */
+  tipico_usd?: number;
+  tipico_brl?: number;
+  /** Rostos e ficha: reserva de segurança (pior caso, tudo refeito até o limite). */
+  reserva_usd?: number;
+  /** "Custo típico: US$ … (… imagens × …, medido em …) · reserva de segurança: até US$ …". */
+  tipico_texto?: string;
 }
 
 export interface CustoGrupo {
@@ -550,6 +557,8 @@ export interface CustoGrupo {
   imagens: number;
   minimo_usd: number;
   ate_usd: number;
+  /** Típico do grupo (cada imagem passa de primeira). */
+  tipico_usd?: number;
 }
 
 export interface ResumoGeral {
@@ -654,6 +663,171 @@ export interface FormatoApi {
   precisa_de_fonte: boolean;
   /** Estratégia de venda do formato (SPEC-020 3.4.1). Pode não vir em fábrica antiga. */
   estrategia?: Estrategia | null;
+  /** "motor" (receita própria) ou "blocos" (formato de blocos, criado pela tela própria). */
+  familia?: "motor" | "blocos" | string;
+  /** false = não aparece na escolha de formato das campanhas. */
+  aceita_campanha?: boolean;
+  /** Formato de blocos: id do arquivo (null no cartão do formato livre). */
+  formato_blocos?: string | null;
+  entradas?: EntradaBlocos[];
+  criar_por?: string;
+}
+
+// ------------------------------------------------------------------ formatos de blocos (F6)
+
+export type TipoEntradaBlocos =
+  | "texto"
+  | "texto_longo"
+  | "lista"
+  | "numero"
+  | "sim_nao"
+  | "cor"
+  | "opcao"
+  | "oferta"
+  | "personagem"
+  | "material"
+  | "imagem"
+  | "materiais"
+  | "trecho"
+  | "video_de_origem";
+
+export interface EntradaBlocos {
+  id: string;
+  rotulo: string;
+  tipo: TipoEntradaBlocos | string;
+  obrigatoria: boolean;
+  exemplo: unknown;
+  ajuda: string;
+  opcoes: string[];
+  padrao: unknown;
+}
+
+export interface BlocoDoFormato {
+  id: string;
+  tipo: string;
+  nome_do_tipo: string;
+  duracao_s: number | string | null;
+  construido: boolean;
+  gratis: boolean;
+  animado: boolean;
+  se: string[];
+  opcional: boolean;
+  movel: boolean;
+}
+
+export interface FormatoBlocos {
+  id: string;
+  nome: string;
+  descricao: string;
+  arquivo: string;
+  origem: "fabrica" | "instalado" | string;
+  valido: boolean;
+  erro: string | null;
+  entradas: EntradaBlocos[];
+  exemplo: Record<string, unknown>;
+  blocos: BlocoDoFormato[];
+  pronto: boolean;
+  gratis: boolean;
+  tem_animado_opcional: boolean;
+  duracao_aprox_s: number;
+}
+
+export interface TipoBloco {
+  id: string;
+  nome: string;
+  descricao?: string;
+  construido: boolean;
+  gratis: boolean;
+  [campo: string]: unknown;
+}
+
+export interface TiposBlocos {
+  tipos: TipoBloco[];
+  opcoes: Record<string, string[]>;
+  limites: { blocos_max: number; duracao_min_s: number; duracao_max_s: number; total_max_s: number; variacoes_max: number };
+}
+
+/** Um bloco do plano (fabrica/blocos/plano.py); só o que a tela lê. */
+export interface BlocoPlano {
+  id?: string;
+  tipo: string;
+  duracao_s: number;
+  texto?: { tela?: string; fala?: string; [k: string]: unknown };
+  fonte?: Record<string, unknown>;
+  elementos?: Record<string, unknown>;
+  revisar?: { confianca?: "alta" | "media" | "baixa" | string; aviso?: string };
+  [campo: string]: unknown;
+}
+
+export interface PlanoBlocos {
+  formato?: string;
+  global?: Record<string, unknown>;
+  blocos: BlocoPlano[];
+  eixos?: Record<string, unknown>;
+  variacao?: { indice: number; semente: number; resumo: string[]; combinacoes: number; mesma_cara: boolean };
+  [campo: string]: unknown;
+}
+
+export interface RespostaPlanoBlocos {
+  formato: string;
+  plano: PlanoBlocos;
+  fonte_id: string | null;
+  pendentes: string[];
+  pronto_para_criar: boolean;
+  duracao_s: number;
+  blocos: string[];
+  combinacoes: number;
+  estimativa: {
+    calculada: boolean;
+    usd?: number;
+    brl?: number;
+    marca?: string;
+    fonte?: string;
+    texto?: string;
+    conferencia?: { ok: boolean; erro?: string };
+    motor?: Estimativa;
+  };
+}
+
+export interface RespostaVariacoes {
+  semente: number;
+  n: number;
+  combinacoes: number;
+  mesma_cara: boolean;
+  planos: PlanoBlocos[];
+}
+
+export interface PedidoTrabalhosBlocos {
+  projeto?: string | null;
+  fonte_id?: string | null;
+  formato?: string;
+  entradas?: Record<string, unknown>;
+  plano?: PlanoBlocos;
+  n?: number;
+  semente?: number | null;
+  mesma_cara?: boolean | null;
+  qualidade?: string | null;
+  iniciar?: boolean;
+}
+
+export interface CortesFonte {
+  cortes_novos: number[];
+  ignorados: number[];
+  tomadas: number;
+  fonte_id: string;
+  lista: { indice: number; inicio: number; fim: number; duracao: number; corte_manual: boolean }[];
+}
+
+export interface PlanoDecomposto {
+  fonte_id: string;
+  projeto_id: string;
+  plano: PlanoBlocos;
+  duracao_s: number;
+  pendentes: string[];
+  pronto_para_criar: boolean;
+  tipos_permitidos: { id: string; nome: string; construido: boolean; gratis: boolean }[];
+  tem_transcricao: boolean;
+  estimativa: RespostaPlanoBlocos["estimativa"];
 }
 
 /** Estratégia de venda (SPEC-020 3.4.1). Todos os campos são opcionais na tela. */
@@ -1446,10 +1620,35 @@ function json<T>(caminho: string, metodo: string, body: unknown): Promise<T> {
 
 const enc = encodeURIComponent;
 
+/** Tabela de custos (GET /api/custos): típico, pior caso (reserva) e a base de cada número. */
+export type BaseCusto = "medido" | "calculado" | "estimado" | "nao_medido";
+
+export interface ItemCusto {
+  id: string;
+  o_que: string;
+  nivel: "rascunho" | "padrao" | "maximo" | null;
+  tipico_usd: number | null;
+  tipico_brl: number | null;
+  pior_caso_usd: number | null;
+  pior_caso_brl: number | null;
+  base: BaseCusto;
+  amostras: number;
+  observacao: string;
+}
+
+export interface TabelaCustos {
+  cambio_usd_brl: number;
+  referencia: string;
+  niveis: { id: string; nome: string }[];
+  como_ler: Record<string, string>;
+  grupos: { id: string; nome: string; itens: ItemCusto[] }[];
+}
+
 export const api = {
   saude: () => pedir<Saude>("/api/saude"),
   resumo: () => pedir<ResumoGeral>("/api/resumo"),
   catalogo: () => pedir<ItemCatalogo[]>("/api/catalogo"),
+  custos: () => pedir<TabelaCustos>("/api/custos"),
   receitas: () => pedir<Receita[]>("/api/receitas"),
 
   projetos: () => pedir<Projeto[]>("/api/projetos"),
@@ -1648,6 +1847,22 @@ export const api = {
   pastaLote: (id: string, incluirSimulados = false) =>
     json<ResultadoPasta>(`/api/lotes/${enc(id)}/pasta`, "POST", { incluir_simulados: incluirSimulados }),
   formato: (id: string) => pedir<FormatoApi>(`/api/formatos/${enc(id)}`),
+
+  // ---- formatos de blocos (fabrica/api_blocos.py) e cortes à mão (fabrica/api_tomadas.py)
+  formatosBlocos: () => pedir<FormatoBlocos[]>("/api/blocos/formatos"),
+  tiposBlocos: () => pedir<TiposBlocos>("/api/blocos/tipos"),
+  planoBlocos: (body: { formato: string; entradas: Record<string, unknown>; projeto?: string | null; fonte_id?: string | null }) =>
+    json<RespostaPlanoBlocos>("/api/blocos/plano", "POST", body),
+  estimarPlanoBlocos: (body: { plano: PlanoBlocos; projeto?: string | null; fonte_id?: string | null }) =>
+    json<Omit<RespostaPlanoBlocos, "formato" | "plano" | "fonte_id" | "combinacoes">>("/api/blocos/estimar", "POST", body),
+  variacoesBlocos: (body: { plano: PlanoBlocos; n: number; semente?: number | null; mesma_cara?: boolean | null }) =>
+    json<RespostaVariacoes>("/api/blocos/variacoes", "POST", body),
+  criarBlocos: (body: PedidoTrabalhosBlocos) =>
+    json<Trabalho & { lote_id: string | null; trabalhos: string[]; avisos: string[] }>("/api/blocos/trabalhos", "POST", body),
+  decomporFonte: (fonteId: string, body: { tomadas?: number[]; produto?: string | null; qualidade?: string | null }) =>
+    json<PlanoDecomposto>(`/api/fontes/${enc(fonteId)}/plano-de-blocos`, "POST", body),
+  cortarFonte: (fonteId: string, instantes: number[]) =>
+    json<CortesFonte>(`/api/fontes/${enc(fonteId)}/cortar`, "POST", { instantes }),
 
   // ---- loja (fabrica/api_loja.py)
   estilosLoja: () => pedir<{ padrao: string; estilos: EstiloLoja[] }>("/api/loja/estilos"),

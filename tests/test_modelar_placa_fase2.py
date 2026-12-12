@@ -92,6 +92,26 @@ def test_medidor_de_boca_acha_o_uv_de_dentro_da_fabrica(monkeypatch, tmp_path):
     assert boca._comando()[:3] == [str(uv), "run", "--extra"]
 
 
+def test_tomada_curta_nem_entra_no_medidor_de_boca(monkeypatch, tmp_path, clipe_sintetico):
+    """UGC tem tomadas de 1 a 3 s: o SyncNet não mede menos de 3,5 s. Antes ele rodava meia hora,
+    não media nenhuma e segurava a entrega (primeira sessão real de UGC, 12/12/2026)."""
+    monkeypatch.setattr(boca, "disponivel", lambda: (True, ""))
+    medidos: list[set[str]] = []
+
+    def falso(videos, **_kw):
+        medidos.append(set(videos))
+        return {n: {"medido": True, "lse_c_media": 6.2} for n in videos}
+
+    monkeypatch.setattr(boca, "_medir_todos", falso)
+    monkeypatch.setattr(boca, "DURACAO_MINIMA_S", ffmpeg.probe(clipe_sintetico).duration + 1)
+    r = boca.medir({"t000_1": clipe_sintetico})
+    assert not medidos  # só tomada curta: o medidor nem é chamado
+    assert not r["t000_1"]["medido"] and "curta demais" in r["t000_1"]["motivo"]
+    monkeypatch.setattr(boca, "DURACAO_MINIMA_S", 0.1)
+    r = boca.medir({"t000_1": clipe_sintetico})
+    assert medidos == [{"t000_1"}] and r["t000_1"]["medido"]
+
+
 def _boca_falsa(notas: dict[str, float]):
     chamadas: list[set[str]] = []
 

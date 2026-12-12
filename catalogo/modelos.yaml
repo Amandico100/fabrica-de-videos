@@ -646,6 +646,16 @@ entradas:
     observacao: "Monta o vídeo de produto vertical (1080x1920) com a filmagem e as fotos reais: gancho na tela desde o 1º quadro, cortes de 1 a 2 s, textos de tela, legenda da narração, chamada final com seta, efeitos nos cortes e −14 LUFS. Nenhum pixel do produto é gerado (montagem)."
     custo: {tipo: cpu-local, usd_por_segundo: 0}
 
+  # ---- Vídeo = sequência de blocos (fabrica/blocos, receita "blocos"): grátis, nesta máquina ----
+
+  - id: ffmpeg-blocos
+    capacidade: compose.blocks
+    provedor: ffmpeg
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg + libass)
+    observacao: "Faz o vídeo de cada bloco grátis (cartela de texto, close do produto, imagem de apoio, tela de aplicativo, antes e depois) com o material real do projeto e monta os blocos na ordem do plano: corte seco ou fusão curta por bloco (sem comer tempo), texto de tela no estilo de cada bloco, imagens por cima com entrada suave e chamada final. Áudio de cada bloco preservado; bloco sem áudio ganha silêncio. É montagem: nada gerado por IA."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
 
   # ---- Placa alugada (fabrica/placa): a receita "modelar" no modo "animar a imagem-base" ----
   # Uma sessão de placa por trabalho anima a imagem-base aprovada de cada tomada com a atuação do

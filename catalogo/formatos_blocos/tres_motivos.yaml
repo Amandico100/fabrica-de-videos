@@ -1,0 +1,110 @@
+# 3 motivos para ter: título → motivo 1, 2, 3 (cada bloco com o seu estilo de texto e uma
+# imagem aparecendo por cima) → chamada. Como o reel do "bloco 1, 2, 3".
+id: tres_motivos
+nome: 3 motivos para ter
+descricao: Título, três motivos (cada bloco com a sua cara e uma imagem aparecendo por cima) e a chamada.
+entradas:
+  produto:
+    rotulo: Produto (oferta com fotos ou vídeos reais)
+    tipo: oferta
+    obrigatoria: true
+    exemplo: ofr_EXEMPLO
+  titulo:
+    rotulo: Título
+    tipo: texto
+    obrigatoria: true
+    exemplo: 3 motivos para ter essa garrafa
+  motivo1:
+    rotulo: Motivo 1
+    tipo: texto
+    obrigatoria: true
+    exemplo: Gelada por 24 horas
+  motivo2:
+    rotulo: Motivo 2
+    tipo: texto
+    obrigatoria: true
+    exemplo: Não vaza na bolsa
+  motivo3:
+    rotulo: Motivo 3
+    tipo: texto
+    obrigatoria: true
+    exemplo: Cabe no porta-copos
+  imagem1:
+    rotulo: Imagem por cima do motivo 1
+    tipo: imagem
+    exemplo: art_IMAGEM_1
+  imagem2:
+    rotulo: Imagem por cima do motivo 2
+    tipo: imagem
+    exemplo: art_IMAGEM_2
+  imagem3:
+    rotulo: Imagem por cima do motivo 3
+    tipo: imagem
+    exemplo: art_IMAGEM_3
+  fundo_titulo:
+    rotulo: Foto ou vídeo de fundo do título (escurecido)
+    tipo: material
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Link na bio
+global:
+  estilo: impacto
+blocos:
+  - id: titulo
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    fonte: {material: "{{fundo_titulo}}"}
+    texto: {tela: "{{titulo}}"}
+    estilo: {legenda: impacto, entrada: pop}
+    variar: [texto, entrada]
+  - id: motivo1
+    tipo: close_do_produto
+    duracao_s: 3
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{motivo1}}"}
+    estilo: {legenda: neon, camera: aproximar, posicao_texto: topo, transicao: fusao}
+    sobreposicoes:
+      - {imagem: "{{imagem1}}", de_s: 0.6, ate_s: 2.6, posicao: canto_direito, largura: 0.35}
+    variar: [legenda, camera]
+  - id: motivo2
+    tipo: close_do_produto
+    duracao_s: 3
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{motivo2}}"}
+    estilo: {legenda: achado, camera: deslizar-direita, posicao_texto: baixo, transicao: fusao}
+    sobreposicoes:
+      - {imagem: "{{imagem2}}", de_s: 0.6, ate_s: 2.6, posicao: canto_esquerdo, largura: 0.35}
+    variar: [legenda, camera]
+  - id: motivo3
+    tipo: close_do_produto
+    duracao_s: 3
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{motivo3}}"}
+    estilo: {legenda: revista, camera: afastar, posicao_texto: meio, transicao: fusao}
+    sobreposicoes:
+      - {imagem: "{{imagem3}}", de_s: 0.6, ate_s: 2.6, posicao: centro, largura: 0.4}
+    variar: [legenda, camera]
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {legenda: impacto, entrada: subir}
+variar:
+  textos:
+    titulo:
+      - "Por que todo mundo está comprando isso"
+      - "3 motivos para não viver sem"
+      - "Vale a pena? 3 motivos"
+  legenda: [neon, achado, revista, impacto, classico]
+  camera: [aproximar, afastar, deslizar-direita, deslizar-esquerda]
+  transicao: [corte, fusao]
+  entrada: [pop, subir, deslize]
+  ordem: true
+  duracao:
+    motivo1: [2.5, 3.5]
+    motivo2: [2.5, 3.5]
+    motivo3: [2.5, 3.5]
+  mesma_cara: false

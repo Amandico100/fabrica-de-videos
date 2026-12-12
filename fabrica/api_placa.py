@@ -251,6 +251,7 @@ class PedidoEstimativa(BaseModel):
     teto_placa_usd: float | None = None
     camadas: bool = False
     personagem_id: str | None = None  # para mostrar o aviso de qualidade da voz dele
+    resolucao_placa: str | int | None = None  # 480 (padrão) ou 720
 
 
 @router.post("/placa/estimar")
@@ -269,10 +270,14 @@ def estimar_placa(pedido: PedidoEstimativa) -> dict[str, Any]:
             raise HTTPException(400, str(exc)) from exc
         aviso_voz = placa_voz.aviso_da_amostra(session, pedido.personagem_id)
     usd_brl = get_settings().usd_brl
+    try:
+        lado = custo.lado_curto_da_placa(pedido.resolucao_placa)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     niveis = {}
     for nome in custo.NIVEIS:
         est = custo.estimar(duracoes, nome, usd_brl=usd_brl, teto_usd=pedido.teto_placa_usd,
-                            camadas=pedido.camadas and nome == "maximo")  # fmt: skip
+                            camadas=pedido.camadas and nome == "maximo", lado_curto=lado)  # fmt: skip
         img = custo.imagem_base(len(duracoes), nome, usd_brl=usd_brl)
         niveis[nome] = est.como_dict() | {"texto": est.texto(), "imagem_base": img,
                                           "total_minimo_brl": round(est.brl + img["minimo_brl"], 2),

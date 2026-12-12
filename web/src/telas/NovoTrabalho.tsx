@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { CortarTomadas } from "../blocos";
+import { caminhoBlocos } from "../formatos";
 import {
   api,
   type Campo,
@@ -75,6 +77,8 @@ export default function NovoTrabalhoForm({ projeto }: { projeto: ProjetoCompleto
   const comFormulario = receitas.dados.filter((r) => r.campos.length > 0);
   const receita = comFormulario.find((r) => r.id === receitaId);
 
+  // A receita "blocos" tem tela própria (formulário pelo formato, sem plano em JSON).
+  if (receitaId === "blocos") return <Navigate to={caminhoBlocos(null, projeto.slug)} replace />;
   if (!receita) {
     return <EscolhaReceita receitas={comFormulario} projeto={projeto} onEscolher={setReceitaId} />;
   }
@@ -523,6 +527,18 @@ function Formulario({
                   ))}
                 </div>
               </fieldset>
+            )}
+            {ehModelar && fonteId && fonte.dados && (
+              <div className="mt-3 space-y-2">
+                <CortarTomadas fonteId={fonteId} onCortou={() => void fonte.recarregar()} />
+                <p className="text-[0.84rem] text-muted">
+                  Quer misturar tipos (pessoa falando, close do produto, texto)?{" "}
+                  <Link className="font-semibold text-accent underline" to={`/projeto/${projeto.slug}/fontes/${fonteId}/blocos`}>
+                    Dividir este vídeo em blocos
+                  </Link>
+                  .
+                </p>
+              </div>
             )}
           </Secao>
         )}
@@ -1214,12 +1230,15 @@ export function PainelCusto({
   erro,
   estimando,
   semVideoIA = false,
+  principal,
 }: {
   estimativa: Estimativa | null;
   erro: string | null;
   estimando: boolean;
   /** `modelar` sem modelo de vídeo de verdade: avisa que só sai o quadro-chave. */
   semVideoIA?: boolean;
+  /** Troca o número grande (ex.: rostos e ficha mostram o custo típico, com a reserva ao lado). */
+  principal?: ReactNode;
 }) {
   const pagas = (e?.etapas ?? []).filter((x) => x.pago);
   const gratis = e?.gratis ?? [];
@@ -1252,6 +1271,7 @@ export function PainelCusto({
         {!e && !erro && <p className="text-muted">Calculando…</p>}
         {e && (
           <>
+            {principal ?? (
             <div>
               <p className="font-display text-[2rem] leading-none tabular" data-testid="custo-total">
                 {e.total_usd > 0
@@ -1290,6 +1310,7 @@ export function PainelCusto({
                 </p>
               )}
             </div>
+            )}
             {pagas.length > 0 && (
               <table className="w-full text-left text-[0.84rem]">
                 <caption className="sr-only">Etapas pagas</caption>

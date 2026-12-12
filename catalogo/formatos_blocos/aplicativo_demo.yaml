@@ -1,0 +1,94 @@
+# Demonstração de aplicativo: gancho → gravação de tela no celular desenhado → segundo passo
+# (opcional) → benefício → chamada. Serve para app, site, curso e infoproduto.
+id: aplicativo_demo
+nome: Demonstração de aplicativo
+descricao: A gravação da sua tela dentro de um celular desenhado, com os passos na tela e a chamada.
+entradas:
+  gancho:
+    rotulo: Frase de abertura (gancho)
+    tipo: texto
+    obrigatoria: true
+    exemplo: O app que organiza suas contas em 1 minuto
+  gravacao1:
+    rotulo: Gravação de tela (passo 1)
+    tipo: material
+    obrigatoria: true
+    exemplo: art_GRAVACAO_1
+  passo1:
+    rotulo: Texto do passo 1
+    tipo: texto
+    obrigatoria: true
+    exemplo: Tira foto do boleto
+  gravacao2:
+    rotulo: Gravação de tela (passo 2)
+    tipo: material
+    exemplo: art_GRAVACAO_2
+  passo2:
+    rotulo: Texto do passo 2
+    tipo: texto
+    exemplo: E ele agenda sozinho
+  beneficio:
+    rotulo: Benefício (uma frase)
+    tipo: texto
+    exemplo: Nunca mais paguei juros
+  quadro:
+    rotulo: Como mostrar a tela
+    tipo: opcao
+    opcoes: [celular, inteira]
+    padrao: celular
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Baixe pelo link na bio
+global:
+  estilo: classico
+blocos:
+  - id: gancho
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{gancho}}"}
+    estilo: {entrada: pop}
+    variar: [texto, legenda, entrada]
+  - id: passo1
+    tipo: tela_de_aplicativo
+    duracao_s: 4
+    movel: false
+    fonte: {material: "{{gravacao1}}"}
+    texto: {tela: "{{passo1}}"}
+    estilo: {quadro: "{{quadro}}", posicao_texto: topo, transicao: fusao}
+  - id: passo2
+    tipo: tela_de_aplicativo
+    duracao_s: 4
+    movel: false
+    se: [gravacao2]
+    fonte: {material: "{{gravacao2}}"}
+    texto: {tela: "{{passo2}}"}
+    estilo: {quadro: "{{quadro}}", posicao_texto: topo, transicao: fusao}
+  - id: beneficio
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    se: [beneficio]
+    opcional: true
+    texto: {tela: "{{beneficio}}"}
+    estilo: {entrada: subir}
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {entrada: subir}
+variar:
+  textos:
+    gancho:
+      - "Para de fazer isso na mão"
+      - "Esse app deveria ser proibido de tão bom"
+      - "Descobri tarde demais"
+  legenda: [classico, impacto, neon, suave]
+  fundo: ["#14141F,#34344F", "#0B0221,#2A0A4A", "#FFE4EF,#EBDDFF", "#111111,#3A3A3A"]
+  transicao: [corte, fusao]
+  entrada: [pop, subir, deslize]
+  duracao:
+    passo1: [3.5, 5]
+  mesma_cara: false

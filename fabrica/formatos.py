@@ -147,7 +147,8 @@ _falhas_ao_carregar: dict[str, str] = {}
 _carregou = False
 # Que receitas cada módulo registra: com o módulo quebrado, o cartão diz o erro de carga.
 RECEITAS_DO_MODULO = {"fabrica.receitas_loja": ("produto_narrado", "achadinhos", "copy_loja"),
-                      "fabrica.receitas_fala": ("apresentador_ia",)}
+                      "fabrica.receitas_fala": ("apresentador_ia",),
+                      "fabrica.receitas_blocos": ("blocos",)}
 
 
 def carregar_receitas_extras(*, de_novo: bool = False) -> dict[str, str]:
@@ -204,6 +205,12 @@ def obter(formato_id: str) -> Formato:
     try:
         return POR_ID[formato_id]
     except KeyError:
+        if formato_id == "blocos" or formato_id.startswith("blocos."):
+            raise KeyError(
+                f"'{formato_id}' é um formato de blocos: ainda não entra em campanha. Crie os "
+                "vídeos pelo formato de blocos (POST /api/blocos/trabalhos ou "
+                "'fabrica blocos criar')"
+            ) from None
         raise KeyError(
             f"formato '{formato_id}' não existe (disponíveis: {', '.join(POR_ID)})"
         ) from None
@@ -256,12 +263,24 @@ def cartao(formato: Formato, registradas: dict[str, recipes.Recipe] | None = Non
         "selo_ia": formato.selo_ia,
         "precisa_de_fonte": precisa_de_fonte,
         "estrategia": estrategia(formato.id),
+        "familia": "motor",  # "blocos" = formato de blocos (F6), fora de campanha
+        "aceita_campanha": True,
     }
 
 
-def cartoes() -> list[dict[str, Any]]:
+def cartoes(*, incluir_blocos: bool = True) -> list[dict[str, Any]]:
+    """Os cartões do motor e, depois deles, os formatos de blocos (F6: um arquivo YAML por
+    formato, `familia: "blocos"`, criados por POST /api/blocos/trabalhos, fora de campanha)."""
     registradas = _registradas()
-    return [cartao(f, registradas) for f in FORMATOS]
+    lista = [cartao(f, registradas) for f in FORMATOS]
+    if incluir_blocos:
+        try:
+            from fabrica.blocos import modelos
+
+            lista += modelos.cartoes(set(registradas), ordem_inicial=len(FORMATOS) + 90)
+        except Exception as exc:  # noqa: BLE001 - formato de blocos quebrado não derruba a lista
+            log.warning("não consegui listar os formatos de blocos: %r", exc)
+    return lista
 
 
 # ---------------------------------------------------------------- estratégia de venda

@@ -137,11 +137,43 @@ AVISO_REGUA = (
 )
 
 
-def criterios(*, tem_personagem: bool, tem_original: bool) -> list[str]:
+# Com produto do projeto na cena (UGC): o rótulo é texto que TEM de aparecer e ser fiel. Sem
+# isto o juiz reprovava a imagem certa por "texto na imagem" (medido em 12/12/2026: rótulo
+# perfeito, nota 2 nesse critério).
+CRITERIO_SEM_TEXTO = REGUA[-1]
+CRITERIO_SEM_TEXTO_COM_PRODUTO = (
+    "sem texto, letras, logotipo ou marca d'água FORA do produto: o rótulo do PRODUTO das "
+    "referências pode e deve aparecer; legenda, texto de tela e marca inventada continuam "
+    "proibidos"
+)
+CRITERIO_PRODUTO = (
+    "produto igual ao das REFERÊNCIAS de produto: mesma forma, cores, tampa e rótulo com as "
+    "mesmas palavras, legível e sem letra inventada, no tamanho e na posição do objeto do "
+    "ORIGINAL, segurado de forma natural (se o produto não aparece nesta imagem, dê 10)"
+)
+# O primeiro quadro de uma tomada de UGC muitas vezes pega a mão em movimento: o borrão é do
+# original e copiá-lo é o certo (o vídeo nasce desse quadro).
+CRITERIO_MAOS = REGUA[3]
+CRITERIO_MAOS_COM_ORIGINAL = (
+    "mãos e dedos: cinco dedos, juntas e unhas naturais, sem dedos fundidos; mão borrada de "
+    "movimento só é defeito se no ORIGINAL ela estiver nítida (se não aparecem mãos, dê 10)"
+)
+
+
+def criterios(
+    *, tem_personagem: bool, tem_original: bool, tem_produto: bool = False
+) -> list[str]:
     lista: list[str] = []
     if tem_personagem:
         lista.append(CRITERIO_IDENTIDADE)
-    lista += REGUA
+    for criterio in REGUA:
+        if criterio == CRITERIO_SEM_TEXTO and tem_produto:
+            criterio = CRITERIO_SEM_TEXTO_COM_PRODUTO
+        elif criterio == CRITERIO_MAOS and tem_original:
+            criterio = CRITERIO_MAOS_COM_ORIGINAL
+        lista.append(criterio)
+    if tem_produto:
+        lista.append(CRITERIO_PRODUTO)
     if tem_original:
         lista += CRITERIOS_QUADRO
     return lista
@@ -689,7 +721,10 @@ class QualidadeImagem:
         params: dict[str, Any] = {
             "juiz": "ia",
             "tarefa": "quadro_chave" if original else "imagem_maxima",
-            "criterios": criterios(tem_personagem=bool(refs), tem_original=bool(original)),
+            "criterios": criterios(
+                tem_personagem=bool(refs), tem_original=bool(original),
+                tem_produto=any(_paths(ctx.inputs.get(n)) for n in ("produto", "objeto")),
+            ),
             "limiar": nv.limiar_juiz,
             "devolver_motivo": True,
         }
@@ -763,6 +798,10 @@ class QualidadeImagem:
         # teto; a conta mostrada usa o preço típico de uma chamada.
         pior = estimar(nv, est_g, est_j, teto, get_settings().usd_brl)["pior_caso_usd"]
         reserva = min(teto, max(pior, est_g))
+        # Quem é o gerador e o juiz: a tabela de custos (fabrica/custos_tabela.py) usa isso para
+        # MOSTRAR o custo típico (mediana do que já foi cobrado), sem mexer na reserva acima.
+        g_entry, _ = self._gerador(ctx)
+        j_entry = self._juiz(ctx)[0] if nv.juiz else None
         return round(reserva, 4), {
             "base": "laço de qualidade: reserva = pior caso do nível, limitado ao teto",
             "estimativa_do_nivel": conta,
@@ -770,6 +809,10 @@ class QualidadeImagem:
             "usd_por_juiz": uma,
             "usd_por_juiz_pior_caso": est_j,
             "bases": bases,
+            "gerador": {"linha": g_entry.id, "provedor": g_entry.provider,
+                        "qualidade": (bases.get("gerador") or {}).get("qualidade")},
+            "juiz": ({"linha": j_entry.id, "provedor": j_entry.provider} if j_entry else None),
+            "tipico_calculado_usd": conta["minimo_usd"],
         }
 
     # ------------------------------------------------------------ execução

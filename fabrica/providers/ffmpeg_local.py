@@ -62,13 +62,14 @@ class FfmpegLocal:
             Cap.VOICE_APPLY: self._voice_apply,
             Cap.DUB: self._dub,
             Cap.COMPOSE_STILLS: self._stills,
+            Cap.COMPOSE_BLOCKS: self._blocks,
         }.get(ctx.capability)
         if handler is None:
             raise ProviderError(f"ffmpeg local não atende a capacidade {ctx.capability}")
         basis: dict[str, Any] = {}
         with_basis = (self._conform, self._captions, self._multicam, self._audio_master,
                       self._voice_apply, self._dub)  # fmt: skip
-        with_basis += (self._stills,)
+        with_basis += (self._stills, self._blocks)
         outputs = handler(ctx, basis) if handler in with_basis else handler(ctx)
         return RunResult(
             outputs=outputs, evidence=Evidence.DETERMINISTIC, model="ffmpeg", cost_basis=basis
@@ -352,6 +353,17 @@ class FfmpegLocal:
                 ctx.many("imagens"), ctx.one("audio"), transcricao, roteiro, ctx.workdir,
                 ctx.params,
             )  # fmt: skip
+        except ValueError as exc:
+            raise ProviderError(str(exc)) from exc
+        basis.update(medidas)
+        return outputs
+
+    def _blocks(self, ctx: RunContext, basis: dict[str, Any]) -> dict[str, Path]:
+        """Vídeo por blocos (fabrica/blocos): o vídeo de um bloco grátis ou a montagem final."""
+        from fabrica.blocos import executar
+
+        try:
+            outputs, medidas = executar.rodar(ctx)
         except ValueError as exc:
             raise ProviderError(str(exc)) from exc
         basis.update(medidas)

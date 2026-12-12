@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Fonte } from "../api";
+import { CortarTomadas } from "../blocos";
 import { DIREITOS, relogio } from "../texto";
 import { Erro } from "../ui";
 
@@ -46,9 +47,13 @@ export default function EnviarFonte() {
               ))}
             </ol>
           )}
+          <CortarTomadas fonteId={pronto.id} onCortou={(r) => setPronto({ ...pronto, tomadas_total: r.tomadas, tomadas: r.lista.map((t) => ({ ...t, tipo: "" })) })} />
           <div className="flex flex-wrap gap-2 pt-2">
             <button type="button" className="btn btn-primary" onClick={() => navegar(`/projeto/${slug}/novo`)}>
               Modelar este vídeo
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => navegar(`/projeto/${slug}/fontes/${pronto.id}/blocos`)}>
+              Dividir em blocos
             </button>
             <button type="button" className="btn btn-secondary" onClick={() => navegar(`/projeto/${slug}/fontes`)}>
               Ver vídeos do projeto

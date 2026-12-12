@@ -4,7 +4,29 @@ Este documento é para o **próximo chat do Claude** que assumir a fábrica de v
 
 Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
 
-## ⚠️⚠️⚠️⚠️ Atualização de 2026-12-12 (sábado), madrugada — vale mais que tudo abaixo
+## ⚠️⚠️⚠️⚠️⚠️ Atualização de 2026-12-12 (sábado), tarde — vale mais que tudo abaixo
+
+**Leia primeiro o item 000 do `ESTADO.md`** (ele resume o dia inteiro) e depois o item 00.
+
+**O que mudou hoje:**
+- O dono pediu: modelar qualquer UGC de produto com o produto perfeito, formato novo sem dificuldade, nada engessado, custo de cada coisa em cada nível sempre à vista. Ele não consegue mandar links; os exemplos estão em `VIDEOS EXEMPLOS/UGC EXEMPLOS/` (terceiros: nunca no git, nunca publicados como estão).
+- **Dois UGC modelados pelo motor na placa** (skincare e escova), com os arquivos em `dados/provas/ugc_skincare/` e `dados/provas/ugc_cabelo/`, já mandados a ele no chat. **Falta a opinião dele** (pessoa, produto, voz). Não repita esses testes; o próximo é o que ele pedir depois de ver.
+- **Receita `blocos`**, formatos em YAML, variação por eixos, decompositor, tela de custos, EchoTik, trava de terceiros por projeto, 720p na placa, cortes à mão: tudo no item 000.
+- **Aprendido e medido:** rótulo pequeno só se sustenta em 720×1280 (2,64 vezes mais placa, só em placa de 48 GB, tomada com mais de 3,2 s fica muito lenta); imagem-base de 1 candidata sem juiz basta para UGC; cada corte seco pede uma imagem-base (é o maior custo); medidor de boca não mede tomada com menos de 3,5 s (medir o vídeo final montado com `--min-track 50`).
+
+**Dinheiro (12/12, 15h):** RunPod US$ 12,24 (confira com `fabrica placa estado`); OpenAI cerca de US$ 1,1 (perguntei se ele quer pôr mais US$ 10; ver `TAREFAS-DO-AMANDUS.md`). Ele liberou testes "sem limitar, mas sem gastar tudo": continue avisando antes de cada gasto, com teto, e dizendo depois quanto foi.
+
+**Fila sugerida:**
+1. Ouvir o dono sobre os dois vídeos e ajustar o que ele apontar.
+2. Cortar o custo da imagem-base (editor de imagem de código aberto na própria placa) e juntar vários vídeos numa sessão de placa.
+3. Botão 480/720 no painel, por tomada (720 só onde o produto aparece); medir boca no vídeo final dentro do motor.
+4. Bloco `cena_gerada` (estilo Pixar, mini drama com imagem criada); variações no plano sugerido a partir de vídeo.
+5. Terceiro teste de UGC (fone: fala + closes de mãos) e um teste de `tela_de_aplicativo` com gravação real.
+6. Defeitos abertos no fim do item 000 (link direto do painel, pausar trabalho, som do original no `b_roll`).
+
+**Texto de abertura para o dono colar no chat novo (só troque o que mudou em relação ao de baixo):** o mesmo texto do bloco seguinte, trocando "o item 00 inteiro do ESTADO.md" por "os itens 000 e 00 do ESTADO.md".
+
+## ⚠️⚠️⚠️ Atualização de 2026-12-12 (sábado), madrugada
 
 **Onde estamos:** a máquina de vendas está construída de ponta a ponta no código e no painel, testada (bateria inteira verde na última conferência; confira o número no item 00 do `ESTADO.md`), e salva no GitHub. Leia, nesta ordem, antes de qualquer ação: `CLAUDE.md`; `ESTADO.md` **item 00 inteiro** (respostas do dono, o que cada frente entregou, veredito dele sobre áudio, rodada 4, validação paga); `docs/VISAO-DO-DONO.md` seção 0; `docs/specs/SPEC-021-contratos-da-rodada-4.md` (rotas novas).
 

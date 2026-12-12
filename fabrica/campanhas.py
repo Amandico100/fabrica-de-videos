@@ -730,7 +730,7 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
         "parada": job.parada if job else None, "erro": job.error if job else "",
         "custo_usd": 0.0, "custo_brl": 0.0, "custo_simulado_usd": 0.0,
         "evidencia": None, "video": None, "videos": [], "miniatura": None, "selo_ia": None,
-        "material_terceiros": None,
+        "material_terceiros": None, "modelado_de_terceiros": None,
     }  # fmt: skip
     if job is not None:
         resumo = engine.summarize(session, job.id)
@@ -752,6 +752,10 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
                 procedencia.descende_de_referencia(procedencia.origens(session, resumo.outputs[k]))
                 for k in delivered_keys(resumo.outputs)
             )  # fmt: skip
+            # Exceção honesta: modelado de vídeo de terceiros (nada do original no final).
+            dados["modelado_de_terceiros"] = bool(
+                dados["material_terceiros"] and procedencia.modelado_sem_material_original(job)
+            )
     return dados
 
 
@@ -845,10 +849,13 @@ def exportar_pasta(
         aviso_ia = formato.selo_ia == "sempre" or selo_ia(session, job)
         # Todas as variações entregues pelo trabalho (achado E5), não só a primeira.
         chaves = delivered_keys(resumo.outputs)
+        modelado = procedencia.modelado_sem_material_original(job)
         for k, chave in enumerate(chaves, start=1):
             artefato = session.get(Artifact, resumo.outputs[chave])
             assert artefato is not None
-            if procedencia.descende_de_referencia(procedencia.origens(session, artefato.id)):
+            if not modelado and procedencia.descende_de_referencia(
+                procedencia.origens(session, artefato.id)
+            ):
                 # Achado E2: vídeo de terceiros nunca vai para a pasta de postar.
                 pulados.append({"ordem": item.ordem, "job_id": job.id, "tarefa": chave,
                                 "motivo": "feito com material de terceiros: não vai para a "

@@ -1,0 +1,138 @@
+# Mini drama: cenas curtas com cartelas de fala (estilo novelinha), a virada com o produto e
+# o desfecho. Grátis com fundo de foto ou vídeo seu. A cena gerada por IA (placa alugada) é
+# opcional: só entra se você escrever o roteiro dela.
+id: mini_drama
+nome: Mini drama (novelinha)
+descricao: Cenas curtas com as falas na tela, a virada com o produto e o desfecho.
+entradas:
+  titulo:
+    rotulo: Título do episódio
+    tipo: texto
+    obrigatoria: true
+    exemplo: Ela descobriu o segredo da vizinha
+  cenario:
+    rotulo: Foto ou vídeo de fundo das cenas
+    tipo: material
+    exemplo: art_CENARIO
+  fala1:
+    rotulo: Fala 1
+    tipo: texto
+    obrigatoria: true
+    exemplo: "— Como a sua casa está sempre cheirosa?"
+  fala2:
+    rotulo: Fala 2
+    tipo: texto
+    obrigatoria: true
+    exemplo: "— Não conto pra ninguém..."
+  fala3:
+    rotulo: Fala 3
+    tipo: texto
+    exemplo: "— Por favor, me conta!"
+  fala4:
+    rotulo: Fala 4
+    tipo: texto
+  produto:
+    rotulo: Produto da virada (oferta)
+    tipo: oferta
+    exemplo: ofr_EXEMPLO
+  frase_virada:
+    rotulo: Frase da virada
+    tipo: texto
+    padrao: O segredo era esse
+  roteiro_cena:
+    rotulo: Roteiro de uma cena gerada por IA (opcional, placa alugada)
+    tipo: texto_longo
+    ajuda: só entra se você escrever; custa à parte e precisa do bloco "cena gerada" construído
+  desfecho:
+    rotulo: Desfecho
+    tipo: texto
+    obrigatoria: true
+    exemplo: E agora a casa dela também vive cheirosa
+  chamada:
+    rotulo: Chamada final
+    tipo: texto
+    padrao: Segue para ver o próximo episódio
+global:
+  estilo: revista
+blocos:
+  - id: abertura
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    texto: {tela: "{{titulo}}"}
+    estilo: {legenda: revista, entrada: pop}
+    variar: [entrada]
+  - id: cena1
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    fonte: {material: "{{cenario}}"}
+    texto: {tela: "{{fala1}}"}
+    estilo: {legenda: suave, posicao_texto: baixo, entrada: subir}
+    variar: [legenda]
+  - id: cena2
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    fonte: {material: "{{cenario}}"}
+    texto: {tela: "{{fala2}}"}
+    estilo: {legenda: impacto, posicao_texto: topo, entrada: subir}
+    variar: [legenda]
+  - id: cena3
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    se: [fala3]
+    fonte: {material: "{{cenario}}"}
+    texto: {tela: "{{fala3}}"}
+    estilo: {legenda: suave, posicao_texto: baixo, entrada: subir}
+    variar: [legenda]
+  - id: cena4
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    se: [fala4]
+    fonte: {material: "{{cenario}}"}
+    texto: {tela: "{{fala4}}"}
+    estilo: {legenda: impacto, posicao_texto: topo, entrada: subir}
+    variar: [legenda]
+  - id: cena_gerada
+    tipo: cena_gerada
+    duracao_s: 4
+    movel: false
+    se: [roteiro_cena]
+    fonte: {roteiro: "{{roteiro_cena}}"}
+  - id: virada
+    tipo: close_do_produto
+    duracao_s: 3
+    movel: false
+    se: [produto]
+    elementos: {produto: "{{produto}}"}
+    texto: {tela: "{{frase_virada}}"}
+    estilo: {camera: aproximar, transicao: fusao}
+  - id: desfecho
+    tipo: cartela_de_texto
+    duracao_s: 2.5
+    movel: false
+    fonte: {material: "{{cenario}}"}
+    texto: {tela: "{{desfecho}}"}
+    estilo: {legenda: revista, posicao_texto: meio}
+  - id: chamada
+    tipo: cartela_de_texto
+    duracao_s: 2
+    movel: false
+    texto: {tela: "{{chamada}}"}
+    estilo: {entrada: subir}
+variar:
+  textos:
+    abertura:
+      - "Episódio 1: o segredo da vizinha"
+      - "Você não vai acreditar no final"
+  legenda: [suave, impacto, revista, classico, neon]
+  transicao: [corte, fusao]
+  entrada: [pop, subir, deslize]
+  fundo: ["#1C1A17,#4A4033", "#0B0221,#2A0A4A", "#14141F,#34344F"]
+  duracao:
+    cena1: [2, 3]
+    cena2: [2, 3]
+  mesma_cara: false

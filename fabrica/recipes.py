@@ -567,7 +567,7 @@ def motor_video(params: dict[str, Any]) -> str:
 # Parâmetros da receita que vão direto para a etapa de placa (o provedor lê).
 _PARAMS_DA_PLACA = ("descricao_personagem", "roupa", "cenario", "texto_wan", "texto_pose",
                     "teto_placa_usd", "prazo_max_min", "espera_placa_min", "texto_fundo",
-                    "recorte_extra")  # fmt: skip
+                    "recorte_extra", "resolucao_placa")  # fmt: skip
 
 
 IMAGEM_BASE_MAXIMA = "maximo-quadro"  # laço Nano Banana Pro + juiz (fabrica/qualidade_imagem.py)
@@ -592,6 +592,21 @@ def _provedores_da_modelar(params: dict[str, Any]) -> dict[str, str]:
     return {Cap.KEYFRAME: IMAGEM_BASE_MAXIMA} if IMAGEM_BASE_MAXIMA in ids else {}
 
 
+def recusar_terceiros_com_trava_fechada(job: Job, source: Source | None) -> None:
+    """Trava de terceiros por projeto (SPEC-017, K23/K24): fechada = recusa já na criação.
+    Aberta, o motor confere cada etapa de fora (nível e "só o trecho", K25b). Vale para a
+    `modelar` na placa e para os blocos animados da receita `blocos`."""
+    if source is None or source.rights != Rights.REFERENCE:
+        return
+    from fabrica import procedencia
+
+    projeto = job.project
+    trava = procedencia.nivel_terceiros(projeto)
+    if trava == procedencia.FECHADO:
+        raise ValueError(procedencia.motivo_trava_terceiros(
+            trava, "", projeto_slug=projeto.slug, fonte_id=source.id))  # fmt: skip
+
+
 def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
     """Modelar no modo "animar a imagem-base na placa" (receita aprovada pelo dono, R15).
 
@@ -608,18 +623,14 @@ def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[Tas
 
     params = job.params
     nivel = custo.nivel(params.get("qualidade"))
+    custo.lado_curto_da_placa(params.get("resolucao_placa"))  # 480 ou 720; outro valor: recusa já
     camadas = bool(params.get("camadas"))
     if camadas and nivel.id != "maximo":
         raise ValueError(
             "camadas (fundo com vida) são do nível máximo: escolha qualidade máximo ou desligue "
             "as camadas"
         )
-    if source.rights == Rights.REFERENCE:
-        raise ValueError(
-            "este vídeo está marcado como referência (de terceiros): a trava do motor ainda não "
-            "manda vídeo de terceiros para a placa alugada (falta a chave por projeto da "
-            "SPEC-017). Use um vídeo próprio, licenciado ou sintético."
-        )
+    recusar_terceiros_com_trava_fechada(job, source)
     selected = select_shots(shots, params)
     # O laço de qualidade da imagem-base já julga (gerar → medir → juiz → corrigir): sem a
     # conferência por juiz de novo. O portão humano da imagem-base continua.
@@ -1216,6 +1227,8 @@ register(
             "0,10); a placa é apagada antes de passar dele",
             "prazo_max_min": "na placa: minutos máximos ligada (padrão: 60)",
             "espera_placa_min": "na placa: quanto esperar por placa disponível (padrão: 15)",
+            "resolucao_placa": "na placa: 480 (padrão, 480×832, a provada) ou 720 (720×1280, "
+            "para letras pequenas como o rótulo do produto; ~2,3× o tempo de placa, estimado)",
             "qualidade_imagem": "imagem-base: rascunho, padrao ou maximo do laço de qualidade "
             "(padrão: maximo; na placa em rascunho, rascunho)",
             "teto_imagem_usd": "imagem-base: teto de gasto por imagem final do laço",

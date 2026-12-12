@@ -310,7 +310,8 @@ export function CartaoFormato({
     );
   }
   return (
-    <Link to={para} {...eventos} className="group panel cartao-link block h-full p-2.5" aria-label={`Criar: ${f.titulo}`}>
+    // Formato de blocos tem tela própria (f.para); os outros vão para onde a tela pedir.
+    <Link to={f.para ?? para} {...eventos} className="group panel cartao-link block h-full p-2.5" aria-label={`Criar: ${f.titulo}`}>
       {corpo}
     </Link>
   );

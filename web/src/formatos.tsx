@@ -295,6 +295,31 @@ export interface FormatoComSituacao extends Formato {
   previa?: PreviaFormato;
   /** Cartão que veio do motor (GET /api/formatos): tem página de detalhe e estratégia. */
   doMotor?: boolean;
+  /** Formato de blocos: o cartão leva direto para a tela própria (criar por blocos). */
+  para?: string;
+  blocos?: boolean;
+}
+
+/** Tela de criar por blocos (com o formato já escolhido, se houver). */
+export function caminhoBlocos(formato: string | null | undefined, slug?: string | null): string {
+  const base = formato ? `/blocos/${encodeURIComponent(formato)}` : "/blocos";
+  return slug ? `${base}?projeto=${encodeURIComponent(slug)}` : base;
+}
+
+/** Desenho dos formatos de blocos: uma tira de blocos de tamanhos diferentes. */
+export function desenhoBlocos(): ReactNode {
+  return (
+    <Quadro>
+      <g {...traco} className="text-faint">
+        <rect x="16" y="54" width="26" height="52" rx="4" />
+        <rect x="78" y="54" width="26" height="52" rx="4" />
+      </g>
+      <g {...traco} className="text-accent-strong">
+        <rect x="47" y="54" width="26" height="52" rx="4" />
+        <path d="M52 70h16M52 80h10" />
+      </g>
+    </Quadro>
+  );
 }
 
 /**
@@ -330,7 +355,27 @@ export function situarFormatos(receitas: Receita[] | null, doMotor?: FormatoApi[
 
   const domotor: FormatoComSituacao[] = [...doMotor]
     .sort((a, b) => a.ordem - b.ordem)
-    .map((m) => {
+    .map((m): FormatoComSituacao => {
+      if (m.familia === "blocos") {
+        // Formato de blocos: não usa o formulário genérico da receita; tem tela própria.
+        const pronto = m.situacao === "pronto";
+        return {
+          id: m.id,
+          titulo: m.nome,
+          frase: m.descricao,
+          receita: m.receita,
+          tipo: "formato",
+          desenho: desenhoBlocos,
+          receitaApi: null,
+          pronto,
+          etiqueta: "Em construção",
+          bloqueio: bloqueioSimples(m.bloqueio),
+          custo: m.custo?.texto,
+          pede: m.pede_do_dono,
+          para: pronto ? caminhoBlocos(m.formato_blocos) : undefined,
+          blocos: true,
+        };
+      }
       const r = m.situacao === "pronto" ? comReceita(receitas, m.receita) : null;
       return {
         id: m.id,

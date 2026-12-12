@@ -101,6 +101,10 @@ class Settings(BaseSettings):
     # Arquivo de cookies (formato Netscape) para redes que pedem login na coleta (SPEC-010).
     # É segredo: o caminho e o conteúdo nunca aparecem em mensagem nem no painel.
     cookies_file: Path | None = None
+    # Trava de vídeo de terceiros (SPEC-017, K25): nível com que cada projeto nasce.
+    # fechado (padrão: instalação de cliente nasce segura) · placa_alugada · servicos.
+    # Valor desconhecido vale como "fechado". Ver fabrica/procedencia.py (nivel_terceiros).
+    terceiros_nivel_padrao: str = "fechado"
 
     def secret(self, name: str) -> str | None:
         """Valor de um segredo (hf_token, fal_key) ou None se estiver vazio."""

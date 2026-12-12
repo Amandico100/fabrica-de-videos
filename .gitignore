@@ -11,7 +11,7 @@ VIDEOS EXEMPLOS/
 referencias/
 
 # --- mídia e dados pesados gerados pela fábrica ---
-dados/
+/dados/
 data/
 renders/
 *.mp4

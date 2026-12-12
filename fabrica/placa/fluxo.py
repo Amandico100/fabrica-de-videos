@@ -78,6 +78,9 @@ class Pedido:
     # substitui) e as placas ficam as de 48 GB.
     audio_novo: Path | None = None
     texto_fala: str = ""  # descrição da cena para o InfiniteTalk (vazio: a padrão)
+    # Resolução da geração (`resolucao_placa`): 480 → 480×832 (provada); 720 → 720×1280 (letras
+    # pequenas, ex. rótulo do produto; 💭 tempo estimado). Paisagem inverte.
+    lado_curto: int = custo.LARGURA
 
 
 @dataclass
@@ -112,6 +115,16 @@ def medir_identidade(video: Path, imagem_base: Path) -> dict[str, Any]:
         return {"medido": False, "motivo": f"não consegui medir: {exc}"}
     finally:
         meio.unlink(missing_ok=True)
+
+
+_SINAIS_SEM_MEMORIA = ("out of memory", "outofmemory", "allocation on device", "cuda oom")
+
+
+def _sem_memoria(info: dict[str, Any]) -> bool:
+    """A geração caiu por falta de memória da placa (texto do erro do ComfyUI/PyTorch)?"""
+    texto = (json.dumps(info.get("erro"), ensure_ascii=False, default=str) + " "
+             + str(info.get("erro_trace") or "")).lower()  # fmt: skip
+    return any(s in texto for s in _SINAIS_SEM_MEMORIA)
 
 
 def _sha(*partes: bytes | str) -> str:
@@ -152,7 +165,14 @@ class Fluxo:
         if pedido.tomadas:
             info = ffmpeg.probe(pedido.tomadas[0].guia)
             retrato = info.height >= info.width
-        self.w, self.h = (custo.LARGURA, custo.ALTURA) if retrato else (custo.ALTURA, custo.LARGURA)
+        try:
+            self.lado = custo.lado_curto_da_placa(pedido.lado_curto)
+        except ValueError as exc:
+            raise ErroPlaca(str(exc)) from exc
+        # A chave do cache leva "{w}x{h}": um pedido 720 nunca reaproveita um clipe 480 (e o 480
+        # continua batendo com o cache antigo, que já tinha "480x832").
+        self.w, self.h = custo.tamanho_da_placa(self.lado, retrato)
+        self.relatorio["resolucao_placa"] = f"{self.w}×{self.h}"
         self.fala: Any = None  # fabrica.placa.fala.Fala, montada depois das gerações (fala nova)
 
     # ---------------------------------------------------------------- preparo local (CPU)
@@ -333,7 +353,8 @@ class Fluxo:
         fala_min = self._minutos_fala(itens)
 
         def previstos(placa: str) -> float:
-            seg = sum(custo.segundos_de_geracao(itens[k]["tomada"].duracao, self.p.nivel.qps, placa)
+            seg = sum(custo.segundos_de_geracao(itens[k]["tomada"].duracao, self.p.nivel.qps, placa,
+                                                lado_curto=self.lado)
                       for k, _g in gens)  # fmt: skip
             seg += sum(custo.VOZ_S_POR_S.valor * itens[k]["tomada"].duracao for k in vozes)
             fundo, recortes = self._camadas_pendentes(itens)
@@ -382,6 +403,9 @@ class Fluxo:
             s.lim.placas = custo.PLACAS_FALA
             s.lim.ram_min_gb = max(s.lim.ram_min_gb, 40)
             s.lim.disco_gb = max(s.lim.disco_gb, 140)
+        if self.w * self.h > custo.LARGURA * custo.ALTURA:
+            # 720×1280: pico de 36 GB medido na prova de 12/12/2026; não cabe na 5090 (32 GB)
+            s.lim.placas = custo.PLACAS_FALA
         s.lim.minutos_previstos = previstos
         self.sessao = s
         with s:
@@ -390,7 +414,8 @@ class Fluxo:
             self.relatorio["placa"] = placa
             usa_voz = bool(vozes)
             gen_min = sum(custo.segundos_de_geracao(itens[k]["tomada"].duracao, self.p.nivel.qps,
-                                                    placa) for k, _g in gens) / 60  # fmt: skip
+                                                    placa, lado_curto=self.lado)
+                          for k, _g in gens) / 60  # fmt: skip
             sage = gen_min >= custo.SAGE_VALE_A_PARTIR_MIN
             for nome in SCRIPTS + (SCRIPTS_VOZ if usa_voz else ()):
                 m.enviar(PASTA_MAQUINA / nome, f"{W}/{nome}")
@@ -427,7 +452,8 @@ class Fluxo:
                 com_sage = False
                 for i, (k, g) in enumerate(gens):
                     duracao = itens[k]["tomada"].duracao
-                    prev_min = custo.segundos_de_geracao(duracao, self.p.nivel.qps, placa) / 60
+                    prev_min = custo.segundos_de_geracao(duracao, self.p.nivel.qps, placa,
+                                                         lado_curto=self.lado) / 60  # fmt: skip
                     if s.restante_min() < prev_min * 1.3 + 3:
                         self._evento(f"{g['nome']}: pulada, sem tempo no prazo/teto "
                                      f"({s.restante_min():.1f} min sobrando)")  # fmt: skip
@@ -479,6 +505,12 @@ class Fluxo:
                   if info.get(c) is not None}  # fmt: skip
         self.relatorio["tomadas"][k].setdefault("geracoes", {})[nome] = resumo
         self._evento(f"{nome}: {info.get('status')} em {info.get('execucao_s') or '?'} s")
+        if info.get("status") != "success" and _sem_memoria(info):
+            resumo["sem_memoria"] = True
+            dica = (" Peça resolucao_placa 480 (a provada, 480×832) e tente de novo: o que já foi "
+                    "gerado fica guardado.") if self.lado > custo.LARGURA else ""  # fmt: skip
+            self._evento(f"{nome}: falhou por falta de memória na placa ({self.relatorio.get('placa', '?')}) "
+                         f"gerando em {self.w}×{self.h}.{dica}")  # fmt: skip
 
     def _voz(self, s: Sessao, m: Maquina, itens: dict[str, dict[str, Any]], vozes: list[str]) -> None:
         # O ComfyUI segura o modelo de vídeo na memória da placa depois da geração; a voz roda em

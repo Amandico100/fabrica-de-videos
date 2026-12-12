@@ -168,7 +168,10 @@ class MaquinaFalsa:
         nome = args["--nome"]
         self.relogio.dormir(self.segundos_por_geracao)
         self.estados.setdefault("geracoes", []).append(args)
-        if "geracao" in self.falhar or f"geracao:{nome}" in self.falhar:
+        if "sem_memoria" in self.falhar:
+            met = {"status": "error", "erro": {"node_type": "SamplerCustom", "exception_message":
+                   "Allocation on device. torch.OutOfMemoryError: CUDA out of memory (de mentira)"}}
+        elif "geracao" in self.falhar or f"geracao:{nome}" in self.falhar:
             met = {"status": "error", "erro": {"exception_message": "falha de mentira"}}
         else:
             guia = self._local(f"{W}/{args['--guia']}")
@@ -403,7 +406,7 @@ class ApiFalsa:
     def maquina(self, pod_id: str) -> MaquinaFalsa:
         pasta = self.pasta / re.sub(r"\W", "_", pod_id)
         pasta.mkdir(parents=True, exist_ok=True)
-        falhas = {f for f in self.falhar if f in ("saude", "setup", "voz", "geracao", "camadas", "recorte")
+        falhas = {f for f in self.falhar if f in ("saude", "setup", "voz", "geracao", "camadas", "recorte", "sem_memoria")
                   or f.startswith("geracao:")
                   or f in ("tts", "tts_ambiente", "tts_para") or f.startswith("tts:")
                   or f in ("fala", "fala_setup") or f.startswith("fala:")}  # fmt: skip

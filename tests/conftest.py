@@ -16,6 +16,8 @@ def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     monkeypatch.setenv("FABRICA_DATA_DIR", str(tmp_path / "dados"))
     monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
+    # Trava de terceiros nasce fechada em teste: o nível da máquina não vaza (SPEC-017, M30).
+    monkeypatch.delenv("FABRICA_TERCEIROS_NIVEL_PADRAO", raising=False)
     monkeypatch.setenv("FABRICA_FOUNDER_TASKS_FILE", str(tmp_path / "tarefas.md"))
     monkeypatch.setenv("FABRICA_ROADMAP_FILE", str(tmp_path / "roteiro.md"))
     monkeypatch.setenv("FABRICA_FILA_PLACA_MIN", "0")  # sem fila; quem testa a fila pede

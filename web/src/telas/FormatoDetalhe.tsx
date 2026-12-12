@@ -1,13 +1,21 @@
 // Detalhe de um formato: a prévia, o custo e a estratégia de venda inteira (SPEC-020 3.4.1).
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { EtiquetaPrevia, MidiaQueToca } from "../componentes";
 import { VisaoEstrategia } from "../estrategia";
-import { bloqueioSimples } from "../formatos";
+import { bloqueioSimples, caminhoBlocos } from "../formatos";
 import { Carregando, Erro, useCarregar } from "../ui";
 
 export default function FormatoDetalhe() {
   const { id = "" } = useParams();
+  // Formatos de blocos não têm página de estratégia: vão direto para a tela de criar.
+  if (id === "blocos" || id.startsWith("blocos.")) {
+    return <Navigate to={caminhoBlocos(id === "blocos" ? null : id.slice("blocos.".length))} replace />;
+  }
+  return <DetalheDoMotor id={id} />;
+}
+
+function DetalheDoMotor({ id }: { id: string }) {
   const formato = useCarregar(() => api.formato(id), [id]);
   const previas = useCarregar(() => api.previasFormatos().catch(() => ({})), []);
   const f = formato.dados;

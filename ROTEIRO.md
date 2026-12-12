@@ -4,6 +4,34 @@ Esta lista aparece no painel em **O que falta**. Quem atualiza é o Claude, ao f
 Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 "Tamanho" é estimativa de esforço do Claude (💭), não promessa de data.
 
+## UGC de produto: modelar qualquer vídeo trocando pessoa, cenário, voz e o produto
+- **Situação:** em andamento (2 testes pagos feitos em 12/12)
+- **Provado de verdade:** dois vídeos de UGC do TikTok modelados pela fábrica na placa alugada, com personagem, cenário, roupa, voz e produto novos: rotina de skincare (6 cortes, 15 s) e escova alisadora (8 cortes, 13 s). Mandei os quatro arquivos no chat (cada vídeo e o lado a lado com o original)
+- **O que ficou bom:** pessoa, pele, mãos, cenário e movimento; a mesma personagem em todos os cortes; boca tão sincronizada quanto a do original
+- **O que falta para ficar extraordinário:** letras pequenas do rótulo tremem em movimento na resolução normal. Na resolução maior (720) o rótulo se sustenta: a versão 2 do skincare foi feita assim e mandada no chat
+- **Quanto custa hoje um UGC de 15 s:** cerca de R$ 4,25 (R$ 1,72 de placa + R$ 2,53 de imagens, uma por corte). Na resolução maior, cerca de R$ 6,20 (medido). O Higgsfield cobra de R$ 25 a 40 pelo mesmo vídeo
+- **Próximo corte de custo:** fazer a imagem de cada corte na própria placa (centavos) e rodar vários vídeos na mesma sessão
+- **Depende de:** a sua opinião sobre os dois vídeos; saldo na OpenAI para o terceiro teste (fone de ouvido)
+- **Tamanho:** médio
+- **Documento:** item 000 do `ESTADO.md`
+
+## Formato novo sem dificuldade (vídeo em blocos)
+- **Situação:** pronto (primeira versão), em andamento (blocos gerados do zero)
+- **Entrega:** um vídeo é uma sequência de blocos (cartela de texto, close do produto, tela de aplicativo, antes e depois, trecho de vídeo, pessoa falando, produto na mão), cada bloco com o seu estilo e com imagens aparecendo por cima. Um formato novo é um arquivo de texto, sem programação. Seis formatos de fábrica: UGC com produto, 3 motivos, antes e depois, VSL curta, mini drama e demonstração de aplicativo
+- **Sem vídeo engessado:** você pede N versões e cada uma sai diferente (texto do gancho, ordem, estilo, transição, cores); "mesma cara em todas" é uma chave que só você liga
+- **No painel:** Formatos → cartão do formato → preencher → "Ver o plano" (mostra os blocos e o custo antes de criar) → "Criar N versões". E "Dividir em blocos" a partir de um vídeo seu
+- **Falta:** bloco de cena gerada do zero (para estilo Pixar e mini drama com imagem criada); variações no plano sugerido a partir de vídeo
+- **Depende de:** nada
+- **Tamanho:** médio
+- **Documento:** item 000 do `ESTADO.md`
+
+## Custo de cada coisa em cada nível
+- **Situação:** pronto
+- **Entrega:** tela "Custos" no painel: rosto do personagem, ficha, imagem de cada corte, vídeo de 15, 30 e 60 s, voz e vídeos de loja, em Rascunho, Padrão e Máximo, dizendo se o número foi medido de verdade ou calculado. A ficha do personagem mostra o custo típico em destaque e a reserva de segurança ao lado
+- **Depende de:** nada
+- **Tamanho:** entregue; os números "calculados" viram "medidos" conforme a fábrica gera
+- **Documento:** item 000 do `ESTADO.md`
+
 ## Fim de semana de 12 e 13/12: construir a todo vapor (você pediu o máximo pronto até domingo)
 - **Situação:** em andamento
 - **Pronto e testado até sexta 23h (772 testes verdes):** painel escuro com todas as telas (Início, Criar, Projetos, Biblioteca, Formatos com estratégia de venda, Produção, Mercado, Redes, Ofertas, Contas, Campanhas e Lotes com teto de gasto); vídeo de produto com narração e achadinhos, com copy e 6 estilos; inteligência de mercado com as fontes grátis e sugestões com motivo; cadastro de contas e leitura pública de números do TikTok e do YouTube; ficha de personagem no nível máximo com juiz; provas de voz e de fala nova aprovadas
