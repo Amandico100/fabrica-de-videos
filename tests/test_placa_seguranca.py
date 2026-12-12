@@ -350,3 +350,14 @@ def test_p4_gastos_com_teto_zero_barram_tudo(monkeypatch):
         assert erro.value.tipo == "dia_projeto"
         job.padroes = {"tetos": {}}
         assert gastos.autorizar(s, "pago", 0.01, ["pago"], job=job)["teto_usd"] == 5.0
+
+
+def test_roteiros_de_voz_desligam_o_download_rapido_que_o_ambiente_nao_tem():
+    """A imagem do RunPod traz HF_HUB_ENABLE_HF_TRANSFER=1; os ambientes separados (voz, narração,
+    fala) não têm o pacote hf_transfer. Sem desligar, o modelo não baixa e a etapa falha (foi o
+    que derrubou a voz na primeira sessão real do modelar, em 12/12/2026)."""
+    from fabrica.placa.fluxo import PASTA_MAQUINA
+
+    for nome in ("voz.sh", "vc_setup.sh", "tts.sh", "tts_setup.sh", "setup_fala.sh"):
+        texto = (PASTA_MAQUINA / nome).read_text(encoding="utf-8")
+        assert "HF_HUB_ENABLE_HF_TRANSFER=0" in texto, nome

@@ -7,6 +7,9 @@
 # Uso: voz.sh <alvo.wav> <nome1> [<nome2> ...]   (lê in/<nome>_fala.wav, grava out/<nome>_voz.wav)
 # Ao fim grava out/VOZ_FIM com uma linha "nome rc" por tomada.
 W=/root/prova
+# A imagem do RunPod liga o "download rápido" do Hugging Face (HF_HUB_ENABLE_HF_TRANSFER=1), mas o ambiente
+# da voz não tem esse pacote: sem desligar aqui, o Seed-VC morre ao baixar o modelo (1ª sessão real, 12/12/2026).
+export HF_HOME=/root/hfcache HF_HUB_ENABLE_HF_TRANSFER=0 PYTHONUNBUFFERED=1
 ALVO="$1"; shift
 cd "$W"
 : > out/VOZ_FIM.parcial
