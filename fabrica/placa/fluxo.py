@@ -758,6 +758,9 @@ class Fluxo:
         boca: dict[str, dict[str, Any]] = {}
         if self.p.nivel.voz and self.p.audio_novo is None:  # com fala nova, mede o vídeo dublado
             todos = {nome: c["clipe"] for cs in candidatos.values() for nome, c in cs.items()}
+            # o original de cada tomada vai junto: a nota só se lê ao lado da do original no
+            # mesmo enquadramento (rosto pequeno dá nota baixa até em vídeo gravado de verdade)
+            todos |= {f"original_{k}": itens[k]["tomada"].guia for k in candidatos}
             try:
                 boca = self.medidor_boca(todos)
             except Exception as exc:  # noqa: BLE001 - alerta nunca trava a entrega
@@ -774,9 +777,11 @@ class Fluxo:
             rel["montagem"] = cs[nome]["montagem"]
             rel["identidade"] = cs[nome]["identidade"]
             if nome in boca:
-                rel["boca"] = boca[nome]
-                if boca[nome].get("aviso"):
-                    avisos.append(f"{k}: {boca[nome]['aviso']}")
+                from fabrica.media import boca as m_boca
+
+                rel["boca"] = m_boca.comparar(boca[nome], boca.get(f"original_{k}"))
+                if rel["boca"].get("aviso"):
+                    avisos.append(f"{k}: {rel['boca']['aviso']}")
             if self.p.audio_novo is not None:
                 rel["boca"] = {"medido": False, "motivo": "fala nova: a boca é medida no vídeo dublado inteiro"}
             elif not self.p.nivel.voz:

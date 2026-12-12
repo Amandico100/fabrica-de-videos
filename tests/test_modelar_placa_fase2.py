@@ -82,6 +82,16 @@ def test_sem_syncnet_nao_mede_e_nao_trava(monkeypatch, tmp_path):
     assert "SyncNet" in r["t000_1"]["motivo"]
 
 
+def test_medidor_de_boca_acha_o_uv_de_dentro_da_fabrica(monkeypatch, tmp_path):
+    """Dentro de um `uv run`, o `python` do caminho é o do ambiente e não tem o módulo uv: o
+    medidor tem de usar o endereço que o próprio uv deixa na variável UV."""
+    uv = tmp_path / "uv.exe"
+    uv.write_bytes(b"")
+    monkeypatch.setenv("UV", str(uv))
+    assert boca._uv() == [str(uv)]
+    assert boca._comando()[:3] == [str(uv), "run", "--extra"]
+
+
 def _boca_falsa(notas: dict[str, float]):
     chamadas: list[set[str]] = []
 
@@ -100,11 +110,37 @@ def test_maximo_escolhe_a_melhor_boca_e_padrao_avisa(tmp_path, clipe_sintetico):
     r = prov.run(_ctx(tmp_path, clipe_sintetico, qualidade="maximo"))
     rel = r.outputs["relatorio"].read_text(encoding="utf-8")
     assert "t000_2: maior nota somada de boca e identidade" in rel
-    assert medidor.chamadas == [{"t000_1", "t000_2"}]  # uma chamada só, todas as gerações
+    # uma chamada só: todas as gerações + o original da tomada (mesmo enquadramento)
+    assert medidor.chamadas == [{"t000_1", "t000_2", "original_t000"}]
     # padrão com boca baixa: entrega, mas com aviso e o número
     prov2, _ = _provedor(tmp_path / "b", medidor_boca=_boca_falsa({"t000_1": 5.1}))
     r2 = prov2.run(_ctx(tmp_path / "b", clipe_sintetico, nome="att_f2b"))
     assert any("boca abaixo do nosso piso: 5.10" in a for a in r2.cost_basis["avisos"])
+
+
+def test_boca_se_le_ao_lado_do_original_quando_o_rosto_e_pequeno(tmp_path, clipe_sintetico):
+    """Primeira sessão real: corpo inteiro. Gerado 2,55; o ORIGINAL gravado de verdade 2,87. O
+    piso absoluto não vale: sem alarme falso, com a nota explicando; alarme só se for pior que o
+    original."""
+    ler = boca.interpretar
+    perto = boca.comparar(ler({"lse_c_media": 2.55, "lse_c_desvio": 0.14, "n": 4}),
+                          ler({"lse_c_media": 2.87, "lse_c_desvio": 0.25, "n": 2}))  # fmt: skip
+    assert "aviso" not in perto and "original 2.87, gerado 2.55" in perto["nota"]
+    assert perto["medidor_confiavel_neste_enquadramento"] is False
+    pior = boca.comparar(ler({"lse_c_media": 2.0}), ler({"lse_c_media": 2.87}))
+    assert "boca pior que a do vídeo original: 2.00 contra 2.87" in pior["aviso"]
+    # original bom: continua valendo o piso de sempre
+    normal = boca.comparar(ler({"lse_c_media": 5.1}), ler({"lse_c_media": 6.4}))
+    assert "abaixo do nosso piso" in normal["aviso"] and normal["original_lse_c_media"] == 6.4
+    # sem medida do original: fica como estava
+    so = ler({"lse_c_media": 5.1})
+    assert boca.comparar(so, None) == so
+    # no fio inteiro: o aviso que chega ao dono segue a comparação
+    falsa = _boca_falsa({"t000_1": 2.55, "original_t000": 2.87})
+    prov, _ = _provedor(tmp_path, medidor_boca=falsa)
+    r = prov.run(_ctx(tmp_path, clipe_sintetico))
+    assert not any("boca" in a for a in r.cost_basis["avisos"])
+    assert "vale o seu olho" in r.outputs["relatorio"].read_text(encoding="utf-8")
 
 
 def test_rascunho_nao_mede_boca(tmp_path, clipe_sintetico):

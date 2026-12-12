@@ -40,9 +40,33 @@ def disponivel() -> tuple[bool, str]:
     return True, ""
 
 
+def _uv() -> list[str]:
+    """Como chamar o `uv` daqui de dentro. A fábrica já roda dentro de um `uv run`: o `python` do
+    caminho é o do ambiente (que NÃO tem o módulo uv; foi por isso que o medidor falhou na primeira
+    sessão real, 12/12/2026). O próprio uv deixa o seu endereço na variável UV."""
+    for exe in (os.environ.get("UV"), shutil.which("uv")):
+        if exe and Path(exe).is_file():
+            return [exe]
+    vistos: set[str] = set()
+    for pasta in os.environ.get("PATH", "").split(os.pathsep):
+        for nome in ("python.exe", "python3.exe", "python", "python3"):
+            candidato = Path(pasta) / nome
+            chave = str(candidato).lower()
+            if chave in vistos or not candidato.is_file():
+                continue
+            vistos.add(chave)
+            try:
+                tem = subprocess.run([str(candidato), "-c", "import uv"], capture_output=True,
+                                     timeout=30).returncode == 0  # fmt: skip
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+            if tem:
+                return [str(candidato), "-m", "uv"]
+    return [sys.executable, "-m", "uv"]
+
+
 def _comando() -> list[str]:
-    uv = shutil.which("uv")
-    base = [uv] if uv else [shutil.which("python") or sys.executable, "-m", "uv"]
+    base = _uv()
     extras = [arg for pacote in _EXTRAS for arg in ("--with", pacote)]
     return [*base, "run", "--extra", "bancada", *extras, "python", str(SCRIPT)]
 
@@ -72,7 +96,8 @@ def medir(videos: dict[str, Path], *, tempo_max_s: float = TEMPO_MAX_S) -> dict[
     env["PYTHONIOENCODING"] = "utf-8"
     try:
         subprocess.run([*_comando(), *pares, "--saida", str(saida)], cwd=str(REPO_ROOT), env=env,
-                       capture_output=True, text=True, timeout=tempo_max_s, check=True)  # fmt: skip
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=tempo_max_s, check=True)  # fmt: skip
         resumo = json.loads(saida.read_text(encoding="utf-8"))
     except subprocess.TimeoutExpired:
         return {n: {"medido": False, "motivo": f"o medidor passou de {tempo_max_s / 60:.0f} min"}
@@ -98,6 +123,35 @@ def interpretar(r: dict[str, Any] | None) -> dict[str, Any]:
         txt_desvio = f" ± {desvio:.2f}" if isinstance(desvio, int | float) else ""
         out["aviso"] = (f"boca abaixo do nosso piso: {media:.2f}{txt_desvio} (piso {PISO_LSE_C:.2f}; "
                         f"o original medido dá {REFERENCIA_LSE_C:.2f}). Olhe a boca antes de postar.")  # fmt: skip
+    return out
+
+
+MARGEM_RUIDO = 0.35  # R15, seção 11.2: diferença menor que isto entre duas medidas é ruído
+
+
+def comparar(gerado: dict[str, Any], original: dict[str, Any] | None) -> dict[str, Any]:
+    """Lê a nota do vídeo gerado AO LADO da nota do original medido no mesmo enquadramento.
+
+    Primeira sessão real (12/12/2026): corpo inteiro, rosto de 69 px. O vídeo gerado deu 2,55 e o
+    ORIGINAL do dono, gravado de verdade, deu 2,87: o piso absoluto (calibrado com rosto grande)
+    não vale para rosto pequeno. Quando o próprio original fica abaixo do piso, o aviso só aparece
+    se o gerado for pior que o original por mais que o ruído."""
+    if not gerado.get("medido") or not original or not original.get("medido"):
+        return gerado
+    out = dict(gerado)
+    o, g = float(original["lse_c_media"]), float(gerado["lse_c_media"])
+    out["original_lse_c_media"] = o
+    out["diferenca_para_o_original"] = round(g - o, 3)
+    if o >= PISO_LSE_C:
+        return out  # enquadramento em que o medidor funciona: vale o piso absoluto
+    out["medidor_confiavel_neste_enquadramento"] = False
+    out.pop("aviso", None)
+    if g < o - MARGEM_RUIDO:
+        out["aviso"] = (f"boca pior que a do vídeo original: {g:.2f} contra {o:.2f} do original "
+                        "(rosto pequeno ou de longe; o piso de sempre não vale aqui). Olhe a boca antes de postar.")  # fmt: skip
+    else:
+        out["nota"] = (f"neste enquadramento (rosto pequeno ou de longe) o medidor dá nota baixa até no vídeo "
+                       f"original: original {o:.2f}, gerado {g:.2f}. A diferença é ruído do medidor; vale o seu olho.")  # fmt: skip
     return out
 
 
