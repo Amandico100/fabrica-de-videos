@@ -163,6 +163,18 @@ def _vazio(valor: Any) -> bool:
     return valor is None or valor == "" or valor == [] or valor == {}
 
 
+def _teto_ou_none(valor: Any) -> float | None:
+    """Teto em dólares. None/vazio = sem teto próprio; texto que não é número é recusado."""
+    if _vazio(valor):
+        return None
+    if isinstance(valor, bool):
+        raise PadroesErro("teto: use um valor em dólares maior que zero, ex.: 1.50")
+    try:
+        return float(valor)
+    except (TypeError, ValueError):
+        raise PadroesErro("teto: use um valor em dólares maior que zero, ex.: 1.50") from None
+
+
 # ---------------------------------------------------------------- versões
 
 
@@ -537,7 +549,7 @@ def juntar(
     teto_video = escolher("teto_por_video_usd", None, pedido.get("teto_por_video_usd"), True)
     teto_dia = valores.get("teto_por_dia_usd")
     campos["teto_por_dia_usd"] = (
-        _entrada(ORIGEM_PROJETO, teto_dia) if teto_dia else _entrada(ORIGEM_FABRICA)
+        _entrada(ORIGEM_PROJETO, teto_dia) if teto_dia is not None else _entrada(ORIGEM_FABRICA)
     )
     return Juncao(
         recipe_id=recipe_id,
@@ -550,8 +562,10 @@ def juntar(
         campos=campos,
         roupa=roupa,
         cenario=cenario,
-        teto_video=float(teto_video) if teto_video else None,
-        teto_dia=float(teto_dia) if teto_dia else None,
+        # Zero NUNCA vira "sem teto": só None (ninguém pediu) é sem teto; 0 e negativo seguem
+        # adiante e `preparar` recusa com mensagem.
+        teto_video=_teto_ou_none(teto_video),
+        teto_dia=_teto_ou_none(teto_dia),
         congelar=congelar is not False,
     )
 
@@ -582,11 +596,21 @@ def preparar(
     juncao = juntar(recipe_id, pedido, provedores, personagem_id, valores, versao)
     if juncao.teto_video is not None:
         teto = get_settings().spend_cap_usd
-        if juncao.teto_video <= 0 or juncao.teto_video > teto + 1e-9:
+        if juncao.teto_video <= 0:
+            raise PadroesErro(
+                f"teto por vídeo de US$ {juncao.teto_video:.2f}: use um valor maior que zero "
+                "(zero não quer dizer \"sem teto\"; para não ter teto próprio, deixe em branco)"
+            )
+        if juncao.teto_video > teto + 1e-9:
             raise PadroesErro(
                 f"teto por vídeo de US$ {juncao.teto_video:.2f}: precisa ser maior que zero e "
                 f"até o teto da instalação (US$ {teto:.2f}, FABRICA_SPEND_CAP_USD no .env)"
             )
+    if juncao.teto_dia is not None and juncao.teto_dia <= 0:
+        raise PadroesErro(
+            f"o teto por dia do projeto está em US$ {juncao.teto_dia:.2f}: use um valor maior "
+            "que zero nos padrões do projeto (ou deixe em branco para não ter teto por dia)"
+        )
     if usar and valores.get("cenario.modo") == "novo_por_video" and \
             juncao.campos.get("cenario.modo", {}).get("origem") == ORIGEM_PROJETO:  # fmt: skip
         juncao.cenario["exigir"] = True
@@ -669,8 +693,8 @@ def gravar(
     avisos = list(juncao.avisos)
     for cap in sem_campeao:
         avisos.append(
-            f"a etapa {cap} não tem modelo campeão no catálogo e nenhum foi escolhido: o vídeo "
-            "vai parar nessa etapa até você escolher um modelo"
+            f"falta escolher quem faz {catalog.nome_amigavel(cap)[0]}: o vídeo vai parar nessa "
+            f"parte até você escolher uma opção em '{catalog.nome_amigavel(cap)[1]}'"
         )
     pagos = set(metered_ids())
     usa_pago = any(

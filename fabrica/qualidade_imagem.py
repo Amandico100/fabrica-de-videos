@@ -738,14 +738,18 @@ class QualidadeImagem:
             alvo = imagem[0] if imagem else ctx.workdir / "_ainda_nao_existe.png"
             j_ctx = self._ctx_juiz(ctx, nv, j_entry, alvo, AVISO_REGUA, "_estimativa_juiz")
             est_j, base_j = j_prov.estimate_cost(j_ctx)  # type: ignore[attr-defined]
-            # O juiz estima o pior caso com as novas tentativas de formato (raras: 3x o
-            # preço). O laço confere o teto com UMA chamada na saída máxima; se uma nova
-            # tentativa de formato acontecer, o custo real (maior) fica registrado e o laço
-            # para na conta seguinte.
-            uma = (base_j or {}).get("usd_uma_chamada")
-            if isinstance(uma, int | float) and 0 < uma < est_j:
-                est_j = float(uma)
+            # O juiz estima o pior caso com as novas tentativas de formato (até 3x o preço).
+            # O laço confere o teto com ESSE pior caso: uma nova tentativa de formato nunca
+            # leva o gasto para cima do teto. O preço de UMA chamada fica só para exibir.
         return float(est_g), float(est_j), {"gerador": base_g, "juiz": base_j}
+
+    @staticmethod
+    def _juiz_uma_chamada(est_j: float, bases: dict[str, Any]) -> float:
+        """Preço típico do juiz (uma chamada), só para a conta mostrada ao dono."""
+        uma = (bases.get("juiz") or {}).get("usd_uma_chamada")
+        if isinstance(uma, int | float) and 0 < uma < est_j:
+            return float(uma)
+        return est_j
 
     def estimate_cost(self, ctx: RunContext) -> tuple[float, dict[str, Any]]:
         from fabrica.config import get_settings
@@ -753,13 +757,18 @@ class QualidadeImagem:
         nv = self._nivel(ctx)
         teto = self._teto(ctx, nv)
         est_g, est_j, bases = self._estimativas(ctx, nv)
-        conta = estimar(nv, est_g, est_j, teto, get_settings().usd_brl)
-        reserva = min(teto, max(conta["pior_caso_usd"], est_g))
+        uma = self._juiz_uma_chamada(est_j, bases)
+        conta = estimar(nv, est_g, uma, teto, get_settings().usd_brl)
+        # A reserva usa o pior caso do juiz (com as novas tentativas de formato), limitado ao
+        # teto; a conta mostrada usa o preço típico de uma chamada.
+        pior = estimar(nv, est_g, est_j, teto, get_settings().usd_brl)["pior_caso_usd"]
+        reserva = min(teto, max(pior, est_g))
         return round(reserva, 4), {
             "base": "laço de qualidade: reserva = pior caso do nível, limitado ao teto",
             "estimativa_do_nivel": conta,
             "usd_por_imagem_gerada": est_g,
-            "usd_por_juiz": est_j,
+            "usd_por_juiz": uma,
+            "usd_por_juiz_pior_caso": est_j,
             "bases": bases,
         }
 

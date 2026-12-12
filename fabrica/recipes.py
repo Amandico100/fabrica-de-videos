@@ -630,8 +630,15 @@ def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[Tas
             "o modo placa anima uma imagem-base: escolha um personagem, uma referência (roupa, "
             "cenário) ou escreva o que muda"
         )
+    from fabrica import receitas_fala
+
+    # Fala nova (receitas_fala.py): gravação de uma pessoa (1ª opção) ou voz criada do texto.
+    fala_pedida = receitas_fala.fala_nova_pedida(params)
+    if fala_pedida and camadas:
+        raise ValueError("fala nova e camadas (fundo com vida) ainda não andam juntas: escolha "
+                         "uma das duas")
     voz_alvo = str(params.get("voz_alvo_artifact") or "").strip()
-    if nivel.voz and not voz_alvo:
+    if (nivel.voz or fala_pedida) and not voz_alvo:
         # A amostra da voz guardada na ficha do personagem (biblioteca), se houver.
         from sqlalchemy.orm import object_session
 
@@ -639,7 +646,7 @@ def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[Tas
 
         session = object_session(job)
         voz_alvo = placa_voz.amostra_do_personagem(session, params.get("personagem_id")) or ""
-    if nivel.voz and not voz_alvo:
+    if nivel.voz and not voz_alvo and not fala_pedida:
         raise ValueError(
             f"o nível {nivel.nome} troca a voz pela do personagem e não há amostra de voz: envie "
             "uma (10 a 30 s) para o personagem (painel: POST /api/personagens/<id>/voz; linha de "
@@ -714,8 +721,16 @@ def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[Tas
         **_pick(params, *_PARAMS_DA_PLACA),
     }
     placa_inputs: dict[str, Any] = {"guias": guias, "imagens": imagens}
-    if nivel.voz:
+    if nivel.voz and not fala_pedida:  # com fala nova, a voz do original não é convertida
         placa_inputs["voz_alvo"] = {"artifact": voz_alvo}
+    fala_transcricao = None
+    if fala_pedida:
+        fala_specs, audio_novo, fala_transcricao = receitas_fala.specs_da_fala_nova(job, voz_alvo)
+        specs += fala_specs
+        deps += [s.key for s in fala_specs]
+        placa_inputs["audio_novo"] = audio_novo
+        placa_params["fala_nova"] = fala_pedida
+        placa_params["texto_fala"] = receitas_fala.texto_da_cena(params)
     if cenario_limpo is not None:
         placa_inputs["cenario_limpo"] = cenario_limpo
         placa_params["camadas"] = True
@@ -729,13 +744,15 @@ def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[Tas
                  params=frame, depends_on=[r["task"] for r in originals])
     )  # fmt: skip
     partes = [ref("placa/animar", f"video_{t['chave']}") for t in tomadas]
+    if fala_pedida:  # o vídeo inteiro já dublado com a fala nova (mesma sessão de placa)
+        partes = [ref("placa/animar", "video_fala")]
     specs.append(
         TaskSpec(key="final/montar", capability=Cap.CONCAT, inputs={"partes": partes},
                  params=frame, depends_on=["placa/animar"])
     )  # fmt: skip
     # Acabamento: ligado por padrão no padrão e no máximo (o que vier no pedido vale mais).
     acabamento = {"som": nivel.acabamento} | params
-    finishing, novo = _finishing_specs(acabamento, "final/montar")
+    finishing, novo = _finishing_specs(acabamento, "final/montar", transcricao=fala_transcricao)
     specs += finishing
     specs.append(
         TaskSpec(key="final/comparar", capability=Cap.COMPARE,
@@ -756,6 +773,16 @@ DELIVERY_ORDER += ("final/montar-cenas",)  # criar (SPEC-007): o vídeo montado 
 def delivered_key(outputs: dict[str, str]) -> str | None:
     """Chave da tarefa cujo vídeo é o entregue ("saída final")."""
     return next((k for k in DELIVERY_ORDER if k in outputs), None)
+
+
+def delivered_keys(outputs: dict[str, str]) -> list[str]:
+    """Todos os vídeos entregues: o principal e as variações do mesmo trabalho, que levam o
+    nome dele com "-v2", "-v3"... (ex.: final/loja, final/loja-v2, final/loja-v3)."""
+    principal = delivered_key(outputs)
+    if principal is None:
+        return []
+    extras = sorted(k for k in outputs if k.startswith(f"{principal}-v"))
+    return [principal, *extras]
 
 
 def _pick(params: dict[str, Any], *names: str) -> dict[str, Any]:
@@ -2085,4 +2112,15 @@ except Exception as _exc:  # noqa: BLE001 - módulo de receita com erro não der
     ERROS_DE_CARGA["fabrica.receitas_loja"] = repr(_exc)
     _logging.getLogger("fabrica.recipes").exception(
         "as receitas de loja não carregaram (produto_narrado, achadinhos, copy_loja): %r", _exc
+    )
+
+# Fala nova e apresentador de IA (apresentador_ia): registra-se ao importar, como as de loja.
+try:
+    from fabrica import receitas_fala  # noqa: E402, F401
+except Exception as _exc:  # noqa: BLE001 - módulo de receita com erro não derruba o resto
+    import logging as _logging
+
+    ERROS_DE_CARGA["fabrica.receitas_fala"] = repr(_exc)
+    _logging.getLogger("fabrica.recipes").exception(
+        "a receita do apresentador de IA não carregou (apresentador_ia): %r", _exc
     )

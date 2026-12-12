@@ -3,12 +3,14 @@
 GET  /api/inteligencia/fontes                    situação de cada fonte (prova de acesso)
 GET  /api/inteligencia/descobertas               filtros: tipo, pais, nicho, dia, estado, fonte
 GET  /api/inteligencia/ranking                   produtos em alta, vídeos para modelar, nichos
+GET  /api/inteligencia/resumo                    tela inicial: 3 nichos, 5 produtos, 5 vídeos
 POST /api/inteligencia/varrer                    começa uma varredura (em segundo plano)
 GET  /api/inteligencia/varreduras                as últimas varreduras e o agendador
 POST /api/inteligencia/descobertas/{id}/modelar  {projeto, baixar?} → entra no projeto
 POST /api/inteligencia/descobertas/{id}/descartar {desfazer?}
 GET  /api/inteligencia/miniaturas/{id}           a miniatura guardada em dados/
 GET  /api/inteligencia/perfis   POST /api/inteligencia/perfis {endereco, pais?, nicho?, motivo?}
+DELETE /api/inteligencia/perfis/{id}            deixar de seguir (o histórico fica)
 POST /api/inteligencia/sugestoes {provedor?, pais?}   GET /api/inteligencia/sugestoes
 """
 
@@ -20,13 +22,12 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.responses import FileResponse
-from sqlalchemy import select
 
 from fabrica import coleta, services
 from fabrica.config import get_settings
 from fabrica.db import session_scope
 from fabrica.inteligencia import agendador, descobertas, fontes, sinais, sugestoes, varredura
-from fabrica.inteligencia.modelos import Descoberta, PerfilVigiado
+from fabrica.inteligencia.modelos import Descoberta
 
 router = APIRouter(prefix="/api/inteligencia", tags=["inteligência"])
 _Corpo = Annotated[dict[str, Any] | None, Body()]
@@ -60,6 +61,13 @@ def listar_descobertas(
 def ver_ranking(pais: str | None = None, nicho: str | None = None,
                 limite: int = 30) -> dict[str, Any]:  # fmt: skip
     return sinais.ranking(pais=pais, nicho=nicho, limite=max(1, min(limite, 200)))
+
+
+@router.get("/resumo")
+def ver_resumo() -> dict[str, Any]:
+    """Tela inicial: até 3 nichos, 5 produtos em alta e 5 vídeos para modelar (o que ainda
+    vale), cada um com ``motivo`` e ``acao``; mais a última varredura e as fontes."""
+    return sinais.resumo()
 
 
 @router.post("/varrer", status_code=202)
@@ -124,12 +132,17 @@ def miniatura(descoberta_id: str) -> FileResponse:
 @router.get("/perfis")
 def listar_perfis() -> list[dict[str, Any]]:
     with session_scope() as session:
-        varredura.garantir_sementes(session)
-        return [
-            {"id": p.id, "endereco": p.endereco, "plataforma": p.plataforma, "pais": p.pais,
-             "nicho": p.nicho, "motivo": p.motivo, "ativo": p.ativo}
-            for p in session.scalars(select(PerfilVigiado).order_by(PerfilVigiado.criado_em))
-        ]  # fmt: skip
+        return varredura.perfis_dict(session)
+
+
+@router.delete("/perfis/{perfil_id}")
+def deixar_de_seguir(perfil_id: str) -> dict[str, Any]:
+    """Deixa de seguir: some da lista, a varredura não lê mais e os vídeos dele saem do
+    ranking. O histórico fica; seguir de novo (POST /perfis com o mesmo endereço) reativa."""
+    try:
+        return varredura.deixar_de_seguir(perfil_id)
+    except varredura.VarreduraError as exc:
+        raise HTTPException(404, str(exc)) from exc
 
 
 @router.post("/perfis", status_code=201)

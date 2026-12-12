@@ -1,5 +1,10 @@
-"""Rotas dos formatos de loja: gerar copy para uma oferta, editar a copy de um trabalho antes
-de aprovar e listar os estilos visuais.
+"""Rotas dos formatos de loja: gerar copy para uma oferta (prévia), editar a copy de um
+trabalho antes de aprovar e listar os estilos visuais (com cores e imagem de amostra).
+
+Copy editada na prévia chega ao vídeo: o painel manda o texto editado ao criar o trabalho
+em `params.copy_editada` ({"variacoes": [...]}, mesmo formato de GET .../copy). A fábrica
+confere (frases proibidas, preço igual ao da oferta) e grava com rótulo "externo" (texto do
+dono, não IA), sem chamar quem escreve.
 
 Tudo passa pelo caminho normal dos trabalhos (`api.criar_trabalho` e o motor): a copy gerada
 aqui é um trabalho da receita `copy_loja`, com custo, provedor e evidência registrados.
@@ -11,6 +16,7 @@ import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from fabrica import artifacts, copy_loja, engine
@@ -25,6 +31,8 @@ class PedidoCopy(BaseModel):
     projeto: str  # slug do projeto
     formato: str = "produto_narrado"  # produto_narrado | achadinhos
     oferta_id: str | None = None
+    # Achadinhos: uma oferta por produto, na ordem do vídeo (o "não pode dizer" de todas vale).
+    ofertas_ids: list[str] | None = None
     params: dict[str, Any] = Field(default_factory=dict)  # produto, beneficios, produtos...
     provedor: str | None = None  # copy-modelo (padrão, grátis), openai-copy, claude-copy
     iniciar: bool = True
@@ -39,6 +47,23 @@ def listar_estilos() -> dict[str, Any]:
     return {"padrao": estilos_loja.ESTILO_PADRAO, "estilos": estilos_loja.lista_publica()}
 
 
+@router.get("/estilos/{estilo_id}/amostra.png")
+def amostra_do_estilo(estilo_id: str) -> FileResponse:
+    """Imagem do estilo desenhada pelo próprio motor (gerada uma vez, guardada em dados/)."""
+    from fabrica.media import ffmpeg
+
+    if estilo_id not in estilos_loja.ESTILOS:
+        raise HTTPException(404, f"o estilo '{estilo_id}' não existe (use: "
+                                 f"{', '.join(estilos_loja.ESTILOS)})")  # fmt: skip
+    try:
+        caminho = estilos_loja.amostra_png(estilo_id)
+    except (ffmpeg.FfmpegError, OSError) as exc:
+        raise HTTPException(500, "não consegui desenhar a amostra deste estilo; confira se o "
+                                 "ffmpeg está instalado e tente de novo") from exc  # fmt: skip
+    return FileResponse(caminho, media_type="image/png",
+                        headers={"Cache-Control": "private, max-age=86400"})  # fmt: skip
+
+
 @router.post("/copy", status_code=201)
 def gerar_copy(pedido: PedidoCopy) -> dict[str, Any]:
     """3 variações de copy para uma oferta (ou para os dados mandados) e um formato."""
@@ -49,6 +74,11 @@ def gerar_copy(pedido: PedidoCopy) -> dict[str, Any]:
     params = dict(pedido.params) | {"formato": pedido.formato}
     if pedido.oferta_id:
         params["oferta_id"] = pedido.oferta_id
+    if pedido.ofertas_ids:
+        if pedido.formato != "achadinhos":
+            raise HTTPException(400, "várias ofertas (ofertas_ids) só no formato achadinhos; "
+                                     "para um produto, use oferta_id")  # fmt: skip
+        params["ofertas_ids"] = list(pedido.ofertas_ids)
     corpo = api.NovoTrabalho(
         projeto=pedido.projeto, receita="copy_loja", params=params,
         provedores={Cap.COPY: pedido.provedor} if pedido.provedor else {},

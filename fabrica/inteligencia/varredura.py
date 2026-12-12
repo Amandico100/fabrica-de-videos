@@ -90,7 +90,8 @@ def perfis_para_varrer(session: Session, *, todos: bool = False) -> list[dict[st
     canais que não são de venda). Rodízio: primeiro os nunca lidos, depois os lidos há mais
     tempo; um terço por varredura (no mínimo 10, no máximo 25)."""
     garantir_sementes(session)
-    ativos = session.scalars(select(PerfilVigiado).where(PerfilVigiado.ativo.is_(True))).all()
+    ativos = session.scalars(select(PerfilVigiado).where(
+        PerfilVigiado.ativo.is_(True), PerfilVigiado.removido_em.is_(None))).all()  # fmt: skip
     ativos = sorted(ativos, key=_quando)
     if not todos:
         quantos = -(-len(ativos) // FRACAO_POR_VARREDURA)
@@ -161,6 +162,8 @@ def vigiar(endereco: str, *, pais: str = "BR", nicho: str = "", motivo: str = ""
         existente = session.scalar(select(PerfilVigiado).where(PerfilVigiado.endereco == endereco))
         if existente:
             existente.ativo = True
+            existente.removido_em = None  # voltou a seguir
+            existente.falhas_seguidas = 0
             existente.pais, existente.nicho = pais, nicho or existente.nicho
             existente.motivo = motivo or existente.motivo
             return existente.id
@@ -170,6 +173,32 @@ def vigiar(endereco: str, *, pais: str = "BR", nicho: str = "", motivo: str = ""
         session.add(perfil)
         session.flush()
         return perfil.id
+
+
+def deixar_de_seguir(perfil_id: str) -> dict[str, Any]:
+    """O dono deixou de seguir o perfil: ele some da lista e a varredura não o lê mais. O
+    histórico (vídeos e números já lidos) fica guardado; seguir de novo pelo mesmo endereço
+    reativa. Semente removida não volta sozinha."""
+    with session_scope() as session:
+        perfil = session.get(PerfilVigiado, perfil_id)
+        if perfil is None or perfil.removido_em is not None:
+            raise VarreduraError(f"perfil '{perfil_id}' não existe (ou já foi removido)")
+        perfil.ativo = False
+        perfil.removido_em = now()
+        return {"id": perfil.id, "endereco": perfil.endereco, "removido": True}
+
+
+def perfis_dict(session: Session) -> list[dict[str, Any]]:
+    """Perfis que a inteligência segue (os removidos pelo dono não aparecem)."""
+    garantir_sementes(session)
+    return [
+        {"id": p.id, "endereco": p.endereco, "plataforma": p.plataforma, "pais": p.pais,
+         "nicho": p.nicho, "motivo": p.motivo, "ativo": p.ativo, "origem": p.origem,
+         "confirmado_em": p.confirmado_em.isoformat() if p.confirmado_em else None,
+         "ultimo_erro": p.ultimo_erro}
+        for p in session.scalars(select(PerfilVigiado).where(
+            PerfilVigiado.removido_em.is_(None)).order_by(PerfilVigiado.criado_em))
+    ]  # fmt: skip
 
 
 # ---------------------------------------------------------------- gravar

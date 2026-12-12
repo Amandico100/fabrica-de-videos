@@ -438,10 +438,18 @@ def batidas(arquivo: Path, *, taxa: int = 11025) -> tuple[list[float], float]:
 
     from fabrica.config import get_settings
 
-    cru = subprocess.run(
-        [get_settings().tool("ffmpeg"), "-v", "error", "-i", str(arquivo), "-ac", "1", "-ar",
-         str(taxa), "-f", "s16le", "-"], capture_output=True, check=True,
-    ).stdout  # fmt: skip
+    arquivo = Path(arquivo)
+    if not arquivo.is_file():
+        raise ValueError(f"não achei a música '{arquivo.name}'; confira o arquivo")
+    try:
+        cru = subprocess.run(
+            [get_settings().tool("ffmpeg"), "-v", "error", "-i", str(arquivo), "-ac", "1", "-ar",
+             str(taxa), "-f", "s16le", "-"], capture_output=True, check=True,
+        ).stdout  # fmt: skip
+    except subprocess.CalledProcessError:
+        # Achado E6: erro técnico do ffmpeg vira frase que diz o que fazer.
+        raise ValueError(f"não consegui ler a música '{arquivo.name}'; confira o arquivo "
+                         "(precisa ser um áudio: mp3, wav, m4a...)") from None
     sinal = np.frombuffer(cru, dtype=np.int16).astype(float) / 32768.0
     salto, janela = 256, 1024
     n = (len(sinal) - janela) // salto

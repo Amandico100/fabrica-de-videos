@@ -8,25 +8,37 @@ Regras que este arquivo garante:
 1. Lote nasce em rascunho, com estimativa; os trabalhos só nascem na confirmação.
 2. Formato sem receita registrada não gera lote (erro claro, nada criado).
 3. Qualidade: lote > campanha > padrão do projeto > "padrao".
-4. Pasta pronta: só vídeo pronto; simulado fica de fora (ou sai marcado "NÃO POSTAR").
+4. Pasta pronta: só vídeo pronto; simulado fica de fora (ou sai marcado "NÃO POSTAR") e nunca
+   entra na agenda; vídeo feito com material de terceiros nunca entra.
+5. Cada item do lote sai diferente: semente própria e, nas receitas que têm variação da copy,
+   a variação gira (1, 2, 3, 1...).
+6. Selo de IA: ligado quando o vídeo tem etapa feita por IA (voz gerada conta) e na dúvida.
 """
 
 from __future__ import annotations
 
 import csv
+import logging
+import os
 import shutil
-from datetime import datetime
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from sqlalchemy import JSON, ForeignKey, Integer, String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
-from fabrica import artifacts, engine, formatos, ofertas, padroes
+from fabrica import artifacts, engine, formatos, gastos, ofertas, padroes, procedencia
 from fabrica.config import get_settings
 from fabrica.contas import Conta
 from fabrica.db import Artifact, Base, Evidence, Job, Project, Status, new_id, now
+from fabrica.providers.base import Cap
+from fabrica.recipes import delivered_keys
 from fabrica.services import ServiceError
+
+log = logging.getLogger("fabrica.campanhas")
 
 ESTADOS_CAMPANHA = ("ativa", "arquivada")
 MAX_LOTE = 50
@@ -362,6 +374,10 @@ def criar_lote(
     if teto_por_video_usd is not None:
         if isinstance(teto_por_video_usd, bool) or not isinstance(teto_por_video_usd, int | float):
             raise ServiceError("teto por vídeo: use um número em dólares")
+        if teto_por_video_usd <= 0:
+            # Zero nunca vira "sem teto": quem quer sem teto por vídeo deixa o campo vazio.
+            raise ServiceError("teto por vídeo: use um valor maior que zero, ex.: 0.50 (ou deixe "
+                               "vazio para valer só o teto do lote)")  # fmt: skip
         teto_por_video_usd = float(teto_por_video_usd)
     lote = LoteProducao(
         campanha_id=campanha.id,
@@ -427,6 +443,7 @@ def pedido_do_item(
     }
     if lote.teto_por_video_usd is not None:
         params["teto_por_video_usd"] = lote.teto_por_video_usd
+    _variar_item(params, (item.entrada or {}).get("params") or {}, item.ordem, receita)
     _preencher_da_oferta(session, params, campanha.oferta_id, recipes_campos(receita))
     pedido: dict[str, Any] = {
         "receita": receita,
@@ -444,6 +461,32 @@ def pedido_do_item(
         assert project is not None
         pedido["projeto"] = project.slug
     return pedido
+
+
+def _variar_item(params: dict[str, Any], do_item: dict[str, Any], ordem: int,
+                 receita: str) -> None:  # fmt: skip
+    """Cada item do lote sai diferente (achado E1): sem isso, N vídeos de produto sairiam
+    iguais (mesma semente, mesma variação da copy, mesma ordem dos cortes).
+
+    Semente: a do item, se ele trouxe; senão base + ordem × 1000. Variação da copy (só nas
+    receitas que têm o campo): a do item, se ele trouxe; senão gira 1, 2, 3, 1... Com a copy
+    do dono (uma variação só) ou várias variações no mesmo trabalho, a variação não gira.
+    """
+    if do_item.get("semente") in (None, ""):
+        try:
+            base = int(params.get("semente") or 0)
+        except (TypeError, ValueError):
+            base = 0
+        params["semente"] = base + ordem * 1000
+    if "variacao" in do_item or "variacao" not in recipes_campos(receita):
+        return
+    copy_do_dono = params.get("copy_pronta") or params.get("copy_editada")
+    try:
+        varias = int(params.get("variacoes") or 1) > 1
+    except (TypeError, ValueError):
+        varias = False
+    if not copy_do_dono and not varias:
+        params["variacao"] = ((ordem - 1) % MAX_VERSOES_POR_BASE) + 1
 
 
 def recipes_campos(receita: str) -> set[str]:
@@ -648,7 +691,7 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
         "estado": estado_do_item(job), "estado_motor": job.status if job else None,
         "parada": job.parada if job else None, "erro": job.error if job else "",
         "custo_usd": 0.0, "custo_brl": 0.0, "custo_simulado_usd": 0.0,
-        "evidencia": None, "video": None,
+        "evidencia": None, "video": None, "videos": [], "miniatura": None, "selo_ia": None,
     }  # fmt: skip
     if job is not None:
         resumo = engine.summarize(session, job.id)
@@ -656,8 +699,14 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
         dados["custo_brl"] = resumo.cost_brl
         dados["custo_simulado_usd"] = resumo.simulated_cost_usd
         dados["evidencia"] = engine.worst_evidence(resumo) if resumo.evidence else None
+        # Miniatura real (vídeo pronto, imagem pronta ou o material do produto).
+        dados["miniatura"] = f"/api/trabalhos/{job.id}/miniatura"
         if resumo.delivered:
             dados["video"] = f"/api/artefatos/{resumo.outputs[resumo.delivered]}"
+            # Todas as variações entregues no mesmo trabalho (final/loja, final/loja-v2...).
+            dados["videos"] = [{"tarefa": k, "url": f"/api/artefatos/{resumo.outputs[k]}"}
+                               for k in delivered_keys(resumo.outputs)]  # fmt: skip
+            dados["selo_ia"] = selo_ia(session, job)
     return dados
 
 
@@ -748,25 +797,39 @@ def exportar_pasta(
                             "motivo": "vídeo simulado (teste): nunca vai para a pasta de "
                                       "postar"})  # fmt: skip
             continue
-        aviso_ia = formato.selo_ia == "sempre" or evidencia != Evidence.DETERMINISTIC
-        artefato = session.get(Artifact, resumo.outputs[resumo.delivered])
-        assert artefato is not None
-        prefixo = "SIMULADO_" if simulado else ""
-        base = f"{prefixo}{item.ordem:03d}"
-        nome_video = f"{base}_{job.id}{Path(artefato.path).suffix or '.mp4'}"
-        shutil.copy2(artifacts.local_path(artefato), pasta / nome_video)
-        for rede in redes:
-            texto = _linhas_do_texto(campanha=campanha, oferta=oferta, rede=rede,
-                                     aviso_ia=aviso_ia, simulado=simulado)  # fmt: skip
-            nome_texto = f"{base}_{rede}.txt"
-            (pasta / nome_texto).write_text("\n".join(texto) + "\n", encoding="utf-8")
-            for conta in (c for c in contas if c.rede == rede):
-                agenda.append([nome_video, rede, conta.arroba, str(conta.limite_dia), nome_texto])
-        videos.append({"ordem": item.ordem, "job_id": job.id, "arquivo": nome_video,
-                       "redes": redes, "aviso_ia": aviso_ia, "simulado": simulado})  # fmt: skip
+        aviso_ia = formato.selo_ia == "sempre" or selo_ia(session, job)
+        # Todas as variações entregues pelo trabalho (achado E5), não só a primeira.
+        chaves = delivered_keys(resumo.outputs)
+        for k, chave in enumerate(chaves, start=1):
+            artefato = session.get(Artifact, resumo.outputs[chave])
+            assert artefato is not None
+            if procedencia.descende_de_referencia(procedencia.origens(session, artefato.id)):
+                # Achado E2: vídeo de terceiros nunca vai para a pasta de postar.
+                pulados.append({"ordem": item.ordem, "job_id": job.id, "tarefa": chave,
+                                "motivo": "feito com material de terceiros: não vai para a "
+                                          "pasta de postar"})  # fmt: skip
+                continue
+            prefixo = "SIMULADO_" if simulado else ""
+            base = f"{prefixo}{item.ordem:03d}" + (f"-v{k}" if len(chaves) > 1 else "")
+            nome_video = f"{base}_{job.id}{Path(artefato.path).suffix or '.mp4'}"
+            shutil.copy2(artifacts.local_path(artefato), pasta / nome_video)
+            for rede in redes:
+                texto = _linhas_do_texto(campanha=campanha, oferta=oferta, rede=rede,
+                                         aviso_ia=aviso_ia, simulado=simulado)  # fmt: skip
+                nome_texto = f"{base}_{rede}.txt"
+                (pasta / nome_texto).write_text("\n".join(texto) + "\n", encoding="utf-8")
+                if simulado:
+                    continue  # achado E8: vídeo de teste nunca entra na agenda de postagem
+                for conta in (c for c in contas if c.rede == rede):
+                    agenda.append([nome_video, rede, conta.arroba, str(conta.limite_dia),
+                                   nome_texto, "sim" if aviso_ia else "não"])  # fmt: skip
+            videos.append({"ordem": item.ordem, "job_id": job.id, "tarefa": chave,
+                           "arquivo": nome_video, "redes": redes, "aviso_ia": aviso_ia,
+                           "simulado": simulado})  # fmt: skip
     with (pasta / "agenda.csv").open("w", newline="", encoding="utf-8") as handle:
         escritor = csv.writer(handle)
-        escritor.writerow(["arquivo", "rede", "conta", "limite_dia", "legenda_arquivo"])
+        escritor.writerow(["arquivo", "rede", "conta", "limite_dia", "legenda_arquivo",
+                           "selo_ia"])  # fmt: skip
         escritor.writerows(agenda)
     leia = [
         f"Pasta pronta do lote {lote.id} — campanha '{campanha.nome}'.",
@@ -782,3 +845,127 @@ def exportar_pasta(
                  "exportado_em": now().isoformat()}  # fmt: skip
     lote.pasta = resultado
     return resultado
+
+
+# ---------------------------------------------------------------- selo de IA
+
+
+# Texto escrito pelo dono (rótulo "externo" numa etapa de texto) não é IA.
+_CAPS_DE_TEXTO = frozenset({Cap.COPY, Cap.SCRIPT, Cap.TRANSLATE, Cap.MENTIONS})
+_INSUMOS_SEM_IA = frozenset({Evidence.DETERMINISTIC, Evidence.EXTERNAL})
+
+
+def selo_ia(session: Session, job: Job) -> bool:
+    """O vídeo leva o selo "feito com IA"? Sim se alguma etapa foi feita por IA (voz gerada
+    conta, mesmo simulada) e na dúvida. Não só quando tudo é montagem (CPU, sem IA), texto
+    escrito pelo dono ou material real enviado (foto/vídeo do produto)."""
+    for task in job.tasks:
+        boa = task.last_good_attempt
+        if boa is None:
+            continue
+        if task.capability == Cap.SPEECH:
+            return True  # voz gerada é IA
+        if boa.evidence == Evidence.DETERMINISTIC:
+            continue
+        if boa.evidence == Evidence.EXTERNAL and task.capability in _CAPS_DE_TEXTO:
+            continue  # copy/roteiro escrito pelo dono
+        return True  # generativo, simulado, mídia externa ou rótulo desconhecido: na dúvida, sim
+    insumos = engine.summarize(session, job.id).insumos or {}
+    return any(n and rotulo not in _INSUMOS_SEM_IA for rotulo, n in insumos.items())
+
+
+# ---------------------------------------------------------------- teto do dia: volta sozinho
+
+VARIAVEL_RETOMADA = "FABRICA_RETOMAR_PARADOS_PELO_DIA"  # "0" desliga
+CONFERE_A_CADA_S = 300
+_parar_retomada = threading.Event()
+_fio_retomada: threading.Thread | None = None
+
+
+def _instante(valor: Any) -> datetime | None:
+    if not valor:
+        return None
+    try:
+        quando = datetime.fromisoformat(str(valor))
+    except ValueError:
+        return None
+    return quando if quando.tzinfo else quando.replace(tzinfo=UTC)
+
+
+def retomar_parados_pelo_dia(session: Session) -> list[str]:
+    """Vídeos parados pelo teto do dia do projeto cujo dia (fuso de Brasília) já virou voltam
+    para a fila. Pausa pedida pelo dono (lote pausado) NUNCA é desfeita aqui: só a parada do
+    tipo "dia_projeto", e só se o lote do vídeo (se houver) continua confirmado.
+    Devolve os ids dos trabalhos soltos (quem chama põe na fila)."""
+    soltos: list[str] = []
+    agora = gastos.agora()
+    agora = agora if agora.tzinfo else agora.replace(tzinfo=UTC)
+    for job in session.scalars(select(Job).where(Job.status == Status.PARADO)).all():
+        parada = job.parada or {}
+        if parada.get("tipo") != "dia_projeto":
+            continue
+        lote_id = (job.params or {}).get("lote_producao")
+        if lote_id:
+            lote = session.get(LoteProducao, str(lote_id))
+            if lote is not None and lote.estado != "confirmado":
+                continue  # pausado pelo dono (ou cancelado): só o dono retoma
+        libera = _instante(parada.get("libera_em"))
+        if libera is not None and agora < libera:
+            continue
+        if engine.condicao_continua(session, job):
+            continue  # o dia virou, mas o teto do dia novo também não cabe
+        job.parada = None
+        job.status = engine._final_status(job)
+        soltos.append(job.id)
+    session.flush()
+    return soltos
+
+
+def retomada_ligada() -> bool:
+    """Ligada por padrão só com o servidor (`fabrica servir`) no ar; nunca dentro do pytest."""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    if os.environ.get("FABRICA_SERVIDOR") != "1":
+        return False
+    return os.environ.get(VARIAVEL_RETOMADA, "1").strip().lower() not in ("0", "nao", "não",
+                                                                           "false", "off")
+
+
+def _uma_volta(enfileirar: Callable[[str], Any]) -> list[str]:
+    from fabrica.db import session_scope
+
+    with session_scope() as session:
+        soltos = retomar_parados_pelo_dia(session)
+    for job_id in soltos:
+        enfileirar(job_id)
+    if soltos:
+        log.info("teto do dia: %d vídeo(s) voltaram para a fila", len(soltos))
+    return soltos
+
+
+def _laco_retomada(enfileirar: Callable[[str], Any]) -> None:
+    while not _parar_retomada.is_set():
+        try:
+            _uma_volta(enfileirar)
+        except Exception:  # noqa: BLE001 - a retomada nunca derruba o servidor
+            log.exception("retomada dos parados pelo teto do dia falhou")
+        _parar_retomada.wait(CONFERE_A_CADA_S)
+
+
+def ligar_retomada(enfileirar: Callable[[str], Any]) -> str:
+    """Liga a verificação leve (na hora e a cada 5 minutos). Devolve uma frase de situação."""
+    global _fio_retomada
+    if not retomada_ligada():
+        return ("retomada automática do teto do dia desligada (só liga com `fabrica servir`; "
+                f"{VARIAVEL_RETOMADA}=0 desliga)")  # fmt: skip
+    if _fio_retomada is not None and _fio_retomada.is_alive():
+        return "retomada automática do teto do dia já ligada"
+    _parar_retomada.clear()
+    _fio_retomada = threading.Thread(target=_laco_retomada, args=(enfileirar,), daemon=True,
+                                     name="retomada-teto-do-dia")  # fmt: skip
+    _fio_retomada.start()
+    return "retomada automática do teto do dia ligada (confere a cada 5 minutos)"
+
+
+def desligar_retomada() -> None:
+    _parar_retomada.set()

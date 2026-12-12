@@ -337,6 +337,8 @@ _BASES = {
     "produto_narrado": [{"produto": "x"}],
     "achadinhos": [{"produtos": "a\nb\nc"}],
     "copy_loja": [{"produto": "x"}],
+    # Apresentador: sem fala (gravação ou texto) nem pessoa a receita recusa.
+    "apresentador_ia": [{"gravacao_artifact": "art_x", "descricao_personagem": "x"}],
 }
 
 
@@ -533,18 +535,18 @@ def test_p6b_etapa_sem_campeao_fica_null_nao_estimada_e_falha_como_hoje(
              "provedores": {Cap.KEYFRAME: "simulado"}}  # fmt: skip
     estimativa = api.post("/api/trabalhos/estimar", json=corpo).json()
     fora = [n for n in estimativa["nao_estimado"] if n["capacidade"] == Cap.REPLACE_CHARACTER]
-    assert fora and "sem campeão no catálogo" in fora[0]["motivo"]
+    assert fora and "Falta escolher quem faz o vídeo" in fora[0]["motivo"]
     criado = api.post("/api/trabalhos", json=corpo)
     assert criado.status_code == 201, criado.text
     foto = criado.json()["padroes"]
     assert foto["modelos"][Cap.REPLACE_CHARACTER] == {"id": None,
                                                       "motivo": "sem campeão no catálogo"}
-    assert any(Cap.REPLACE_CHARACTER in a for a in criado.json()["avisos"])
+    assert any("falta escolher quem faz o vídeo" in a for a in criado.json()["avisos"])
     job_id = criado.json()["id"]
     assert engine.run_job(job_id) == Status.FAILED
     with session_scope() as s:
         tarefa = next(t for t in s.get(Job, job_id).tasks if t.key == "t000/transformar")
-        assert "nenhum campeão definido" in tarefa.last_attempt.error
+        assert "Falta escolher quem faz o vídeo" in tarefa.last_attempt.error
 
 
 # ---------------------------------------------------------------- passo 5: ficha da versão

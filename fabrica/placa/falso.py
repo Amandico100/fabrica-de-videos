@@ -90,6 +90,34 @@ class MaquinaFalsa:
                                "matmul_ok tflops=100\ndisco_livre=120G\nvelocidade_mb_s=300.0 "
                                "tamanho=1264219396\nSAUDE_FIM\n")  # fmt: skip
             return ""
+        # Voz aberta (narração, fabrica/placa/narracao.py): antes do setup.sh, que o nome contém.
+        if "tts_setup.sh" in comando and "nohup" in comando:
+            self.relogio.dormir(120)
+            self._escrever(f"{W}/TTS_FALHOU" if "tts_ambiente" in self.falhar else f"{W}/TTS_OK",
+                           "erro de mentira\n" if "tts_ambiente" in self.falhar else "")  # fmt: skip
+            return ""
+        if "tts.sh" in comando and "nohup" in comando:
+            self._tts()
+            return ""
+        # Fala para fala (fabrica/placa/fala_para_fala.py): só o ambiente do Seed-VC.
+        if "vc_setup.sh" in comando and "nohup" in comando:
+            self.relogio.dormir(150)
+            self._escrever(f"{W}/VOZ_FALHOU" if "voz" in self.falhar else f"{W}/VOZ_OK", "")
+            self._escrever(f"{W}/out/vc_setup.txt", "ok\n")  # o setup de verdade cria out/
+            self.estados.setdefault("vc_setup", []).append(comando)
+            return ""
+        # Fala nova e apresentador (fabrica/placa/fala.py): InfiniteTalk de mentira.
+        if "setup_fala.sh" in comando and "nohup" in comando:
+            self.relogio.dormir(90)
+            if "fala_setup" in self.falhar:
+                self._escrever(f"{W}/FALA_FALHOU", "o peso wan do InfiniteTalk não baixou (de mentira)")
+            else:
+                self._escrever(f"{W}/FALA_OK", "pronto")
+            self.estados.setdefault("setup_fala", []).append(comando)
+            return ""
+        if "cliente_fala.py" in comando:
+            self._fala(comando)
+            return ""
         if "setup.sh" in comando and "nohup" in comando:
             self.relogio.dormir(60)
             if "setup" in self.falhar:
@@ -185,6 +213,73 @@ class MaquinaFalsa:
         status = "success" if ok or tipo == "fundo" else "error"
         self._escrever(f"{W}/out/{nome}.done", f"status={status}\n")
 
+    def _fala(self, comando: str) -> None:
+        """InfiniteTalk de mentira: a entrada (vídeo ou imagem) com a cor trocada e a faixa
+        SIMULADO, a 25 qps, com os quadros pedidos. Nenhuma boca mexe: não é IA.
+        `falhar`: "fala" (todas as gerações falham) ou "fala:<nome>" (só essa)."""
+        partes = shlex.split(comando.split("cliente_fala.py", 1)[1].split(">", 1)[0])
+        args = dict(zip(partes[::2], partes[1::2], strict=False))
+        nome = args["--nome"]
+        self.relogio.dormir(self.segundos_por_geracao)
+        self.estados.setdefault("falas", []).append(args)
+        if "fala" in self.falhar or f"fala:{nome}" in self.falhar:
+            met = {"status": "error", "erro": {"exception_message": "falha de mentira"}}
+        else:
+            saida = self._local(f"{W}/out/{nome}.mp4")
+            saida.parent.mkdir(parents=True, exist_ok=True)
+            w, h, quadros = int(args["--w"]), int(args["--h"]), args["--quadros"]
+            faixa = ffmpeg.drawtext("SIMULADO - sem IA", x="(w-text_w)/2", y="h-text_h-24",
+                                    size=22, box="red@0.75")  # fmt: skip
+            seed = int(args.get("--seed", 2))
+            if args["--modo"] == "v2v":
+                entrada = ["-i", str(self._local(f"{W}/{args['--video']}"))]
+            else:
+                entrada = ["-loop", "1", "-i", str(self._local(f"{W}/{args['--imagem']}"))]
+            ffmpeg._ffmpeg(*entrada, "-vf", f"scale={w}:{h},hue=h={seed * 47 % 300 + 30},{faixa}",
+                           "-r", "25", "-frames:v", str(quadros), "-an", "-c:v", "libx264",
+                           "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(saida))  # fmt: skip
+            met = {"status": "success", "execucao_s": self.segundos_por_geracao}
+        self._escrever(f"{W}/out/{nome}.json", json.dumps(met))
+        self._escrever(f"{W}/out/{nome}.done", f"status={met['status']}\n")
+
+    def _tts(self) -> None:
+        """Narração de mentira: um tom (nunca IA) com ~14 letras por segundo de duração, a 48 kHz
+        como o VoxCPM2, com o começo e o fim de cada frase. `falhar`: "tts_ambiente" (o
+        ambiente não instala), "tts" (todas as falas falham), "tts:<n>" (só a n-ésima, 1 = a
+        primeira da fila), "tts_para" (a fila para no meio: só a 1ª fala sai)."""
+        if (self._local(f"{W}/TTS_FALHOU")).is_file():
+            self._escrever(f"{W}/out/TTS_FIM", "ambiente_da_voz_falhou\n")
+            return
+        self._local(f"{W}/out").mkdir(parents=True, exist_ok=True)
+        fila = json.loads(self.ler(f"{W}/in/tts_fila.json") or '{"itens": []}')
+        self.estados.setdefault("tts_filas", []).append(fila)
+        progresso = []
+        for n, item in enumerate(fila["itens"], start=1):
+            nome = item["nome"]
+            if "tts_para" in self.falhar and n > 1:
+                break
+            if "tts" in self.falhar or f"tts:{n}" in self.falhar:
+                self._escrever(f"{W}/out/{nome}.erro", "falha de mentira")
+                progresso.append(f"{nome} 1")
+                continue
+            marcas, pos = [], 0.0
+            for i, texto in enumerate(item["pedacos"]):
+                if i:
+                    pos += float(item.get("pausa_s", 0.15))
+                dur = max(0.5, len(texto) / 14)
+                marcas.append({"texto": texto, "inicio": round(pos, 3), "fim": round(pos + dur, 3)})
+                pos += dur
+            self.relogio.dormir(pos * 0.7)
+            freq = 150 + (int(item.get("semente", 42)) * 37) % 200
+            ffmpeg._ffmpeg("-f", "lavfi", "-t", f"{pos:.3f}", "-i", f"sine=frequency={freq}:sample_rate=48000",
+                           "-ac", "1", str(self._local(f"{W}/out/{nome}.wav")))  # fmt: skip
+            self._escrever(f"{W}/out/{nome}.json", json.dumps({"pedacos": marcas, "sr": 48000, "duracao_s": round(pos, 3),
+                                                               "segundos_geracao": round(pos * 0.7, 2)}))  # fmt: skip
+            progresso.append(f"{nome} 0")
+        self._escrever(f"{W}/out/progresso.txt", "".join(f"{p}\n" for p in progresso))
+        if "tts_para" not in self.falhar:
+            self._escrever(f"{W}/out/TTS_FIM", "fim\n")
+
     def _voz(self, comando: str) -> None:
         partes = shlex.split(comando.split("voz.sh", 1)[1].split(">", 1)[0])
         nomes = partes[1:]
@@ -208,8 +303,17 @@ class ApiFalsa:
     """API do RunPod de mentira. Guarda tudo o que foi pedido em `pedidos` para o teste olhar.
 
     `falhar`: {"criar", "subir", "apagar", "sem_placa", "saude", "setup", "geracao",
-    "geracao:<nome>", "voz"}. `sobras`: máquinas `fabrica-` que já estão na conta.
+    "geracao:<nome>", "voz"} e os modos de falha de dinheiro:
+    - "criar_estoura": a 1ª criação liga a máquina e DEPOIS dá erro (prazo estourado/500);
+    - "listar": a consulta de máquinas dá erro; "listar_depois_de_criar": só depois da 1ª
+      criação;
+    - "apagar_incompleto", "apagar_ssl", "apagar_json": o DELETE levanta o erro cru de rede
+      (`IncompleteRead`, `SSLError`, JSON inválido), como a biblioteca faria;
+    - "volumes": a consulta de volumes falha (vem o item com "erro", como na API de verdade).
+    `sobras`: máquinas `fabrica-` que já estão na conta.
     """
+
+    nome_trava = "placa_simulada"  # a trava "uma placa por vez" da placa de mentira
 
     def __init__(self, pasta: Path, *, relogio: RelogioFalso | None = None, saldo: float = 10.0,
                  opcoes: list[Opcao] | None = None, falhar: set[str] | None = None,
@@ -249,6 +353,9 @@ class ApiFalsa:
         self.pedidos.append(kw | {"id": pod_id})
         self.pods[pod_id] = {"id": pod_id, "name": kw["nome"],
                              "status": "DEAD" if "subir" in self.falhar else "RUNNING"}  # fmt: skip
+        if "criar_estoura" in self.falhar:
+            self.falhar.discard("criar_estoura")  # só a 1ª: a máquina ligou, a resposta não veio
+            raise ErroPlaca("RunPod POST /pods -> rede: TimeoutError('The read operation timed out')")
         return {"id": pod_id, "stopAt": "2026-12-11T23:59:00Z"}
 
     def estado(self, pod_id: str) -> str:
@@ -258,19 +365,35 @@ class ApiFalsa:
     def apagar(self, pod_id: str) -> None:
         if "apagar" in self.falhar:
             raise ErroPlaca("RunPod não respondeu ao apagar (de mentira)")
+        if "apagar_incompleto" in self.falhar:
+            import http.client
+
+            raise http.client.IncompleteRead(b"{", 10)
+        if "apagar_ssl" in self.falhar:
+            import ssl
+
+            raise ssl.SSLError("EOF occurred in violation of protocol (de mentira)")
+        if "apagar_json" in self.falhar:
+            json.loads("{resposta cortada")
         self.pods.pop(pod_id, None)
         self.apagados.append(pod_id)
 
     def maquinas(self) -> list[dict[str, Any]]:
+        if "listar" in self.falhar or ("listar_depois_de_criar" in self.falhar and self.pedidos):
+            raise ErroPlaca("RunPod GET /pods -> rede: ConnectionResetError (de mentira)")
         return list(self.pods.values())
 
     def volumes(self) -> list[dict[str, Any]]:
+        if "volumes" in self.falhar:
+            return [{"tipo": "network-volumes", "erro": "RunPod GET /network-volumes -> HTTP 500 (de mentira)"}]
         return []
 
     def maquina(self, pod_id: str) -> MaquinaFalsa:
         pasta = self.pasta / re.sub(r"\W", "_", pod_id)
         pasta.mkdir(parents=True, exist_ok=True)
         falhas = {f for f in self.falhar if f in ("saude", "setup", "voz", "geracao", "camadas", "recorte")
-                  or f.startswith("geracao:")}  # fmt: skip
+                  or f.startswith("geracao:")
+                  or f in ("tts", "tts_ambiente", "tts_para") or f.startswith("tts:")
+                  or f in ("fala", "fala_setup") or f.startswith("fala:")}  # fmt: skip
         return MaquinaFalsa(pasta, self.relogio, falhar=falhas,
                             segundos_por_geracao=self.segundos_por_geracao, estados=self.estados)  # fmt: skip

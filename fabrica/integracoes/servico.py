@@ -9,20 +9,21 @@ from __future__ import annotations
 
 import re
 import shutil
+import threading
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
-from fabrica import artifacts, engine
+from fabrica import artifacts, engine, procedencia
 from fabrica.config import get_settings
 from fabrica.contas import Conta
-from fabrica.db import Artifact, Evidence, Job, Project, Status, now, session_scope
-from fabrica.integracoes import metricas, segredos
+from fabrica.db import Artifact, Evidence, Job, Project, Rights, Status, now, session_scope
+from fabrica.integracoes import metricas, segredos, vendas
 from fabrica.integracoes.base import (
     COM_ERRO,
     DESLIGADA,
@@ -44,7 +45,9 @@ from fabrica.integracoes.modelos import (
 from fabrica.integracoes.publica import LeitorPublico, rede_do_endereco
 from fabrica.services import ServiceError
 
-ATIVAS = ("enviada", "agendada", "publicada")  # contam no limite por dia
+# Contam no limite por dia (a "enviando" e a "incerta" podem ter saído: contam também).
+ATIVAS = ("enviando", "incerta", "enviada", "agendada", "publicada")
+ENVIO_PRESO_APOS = timedelta(minutes=30)  # "enviando" sem resposta vira "incerta"
 _CONFIG_PERMITIDA = ("perfil", "facebook_page_id", "endereco_perfil")
 _PROIBIDOS = ("senha", "password", "token", "cookie", "login", "secret", "segredo", "chave",
               "api_key")  # fmt: skip
@@ -68,6 +71,14 @@ LeitorFabrica = Callable[[Conta, dict[str, Any]], Any]
 
 class EstadoInvalido(ServiceError):
     """A ação não vale no estado atual (409)."""
+
+
+class EnvioIncerto(EstadoInvalido):
+    """A conexão caiu durante o envio: o vídeo pode ter saído. Nada é reenviado sozinho."""
+
+
+class JaSincronizando(EstadoInvalido):
+    """Outra sincronização (manual ou agendada) está rodando (409)."""
 
 
 def _leitor_padrao(conta: Conta, config: dict[str, Any]) -> LeitorPublico:
@@ -187,8 +198,9 @@ def situacao(session: Session, conta: Conta, *, transporte: Transporte | None = 
     else:
         try:
             sit = porta_da_conta(session, conta, transporte=transporte).situacao()
-        except IntegracaoErro as exc:
-            sit = Situacao(COM_ERRO, registro.porta, segredos.limpar_texto(str(exc)))
+        except Exception as exc:  # noqa: BLE001 - falha de rede numa conta não derruba a tela
+            sit = Situacao(COM_ERRO, registro.porta, segredos.limpar_texto(str(exc)) or
+                           "a consulta ao serviço falhou: tente de novo em alguns minutos")
         registro.estado, registro.mensagem = sit.estado, sit.mensagem
     hoje = publicacoes_do_dia(session, conta, now())
     dados = sit.dict() | {
@@ -306,8 +318,6 @@ def registrar(session: Session, conta_id: str, endereco: str, *, job_id: str | N
         pub.titulo = titulo[:500]
     if publicado_em:
         pub.publicado_em = _utc(publicado_em)
-    if selo_ia is not None:
-        pub.selo_ia = selo_ia
     if pub.estado in ("manual", "aprovada", "aguardando_aprovacao"):
         pub.estado = "publicada"
     if pub.publicado_em is None:
@@ -315,6 +325,18 @@ def registrar(session: Session, conta_id: str, endereco: str, *, job_id: str | N
     if existente is None:
         session.add(pub)
     _ligar_ao_trabalho(session, pub, job_id)
+    if job_id:
+        job = session.get(Job, job_id)
+        assert job is not None  # _ligar_ao_trabalho já conferiu
+        pub.selo_ia, pub.selo_ia_motivo = decidir_selo(_ia_do_trabalho(session, job), selo_ia)
+    elif selo_ia is not None:
+        pub.selo_ia = selo_ia
+        pub.selo_ia_motivo = ("ligado por você" if selo_ia else "desligado por você") + \
+            " (vídeo postado fora da fábrica)"  # fmt: skip
+    elif existente is None:
+        pub.selo_ia = False
+        pub.selo_ia_motivo = ("vídeo postado fora da fábrica: ela não sabe se teve IA. Se o "
+                              "vídeo usou IA, ligue o selo também no aplicativo da rede.")
     session.flush()
     return pub
 
@@ -351,9 +373,34 @@ def obter_publicacao(session: Session, pub_id: str) -> Publicacao:
     return pub
 
 
+# País da conta -> fuso (nome IANA e, se a máquina não tiver a base de fusos, o deslocamento
+# fixo; o Brasil não tem horário de verão desde 2019).
+_FUSOS = {"BR": ("America/Sao_Paulo", -3), "US": ("America/New_York", -5),
+          "GB": ("Europe/London", 0), "MX": ("America/Mexico_City", -6),
+          "PT": ("Europe/Lisbon", 0), "ES": ("Europe/Madrid", 1)}  # fmt: skip
+
+
+def fuso_da_conta(conta: Conta) -> tzinfo:
+    nome, horas = _FUSOS.get((conta.pais or "BR").upper(), _FUSOS["BR"])
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(nome)
+    except Exception:  # noqa: BLE001 - Windows sem a base de fusos (tzdata)
+        return timezone(timedelta(hours=horas))
+
+
+def _dia_local(conta: Conta, quando: datetime) -> tuple[datetime, datetime]:
+    """Começo e fim (em UTC) do dia de ``quando`` no fuso do país da conta."""
+    fuso = fuso_da_conta(conta)
+    local = _utc(quando).astimezone(fuso)  # type: ignore[union-attr]
+    inicio = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return inicio.astimezone(UTC), (inicio + timedelta(days=1)).astimezone(UTC)
+
+
 def publicacoes_do_dia(session: Session, conta: Conta, dia: datetime) -> int:
-    inicio = _utc(dia).replace(hour=0, minute=0, second=0, microsecond=0)  # type: ignore[union-attr]
-    fim = inicio + timedelta(days=1)
+    """Postagens da conta no DIA LOCAL dela (Brasília para conta do Brasil), não no dia UTC."""
+    inicio, fim = _dia_local(conta, dia)
     total = 0
     for pub in session.scalars(select(Publicacao).where(Publicacao.conta_id == conta.id,
                                                         Publicacao.estado.in_(ATIVAS))):
@@ -374,36 +421,116 @@ def _video_do_trabalho(session: Session, job: Job) -> tuple[Path, str]:
     return artifacts.local_path(artefato), engine.worst_evidence(resumo)
 
 
-def _conferir_trabalho(session: Session, job_id: str, conta: Conta) -> tuple[Job, Path, str]:
+_NOMES_IA = (("audio.tts", "voz gerada"), ("audio.voz", "voz gerada"), ("audio.", "áudio gerado"),
+             ("image.", "imagem gerada"), ("video.", "vídeo gerado"),
+             ("text.", "texto escrito por IA"))  # fmt: skip
+
+
+def _ids_de_entrada(task: Any) -> list[str]:
+    ids: list[str] = []
+    for valor in (task.inputs or {}).values():
+        for item in valor if isinstance(valor, list) else [valor]:
+            if isinstance(item, dict) and item.get("artifact"):
+                ids.append(str(item["artifact"]))
+    return ids
+
+
+def _ia_do_trabalho(session: Session, job: Job, evidencia: str | None = None) -> list[str]:
+    """O que no vídeo foi feito por IA (etapas e arquivos de entrada gerados por IA).
+    Lista vazia = montagem sem IA."""
+    achados: list[str] = []
+    for task in job.tasks:
+        tentativa = task.last_good_attempt
+        if tentativa is not None and tentativa.evidence == Evidence.GENERATIVE:
+            nome = next((n for p, n in _NOMES_IA if task.capability.startswith(p)),
+                        task.capability)  # fmt: skip
+            if nome not in achados:
+                achados.append(nome)
+        for artefato in _ids_de_entrada(task):
+            if procedencia.evidencia_de_origem(session, artefato) == Evidence.GENERATIVE \
+                    and "arquivo gerado por IA" not in achados:  # fmt: skip
+                achados.append("arquivo gerado por IA")
+    if not achados and evidencia == Evidence.GENERATIVE:
+        achados.append("etapa feita por IA")
+    return achados
+
+
+def decidir_selo(ia: list[str], pedido: bool | None) -> tuple[bool, str]:
+    """Selo "feito com IA": ligado sempre que há IA (e não desliga); sem IA vem desligado, e o
+    dono pode ligar. Devolve (selo, motivo em português)."""
+    if ia:
+        if pedido is False:
+            raise ServiceError("este vídeo tem etapa feita por IA (" + ", ".join(ia[:3]) + "): o "
+                               "selo 'feito com IA' fica ligado (regra das redes e decisão do "
+                               "dono)")  # fmt: skip
+        return True, "ligado: o vídeo tem etapa feita por IA (" + ", ".join(ia[:3]) + ")"
+    if pedido:
+        return True, "ligado por você (montagem sem IA: o selo não é obrigatório)"
+    return False, ("desligado: montagem sem IA (nenhuma etapa do vídeo usou IA). Você pode "
+                   "ligar se quiser.")
+
+
+TERCEIROS = ("este vídeo foi feito a partir de material de terceiros (vídeo marcado como "
+             "'referência'): ele não é publicado como está. Use um vídeo próprio, licenciado "
+             "ou gerado pela fábrica.")
+
+
+def _motivo_terceiros(session: Session, job: Job) -> str | None:
+    """Vídeo que descende de material de terceiros (fonte 'referência', arquivo de entrada ou
+    o próprio vídeo entregue com essa origem) nunca vai para a rede."""
+    if job.source is not None and job.source.rights == Rights.REFERENCE:
+        return TERCEIROS
+    alvos: list[str] = []
+    for task in job.tasks:
+        alvos += _ids_de_entrada(task)
+        tentativa = task.last_good_attempt
+        if task.key.startswith("final/") and tentativa is not None:
+            entregue = (tentativa.outputs or {}).get("video")
+            if entregue:
+                alvos.append(str(entregue))
+    for artefato in dict.fromkeys(alvos):
+        if procedencia.descende_de_referencia(procedencia.origens(session, artefato)):
+            return TERCEIROS
+    return None
+
+
+def _conferir_trabalho(session: Session, job_id: str, conta: Conta | None = None,
+                       project_id: str | None = None) -> tuple[Job, dict[str, Any]]:  # fmt: skip
+    """O vídeo pode ir para uma rede? Devolve o trabalho e a ficha (caminho, evidência, o que
+    teve IA). Recusa: não pronto, simulado, feito de material de terceiros."""
     job = session.get(Job, job_id)
     if job is None:
         raise ServiceError(f"trabalho '{job_id}' não existe")
-    if job.project_id != conta.project_id:
+    if job.project_id != (conta.project_id if conta is not None else project_id):
         raise ServiceError("o vídeo é de outro projeto que a conta")
     if job.status != Status.DONE:
         raise EstadoInvalido("só vídeo pronto (com todas as etapas aprovadas) pode ser publicado")
     caminho, evidencia = _video_do_trabalho(session, job)
     if evidencia == Evidence.SIMULATED:
         raise EstadoInvalido("vídeo SIMULADO (teste) nunca é publicado em conta real")
-    return job, caminho, evidencia
+    terceiros = _motivo_terceiros(session, job)
+    if terceiros:
+        raise EstadoInvalido(terceiros)
+    return job, {"caminho": caminho, "evidencia": evidencia,
+                 "ia": _ia_do_trabalho(session, job, evidencia)}  # fmt: skip
 
 
 def pedir(session: Session, *, job_id: str, conta_id: str, legenda: str | None = None,
           titulo: str = "", hashtags: list[str] | None = None, link: str | None = None,
-          selo_ia: bool = True, publicidade: bool = True, horario: datetime | None = None,
-          rascunho: bool = False) -> Publicacao:  # fmt: skip
-    """Pede a publicação de um vídeo pronto numa conta. Nasce esperando a aprovação do dono."""
+          selo_ia: bool | None = None, publicidade: bool = True,
+          horario: datetime | None = None, rascunho: bool = False) -> Publicacao:  # fmt: skip
+    """Pede a publicação de um vídeo pronto numa conta. Nasce esperando a aprovação do dono.
+
+    ``selo_ia=None`` (padrão): ligado se o vídeo tem IA, desligado em montagem sem IA."""
     conta = obter_conta(session, conta_id)
     if conta.saude == "parada":
         raise EstadoInvalido(f"a conta {conta.arroba} está parada: nada é publicado nela")
-    job, _, evidencia = _conferir_trabalho(session, job_id, conta)
-    if not selo_ia and evidencia != Evidence.DETERMINISTIC:
-        raise ServiceError("este vídeo tem etapa feita por IA: o selo 'feito com IA' fica "
-                           "ligado (regra das redes e decisão do dono)")  # fmt: skip
+    job, ficha = _conferir_trabalho(session, job_id, conta)
+    selo, motivo_selo = decidir_selo(ficha["ia"], selo_ia)
     pub = Publicacao(project_id=conta.project_id, conta_id=conta.id, rede=conta.rede,
-                     origem="painel", estado="aguardando_aprovacao", selo_ia=selo_ia,
-                     publicidade=publicidade, rascunho=rascunho, titulo=titulo[:300],
-                     horario=_utc(horario))  # fmt: skip
+                     origem="painel", estado="aguardando_aprovacao", selo_ia=selo,
+                     selo_ia_motivo=motivo_selo, publicidade=publicidade, rascunho=rascunho,
+                     titulo=titulo[:300], horario=_utc(horario))  # fmt: skip
     _ligar_ao_trabalho(session, pub, job.id)
     campanha = None
     if pub.campanha_id:
@@ -474,52 +601,192 @@ def _pedido(pub: Publicacao, video: Path) -> PedidoPublicacao:
                             horario=_utc(pub.horario), rascunho=pub.rascunho)  # fmt: skip
 
 
-def enviar(session: Session, pub_id: str, *, transporte: Transporte | None = None
-           ) -> Publicacao:  # fmt: skip
-    """Manda a publicação APROVADA para a rede (ou para a pasta pronta)."""
-    pub = obter_publicacao(session, pub_id)
+def _recusar_se_nao_pode_enviar(pub: Publicacao) -> None:
+    if pub.estado == "enviando":
+        raise EstadoInvalido("esta publicação já está sendo enviada agora: espere a resposta "
+                             "(nada é mandado duas vezes)")  # fmt: skip
+    if pub.estado == "incerta":
+        raise EstadoInvalido("a conexão caiu durante o envio desta publicação: confira na rede "
+                             "se o vídeo saiu. Depois diga no painel: 'saiu' (cole o link) ou "
+                             "'não saiu' (aí dá para reenviar)")  # fmt: skip
+    if pub.estado in ("enviada", "agendada", "publicada", "manual"):
+        raise EstadoInvalido(f"esta publicação já foi enviada (está '{pub.estado}'): nada é "
+                             "mandado duas vezes")  # fmt: skip
+    if pub.estado == "falhou":
+        raise EstadoInvalido("o envio desta publicação falhou: cancele e peça de novo")
     if pub.estado != "aprovada" or not pub.aprovado_em:
         raise EstadoInvalido("falta a sua aprovação registrada para publicar este vídeo")
-    conta = obter_conta(session, pub.conta_id)
-    if conta.saude == "parada":
-        raise EstadoInvalido(f"a conta {conta.arroba} está parada: nada é publicado nela")
-    if not pub.job_id:
-        raise EstadoInvalido("publicação sem vídeo da fábrica")
-    _, video, _ = _conferir_trabalho(session, pub.job_id, conta)
-    dia = _utc(pub.horario) or now()
-    if publicacoes_do_dia(session, conta, dia) >= conta.limite_dia:
-        raise EstadoInvalido(f"a conta {conta.arroba} já tem {conta.limite_dia} postagem(ns) "
-                             f"em {dia.date().isoformat()} (limite por dia da conta): escolha "
-                             "outro dia ou aumente o limite da conta")  # fmt: skip
-    registro = integracao_de(session, conta)
-    porta = porta_da_conta(session, conta, transporte=transporte)
-    if not registro.ligada or "publicar" not in porta.suporta:
-        pasta = _pasta_manual(session, pub, video)
-        pub.estado = "manual"
-        pub.erro = ""
-        pub.id_pedido = str(pasta)
-        session.flush()
-        return pub
+
+
+INCERTA = ("a conexão caiu durante o envio e o vídeo pode ter saído: confira na rede antes de "
+           "tentar de novo (nada é reenviado sozinho). Detalhe: ")
+
+
+def _marcar(pub_id: str, estado: str, erro: str) -> None:
+    with session_scope() as session:
+        pub = session.get(Publicacao, pub_id)
+        if pub is not None:
+            pub.estado, pub.erro = estado, segredos.limpar_texto(erro)[:2000]
+            pub.enviando_desde = None
+
+
+def enviar(pub_id: str, *, transporte: Transporte | None = None) -> dict[str, Any]:
+    """Manda a publicação APROVADA para a rede (ou para a pasta pronta).
+
+    Sem publicação em dobro: antes de chamar a rede, a publicação passa de "aprovada" para
+    "enviando" numa gravação própria e confirmada (só um pedido consegue essa troca). Se a
+    conexão cai depois do envio, ela fica "incerta" e só volta a sair com a confirmação do dono
+    (``resolver``). Devolve a publicação (dicionário do painel)."""
+    with session_scope() as session:
+        pub = obter_publicacao(session, pub_id)
+        _recusar_se_nao_pode_enviar(pub)
+        conta = obter_conta(session, pub.conta_id)
+        if conta.saude == "parada":
+            raise EstadoInvalido(f"a conta {conta.arroba} está parada: nada é publicado nela")
+        if not pub.job_id:
+            raise EstadoInvalido("publicação sem vídeo da fábrica")
+        _, ficha = _conferir_trabalho(session, pub.job_id, conta)
+        video = ficha["caminho"]
+        dia = _utc(pub.horario) or now()
+        if publicacoes_do_dia(session, conta, dia) >= conta.limite_dia:
+            data = dia.astimezone(fuso_da_conta(conta)).date().strftime("%d/%m/%Y")
+            raise EstadoInvalido(f"a conta {conta.arroba} já tem {conta.limite_dia} postagem(ns) "
+                                 f"em {data} (limite por dia da conta): escolha outro dia ou "
+                                 "aumente o limite da conta")  # fmt: skip
+        registro = integracao_de(session, conta)
+        porta = porta_da_conta(session, conta, transporte=transporte)
+        # A trava: só um pedido troca "aprovada" por "enviando" (dois cliques = um envio).
+        tomou = session.execute(
+            update(Publicacao)
+            .where(Publicacao.id == pub.id, Publicacao.estado == "aprovada")
+            .values(estado="enviando", enviando_desde=now(), erro="")
+        ).rowcount  # fmt: skip
+        if tomou != 1:
+            raise EstadoInvalido("esta publicação já está sendo enviada agora: espere a resposta "
+                                 "(nada é mandado duas vezes)")  # fmt: skip
+        session.refresh(pub)
+        if not registro.ligada or "publicar" not in porta.suporta:
+            pasta = _pasta_manual(session, pub, video)
+            pub.estado, pub.erro, pub.enviando_desde = "manual", "", None
+            pub.id_pedido = str(pasta)
+            session.flush()
+            return publicacao_dict(pub)
+        pedido = _pedido(pub, video)
+    # Fora de qualquer gravação aberta: o "enviando" já está confirmado no banco.
     try:
-        resultado = porta.publicar(_pedido(pub, video))
+        resultado = porta.publicar(pedido)
     except IntegracaoErro as exc:
-        pub.estado = "falhou"
-        pub.erro = segredos.limpar_texto(str(exc))
-        session.flush()
+        if exc.talvez_enviado:
+            _marcar(pub_id, "incerta", INCERTA + str(exc))
+            raise EnvioIncerto(INCERTA + segredos.limpar_texto(str(exc))) from None
+        _marcar(pub_id, "falhou", str(exc))
         raise
-    pub.estado = resultado.estado
-    pub.id_pedido = resultado.id_pedido
-    pub.id_externo = resultado.id_externo or pub.id_externo
-    pub.endereco = resultado.endereco or pub.endereco
-    pub.erro = ""
-    if resultado.estado == "publicada":
-        pub.publicado_em = now()
-    elif resultado.estado == "agendada":
-        pub.publicado_em = _utc(pub.horario)
-    else:
-        pub.publicado_em = now()
+    except Exception as exc:  # noqa: BLE001 - erro inesperado depois de começar a mandar
+        detalhe = f"{type(exc).__name__}: {exc}"
+        _marcar(pub_id, "incerta", INCERTA + detalhe)
+        raise EnvioIncerto(INCERTA + segredos.limpar_texto(detalhe)) from None
+    with session_scope() as session:
+        pub = obter_publicacao(session, pub_id)
+        pub.estado = resultado.estado
+        pub.enviando_desde = None
+        pub.id_pedido = resultado.id_pedido
+        pub.id_externo = resultado.id_externo or pub.id_externo
+        pub.endereco = resultado.endereco or pub.endereco
+        pub.erro = ""
+        if resultado.estado == "agendada":
+            pub.publicado_em = _utc(pub.horario)
+        else:
+            pub.publicado_em = now()
+        session.flush()
+        return publicacao_dict(pub)
+
+
+def _recuperar_presos(session: Session) -> list[str]:
+    """"Enviando" sem resposta há mais de 30 min (a fábrica fechou no meio) vira "incerta".
+    Nunca volta a "aprovada" sozinha."""
+    limite = now() - ENVIO_PRESO_APOS
+    ids = []
+    for pub in session.scalars(select(Publicacao).where(Publicacao.estado == "enviando")):
+        desde = _utc(pub.enviando_desde)
+        if desde is None or desde < limite:
+            pub.estado, pub.enviando_desde = "incerta", None
+            pub.erro = INCERTA + "o envio ficou sem resposta (a fábrica fechou no meio?)"
+            ids.append(pub.id)
     session.flush()
-    return pub
+    return ids
+
+
+def recuperar_envios_presos() -> list[str]:
+    with session_scope() as session:
+        return _recuperar_presos(session)
+
+
+ACOES_INCERTA = ("saiu", "nao_saiu", "reenviar")
+
+
+def resolver(pub_id: str, acao: str, *, endereco: str | None = None,
+             confirmo_que_nao_saiu: bool = False,
+             transporte: Transporte | None = None) -> dict[str, Any]:  # fmt: skip
+    """O dono conferiu na rede uma publicação "incerta":
+    - ``saiu`` (com o link, se tiver): vira "publicada";
+    - ``nao_saiu``: vira "falhou" (pode cancelar e pedir de novo);
+    - ``reenviar`` com ``confirmo_que_nao_saiu=True``: volta a "aprovada" e é enviada de novo."""
+    if acao not in ACOES_INCERTA:
+        raise ServiceError(f"acao: use {', '.join(ACOES_INCERTA)}")
+    with session_scope() as session:
+        _recuperar_presos(session)
+        pub = obter_publicacao(session, pub_id)
+        if pub.estado != "incerta":
+            raise EstadoInvalido(f"só dá para resolver publicação 'incerta' (a conexão caiu no "
+                                 f"envio); esta está '{pub.estado}'")  # fmt: skip
+        if acao == "saiu":
+            if endereco:
+                _colar_link(session, pub, endereco)
+            pub.estado, pub.erro = "publicada", ""
+            pub.publicado_em = pub.publicado_em or now()
+            session.flush()
+            return publicacao_dict(pub)
+        if acao == "nao_saiu":
+            pub.estado, pub.erro = "falhou", "você conferiu na rede: o vídeo não saiu"
+            session.flush()
+            return publicacao_dict(pub)
+        if confirmo_que_nao_saiu is not True:
+            raise ServiceError("para reenviar, confirme que conferiu na rede e o vídeo NÃO saiu "
+                               "(confirmo_que_nao_saiu: true): assim nada sai em dobro")
+        pub.estado, pub.erro = "aprovada", ""
+        pub.aprovado_em = now()
+        pub.aprovado_por = "dono (reenvio confirmado: conferiu que não saiu)"
+    return enviar(pub_id, transporte=transporte)
+
+
+def _colar_link(session: Session, pub: Publicacao, endereco: str) -> None:
+    endereco = endereco.strip()
+    if not endereco.startswith(("http://", "https://")):
+        raise ServiceError("cole o link completo do vídeo publicado (começando com https://)")
+    rede = rede_do_endereco(endereco)
+    if rede not in (pub.rede, "outra"):
+        raise ServiceError(f"esse link é do {rede}, mas a publicação é do {pub.rede}")
+    ident = id_do_endereco(endereco)
+    if ident:
+        # a sincronização pode ter achado o vídeo antes ("descoberta"): junta as duas
+        outra = session.scalar(select(Publicacao).where(
+            Publicacao.conta_id == pub.conta_id, Publicacao.id_externo == ident,
+            Publicacao.id != pub.id))  # fmt: skip
+        if outra is not None:
+            if outra.origem != "descoberta":
+                raise ServiceError("esse link já está registrado em outra publicação desta conta")
+            for medida in session.scalars(select(MedidaPublicacao).where(
+                    MedidaPublicacao.publicacao_id == outra.id)):  # fmt: skip
+                medida.publicacao_id = pub.id
+            for venda in session.scalars(select(VendaAfiliado).where(
+                    VendaAfiliado.publicacao_id == outra.id)):  # fmt: skip
+                venda.publicacao_id = pub.id
+            pub.publicado_em = pub.publicado_em or outra.publicado_em
+            session.flush()
+            session.delete(outra)
+            session.flush()
+        pub.id_externo = ident
+    pub.endereco = endereco
 
 
 # ---------------------------------------------------------------- sincronização
@@ -560,10 +827,30 @@ def _gravar_lido(session: Session, conta: Conta, lido: VideoLido, fonte: str,
     return pub
 
 
+_trava_sincronizar = threading.Lock()
+
+
+def _pegar_trava() -> None:
+    if not _trava_sincronizar.acquire(blocking=False):
+        raise JaSincronizando("já estou sincronizando as contas agora (pelo botão ou pelo "
+                              "agendador): espere terminar e atualize a tela")  # fmt: skip
+
+
 def sincronizar_conta(conta_id: str, *, limite: int = 30,
                       transporte: Transporte | None = None) -> dict[str, Any]:  # fmt: skip
-    """Lê a conta agora: lista de vídeos e números de cada um, guardando a série no tempo."""
+    """Lê a conta agora: lista de vídeos e números de cada um, guardando a série no tempo.
+    Uma sincronização por vez (manual ou agendada): a segunda recebe ``JaSincronizando``."""
+    _pegar_trava()
+    try:
+        return _sincronizar_conta(conta_id, limite=limite, transporte=transporte)
+    finally:
+        _trava_sincronizar.release()
+
+
+def _sincronizar_conta(conta_id: str, *, limite: int = 30,
+                       transporte: Transporte | None = None) -> dict[str, Any]:  # fmt: skip
     with session_scope() as session:
+        _recuperar_presos(session)
         conta = obter_conta(session, conta_id)
         registro = integracao_de(session, conta)
         if not registro.ligada:
@@ -580,7 +867,7 @@ def sincronizar_conta(conta_id: str, *, limite: int = 30,
             for pub in pendentes:
                 try:
                     res = porta.acompanhar(pub.id_pedido)  # type: ignore[attr-defined]
-                except IntegracaoErro as exc:
+                except Exception as exc:  # noqa: BLE001 - uma falha de rede não para o resto
                     avisos.append(segredos.limpar_texto(str(exc)))
                     continue
                 if res.estado == "publicada":
@@ -599,8 +886,9 @@ def sincronizar_conta(conta_id: str, *, limite: int = 30,
             lidos = porta.listar_videos(limite)
         except NaoSuportado:
             lidos = []
-        except IntegracaoErro as exc:  # a lista do perfil falhou: os links colados ainda valem
-            erros.append("lista do perfil: " + segredos.limpar_texto(str(exc)))
+        except Exception as exc:  # noqa: BLE001 - a lista falhou: os links colados ainda valem
+            erros.append("lista do perfil: " + (segredos.limpar_texto(str(exc))
+                                                 or type(exc).__name__))  # fmt: skip
         achados = {v.endereco for v in lidos} | {v.id_externo for v in lidos}
         faltam = [e for e in conhecidos if e not in achados
                   and (id_do_endereco(e) or "") not in achados]  # fmt: skip
@@ -612,8 +900,9 @@ def sincronizar_conta(conta_id: str, *, limite: int = 30,
                 except NaoSuportado as exc:
                     avisos.append(str(exc))
                     break
-                except IntegracaoErro as exc:
-                    erros.append(f"{endereco}: " + segredos.limpar_texto(str(exc)))
+                except Exception as exc:  # noqa: BLE001 - um link quebrado não esconde os outros
+                    erros.append(f"{endereco}: " + (segredos.limpar_texto(str(exc))
+                                                     or type(exc).__name__))  # fmt: skip
         if lidos and erros:  # leu alguma coisa: o erro vira aviso, não falha
             avisos += erros
             erros = []
@@ -637,14 +926,18 @@ def sincronizar_tudo(projeto: str | None = None, *, limite: int = 30,
             consulta = consulta.where(Conta.project_id == services.get_project(session,
                                                                                projeto).id)
         ids = list(session.scalars(consulta.order_by(Conta.rede, Conta.arroba)))
-    saida = []
-    for conta_id in ids:
-        try:
-            saida.append(sincronizar_conta(conta_id, limite=limite, transporte=transporte))
-        except ServiceError as exc:
-            saida.append({"conta_id": conta_id, "ok": False, "lidos": 0,
-                          "erro": segredos.limpar_texto(str(exc))})  # fmt: skip
-    return saida
+    _pegar_trava()
+    try:
+        saida = []
+        for conta_id in ids:
+            try:
+                saida.append(_sincronizar_conta(conta_id, limite=limite, transporte=transporte))
+            except Exception as exc:  # noqa: BLE001 - uma conta com problema não para as outras
+                saida.append({"conta_id": conta_id, "ok": False, "lidos": 0,
+                              "erro": segredos.limpar_texto(str(exc)) or type(exc).__name__})
+        return saida
+    finally:
+        _trava_sincronizar.release()
 
 
 # ---------------------------------------------------------------- números
@@ -662,14 +955,33 @@ def _ultima(serie: list[MedidaPublicacao]) -> MedidaPublicacao | None:
     return serie[-1] if serie else None
 
 
-def _comissao(session: Session, pub_id: str) -> tuple[float | None, float | None, int]:
-    vendas = list(session.scalars(select(VendaAfiliado).where(
-        VendaAfiliado.publicacao_id == pub_id)))  # fmt: skip
-    if not vendas:
-        return None, None, 0
-    comissao = sum(v.comissao_brl or 0 for v in vendas)
-    valor = sum(v.valor_brl or 0 for v in vendas)
-    return round(comissao, 2), round(valor, 2), len(vendas)
+def _somar_vendas(lista: list[VendaAfiliado]) -> dict[str, Any]:
+    """Comissão CONFIRMADA (pedido concluído/pago) separada da estimada ou pendente; pedido
+    cancelado não conta. Nulo = não há venda daquele tipo (nunca vira zero inventado)."""
+    confirmada = estimada = valor = 0.0
+    n_conf = n_est = canceladas = 0
+    for v in lista:
+        tipo = vendas.tipo_da_comissao(v.situacao, estimada=bool(v.comissao_estimada))
+        if tipo == "cancelada":
+            canceladas += 1
+            continue
+        valor += v.valor_brl or 0
+        if tipo == "confirmada":
+            confirmada += v.comissao_brl or 0
+            n_conf += 1
+        else:
+            estimada += v.comissao_brl or 0
+            n_est += 1
+    validas = n_conf + n_est
+    return {"comissao_brl": round(confirmada, 2) if n_conf else None,
+            "comissao_estimada_brl": round(estimada, 2) if n_est else None,
+            "valor_vendido_brl": round(valor, 2) if validas else None,
+            "vendas": validas, "vendas_canceladas": canceladas}  # fmt: skip
+
+
+def _comissao(session: Session, pub_id: str) -> dict[str, Any]:
+    return _somar_vendas(list(session.scalars(select(VendaAfiliado).where(
+        VendaAfiliado.publicacao_id == pub_id))))  # fmt: skip
 
 
 def numeros_da_conta(session: Session, conta: Conta, agora: datetime | None = None
@@ -688,21 +1000,22 @@ def numeros_da_conta(session: Session, conta: Conta, agora: datetime | None = No
                    .visualizacoes for p in pubs]  # fmt: skip
         medianas_marco[marco] = metricas.mediana(valores)
     comissoes = {p.id: _comissao(session, p.id) for p in pubs}
+    # régua de comissão: só a CONFIRMADA, e só com 3 ou mais vídeos com venda
     por_mil = [c / (ultimas[p.id].visualizacoes / 1000) for p in pubs
-               if (c := comissoes[p.id][0]) is not None and ultimas[p.id]
+               if (c := comissoes[p.id]["comissao_brl"]) is not None and ultimas[p.id]
                and ultimas[p.id].visualizacoes]  # fmt: skip
-    mediana_por_mil = float(sorted(por_mil)[len(por_mil) // 2]) if por_mil else None
+    mediana_por_mil = metricas.mediana_por_mil(por_mil)
     itens = []
     for p in pubs:
         ultima = ultimas[p.id]
-        comissao, valor, n_vendas = comissoes[p.id]
+        soma = comissoes[p.id]
         leitura = metricas.avaliar(
             visualizacoes=ultima.visualizacoes if ultima else None, publicado_em=p.publicado_em,
             serie=pontos[p.id], mediana_conta=med, medianas_marco=medianas_marco,
-            comissao_brl=comissao, mediana_comissao_por_mil=mediana_por_mil, agora=agora)
-        itens.append(publicacao_dict(p, ultima) | {
-            "leitura": leitura.dict(), "vendas": n_vendas, "comissao_brl": comissao,
-            "valor_vendido_brl": valor, "medidas": len(series[p.id])})  # fmt: skip
+            comissao_brl=soma["comissao_brl"], mediana_comissao_por_mil=mediana_por_mil,
+            agora=agora)  # fmt: skip
+        itens.append(publicacao_dict(p, ultima) | soma | {
+            "leitura": leitura.dict(), "medidas": len(series[p.id])})  # fmt: skip
     return {"conta_id": conta.id, "rede": conta.rede, "arroba": conta.arroba,
             "mediana_visualizacoes": med, "medianas_marco": medianas_marco,
             "mediana_comissao_por_mil": mediana_por_mil, "publicacoes": itens}  # fmt: skip
@@ -713,12 +1026,14 @@ def publicacao_dict(p: Publicacao, ultima: MedidaPublicacao | None = None) -> di
         "id": p.id, "projeto_id": p.project_id, "conta_id": p.conta_id, "rede": p.rede,
         "id_externo": p.id_externo, "endereco": p.endereco, "titulo": p.titulo,
         "legenda": p.legenda, "hashtags": p.hashtags or [], "link": p.link,
-        "selo_ia": p.selo_ia, "publicidade": p.publicidade, "rascunho": p.rascunho,
+        "selo_ia": p.selo_ia, "selo_ia_motivo": p.selo_ia_motivo or "",
+        "publicidade": p.publicidade, "rascunho": p.rascunho,
         "job_id": p.job_id, "lote_id": p.lote_id, "campanha_id": p.campanha_id,
         "oferta_id": p.oferta_id, "formato": p.formato, "origem": p.origem, "estado": p.estado,
         "horario": _iso(p.horario), "aprovado_por": p.aprovado_por,
         "aprovado_em": _iso(p.aprovado_em), "publicado_em": _iso(p.publicado_em),
-        "erro": p.erro, "criado_em": _iso(p.criado_em),
+        "erro": p.erro, "criado_em": _iso(p.criado_em), "id_pedido": p.id_pedido,
+        "enviando_desde": _iso(p.enviando_desde),
         "visualizacoes": ultima.visualizacoes if ultima else None,
         "curtidas": ultima.curtidas if ultima else None,
         "comentarios": ultima.comentarios if ultima else None,
@@ -753,6 +1068,7 @@ def resumo(session: Session, project: Project, por: str = "conta",
             g = grupos.setdefault(chave, {"chave": chave, "publicacoes": 0,
                                           "visualizacoes": 0, "curtidas": 0, "comentarios": 0,
                                           "vendas": 0, "comissao_brl": 0.0,
+                                          "comissao_estimada_brl": 0.0,
                                           "valor_vendido_brl": 0.0, "promissores": 0,
                                           "vencedores": 0, "sem_numero": 0})  # fmt: skip
             g["publicacoes"] += 1
@@ -762,18 +1078,21 @@ def resumo(session: Session, project: Project, por: str = "conta",
                 g[campo] += item[campo] or 0
             g["vendas"] += item["vendas"]
             g["comissao_brl"] = round(g["comissao_brl"] + (item["comissao_brl"] or 0), 2)
+            g["comissao_estimada_brl"] = round(g["comissao_estimada_brl"]
+                                               + (item["comissao_estimada_brl"] or 0), 2)
             g["valor_vendido_brl"] = round(g["valor_vendido_brl"]
                                            + (item["valor_vendido_brl"] or 0), 2)  # fmt: skip
             g["promissores"] += item["leitura"]["selo_72h"] == "promissor"
             g["vencedores"] += item["leitura"]["selo_7d"] == "vencedor"
     # vendas que não acharam vídeo também aparecem (para não sumir dinheiro)
-    soltas = list(session.scalars(select(VendaAfiliado).where(
-        VendaAfiliado.project_id == project.id, VendaAfiliado.publicacao_id.is_(None))))
+    soltas = _somar_vendas(list(session.scalars(select(VendaAfiliado).where(
+        VendaAfiliado.project_id == project.id, VendaAfiliado.publicacao_id.is_(None)))))
     return {"projeto": project.slug, "por": por,
             "grupos": sorted(grupos.values(), key=lambda g: -g["visualizacoes"]),
-            "vendas_sem_video": {"quantidade": len(soltas),
-                                 "comissao_brl": round(sum(v.comissao_brl or 0
-                                                           for v in soltas), 2)}}  # fmt: skip
+            "vendas_sem_video": {"quantidade": soltas["vendas"],
+                                 "comissao_brl": soltas["comissao_brl"] or 0.0,
+                                 "comissao_estimada_brl": soltas["comissao_estimada_brl"]
+                                 or 0.0}}  # fmt: skip
 
 
 def publicacoes_do_trabalho(session: Session, job_id: str) -> list[dict[str, Any]]:
@@ -782,9 +1101,86 @@ def publicacoes_do_trabalho(session: Session, job_id: str) -> list[dict[str, Any
 
 
 def publicacoes_pendentes(session: Session, project: Project) -> list[dict[str, Any]]:
+    """O que precisa do dono: aprovar, enviar, postar à mão, ver falha ou conferir envio
+    incerto (a conexão caiu no meio)."""
+    _recuperar_presos(session)
     pubs = session.scalars(select(Publicacao).where(
         Publicacao.project_id == project.id,
-        or_(Publicacao.estado == "aguardando_aprovacao", Publicacao.estado == "aprovada",
-            Publicacao.estado == "manual", Publicacao.estado == "falhou"),
+        or_(*(Publicacao.estado == e for e in ("aguardando_aprovacao", "aprovada", "enviando",
+                                                "incerta", "manual", "falhou"))),
     ).order_by(Publicacao.criado_em))  # fmt: skip
     return [publicacao_dict(p) for p in pubs]
+
+
+# ---------------------------------------------------------------- o que pode ser publicado
+
+SEM_CONTA = ("sem conta ligada: cadastre uma conta de rede neste projeto (aba Redes) para "
+             "poder publicar")
+
+
+def publicaveis(session: Session, project: Project, *, conta_id: str | None = None,
+                limite: int = 100) -> dict[str, Any]:  # fmt: skip
+    """Cada vídeo pronto do projeto e, por conta, se pode ser pedido para publicação agora
+    (``pode_publicar``) e, se não, o motivo em português. Para o painel desabilitar o botão
+    com a explicação em vez de deixar o dono clicar e levar erro."""
+    consulta = select(Conta).where(Conta.project_id == project.id)
+    if conta_id:
+        conta = obter_conta(session, conta_id)
+        if conta.project_id != project.id:
+            raise ServiceError(f"conta '{conta_id}' não existe neste projeto")
+        consulta = consulta.where(Conta.id == conta_id)
+    contas = list(session.scalars(consulta.order_by(Conta.rede, Conta.arroba)))
+    agora = now()
+    hoje = {c.id: publicacoes_do_dia(session, c, agora) for c in contas}
+    portas = {c.id: integracao_de(session, c) for c in contas}
+    jobs = list(session.scalars(select(Job).where(
+        Job.project_id == project.id, Job.status == Status.DONE
+    ).order_by(Job.created_at.desc()).limit(max(1, min(limite, 500)))))  # fmt: skip
+    ja_pedidos = set(session.execute(select(Publicacao.job_id, Publicacao.conta_id).where(
+        Publicacao.job_id.in_([j.id for j in jobs]),
+        Publicacao.estado.not_in(("cancelada", "falhou")))).all())  # fmt: skip
+    videos = []
+    for job in jobs:
+        item: dict[str, Any] = {"job_id": job.id, "receita": job.recipe,
+                                "criado_em": _iso(job.created_at), "evidencia": None,
+                                "selo_ia": None, "selo_ia_motivo": "", "pode_publicar": False,
+                                "motivo": "", "contas": []}  # fmt: skip
+        try:
+            _, ficha = _conferir_trabalho(session, job.id, project_id=project.id)
+        except ServiceError as exc:
+            item["motivo"] = segredos.limpar_texto(str(exc))
+            videos.append(item)
+            continue
+        item["evidencia"] = ficha["evidencia"]
+        item["selo_ia"], item["selo_ia_motivo"] = decidir_selo(ficha["ia"], None)
+        if not contas:
+            item["motivo"] = SEM_CONTA
+            videos.append(item)
+            continue
+        for c in contas:
+            motivo, agendar = "", True
+            if c.saude == "parada":
+                motivo, agendar = f"a conta {c.arroba} está parada: nada é publicado nela", False
+            elif (job.id, c.id) in ja_pedidos:
+                motivo, agendar = f"este vídeo já foi pedido ou publicado em {c.arroba}", False
+            elif hoje[c.id] >= c.limite_dia:
+                motivo = (f"a conta {c.arroba} já tem {hoje[c.id]} postagem(ns) hoje (limite "
+                          f"{c.limite_dia} por dia): agende para outro dia")  # fmt: skip
+            registro = portas[c.id]
+            pelo_painel = registro.ligada and registro.porta in ("uploadpost", "youtube")
+            item["contas"].append({
+                "conta_id": c.id, "rede": c.rede, "arroba": c.arroba,
+                "pode_publicar": not motivo, "pode_agendar": agendar, "motivo": motivo,
+                "como": "pelo serviço de postagem" if pelo_painel else
+                        "pasta pronta (você posta no aplicativo)",
+                "postagens_hoje": hoje[c.id], "limite_dia": c.limite_dia,
+            })  # fmt: skip
+        item["pode_publicar"] = any(x["pode_publicar"] for x in item["contas"])
+        if not item["pode_publicar"]:
+            item["motivo"] = "; ".join(dict.fromkeys(x["motivo"] for x in item["contas"]))
+        videos.append(item)
+    return {"projeto": project.slug,
+            "contas": [{"conta_id": c.id, "rede": c.rede, "arroba": c.arroba, "saude": c.saude,
+                        "postagens_hoje": hoje[c.id], "limite_dia": c.limite_dia}
+                       for c in contas],
+            "videos": videos}  # fmt: skip

@@ -441,7 +441,7 @@ def test_sem_escolher_provedor_da_erro_claro():
     assert engine.run_job(job_id) == Status.FAILED
     with session_scope() as session:
         erro = _tarefas(session, job_id)["roteiro/escrever"].last_attempt.error
-    assert "openai-roteiro" in erro and "claude-roteiro" in erro and "Escolha" in erro
+    assert "openai-roteiro" in erro and "claude-roteiro" in erro and "escolha" in erro
     with session_scope() as session:
         slug = services.create_project(session, "Linha").slug
     saida = CliRunner().invoke(

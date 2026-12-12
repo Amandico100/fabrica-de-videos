@@ -81,6 +81,20 @@ class _PlacaBase:
 
     def estimativa(self, ctx: RunContext) -> custo.Estimativa:
         p = ctx.params
+        if p.get("fala_nova"):  # fala nova na mesma sessão: placa de 48 GB (A40) + InfiniteTalk
+            est = custo.estimar(
+                _duracoes(p), p.get("qualidade"), placa=custo.PLACA_FALA,
+                usd_por_hora=custo.PRECO_FALA_H.valor, usd_brl=get_settings().usd_brl, voz=False,
+            )  # fmt: skip
+            audio = ctx.inputs.get("audio_novo")
+            audio = audio[0] if isinstance(audio, list) and audio else audio
+            if isinstance(audio, Path) and audio.is_file():
+                from fabrica.media import audio as m_audio
+
+                dur = m_audio.duracao(audio)
+            else:
+                dur = float(p.get("fala_duracao_s") or sum(_duracoes(p)))
+            return custo.acrescentar_fala(est, dur, teto_usd=p.get("teto_placa_usd") or None)
         return custo.estimar(
             _duracoes(p), p.get("qualidade"), usd_por_hora=self._preco_referencia(ctx),
             usd_brl=get_settings().usd_brl, teto_usd=p.get("teto_placa_usd") or None,
@@ -102,7 +116,14 @@ class _PlacaBase:
         voz_alvo = ctx.inputs.get("voz_alvo")
         if isinstance(voz_alvo, list):
             voz_alvo = voz_alvo[0] if voz_alvo else None
-        if nivel.voz and voz_alvo is None:
+        audio_novo = ctx.inputs.get("audio_novo")  # fala nova: substitui a troca de voz
+        if isinstance(audio_novo, list):
+            audio_novo = audio_novo[0] if audio_novo else None
+        if p.get("fala_nova") and audio_novo is None:
+            raise NotCharged("a fala nova não chegou à etapa de placa (falta o áudio novo). Nada foi cobrado.")
+        if audio_novo is not None:
+            voz_alvo = None
+        elif nivel.voz and voz_alvo is None:
             raise NotCharged(
                 f"o nível {nivel.nome} troca a voz pela do personagem e falta a amostra da voz "
                 "(voz_alvo). Mande uma amostra de 10 a 30 s ou use o nível rascunho. Nada foi "
@@ -127,6 +148,7 @@ class _PlacaBase:
             camadas=bool(p.get("camadas")), cenario_limpo=cenario,
             texto_fundo=str(p.get("texto_fundo") or "").strip() or TEXTO_FUNDO_PADRAO,
             recorte_extra=str(p.get("recorte_extra") or "").strip(),
+            audio_novo=audio_novo, texto_fala=str(p.get("texto_fala") or "").strip(),
         )  # fmt: skip
 
     def _procedencia(self, ctx: RunContext) -> dict[str, Any]:
@@ -179,9 +201,10 @@ class _PlacaBase:
             raise
         except Exception as exc:  # noqa: BLE001 - toda falha sai com o gasto e o que fazer
             if fluxo.sessao is None or not fluxo.sessao.tentativas:
+                sobra = fluxo.sessao.aviso_de_sobra() if fluxo.sessao is not None else None
                 raise NotCharged(
                     f"a etapa de placa falhou antes de ligar qualquer placa (nada foi cobrado): "
-                    f"{exc}"
+                    f"{exc}" + (f" {sobra}" if sobra else "")
                 ) from exc
             motivo = str(exc) if isinstance(exc, ErroPlaca) else f"falha na montagem local: {exc}"
             raise self._erro(fluxo, est, motivo) from exc
@@ -202,6 +225,14 @@ class _PlacaBase:
             copia = ctx.workdir / "fundo_vivo.mp4"
             shutil.copy2(fluxo.fundo_cache, copia)  # o cache fica (próximos vídeos do cenário)
             outputs["fundo_vivo"] = copia
+        if resultado.fala is not None:  # fala nova: o vídeo inteiro dublado (mesma sessão)
+            outputs["video_fala"] = resultado.fala
+            if len(resultado.variantes_fala) > 1:
+                for n, v in enumerate(resultado.variantes_fala, start=1):
+                    copia = extras / f"fala_{n}.mp4"
+                    copia.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(v, copia)
+                    outputs[f"variante_fala_{n}"] = copia
         relatorio = resultado.relatorio | {
             "nivel": pedido.nivel.id, "modelo": MODELO, "estimativa_antes": est.como_dict(),
             "procedencia": self._procedencia(ctx),
@@ -222,14 +253,17 @@ class _PlacaBase:
         from fabrica.placa.sessao import ErroPlaca
 
         sessao = fluxo.sessao
-        gasto = sessao.custo_usd() if sessao else 0.0
+        gasto = 0.0
         base: dict[str, Any] = {"estimativa_antes": est.como_dict(), "relatorio": fluxo.relatorio}
         if sessao is not None:
             base |= sessao.base_custo()
-            presas = [t for t in sessao.tentativas if not t.apagada]
-            if presas:  # não sumiu: conta o pior caso até a hora marcada para ela se apagar
-                gasto += sum(t.usd_por_hora * (t.prazo_min + 5) / 60 for t in presas)
+            # Medido para as apagadas; pior caso (até a hora marcada) para as que não sumiram.
+            gasto = sessao.custo_pior_caso_usd()
+            if any(not t.apagada for t in sessao.tentativas):
                 base["aviso"] = "máquina não confirmada como apagada: contado o pior caso"
+            elif sessao.conferencia and not sessao.conferencia.get("zero", True):
+                base["aviso"] = "a conferência final da conta não deu zero: " + (
+                    sessao.aviso_de_sobra() or "")
         texto = f"{motivo} Gasto desta sessão: US$ {gasto:.2f} (teto US$ {est.teto_usd:.2f})."
         return ErroPlaca(texto, custo_parcial_usd=gasto if gasto > 0 else None,
                          base_custo_parcial=base)  # fmt: skip

@@ -7,8 +7,10 @@ Três jeitos de escrever, todos na mesma capacidade (`text.copy`) e no mesmo for
 - `openai-copy` / `claude-copy` (candidatos, pagos por token): a IA escreve as 3 variações
   seguindo as regras do R23 (gancho nos 2 primeiros segundos, sem promessa enganosa, sem
   depoimento inventado, sem número sem fonte, sem "cura").
-- Copy escrita pelo dono (`copy_pronta` no trabalho, ou `copy_editada` numa refação): qualquer
-  provedor devolve o texto dele sem chamar nada pago; rótulo "externo" (feito fora da fábrica).
+- Copy escrita pelo dono (`copy_pronta` no trabalho; `copy_editada` editada na prévia antes de
+  criar o trabalho ou numa refação): qualquer provedor devolve o texto dele sem chamar nada
+  pago; rótulo "externo" (texto do dono, não IA). Refazer a copy só com uma nota apaga a
+  edição e volta a chamar quem escreve (`engine.redo_task`).
 
 Toda copy passa pela MESMA conferência (`validar_copy`), venha de onde vier.
 
@@ -117,6 +119,57 @@ def numeros_sem_fonte(texto: str, fontes: str, *, contagem_max: int = 10) -> lis
             continue
         faltam.append(numero)
     return faltam
+
+
+_PRECO = re.compile(r"R\$\s*(\d[\d.,]*)")
+
+
+def centavos(texto: Any) -> int | None:
+    """'R$ 1.299,90' / '49,9' / '49.90' / 49.9 -> centavos (None = não é preço)."""
+    if isinstance(texto, int | float) and not isinstance(texto, bool):
+        return round(float(texto) * 100)
+    achado = _PRECO.search(str(texto or ""))
+    bruto = (achado.group(1) if achado else str(texto or "").strip()).rstrip(".,")
+    if not bruto or not re.fullmatch(r"\d[\d.,]*", bruto):
+        return None
+    if "," in bruto:
+        inteiro, decimal = bruto.rsplit(",", 1)
+        inteiro = inteiro.replace(".", "")
+    elif "." in bruto and len(bruto.rsplit(".", 1)[1]) != 3:
+        inteiro, decimal = bruto.rsplit(".", 1)
+    else:
+        inteiro, decimal = bruto.replace(".", ""), "0"
+    try:
+        return int(inteiro or "0") * 100 + round(int((decimal + "00")[:2]))
+    except ValueError:
+        return None
+
+
+def _reais(valor: int) -> str:
+    return f"R$ {valor // 100},{valor % 100:02d}"
+
+
+def conferir_precos(texto: str, oferta: dict[str, Any]) -> None:
+    """Achado E9: todo preço escrito na copy ("R$ ...") tem de ser igual ao da oferta (ou ao
+    de um dos produtos dos achadinhos). Vale para a copy do dono, editada ou da IA."""
+    citados = [c for c in (centavos(m.group(0)) for m in _PRECO.finditer(texto)) if c is not None]
+    if not citados:
+        return
+    fontes = [oferta.get("preco"), *[i.get("preco") for i in oferta.get("itens") or []]]
+    permitidos = {c for c in (centavos(f) for f in fontes if f) if c is not None}
+    for citado in citados:
+        if citado in permitidos:
+            continue
+        if not permitidos:
+            raise CopyInvalida(
+                f"a copy cita o preço {_reais(citado)}, mas a oferta não tem preço: informe o "
+                "preço na oferta (ou tire o preço da copy)"
+            )
+        oficial = " ou ".join(_reais(p) for p in sorted(permitidos))
+        raise CopyInvalida(
+            f"o preço da sua copy ({_reais(citado)}) é diferente do da oferta ({oficial}); "
+            "corrija o preço"
+        )
 
 
 # ------------------------------------------------------------------ oferta
@@ -284,6 +337,7 @@ def validar_variacao(
             f"a copy cita número que não está nos dados da oferta ({', '.join(faltam)}); "
             "use só números informados (preço, medidas) ou contagens até 10"
         )
+    conferir_precos(tudo, oferta)
     narracao = " ".join(falas)
     if faixa_s is not None:
         letras = len(narracao)

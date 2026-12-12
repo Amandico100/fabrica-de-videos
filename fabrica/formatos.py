@@ -120,12 +120,16 @@ FORMATOS: tuple[Formato, ...] = (
     ),
     Formato(
         id="apresentador_ia", ordem=9, nome="Apresentador de IA criado do zero (UGC)",
-        descricao="Uma pessoa criada pela IA falando para a câmera com o produto, a partir de "
-        "um roteiro.",
-        pede_do_dono=("o personagem do projeto (ficha e voz)", "a oferta", "o roteiro ou o tema"),
-        custo_min_brl=0.30, custo_max_brl=2.80, custo_por="20 s", marca="calculado",
+        descricao="Uma pessoa criada pela IA falando para a câmera com o produto. O jeito mais "
+        "natural: você grava a fala (a fábrica converte para a voz do personagem); a voz criada "
+        "a partir do texto também existe, mas ainda soa sintética. Este formato ainda não foi "
+        "provado em placa de verdade dentro do motor.",
+        pede_do_dono=("o personagem do projeto (imagem e voz)", "a oferta",
+                      "a fala gravada (melhor) ou o roteiro"),
+        # Cálculo: ≈ R$ 0,70 de placa por 9 s de vídeo (≈ R$ 3,30/min), mais a imagem do
+        # apresentador uma vez por personagem (custo de projeto, fora desta faixa).
+        custo_min_brl=0.60, custo_max_brl=0.80, custo_por="9 s", marca="calculado",
         receitas=("apresentador_ia", "ugc"), tem_rosto=True,
-        bloqueio="falta a receita no motor e a prova de fala nova com a boca certa (prova P4)",
     ),
     Formato(
         id="especialista", ordem=10, nome="Especialista modelado",
@@ -140,14 +144,24 @@ POR_ID = {f.id: f for f in FORMATOS}
 
 _PACOTES_DE_RECEITA = "receitas_"  # módulos fabrica/receitas_*.py registram receitas ao importar
 _falhas_ao_carregar: dict[str, str] = {}
+_carregou = False
+# Que receitas cada módulo registra: com o módulo quebrado, o cartão diz o erro de carga.
+RECEITAS_DO_MODULO = {"fabrica.receitas_loja": ("produto_narrado", "achadinhos", "copy_loja"),
+                      "fabrica.receitas_fala": ("apresentador_ia",)}
 
 
-def carregar_receitas_extras() -> dict[str, str]:
-    """Importa os módulos `fabrica/receitas_*.py` (receitas de outros construtores).
+def carregar_receitas_extras(*, de_novo: bool = False) -> dict[str, str]:
+    """Importa os módulos `fabrica/receitas_*.py` (receitas de outros construtores), UMA vez
+    por processo (achado E7: antes tentava de novo a cada pedido do painel).
 
-    Módulo com erro não derruba a lista de formatos: o erro fica anotado e o cartão continua
-    `em_construcao`. Devolve {módulo: erro} dos que falharam.
+    Módulo com erro não derruba a lista de formatos: o erro fica anotado, o cartão sai
+    `em_construcao` com "erro ao carregar" no bloqueio e `/api/saude` mostra o erro.
+    Devolve {módulo: erro} dos que falharam.
     """
+    global _carregou
+    if _carregou and not de_novo:
+        return erros_de_carga()
+    _carregou = True
     for info in pkgutil.iter_modules(fabrica.__path__):
         if not info.name.startswith(_PACOTES_DE_RECEITA):
             continue
@@ -158,7 +172,19 @@ def carregar_receitas_extras() -> dict[str, str]:
         except Exception as exc:  # noqa: BLE001 - receita em construção não derruba o painel
             log.warning("não consegui carregar %s: %r", nome, exc)
             _falhas_ao_carregar[nome] = repr(exc)
-    return dict(_falhas_ao_carregar)
+    return erros_de_carga()
+
+
+def erros_de_carga() -> dict[str, str]:
+    """{módulo: erro} das receitas que não carregaram (as de `recipes.py` e as extras)."""
+    return {**getattr(recipes, "ERROS_DE_CARGA", {}), **_falhas_ao_carregar}
+
+
+def _erro_da_receita(receita: str) -> str | None:
+    for modulo, erro in erros_de_carga().items():
+        if receita in RECEITAS_DO_MODULO.get(modulo, ()):
+            return erro
+    return None
 
 
 def _registradas() -> dict[str, recipes.Recipe]:
@@ -209,7 +235,12 @@ def cartao(formato: Formato, registradas: dict[str, recipes.Recipe] | None = Non
     )
     bloqueio = None
     if receita is None:
-        bloqueio = formato.bloqueio or "falta a receita no motor"
+        erro = next((e for r in formato.receitas if (e := _erro_da_receita(r))), None)
+        if erro:
+            bloqueio = (f"erro ao carregar a receita: {erro}. É defeito da fábrica, não do seu "
+                        "pedido: avise o suporte técnico")  # fmt: skip
+        else:
+            bloqueio = formato.bloqueio or "falta a receita no motor"
     return {
         "id": formato.id,
         "ordem": formato.ordem,

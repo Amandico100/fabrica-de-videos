@@ -403,6 +403,18 @@ def _estimar_placa(source: Source, params: dict) -> None:
              "(uma vez por tomada)")  # fmt: skip
 
 
+def _avisar_voz(session, voz_alvo: Path | None, personagem: str | None) -> None:
+    """Aviso grátis da voz-alvo (gravação abafada ou curta) antes de gastar. Não bloqueia."""
+    from fabrica.placa import voz
+
+    if voz_alvo:
+        aviso = voz.conferir_arquivo(voz_alvo).get("aviso")
+    else:
+        aviso = voz.aviso_da_amostra(session, personagem)
+    if aviso:
+        _say(f"Voz do personagem: {aviso}")
+
+
 @app.command("modelar")
 def modelar(
     fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
@@ -534,6 +546,20 @@ def modelar(
         typer.Option("--revisar-mencoes", help="Na placa: marca nome, @, preço e cupom do "
                      "original e para para você revisar antes de gerar"),
     ] = False,
+    audio_novo: Annotated[
+        Path | None,
+        typer.Option(exists=True, dir_okay=False,
+                     help="Na placa, fala nova (1ª opção, mais natural): SUA gravação lendo o "
+                     "roteiro adaptado; vira a voz do personagem e a boca é dublada no vídeo"),
+    ] = None,
+    fala_nova: Annotated[
+        str | None,
+        typer.Option(help="Na placa, fala nova (2ª opção, mais sintética): o texto do roteiro "
+                     "adaptado, falado por voz criada (precisa de --voz-por)"),
+    ] = None,
+    voz_por: Annotated[
+        str | None, typer.Option(help="Com --fala-nova: quem cria a voz do texto (PAGO)")
+    ] = None,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte.
 
@@ -571,6 +597,15 @@ def modelar(
         params["camadas"] = True
     if revisar_mencoes:
         params["revisar_mencoes"] = True
+    if audio_novo and fala_nova:
+        _fail("use --audio-novo (sua gravação, mais natural) OU --fala-nova (voz criada do texto)")
+    if fala_nova and fala_nova.strip():
+        if not voz_por:
+            _fail("--fala-nova usa voz criada do texto (PAGA): escolha quem fala com --voz-por "
+                  f"(opções: {_opcoes(Cap.SPEECH)}). Mais natural: grave você e use --audio-novo")
+        params["fala_nova"] = fala_nova.strip()
+    if (audio_novo or fala_nova) and not qualidade and not motor_video:
+        params["motor_video"] = "placa"  # a fala nova só existe na placa
     if trilha:
         params["trilha"] = str(trilha.resolve())
     if aprovar_sozinho:
@@ -583,7 +618,7 @@ def modelar(
         cap: chosen
         for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro),
                             (Cap.JUDGE, provedor_juiz),
-                            (Cap.ANIMATE_BASE, provedor_placa))  # fmt: skip
+                            (Cap.ANIMATE_BASE, provedor_placa), (Cap.SPEECH, voz_por))  # fmt: skip
         if chosen
     }
     _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
@@ -594,12 +629,18 @@ def modelar(
                 params["referencia_artifact"] = _enviar_referencia(
                     session, referencia, source.project_id
                 )
+            _avisar_voz(session, voz_alvo, personagem)  # conferência grátis: abafada? curta?
             if so_estimar:
                 _estimar_placa(source, params)
+                if audio_novo or params.get("fala_nova"):
+                    _estimar_fala_nova(source, params, audio_novo)
                 return
             if voz_alvo:
                 params["voz_alvo_artifact"] = _enviar_referencia(session, voz_alvo,
                                                                  source.project_id)  # fmt: skip
+            if audio_novo:
+                params["audio_novo_artifact"] = _enviar_referencia(session, audio_novo,
+                                                                   source.project_id)  # fmt: skip
             job = _criar_com_padroes(
                 session, project=source.project, source=source, recipe_id="modelar",
                 params=params, overrides=overrides, personagem=personagem,
@@ -618,6 +659,124 @@ def modelar(
             _fail(str(exc))
         job_id = job.id
         _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+def _estimar_fala_nova(source: Source, params: dict, audio: Path | None) -> None:
+    """Modelar com fala nova: a mesma sessão numa placa de 48 GB (A40) + o InfiniteTalk."""
+    from fabrica.media import audio as m_audio
+    from fabrica.placa import custo
+    from fabrica.recipes import select_shots
+
+    duracoes = [s.end - s.start for s in select_shots(list(source.shots), params)]
+    fala_s = m_audio.duracao(audio) if audio else sum(duracoes)
+    _say(f"Com fala nova ({fala_s:.1f} s, dublada na mesma placa: A40 de 48 GB):")
+    for nome in custo.NIVEIS:
+        est = custo.estimar(duracoes, nome, placa=custo.PLACA_FALA, voz=False,
+                            usd_por_hora=custo.PRECO_FALA_H.valor, usd_brl=get_settings().usd_brl)
+        est = custo.acrescentar_fala(est, fala_s, teto_usd=params.get("teto_placa_usd"))
+        _say(f"  {est.texto()}")
+
+
+@app.command("apresentador")
+def apresentador(
+    projeto: Annotated[str, typer.Option("--projeto", "-p", help="Identificador do projeto")],
+    gravacao: Annotated[
+        Path | None,
+        typer.Option(exists=True, dir_okay=False,
+                     help="1ª opção (mais natural): SUA gravação lendo o roteiro (vira a voz do "
+                     "personagem se ele tem amostra de voz)"),
+    ] = None,
+    texto: Annotated[str | None, typer.Option(help="O roteiro (o que ele fala)")] = None,
+    voz_criada: Annotated[
+        bool, typer.Option("--voz-criada", help="2ª opção (mais sintética): voz criada do texto "
+                           "(precisa de --voz-por)")
+    ] = False,
+    personagem: Annotated[str | None, typer.Option(help="Personagem (chr_...)")] = None,
+    imagem: Annotated[
+        Path | None, typer.Option(exists=True, dir_okay=False, help="Imagem pronta do apresentador")
+    ] = None,
+    descricao: Annotated[str | None, typer.Option(help="Quem é a pessoa (sem personagem)")] = None,
+    roupa: Annotated[str | None, typer.Option(help="Roupa")] = None,
+    cenario: Annotated[str | None, typer.Option(help="Cenário")] = None,
+    produto: Annotated[str | None, typer.Option(help="Produto (a copy e a cena usam)")] = None,
+    beneficios: Annotated[str | None, typer.Option(help="Benefícios, um por linha")] = None,
+    qualidade: Annotated[str, typer.Option(help="rascunho, padrao ou maximo")] = "padrao",
+    teto_placa: Annotated[float | None, typer.Option(help="Teto da placa em US$")] = None,
+    provedor_placa: Annotated[
+        str | None, typer.Option(help="Quem faz o vídeo (simulado-placa-fala-i2v = teste)")
+    ] = None,
+    imagem_por: Annotated[str | None, typer.Option(help="Quem faz a imagem (PAGO)")] = None,
+    voz_por: Annotated[str | None, typer.Option(help="Com --voz-criada: quem fala (PAGO)")] = None,
+    voz: Annotated[str | None, typer.Option(help="Com --voz-criada: id da voz")] = None,
+    aprovar_imagens: Annotated[
+        bool, typer.Option("--aprovar-imagens/--sem-aprovar-imagens",
+                           help="Parar na imagem até eu aprovar (padrão: parar)")
+    ] = True,
+    so_estimar: Annotated[
+        bool, typer.Option("--so-estimar", help="Mostra o custo da placa nos 3 níveis e sai")
+    ] = False,
+    duracao: Annotated[
+        float | None, typer.Option(help="Com --so-estimar e sem gravação: segundos de fala")
+    ] = None,
+    sem_padroes: _SemPadroes = False,
+) -> None:
+    """Apresentador de IA criado do zero: a imagem do personagem fala a sua gravação (PAGO, placa).
+
+    Sem gravação nem --voz-criada, o trabalho escreve o roteiro e para para você ler e gravar."""
+    from fabrica.media import audio as m_audio
+    from fabrica.placa import custo
+
+    if so_estimar:
+        seg = m_audio.duracao(gravacao) if gravacao else duracao
+        if not seg:
+            _fail("para estimar, mande --gravacao ou --duracao (segundos de fala)")
+        _say(f"Placa alugada (A40, InfiniteTalk): {seg:.1f} s de fala. Só a placa; a imagem "
+             "é à parte.")
+        for nome in custo.NIVEIS_FALA:
+            est = custo.estimar_fala(seg, "i2v", nome, usd_brl=get_settings().usd_brl,
+                                     teto_usd=teto_placa)
+            _say(f"  {est.texto()}")
+            for item in est.itens:
+                _say(f"      {item['marca']}  {item['o_que']}: {item['minutos']:.1f} min "
+                     f"({item['fonte']})")
+        return
+    if not provedor_placa:
+        _fail("escolha quem faz o vídeo com --provedor-placa (opções: "
+              f"{_opcoes(Cap.TALKING_HEAD)}); o InfiniteTalk ainda está em teste")
+    if voz_criada and not voz_por:
+        _fail("--voz-criada é paga: escolha quem fala com --voz-por (opções: "
+              f"{_opcoes(Cap.SPEECH)})")
+    params: dict = {"qualidade": qualidade, "aprovar_imagens": aprovar_imagens,
+                    "fonte_fala": "voz_criada" if voz_criada else "gravacao"}
+    for name, value in (("texto", texto), ("descricao_personagem", descricao), ("roupa", roupa),
+                        ("cenario", cenario), ("produto", produto), ("beneficios", beneficios),
+                        ("teto_placa_usd", teto_placa), ("voz", voz)):
+        if value not in (None, ""):
+            params[name] = value
+    overrides = {cap: escolhido for cap, escolhido in (
+        (Cap.TALKING_HEAD, provedor_placa), (Cap.IMAGE_GENERATE, imagem_por), (Cap.SPEECH, voz_por))
+        if escolhido}
+    with session_scope() as session:
+        try:
+            project = services.get_project(session, projeto)
+            if gravacao:
+                params["gravacao_artifact"] = _enviar_referencia(session, gravacao, project.id)
+            if imagem:
+                params["imagem_artifact"] = _enviar_referencia(session, imagem, project.id)
+            job = _criar_com_padroes(
+                session, project=project, source=None, recipe_id="apresentador_ia", params=params,
+                overrides=overrides, personagem=personagem, sem_padroes=sem_padroes,
+            )
+        except (services.ServiceError, engine.EngineError, catalog.CatalogError, ValueError) as exc:
+            _fail(str(exc))
+        job_id = job.id
+        _say(f"Trabalho {job_id} criado com {len(job.tasks)} tarefas.")
+        if not any(t.capability == Cap.TALKING_HEAD for t in job.tasks):
+            _say("Sem gravação: o trabalho escreve o roteiro e para. Leia em voz alta, grave e "
+                 "rode de novo com --gravacao arquivo.")
     _run(job_id, _on_event)
     with session_scope() as session:
         _print_summary(session, session.get(Job, job_id))
@@ -1281,6 +1440,11 @@ def servir(
     if abrir:
         threading.Timer(4.0, webbrowser.open, [f"http://127.0.0.1:{porta}"]).start()
     _say(f"Painel em http://127.0.0.1:{porta}  (para desligar: Ctrl+C nesta janela)")
+    import os
+
+    # Com o servidor no ar, vídeo parado pelo teto do dia volta sozinho quando o dia vira
+    # (FABRICA_RETOMAR_PARADOS_PELO_DIA=0 no .env desliga).
+    os.environ.setdefault("FABRICA_SERVIDOR", "1")
     uvicorn.run("fabrica.api:app", host=host, port=porta, log_level="info")
 
 
@@ -1618,18 +1782,21 @@ def _api_runpod():
 @placa_app.command("estado")
 def placa_estado() -> None:
     """Saldo, máquinas e volumes na conta do RunPod (consulta grátis)."""
-    from fabrica.placa.sessao import PREFIXO
+    from fabrica.placa.sessao import estado_da_conta
 
-    api = _api_runpod()
-    _say(f"Saldo do RunPod: US$ {api.saldo():.2f}")
-    maquinas = api.maquinas()
-    for m in maquinas:
-        dono = "da fábrica" if str(m.get("name", "")).startswith(PREFIXO) else "outra"
-        _say(f"  máquina {m.get('id')}  {m.get('name')}  {m.get('status')}  ({dono})")
-    volumes = api.volumes()
-    for v in volumes:
+    r = estado_da_conta(_api_runpod())
+    if "saldo_usd" in r:
+        _say(f"Saldo do RunPod: US$ {r['saldo_usd']:.2f}")
+    for m in r["maquinas"]:
+        dono = "da fábrica" if m["da_fabrica"] else "outra"
+        _say(f"  máquina {m['id']}  {m['nome']}  {m['estado']}  ({dono})")
+    for v in r["volumes"]:
         _say(f"  volume {v.get('id')}  {v.get('name')}  ({v.get('tipo')})")
-    if not maquinas and not volumes:
+    for erro in r["erros"]:
+        _say(f"  não consegui consultar: {erro}")
+    if r["aviso"]:
+        _say(r["aviso"])
+    if r["zero"]:
         _say("  nenhuma máquina e nenhum volume: nada sendo cobrado")
 
 
@@ -1652,23 +1819,173 @@ def placa_voz(
         except services.ServiceError as exc:
             _fail(str(exc))
         _say(f"Amostra de voz guardada: {r['amostra']} ({r['duracao_s']:.1f} s)")
+        if r.get("aviso"):
+            _say(r["aviso"])
+
+
+@placa_app.command("voz-criar")
+def placa_voz_criar(
+    personagem: Annotated[str, typer.Argument(help="Id do personagem (chr_...)")],
+    descricao: Annotated[str, typer.Option(help="Como é a voz: idade, timbre, sotaque, gravação "
+                                           "limpa (inglês rende melhor)")],
+    tomadas: Annotated[
+        int | None, typer.Option(help="Tomadas de referência, 1 a 5 (padrão 3)")
+    ] = None,
+    teto_placa: Annotated[
+        float | None, typer.Option(help="Teto da sessão em US$ (apaga antes)")
+    ] = None,
+    so_estimar: Annotated[
+        bool, typer.Option("--so-estimar", help="Só mostra o custo previsto e sai")
+    ] = False,
+    provedor: Annotated[str | None, typer.Option(help="Padrão: runpod-placa-voxcpm2-desenho; "
+                                                 "simulado-placa-voz = teste sem gasto")] = None,
+) -> None:
+    """Cria a voz do personagem pela descrição (VoxCPM2 na placa alugada): a tomada mais limpa
+    vira a voz fixa; as outras ficam como finalistas para você ouvir e trocar."""
+    from fabrica.db import Character
+    from fabrica.placa import voz
+
+    with session_scope() as session:
+        character = session.get(Character, personagem)
+        if character is None:
+            _fail(f"personagem {personagem} não existe")
+        try:
+            est = voz.estimar_criacao(descricao, tomadas=tomadas, teto_placa_usd=teto_placa,
+                                      provedor=provedor)  # fmt: skip
+            _say(est["texto"])
+            for item in est["itens"]:
+                _say(f"      {item['marca']}  {item['o_que']}: {item['minutos']:.1f} min "
+                     f"({item['fonte']})")  # fmt: skip
+            if so_estimar:
+                return
+            job = voz.criar_trabalho(session, character, descricao=descricao, tomadas=tomadas,
+                                     teto_placa_usd=teto_placa, provedor=provedor)  # fmt: skip
+            job_id = job.id
+        except (services.ServiceError, engine.EngineError, catalog.CatalogError,
+                ValueError) as exc:  # fmt: skip
+            _fail(str(exc))
+        _say(f"Trabalho {job_id} criado.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        r = voz.estado(session, session.get(Character, personagem))
+    criacao = r.get("criacao") or {}
+    if criacao.get("estado") != "pronta":
+        _fail(f"a voz não foi criada: {criacao.get('erro') or criacao.get('estado')}")
+    _say(f"Voz criada: {r['amostra']} ({r.get('origem')}). Custo: US$ "
+         f"{float(criacao.get('custo_usd') or 0):.4f}.")  # fmt: skip
+    if criacao.get("aviso"):
+        _say(criacao["aviso"])
+    for f in r["finalistas"]:
+        q = f.get("qualidade") or {}
+        _say(f"  {'*' if f['atual'] else ' '} {f['nome']}  {f['amostra']}  limpeza (CPPS) "
+             f"{q.get('cpps_db')}  banda {q.get('banda_995_hz')} Hz")  # fmt: skip
+    _say("Para trocar pela outra finalista: POST /api/personagens/<id>/voz/escolher {amostra}.")
+
+
+@placa_app.command("narrar")
+def placa_narrar(
+    personagem: Annotated[str, typer.Argument(help="Id do personagem (chr_...) com voz na ficha")],
+    texto: Annotated[list[str], typer.Option(help="O que falar; repita --texto para um lote "
+                                             "(todos numa sessão de placa só)")],
+    teto_placa: Annotated[
+        float | None, typer.Option(help="Teto da sessão em US$ (apaga antes)")
+    ] = None,
+    so_estimar: Annotated[
+        bool, typer.Option("--so-estimar", help="Só mostra o custo previsto e sai")
+    ] = False,
+    provedor: Annotated[str | None, typer.Option(help="Padrão: runpod-placa-voxcpm2; "
+                                                 "simulado-placa-voz = teste sem gasto")] = None,
+) -> None:
+    """RASCUNHO: fala os textos com a voz aberta VoxCPM2 (reprovada pelo seu ouvido em 11/12 como
+    narração final). Para narração de verdade use `fabrica placa converter` (gravação → voz)."""
+    from fabrica.db import Character
+    from fabrica.placa import voz
+
+    with session_scope() as session:
+        character = session.get(Character, personagem)
+        if character is None:
+            _fail(f"personagem {personagem} não existe")
+        try:
+            est = voz.estimar_narracao(texto, teto_placa_usd=teto_placa, provedor=provedor)
+            _say(est["texto"])
+            for item in est["itens"]:
+                _say(f"      {item['marca']}  {item['o_que']}: {item['minutos']:.1f} min "
+                     f"({item['fonte']})")  # fmt: skip
+            if aviso := voz.aviso_da_amostra(session, personagem):
+                _say(f"Voz do personagem: {aviso}")
+            if so_estimar:
+                return
+            job = voz.criar_narracao(session, character, textos=texto, teto_placa_usd=teto_placa,
+                                     provedor=provedor)  # fmt: skip
+            job_id = job.id
+        except (services.ServiceError, engine.EngineError, catalog.CatalogError,
+                ValueError) as exc:  # fmt: skip
+            _fail(str(exc))
+        _say(f"Trabalho {job_id} criado.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
+
+
+@placa_app.command("converter")
+def placa_converter(
+    personagem: Annotated[str, typer.Argument(help="Id do personagem (chr_...) com voz na ficha")],
+    gravacao: Annotated[Path, typer.Argument(exists=True, dir_okay=False,
+                                             help="A fala gravada (celular, lugar silencioso)")],
+    teto_placa: Annotated[
+        float | None, typer.Option(help="Teto da sessão em US$ (apaga antes)")
+    ] = None,
+    so_estimar: Annotated[
+        bool, typer.Option("--so-estimar", help="Só confere a gravação e mostra o custo")
+    ] = False,
+    provedor: Annotated[str | None, typer.Option(
+        help="Padrão: runpod-placa-seedvc-fala; simulado-placa-seedvc-fala = teste sem gasto"
+    )] = None,
+) -> None:
+    """Narração a partir de uma gravação: troca só o timbre pela voz do personagem (Seed-VC
+    44 kHz na placa), mantendo o seu ritmo e emoção. Confere a gravação de graça antes."""
+    from fabrica.db import Character
+    from fabrica.placa import voz
+
+    with session_scope() as session:
+        character = session.get(Character, personagem)
+        if character is None:
+            _fail(f"personagem {personagem} não existe")
+        try:
+            previa = voz.estimar_gravacao(session, character, gravacao, teto_placa_usd=teto_placa,
+                                          provedor=provedor)  # fmt: skip
+            for aviso in previa["avisos"]:
+                _say(aviso)
+            _say(previa["estimativa"]["texto"])
+            for item in previa["estimativa"]["itens"]:
+                _say(f"      {item['marca']}  {item['o_que']}: {item['minutos']:.1f} min "
+                     f"({item['fonte']})")  # fmt: skip
+            if so_estimar:
+                return
+            job = voz.criar_da_gravacao(session, character, gravacao, teto_placa_usd=teto_placa,
+                                        provedor=provedor, de="linha de comando")  # fmt: skip
+            job_id = job.id
+        except (services.ServiceError, engine.EngineError, catalog.CatalogError,
+                ValueError) as exc:  # fmt: skip
+            _fail(str(exc))
+        _say(f"Trabalho {job_id} criado.")
+    _run(job_id, _on_event)
+    with session_scope() as session:
+        _print_summary(session, session.get(Job, job_id))
 
 
 @placa_app.command("limpar")
 def placa_limpar() -> None:
     """Apaga toda máquina com nome `fabrica-` que tenha sobrado (ligada ou parada)."""
-    from fabrica.placa.sessao import PREFIXO
+    from fabrica.placa.sessao import limpar_sobras
 
-    api = _api_runpod()
-    apagadas = []
-    for m in api.maquinas():
-        if str(m.get("name", "")).startswith(PREFIXO):
-            api.apagar(str(m["id"]))
-            apagadas.append(str(m["id"]))
-    _say(f"Apagadas: {', '.join(apagadas) or 'nenhuma'}")
-    restam = [m for m in api.maquinas() if str(m.get("name", "")).startswith(PREFIXO)]
-    if restam:
-        _fail(f"ainda aparecem na conta: {', '.join(str(m.get('id')) for m in restam)}; "
+    r = limpar_sobras(_api_runpod())
+    if r.get("erro") and not (r["apagadas"] or r["restam"]):
+        _fail(f"{r['erro']}; rode de novo em 1 minuto ou apague no site do RunPod")
+    _say("Apagadas: " + (", ".join(f"{m['id']} ({m['nome']})" for m in r["apagadas"])
+                         or "nenhuma"))  # fmt: skip
+    if r["restam"]:
+        _fail(f"ainda aparecem na conta: {', '.join(m['id'] for m in r['restam'])}; "
               "rode de novo em 1 minuto ou apague no site do RunPod")  # fmt: skip
     _say("Conferido: nenhuma máquina da fábrica na conta.")
 

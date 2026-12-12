@@ -6,6 +6,7 @@ Nada aqui usa rede, chave ou modelo baixado: gerador, juiz e medidor são dublê
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -312,6 +313,31 @@ def test_estimativa_do_provedor_e_o_pior_caso_limitado_ao_teto(tmp_path: Path, d
     usd, _ = provedor.estimate_cost(_ctx(tmp_path, teto_imagem_usd=0.2))
     assert usd == pytest.approx(0.2)
     assert base["estimativa_do_nivel"]["minimo_usd"] == pytest.approx(2 * 0.06 + 0.03)
+
+
+class JuizQueRepete(JuizFalso):
+    """Juiz que estima o pior caso (3 tentativas de formato) e cobra o pior caso de verdade."""
+
+    def estimate_cost(self, ctx):
+        return 0.09, {"base": "falsa", "usd_uma_chamada": 0.03, "chamadas_no_pior_caso": 3}
+
+    def run(self, ctx: RunContext) -> RunResult:
+        res = super().run(ctx)
+        return dataclasses.replace(res, cost_usd=0.09)
+
+
+def test_p7_laco_confere_o_teto_com_o_pior_caso_do_juiz(tmp_path: Path, dubles, monkeypatch):
+    """Revisão P7: o laço conferia o teto com UMA chamada do juiz (US$ 0,03), mas ele pode
+    repetir e cobrar 0,09. Com teto 0,17: duas imagens (0,10) + juiz de 0,09 passaria do teto."""
+    juiz = JuizQueRepete([7.0])
+    monkeypatch.setitem(_REGISTRY, "openai-juiz", juiz)
+    provedor = get_provider("qualidade-imagem")
+    res = provedor.run(_ctx(tmp_path, teto_imagem_usd=0.17))
+    assert res.cost_usd <= 0.17 + 1e-9
+    assert juiz.ctxs == []  # o juiz no pior caso não cabia: não foi chamado
+    _, base = provedor.estimate_cost(_ctx(tmp_path))
+    assert base["usd_por_juiz"] == pytest.approx(0.03)  # o preço típico, para exibir
+    assert base["usd_por_juiz_pior_caso"] == pytest.approx(0.09)
 
 
 def test_nivel_rascunho_nao_chama_juiz(tmp_path: Path, dubles):

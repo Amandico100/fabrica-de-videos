@@ -35,7 +35,9 @@ CHAVE_FINAL = "final/loja"
 recipes.DELIVERY_ORDER += (CHAVE_FINAL,)  # as variações (final/loja-v2...) entram na soma
 _CAMPOS_OFERTA = ("produto", "nome_curto", "beneficios", "preco", "chamada_final", "publico",
                   "nicho", "tema", "detalhes", "tom", "produtos", "itens", "duracao_alvo_s",
-                  "copy_pronta", "aviso_publi", "nao_pode_dizer", "link")  # fmt: skip
+                  "copy_pronta", "copy_editada", "aviso_publi", "nao_pode_dizer",
+                  "link")  # fmt: skip
+EXT_AUDIO = frozenset({".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac", ".opus"})
 _CAMPOS_MONTAGEM = ("efeitos", "legendas", "estilo_legenda", "cor_destaque", "largura", "altura",
                     "fps", "plano_min_s", "plano_max_s", "volume_trilha", "estilo_visual",
                     "cortes_na_batida")  # fmt: skip
@@ -260,6 +262,77 @@ def _fotos_da_biblioteca(params: dict[str, Any]) -> list[str]:
     return [str(a) for papel in ("produto", "objeto") for a in grupos.get(papel) or []]
 
 
+def _juntar_proibidas(*fontes: Any) -> str:
+    """Junta o "não pode dizer" de várias ofertas (texto com uma frase por linha ou lista),
+    sem repetir (achado E3: nos achadinhos, o de cada oferta vale para o vídeo inteiro)."""
+    frases: list[str] = []
+    for fonte in fontes:
+        for frase in copy_loja.linhas(fonte):
+            if frase.lower() not in {f.lower() for f in frases}:
+                frases.append(frase)
+    return "\n".join(frases)
+
+
+def _achadinhos_das_ofertas(job: Job, ids: list[str], oferta_params: dict[str, Any]
+                            ) -> list[dict[str, Any]]:  # fmt: skip
+    """Achadinhos com uma oferta por produto: itens (nome, 1º benefício, preço) na ordem, se
+    a lista de produtos não veio, e o "não pode dizer" de TODAS as ofertas (e o da oferta da
+    campanha, se houver) na conferência da copy."""
+    params = job.params
+    fotografias = _ofertas_da_lista(job, ids)
+    if not copy_loja.linhas(params.get("produtos")):
+        itens = []
+        for f in fotografias:
+            item = {"nome": str(f.get("nome") or "")}
+            if f.get("pode_dizer"):
+                item["beneficio"] = str(f["pode_dizer"][0])
+            if f.get("preco_brl") not in (None, ""):
+                item["preco"] = preco_em_reais(f["preco_brl"])
+            itens.append(item)
+        oferta_params["itens"] = itens
+    proibidas = _juntar_proibidas(
+        oferta_params.get("nao_pode_dizer"), (params.get("oferta") or {}).get("nao_pode_dizer"),
+        *(f.get("nao_pode_dizer") for f in fotografias),
+    )  # fmt: skip
+    if proibidas:
+        oferta_params["nao_pode_dizer"] = proibidas
+    return fotografias
+
+
+def _conferir_trilhas(params: dict[str, Any]) -> None:
+    """Achado E6: música com caminho errado vira erro claro já na criação (antes, o vídeo
+    falhava no meio com erro técnico)."""
+    trilhas = [str(params.get("trilha") or "").strip(), *_lista(params.get("trilhas"))]
+    for trilha in (t for t in trilhas if t):
+        caminho = Path(trilha)
+        if caminho.suffix.lower() not in EXT_AUDIO:
+            raise ValueError(f"a música '{caminho.name}' não é um arquivo de áudio (use "
+                             f"{', '.join(sorted(EXT_AUDIO))})")  # fmt: skip
+        if not caminho.is_file():
+            raise ValueError(f"não achei a música '{trilha}': confira o caminho do arquivo "
+                             "(ou deixe vazio e escolha a música no aplicativo ao postar)")
+
+
+def _conferir_copy_editada(params: dict[str, Any], oferta_params: dict[str, Any],
+                           precisa: int) -> None:  # fmt: skip
+    """Copy que o dono editou na prévia, antes de criar o trabalho (`copy_editada`): passa
+    pelas mesmas conferências (frases proibidas, preço igual ao da oferta) já na criação."""
+    if not params.get("copy_editada"):
+        return
+    try:
+        brutas = copy_loja.copy_do_dono({"copy_editada": params["copy_editada"]},
+                                        copy_loja.oferta_dos_params(oferta_params)) or []
+        if len(brutas) < precisa:
+            raise ValueError(f"o vídeo usa a variação {precisa} da copy: mande pelo menos "
+                             f"{precisa} variações na copy editada (pode repetir as que não "
+                             "mudou)")  # fmt: skip
+        copy_loja.validar_copy({"variacoes": brutas}, copy_loja.oferta_dos_params(oferta_params),
+                               faixa_s=None, quantas=len(brutas), conferir_numeros=False,
+                               publi=bool(params.get("aviso_publi", True)))  # fmt: skip
+    except (copy_loja.CopyInvalida, copy_loja.NotCharged) as exc:
+        raise ValueError(f"a sua copy não passou na conferência: {exc}") from None
+
+
 def _oferta_e_material(
     job: Job, source: Source | None, shots: list[Shot], formato: str
 ) -> tuple[dict[str, Any], list[_Mat]]:
@@ -275,19 +348,12 @@ def _oferta_e_material(
     if formato == "achadinhos":
         ids = _lista(params.get("ofertas_ids"))
         if ids:
-            fotografias = _ofertas_da_lista(job, ids)
-            if not copy_loja.linhas(params.get("produtos")):
-                itens = []
-                for f in fotografias:
-                    item = {"nome": str(f.get("nome") or "")}
-                    if f.get("pode_dizer"):
-                        item["beneficio"] = str(f["pode_dizer"][0])
-                    if f.get("preco_brl") not in (None, ""):
-                        item["preco"] = preco_em_reais(f["preco_brl"])
-                    itens.append(item)
-                oferta_params["itens"] = itens
+            fotografias = _achadinhos_das_ofertas(job, ids, oferta_params)
             for i, f in enumerate(fotografias, start=1):
                 mats += _materiais_da_oferta(f, i)
+        elif (params.get("oferta") or {}).get("nao_pode_dizer"):
+            oferta_params["nao_pode_dizer"] = _juntar_proibidas(
+                oferta_params.get("nao_pode_dizer"), params["oferta"]["nao_pode_dizer"])
         try:
             itens = copy_loja.oferta_dos_params(oferta_params)["itens"]
         except copy_loja.NotCharged as exc:
@@ -334,6 +400,7 @@ def _plano_loja(job: Job, source: Source | None, shots: list[Shot], formato: str
             "sua copy para a fábrica escrever as 3"
         )
     estilos_loja.obter(params.get("estilo_visual"))  # estilo que não existe: erro já aqui
+    _conferir_trilhas(params)
     oferta_params, mats = _oferta_e_material(job, source, shots, formato)
     # Confere a oferta já na criação (erro claro antes de gastar qualquer coisa).
     try:
@@ -341,6 +408,7 @@ def _plano_loja(job: Job, source: Source | None, shots: list[Shot], formato: str
         copy_loja.duracao_alvo(oferta_params)
     except copy_loja.NotCharged as exc:
         raise ValueError(str(exc)) from None
+    _conferir_copy_editada(params, oferta_params, variacoes if variacoes > 1 else escolhida)
     vozes = _lista(params.get("vozes"))
     trilhas = _lista(params.get("trilhas")) if params.get("trilhas") else []
     copy_key = "copy/escrever"
@@ -411,15 +479,30 @@ def _plan_achadinhos(job: Job, source: Source | None, shots: list[Shot]) -> list
 def _plan_copy_loja(job: Job, source: Source | None, shots: list[Shot]) -> list[TaskSpec]:
     params = job.params
     formato = str(params.get("formato") or "produto_narrado")
-    oferta_params = params_da_oferta(params.get("oferta") or {})
+    oferta_params = (params_da_oferta(params.get("oferta") or {})
+                     if formato != "achadinhos" else {})  # fmt: skip
     oferta_params |= {k: params[k] for k in _CAMPOS_OFERTA if params.get(k) not in (None, "")}
     oferta_params["formato"] = formato
     oferta_params.setdefault("chamada_final", CHAMADA_PADRAO)
+    if formato == "achadinhos":
+        # Prévia dos achadinhos com várias ofertas (uma por produto, na ordem): mesmos itens
+        # e mesmo "não pode dizer" de todas que o vídeo vai usar.
+        ids = _lista(params.get("ofertas_ids"))
+        if ids:
+            _achadinhos_das_ofertas(job, ids, oferta_params)
+        elif (params.get("oferta") or {}).get("nao_pode_dizer"):
+            oferta_params["nao_pode_dizer"] = _juntar_proibidas(
+                oferta_params.get("nao_pode_dizer"), params["oferta"]["nao_pode_dizer"])
     try:
         copy_loja.oferta_dos_params(oferta_params)
         copy_loja.duracao_alvo(oferta_params)
     except copy_loja.NotCharged as exc:
         raise ValueError(str(exc)) from None
+    if formato == "achadinhos" and (ids := _lista(params.get("ofertas_ids"))):
+        itens = copy_loja.oferta_dos_params(oferta_params)["itens"]
+        if len(ids) != len(itens):
+            raise ValueError(f"a lista tem {len(itens)} produtos e {len(ids)} ofertas; use uma "
+                             "oferta por produto, na mesma ordem")  # fmt: skip
     return [TaskSpec(key="copy/escrever", capability=Cap.COPY, params=oferta_params)]
 
 
@@ -533,6 +616,9 @@ _CAMPOS_COPY_LOJA = (
     Campo("formato", "Formato", "opcao", padrao="produto_narrado", opcoes=copy_loja.FORMATOS,
           rotulos=("Um produto, narrado", "Achadinhos (lista de produtos)"), grupo=_OFERTA),
     _C_OFERTA,
+    Campo("ofertas_ids", "Ofertas (achadinhos: uma por produto)", "ofertas", grupo=_OFERTA,
+          ajuda="Formato achadinhos: de 3 a 7 ofertas, na ordem do vídeo. A copy usa o nome, o "
+          "preço e respeita o que cada uma não pode dizer."),
     Campo("produto", "Nome do produto", "texto", grupo=_OFERTA,
           ajuda="Formato 'um produto'."),
     Campo("beneficios", "Benefícios (um por linha)", "texto_longo", grupo=_OFERTA),
@@ -558,6 +644,8 @@ _AJUDA_COMUM = {
     "próprios)",
     "variacao": "com 1 vídeo: qual das 3 variações da copy usar (padrão: 1)",
     "copy_pronta": "sua copy, uma fala por linha (1ª = gancho); a fábrica só confere",
+    "copy_editada": "copy que você editou na prévia: {\"variacoes\": [...]} (mesmo formato de "
+    "GET /api/loja/trabalhos/{id}/copy); o vídeo usa esse texto, só conferido",
     "aprovar_copy": "para na copy até alguém aprovar (padrão: sim)",
     "trilha": "caminho de uma música sua ou de banco livre (opcional)",
     "trilhas": "uma música por variação, um caminho por linha",

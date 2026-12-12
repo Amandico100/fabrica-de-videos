@@ -27,7 +27,10 @@ from fabrica.placa.sessao import ErroPlaca, Maquina, Sessao, W
 from fabrica.providers.base import NotCharged
 
 VERSAO_FLUXO = "wan-animate-2-distill-int8 · comfyui v0.48.1 · cliente_wan v1"
-VERSAO_VOZ = "seed-vc v1 · 30 passos · cfg 0.7"
+# Troca de voz que passou na prova 22 (P3b): modelo de 44 kHz com tom automático, 50 passos,
+# cfg 0,5 (os argumentos estão em maquina/voz.sh). Mudar aqui muda a chave do cache: a voz
+# antiga (22 kHz, rouca) nunca é reaproveitada.
+VERSAO_VOZ = "seed-vc v1 · 44 kHz · tom automático · 50 passos · cfg 0.5"
 VERSAO_FUNDO = "wan2.2-i2v-14b-fp8 + lightx2v 4 passos · 81 quadros a 16 qps"
 VERSAO_RECORTE = "sam3.1 + birefnet_hr_matting 1024"
 SCRIPTS = ("setup.sh", "servidor.sh", "cliente_wan.py", "fabrica_nodes.py", "cliente_camadas.py")
@@ -70,6 +73,11 @@ class Pedido:
     cenario_limpo: Path | None = None
     texto_fundo: str = TEXTO_FUNDO_PADRAO
     recorte_extra: str = ""  # segundo objeto recortado junto (ex.: "table")
+    # Fala nova (fabrica/placa/fala.py): áudio novo dublado no vídeo animado, NA MESMA sessão
+    # (InfiniteTalk vídeo→vídeo). Com ela, a voz do original não é convertida (a fala nova a
+    # substitui) e as placas ficam as de 48 GB.
+    audio_novo: Path | None = None
+    texto_fala: str = ""  # descrição da cena para o InfiniteTalk (vazio: a padrão)
 
 
 @dataclass
@@ -78,6 +86,8 @@ class Resultado:
     variantes: dict[str, list[Path]]  # todas as gerações de cada tomada (máximo: mais de uma)
     relatorio: dict[str, Any] = field(default_factory=dict)
     sessao_aberta: bool = False
+    fala: Path | None = None  # o vídeo inteiro com a fala nova (só com `audio_novo`)
+    variantes_fala: list[Path] = field(default_factory=list)
 
 
 Medidor = Callable[[Path, Path], dict[str, Any]]
@@ -143,6 +153,7 @@ class Fluxo:
             info = ffmpeg.probe(pedido.tomadas[0].guia)
             retrato = info.height >= info.width
         self.w, self.h = (custo.LARGURA, custo.ALTURA) if retrato else (custo.ALTURA, custo.LARGURA)
+        self.fala: Any = None  # fabrica.placa.fala.Fala, montada depois das gerações (fala nova)
 
     # ---------------------------------------------------------------- preparo local (CPU)
 
@@ -156,6 +167,14 @@ class Fluxo:
             alvo_wav = prep / "alvo.wav"
             ffmpeg._ffmpeg("-i", str(self.p.voz_alvo), "-vn", "-ac", "1", "-ar", "44100",
                            str(alvo_wav))  # fmt: skip
+            # Conferência grátis do alvo (abafado? curto?): avisa, não bloqueia.
+            from fabrica.media import limpeza_voz
+
+            conf = limpeza_voz.conferir_alvo(alvo_wav)
+            self.relatorio["voz_alvo"] = conf
+            if conf.get("aviso"):
+                self.relatorio["avisos_voz"] = [f"voz do personagem: {conf['aviso']}"]
+                self._evento(f"voz do personagem: {conf['aviso']}")
         self.alvo_wav = alvo_wav
         qps = self.p.nivel.qps
         itens: dict[str, dict[str, Any]] = {}
@@ -201,7 +220,10 @@ class Fluxo:
                     "sem voz (nível sem troca de voz)" if not self.p.nivel.voz
                     else "sem voz (a tomada original não tem som)"),
             }  # fmt: skip
-        if self.p.nivel.voz and alvo_wav is None:
+        if self.p.audio_novo is not None:  # a fala nova substitui a voz do original
+            for rel in self.relatorio["tomadas"].values():
+                rel["voz"] = "fala nova (o áudio novo é dublado no vídeo inteiro, na mesma sessão)"
+        elif self.p.nivel.voz and alvo_wav is None:
             raise ErroPlaca("este nível troca a voz e falta a amostra da voz do personagem")
         if self.p.camadas:
             if self.p.cenario_limpo is None:
@@ -246,8 +268,69 @@ class Fluxo:
         fundo = self.fundo_cache is not None and not self.fundo_cache.is_file()
         return fundo, [k for k, it in itens.items() if self._recortada(it) is None]
 
+    # ---------------------------------------------------------------- fala nova (mesma sessão)
+
+    def _preparar_fala(self, itens: dict[str, dict[str, Any]]) -> Any:
+        """A fala nova precisa do vídeo animado inteiro: a melhor geração de cada tomada (pela
+        identidade), emendadas na ordem. Sem todas as tomadas animadas ainda, None."""
+        if self.p.audio_novo is None:
+            return None
+        if self.fala is not None:
+            return self.fala
+        escolhidas = []
+        for it in itens.values():
+            prontas = [g for g in it["geracoes"] if g["cache"].is_file()]
+            if not prontas:
+                return None
+            escolhidas.append(self._escolher_por_identidade(it, prontas))
+        from fabrica.placa.fala import Fala, PedidoFala, texto_da_fala
+
+        prep = self.pasta / "prep"
+        prep.mkdir(parents=True, exist_ok=True)
+        emenda = prep / "animado_inteiro.mp4"
+        ffmpeg.concat([g["cache"] for g in escolhidas], emenda, width=self.w, height=self.h,
+                      fps=custo.FALA_QPS)  # fmt: skip
+        self.relatorio["fala_nova_sobre"] = [g["nome"] for g in escolhidas]
+        self.fala = Fala(
+            PedidoFala(modo="v2v", audio=self.p.audio_novo, nivel=custo.nivel_fala(self.p.nivel.id),
+                       video=emenda, texto=self.p.texto_fala or texto_da_fala({}),
+                       rotulo_cache=self.p.rotulo_cache, fps_saida=self.p.fps_saida,
+                       largura_saida=self.p.largura_saida, altura_saida=self.p.altura_saida,
+                       nome="fala", chave_video=_sha(*(g["cache"].name for g in escolhidas))),
+            pasta=self.pasta, cache=self.cache, avisar=self._evento,
+        )  # fmt: skip
+        self.fala.preparar()
+        return self.fala
+
+    def _minutos_fala(self, itens: dict[str, dict[str, Any]]) -> float:
+        """Minutos de placa da fala nova que ainda falta (0 sem fala nova ou já guardada)."""
+        if self.p.audio_novo is None:
+            return 0.0
+        fala = self._preparar_fala(itens)
+        if fala is None:
+            from fabrica.media import audio as m_audio
+
+            dur = m_audio.duracao(self.p.audio_novo)
+            niv = custo.nivel_fala(self.p.nivel.id)
+            gen = custo.segundos_de_fala(dur, "v2v") * niv.tentativas / 60
+            return custo.FALA_NO_MODELAR_EXTRA_MIN.valor + gen + custo.BAIXAR_MIN_POR_TOMADA.valor * niv.tentativas
+        if not fala.pendentes():
+            return 0.0
+        return custo.FALA_NO_MODELAR_EXTRA_MIN.valor + fala.minutos_de_geracao()
+
+    def _fala_nova(self, s: Sessao, m: Maquina, itens: dict[str, dict[str, Any]]) -> None:
+        fala = self._preparar_fala(itens)
+        if fala is None:
+            self._evento("fala nova: pulada, faltam tomadas animadas")
+            return
+        if not fala.pendentes():
+            return
+        fala.enviar_entradas(m)
+        fala.gerar_na_sessao(s, m)
+
     def _minutos_previstos(self, itens: dict[str, dict[str, Any]]) -> Callable[[str], float]:
         gens, vozes = self._pendentes(itens)
+        fala_min = self._minutos_fala(itens)
 
         def previstos(placa: str) -> float:
             seg = sum(custo.segundos_de_geracao(itens[k]["tomada"].duracao, self.p.nivel.qps, placa)
@@ -257,7 +340,7 @@ class Fluxo:
             seg += sum(custo.RECORTE_S_POR_S.valor * itens[k]["tomada"].duracao for k in recortes)
             if fundo:
                 seg += (custo.FUNDO_MIN.valor + custo.FUNDO_BAIXAR_MIN.valor) * 60
-            return custo.FIXO_MIN.valor + seg / 60 + custo.BAIXAR_MIN_POR_TOMADA.valor * len(gens)
+            return custo.FIXO_MIN.valor + seg / 60 + custo.BAIXAR_MIN_POR_TOMADA.valor * len(gens) + fala_min
 
         return previstos
 
@@ -291,9 +374,14 @@ class Fluxo:
         gens, vozes = self._pendentes(itens)
         fundo_falta, recortes = self._camadas_pendentes(itens)
         previstos = self._minutos_previstos(itens)
-        s = self.abrir_sessao(previstos(custo.PLACA_REFERENCIA))
+        com_fala = self.p.audio_novo is not None and self._minutos_fala(itens) > 0
+        s = self.abrir_sessao(previstos(custo.PLACA_FALA if com_fala else custo.PLACA_REFERENCIA))
         if self.p.camadas:
             s.lim.disco_gb = max(s.lim.disco_gb, 110)  # + Wan 2.2 I2V (2 × 14 GB), SAM e BiRefNet
+        if com_fala:  # InfiniteTalk: provado na A40 (48 GB); + ~31 GB de pesos
+            s.lim.placas = custo.PLACAS_FALA
+            s.lim.ram_min_gb = max(s.lim.ram_min_gb, 40)
+            s.lim.disco_gb = max(s.lim.disco_gb, 140)
         s.lim.minutos_previstos = previstos
         self.sessao = s
         with s:
@@ -306,9 +394,15 @@ class Fluxo:
             sage = gen_min >= custo.SAGE_VALE_A_PARTIR_MIN
             for nome in SCRIPTS + (SCRIPTS_VOZ if usa_voz else ()):
                 m.enviar(PASTA_MAQUINA / nome, f"{W}/{nome}")
-            m.rodar(f"cd {W} && sed -i 's/\\r$//' {W}/*.sh {W}/*.py && "
-                    f"(SAGE={int(sage)} VOZ={int(usa_voz)} CAMADAS={int(bool(recortes or fundo_falta))} "
-                    f"FUNDO={int(fundo_falta)} nohup bash {W}/setup.sh > {W}/setup.out 2>&1 &)")  # fmt: skip
+            so_fala = com_fala and not (gens or vozes or recortes or fundo_falta)
+            if not so_fala:  # só a fala faltando (tentativa anterior caiu nela): sem o Wan-Animate
+                m.rodar(f"cd {W} && sed -i 's/\\r$//' {W}/*.sh {W}/*.py && "
+                        f"(SAGE={int(sage)} VOZ={int(usa_voz)} CAMADAS={int(bool(recortes or fundo_falta))} "
+                        f"FUNDO={int(fundo_falta)} nohup bash {W}/setup.sh > {W}/setup.out 2>&1 &)")  # fmt: skip
+            if com_fala:  # instala o InfiniteTalk junto (espera o setup.sh; sozinho se só falta a fala)
+                from fabrica.placa.fala import instalar_fala
+
+                instalar_fala(m, sozinho=so_fala)
             prep = self.pasta / "prep"
             for nome in ("texto.txt", "texto_pose.txt"):
                 m.enviar(prep / nome, f"{W}/in/{nome}")
@@ -346,6 +440,8 @@ class Fluxo:
                 self._voz(s, m, itens, vozes)
             if recortes or fundo_falta:
                 self._camadas(s, m, itens, fundo_falta, recortes)
+            if com_fala:
+                self._fala_nova(s, m, itens)
 
     def _evento(self, texto: str) -> None:
         self.relatorio["eventos"].append(texto)
@@ -578,7 +674,7 @@ class Fluxo:
         self.cache.mkdir(parents=True, exist_ok=True)
         aberta = False
         erro: Exception | None = None
-        if gens or vozes or fundo_falta or recortes:
+        if gens or vozes or fundo_falta or recortes or self._minutos_fala(itens) > 0:
             aberta = True
             try:
                 self._sessao(itens)
@@ -594,8 +690,12 @@ class Fluxo:
                 sem_camadas = list(itens)
             else:
                 sem_camadas = [k for k, it in itens.items() if self._recortada(it) is None]
-        if erro is not None or faltando or sem_voz or sem_camadas:
-            partes = []
+        sem_fala = False
+        if self.p.audio_novo is not None and not faltando:
+            fala = self._preparar_fala(itens)
+            sem_fala = fala is None or bool(fala.faltando())
+        if erro is not None or faltando or sem_voz or sem_camadas or sem_fala:
+            partes = ["falta a fala nova (o vídeo dublado com o áudio novo)"] if sem_fala else []
             if faltando:
                 partes.append(f"faltam as tomadas {', '.join(faltando)}")
             if sem_voz:
@@ -637,7 +737,7 @@ class Fluxo:
                                            "identidade": self.medidor(g["cache"], it["tomada"].imagem)}  # fmt: skip
         # 2) boca (SyncNet, média de 5 cópias), uma chamada para tudo; só com voz (padrão/máximo)
         boca: dict[str, dict[str, Any]] = {}
-        if self.p.nivel.voz:
+        if self.p.nivel.voz and self.p.audio_novo is None:  # com fala nova, mede o vídeo dublado
             todos = {nome: c["clipe"] for cs in candidatos.values() for nome, c in cs.items()}
             try:
                 boca = self.medidor_boca(todos)
@@ -645,7 +745,7 @@ class Fluxo:
                 boca = {n: {"medido": False, "motivo": f"medidor falhou: {exc}"} for n in todos}
         # 3) escolhe e entrega
         clipes: dict[str, Path] = {}
-        avisos: list[str] = []
+        avisos: list[str] = list(self.relatorio.get("avisos_voz") or [])
         for k, cs in candidatos.items():
             nome = self._escolher(k, cs, boca)
             destino = saida / f"{k}.mp4"
@@ -658,8 +758,17 @@ class Fluxo:
                 rel["boca"] = boca[nome]
                 if boca[nome].get("aviso"):
                     avisos.append(f"{k}: {boca[nome]['aviso']}")
-            if not self.p.nivel.voz:
+            if self.p.audio_novo is not None:
+                rel["boca"] = {"medido": False, "motivo": "fala nova: a boca é medida no vídeo dublado inteiro"}
+            elif not self.p.nivel.voz:
                 rel["boca"] = {"medido": False, "motivo": "rascunho: sem voz, a boca não é medida"}
+        # 4) fala nova: o vídeo inteiro dublado com o áudio novo (gerado na mesma sessão)
+        fala_final, fala_variantes = None, []
+        if self.p.audio_novo is not None and self.fala is not None:
+            r = self.fala.montar(medidor_boca=self.medidor_boca, medidor=self.medidor)
+            fala_final, fala_variantes = r.video, r.variantes
+            self.relatorio["fala_nova"] = r.relatorio
+            avisos += [f"fala nova: {a}" for a in r.relatorio.get("avisos") or []]
         self.relatorio["avisos"] = avisos
         return Resultado(clipes=clipes, variantes=variantes, relatorio=self.relatorio,
-                         sessao_aberta=aberta)  # fmt: skip
+                         sessao_aberta=aberta, fala=fala_final, variantes_fala=fala_variantes)  # fmt: skip

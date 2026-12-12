@@ -42,11 +42,26 @@ ACOES = ("ler", "listar", "publicar", "agendar", "selo_ia", "publicidade", "rasc
 
 
 class IntegracaoErro(ServiceError):
-    """Falha esperada de uma integração, já em português e dizendo o que fazer."""
+    """Falha esperada de uma integração, já em português e dizendo o que fazer.
+
+    ``talvez_enviado``: o pedido pode ter chegado ao serviço antes da falha (conexão caiu
+    depois de mandar, erro 5xx). Numa publicação isso vira "incerta", nunca "pode reenviar".
+    """
+
+    def __init__(self, mensagem: str = "", *, talvez_enviado: bool = False) -> None:
+        super().__init__(mensagem)
+        self.talvez_enviado = talvez_enviado
 
 
 class NaoSuportado(IntegracaoErro):
     """A porta escolhida não faz esta ação."""
+
+
+class ConexaoFalhou(IntegracaoErro):
+    """A conexão com o serviço caiu ou demorou demais (erro do HTTP, não resposta do serviço)."""
+
+    def __init__(self, mensagem: str = "", *, talvez_enviado: bool = True) -> None:
+        super().__init__(mensagem, talvez_enviado=talvez_enviado)
 
 
 @dataclass
@@ -145,7 +160,29 @@ def transporte_real(metodo: str, url: str, **kwargs: Any) -> Any:
     import httpx
 
     kwargs.setdefault("timeout", 120)
-    return httpx.request(metodo, url, **kwargs)
+    return chamar_convertendo(httpx.request, metodo, url, **kwargs)
+
+
+def chamar_convertendo(funcao: Callable[..., Any], metodo: str, url: str, **kwargs: Any) -> Any:
+    """Chama o HTTP e troca erro de conexão do httpx por ``ConexaoFalhou`` (em português).
+
+    Se nem conectou, o pedido com certeza não saiu (``talvez_enviado=False``); qualquer outra
+    falha (tempo esgotado na resposta, conexão cortada no meio) pode ter acontecido DEPOIS de
+    o serviço receber o pedido."""
+    import httpx
+
+    try:
+        return funcao(metodo, url, **kwargs)
+    except httpx.HTTPError as exc:
+        from urllib.parse import urlsplit
+
+        host = urlsplit(url).hostname or url
+        nao_conectou = isinstance(exc, httpx.ConnectError | httpx.ConnectTimeout)
+        texto = ("não consegui conectar em" if nao_conectou
+                 else "a conexão caiu ou demorou demais com")  # fmt: skip
+        raise ConexaoFalhou(f"{texto} {host} ({type(exc).__name__}). Confira a internet e "
+                            "tente de novo em alguns minutos.",
+                            talvez_enviado=not nao_conectou) from None  # fmt: skip
 
 
 def resposta_json(resposta: Any, servico: str) -> dict[str, Any]:
@@ -170,5 +207,6 @@ def resposta_json(resposta: Any, servico: str) -> dict[str, Any]:
         if status == 429:
             raise IntegracaoErro(f"{servico} pediu para esperar (limite de pedidos). Tente de "
                                  "novo em alguns minutos.")  # fmt: skip
-        raise IntegracaoErro(f"{servico} respondeu erro {status}: {motivo or 'sem detalhe'}")
+        raise IntegracaoErro(f"{servico} respondeu erro {status}: {motivo or 'sem detalhe'}",
+                             talvez_enviado=status >= 500)  # fmt: skip
     return corpo if isinstance(corpo, dict) else {"dados": corpo}

@@ -116,7 +116,8 @@ def test_sem_campeao_a_troca_falha_com_motivo_claro_e_nao_simula(clipe_sintetico
         assert tasks["t000/recortar"].status == Status.DONE
         assert tasks["final/original"].status == Status.DONE
         assert tasks["t000/transformar"].status == Status.FAILED
-        assert "nenhum campeão" in tasks["t000/transformar"].last_attempt.error
+        assert "Falta escolher quem faz o vídeo" in tasks["t000/transformar"].last_attempt.error
+        assert "campeão" not in tasks["t000/transformar"].last_attempt.error
         assert tasks["final/montar"].status == Status.PENDING
         assert not tasks["final/montar"].attempts
 

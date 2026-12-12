@@ -70,6 +70,14 @@ def escolher_quadro(session: Session, job: Job) -> tuple[str, Artifact | None]:
         return "imagem", session.get(Artifact, escolhida)
     if job.source is not None and job.source.artifact is not None:
         return "origem", job.source.artifact
+    # Vídeo de loja sem vídeo de origem (material só da oferta) e ainda sem resultado: o
+    # primeiro material real do produto (rótulo "origem": não é resultado).
+    for task in job.tasks:
+        for item in (task.inputs or {}).get("materiais") or []:
+            aid = item.get("artifact") if isinstance(item, dict) else None
+            artefato = session.get(Artifact, aid) if aid else None
+            if artefato is not None and artefato.kind in ("video", "imagem"):
+                return "origem", artefato
     return "nome", None
 
 

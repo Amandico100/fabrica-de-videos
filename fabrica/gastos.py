@@ -62,10 +62,23 @@ PARA_LIBERAR = (
 GASTO_DESLIGADO = f"gasto pago desligado: {PARA_LIBERAR}"
 
 
+def _teto_gravado(valor: Any) -> float | None:
+    """None = não há teto. Número (inclusive 0 ou negativo) é teto: zero NUNCA vira "sem teto"
+    (com teto 0 nada pago passa)."""
+    if isinstance(valor, bool) or not isinstance(valor, int | float):
+        return None
+    return float(valor)
+
+
+TETO_ZERO = (
+    "está em US$ {valor:.2f}, e com teto zero nada pago roda. Use um valor maior que zero{onde}."
+)
+
+
 def teto_do_video(job: Any) -> float | None:
     """Teto por vídeo gravado na fotografia do trabalho (None = só o da instalação)."""
     valor = ((getattr(job, "padroes", None) or {}).get("tetos") or {}).get("por_video_usd")
-    return float(valor) if isinstance(valor, int | float) and valor > 0 else None
+    return _teto_gravado(valor)
 
 
 def gasto_do_trabalho_usd(session: Session, job_id: str, provedores_pagos: list[str]) -> float:
@@ -113,6 +126,14 @@ def autorizar(
     teto_video = teto_do_video(job) if job is not None else None
     if teto_video is not None:
         do_video = gasto_do_trabalho_usd(session, job.id, provedores_pagos)
+        if teto_video <= 0:
+            raise TetoAtingido(
+                "o teto por vídeo deste trabalho "
+                + TETO_ZERO.format(valor=teto_video, onde=" (botão de aumentar o teto do vídeo)"),
+                tipo="video",
+                dados={"teto_usd": teto_video, "gasto_usd": round(do_video, 4),
+                       "proxima_usd": round(estimativa_usd, 4)},  # fmt: skip
+            )
         if do_video + estimativa_usd > teto_video + 1e-9:
             raise TetoAtingido(
                 f"este vídeo chegou ao teto de US$ {teto_video:.2f}. Já gastou "
@@ -195,7 +216,7 @@ def gasto_do_lote_usd(session: Session, lote_id: str, provedores_pagos: list[str
 
 def teto_do_dia(job: Any) -> float | None:
     valor = ((getattr(job, "padroes", None) or {}).get("tetos") or {}).get("por_dia_usd")
-    return float(valor) if isinstance(valor, int | float) and valor > 0 else None
+    return _teto_gravado(valor)
 
 
 def gasto_do_dia_do_projeto_usd(
@@ -253,6 +274,14 @@ def _barrado(
         teto_dia = teto_do_dia(job)
         if teto_dia is not None:
             hoje = gasto_do_dia_do_projeto_usd(session, job.project_id, provedores_pagos)
+            if teto_dia <= 0:
+                return TetoAtingido(
+                    "o teto por dia do projeto "
+                    + TETO_ZERO.format(valor=teto_dia, onde=" nos padrões do projeto"),
+                    tipo="dia_projeto",
+                    dados={"teto_usd": teto_dia, "gasto_usd": round(hoje, 4),
+                           "proxima_usd": round(estimativa_usd, 4)},
+                )  # fmt: skip
             if hoje + estimativa_usd > teto_dia + 1e-9:
                 _, amanha = _inicio_e_fim_do_dia()
                 return TetoAtingido(

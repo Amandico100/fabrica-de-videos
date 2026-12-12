@@ -120,3 +120,26 @@ register(MencoesLocal())
 from fabrica.inteligencia.provedores import registrar as _registrar_mercado  # noqa: E402
 
 _registrar_mercado()
+# Voz aberta na placa alugada (VoxCPM2): narração e voz do personagem criada pela fábrica.
+from fabrica.providers.runpod_placa_voz import RunPodPlacaVoxCPM2, SimuladoPlacaVoz  # noqa: E402
+
+register(RunPodPlacaVoxCPM2())
+register(SimuladoPlacaVoz())
+# Fala nova e apresentador do zero na placa alugada (InfiniteTalk, prova 23).
+from fabrica.providers.runpod_placa_fala import (  # noqa: E402
+    RunPodPlacaFalaI2V,
+    RunPodPlacaFalaV2V,
+    SimuladoPlacaFala,
+)
+
+register(RunPodPlacaFalaV2V())
+register(RunPodPlacaFalaI2V())
+register(SimuladoPlacaFala())
+# Fala para fala (a narração aprovada pelo ouvido do dono): gravação -> voz do personagem (Seed-VC).
+from fabrica.providers.runpod_placa_voz import (  # noqa: E402
+    RunPodPlacaSeedVCFala,
+    SimuladoPlacaSeedVCFala,
+)
+
+register(RunPodPlacaSeedVCFala())
+register(SimuladoPlacaSeedVCFala())

@@ -17,6 +17,7 @@ from typing import Any
 from sqlalchemy import JSON, Boolean, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
+from fabrica import db as _db
 from fabrica.db import Base, new_id, now
 
 PORTAS = ("publica", "youtube", "uploadpost", "manual")
@@ -24,6 +25,8 @@ ORIGENS = ("painel", "manual", "descoberta")
 ESTADOS_PUBLICACAO = (
     "aguardando_aprovacao",  # pedida pelo painel, falta o dono aprovar
     "aprovada",  # aprovada, ainda não enviada
+    "enviando",  # a fábrica está mandando agora: nunca é reenviada sozinha
+    "incerta",  # a conexão caiu no meio do envio: o dono confere na rede antes de reenviar
     "enviada",  # o serviço recebeu e está processando
     "agendada",  # vai ao ar no horário marcado
     "manual",  # vai pela pasta pronta: o dono posta e cola o link
@@ -64,6 +67,8 @@ class Publicacao(Base):
     hashtags: Mapped[list[str]] = mapped_column(default=list)
     link: Mapped[str] = mapped_column(String, default="")
     selo_ia: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Por que o selo "feito com IA" está ligado ou desligado (o painel mostra ao dono).
+    selo_ia_motivo: Mapped[str] = mapped_column(Text, default="")
     publicidade: Mapped[bool] = mapped_column(Boolean, default=True)
     rascunho: Mapped[bool] = mapped_column(Boolean, default=False)
     # Ligação com a fábrica (todas opcionais: vídeo "descoberto" não tem).
@@ -78,6 +83,7 @@ class Publicacao(Base):
     aprovado_por: Mapped[str] = mapped_column(String, default="")
     aprovado_em: Mapped[datetime | None] = mapped_column(nullable=True)
     id_pedido: Mapped[str] = mapped_column(String, default="")  # id no serviço de postagem
+    enviando_desde: Mapped[datetime | None] = mapped_column(nullable=True)
     publicado_em: Mapped[datetime | None] = mapped_column(nullable=True)
     erro: Mapped[str] = mapped_column(Text, default="")
     criado_em: Mapped[datetime] = mapped_column(default=now)
@@ -111,6 +117,8 @@ class VendaAfiliado(Base):
     produto: Mapped[str] = mapped_column(Text, default="")
     valor_brl: Mapped[float | None] = mapped_column(Float, nullable=True)
     comissao_brl: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # A coluna do arquivo era de comissão ESTIMADA (não é dinheiro confirmado).
+    comissao_estimada: Mapped[bool] = mapped_column(Boolean, default=False)
     situacao: Mapped[str] = mapped_column(String, default="")  # como a plataforma escreveu
     sub_id: Mapped[str] = mapped_column(String, default="")  # rastreio (ex.: id do vídeo)
     conteudo: Mapped[str] = mapped_column(String, default="")  # id/link do vídeo, se o arquivo traz
@@ -120,3 +128,15 @@ class VendaAfiliado(Base):
     origem: Mapped[str] = mapped_column(String, default="arquivo")  # arquivo | api
     arquivo: Mapped[str] = mapped_column(String, default="")
     importado_em: Mapped[datetime] = mapped_column(default=now)
+
+
+# Colunas acrescentadas depois que as tabelas já existiam (banco do dono): entram pela lista
+# de colunas novas do `fabrica.db`, sem mexer no arquivo dele.
+_COLUNAS_NOVAS = [
+    ("publicacoes", "selo_ia_motivo", "TEXT NOT NULL DEFAULT ''"),
+    ("publicacoes", "enviando_desde", "DATETIME"),
+    ("vendas_afiliado", "comissao_estimada", "BOOLEAN NOT NULL DEFAULT 0"),
+]
+for _coluna in _COLUNAS_NOVAS:
+    if _coluna not in _db._NEW_COLUMNS:
+        _db._NEW_COLUMNS.append(_coluna)

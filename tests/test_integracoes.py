@@ -327,13 +327,13 @@ def test_publicar_exige_aprovacao_respeita_limite_e_leva_selo(monkeypatch, video
                             hashtags=["casa"], link="https://s.shopee.com.br/x")  # fmt: skip
         assert pub.estado == "aguardando_aprovacao" and pub.selo_ia is True
         pub_id = pub.id
-    with session_scope() as session, pytest.raises(servico.EstadoInvalido, match="aprovação"):
-        servico.enviar(session, pub_id, transporte=rede)
+    with pytest.raises(servico.EstadoInvalido, match="aprovação"):
+        servico.enviar(pub_id, transporte=rede)
     assert not [c for c in rede.chamadas if c[0] == "POST"]  # nada saiu sem aprovação
     with session_scope() as session:
         servico.aprovar(session, pub_id)
-        enviada = servico.enviar(session, pub_id, transporte=rede)
-        assert enviada.estado == "enviada" and enviada.id_pedido == "req-1"
+    enviada = servico.enviar(pub_id, transporte=rede)
+    assert enviada["estado"] == "enviada" and enviada["id_pedido"] == "req-1"
     campos = dict(next(c for c in rede.chamadas if c[1].endswith("/api/upload"))[2]["data"])
     assert campos["is_aigc"] == "true" and campos["brand_content_toggle"] == "true"
     assert campos["post_mode"] == "DIRECT_POST" and campos["user"] == "casa"
@@ -343,8 +343,9 @@ def test_publicar_exige_aprovacao_respeita_limite_e_leva_selo(monkeypatch, video
     with session_scope() as session:
         segundo = servico.pedir(session, job_id=job2, conta_id=conta_id)
         servico.aprovar(session, segundo.id)
-        with pytest.raises(servico.EstadoInvalido, match="limite por dia"):
-            servico.enviar(session, segundo.id, transporte=rede)
+        segundo_id = segundo.id
+    with pytest.raises(servico.EstadoInvalido, match="limite por dia"):
+        servico.enviar(segundo_id, transporte=rede)
     # a sincronização acompanha o envio e traz o link e os números
     r = servico.sincronizar_conta(conta_id, transporte=rede)
     assert r["ok"], r
@@ -385,10 +386,11 @@ def test_conta_manual_gera_pasta_pronta(video):
     with session_scope() as session:
         pub = servico.pedir(session, job_id=job, conta_id=conta_id, legenda="Olha isso")
         servico.aprovar(session, pub.id)
-        pub = servico.enviar(session, pub.id)
-        assert pub.estado == "manual"
-        pasta = Path(pub.id_pedido)
-    assert (pasta / f"{pub.id}.mp4").is_file()
+        pub_id = pub.id
+    pub = servico.enviar(pub_id)
+    assert pub["estado"] == "manual"
+    pasta = Path(pub["id_pedido"])
+    assert (pasta / f"{pub_id}.mp4").is_file()
     texto = (pasta / "legenda.txt").read_text(encoding="utf-8")
     assert "Olha isso" in texto and "Conteúdo feito com IA." in texto and "#publi" in texto
     # o dono posta e cola o link: a mesma publicação vira "publicada"
@@ -560,7 +562,8 @@ def test_importar_vendas_pela_api(ydl):
     assert r.status_code == 200 and r.json()["novas"] == 1
     assert api.get("/api/projetos/casa/vendas").json()[0]["comissao_brl"] == 3.5
     soltas = api.get("/api/projetos/casa/numeros").json()["vendas_sem_video"]
-    assert soltas == {"quantidade": 1, "comissao_brl": 3.5}
+    # sem coluna de situação: a comissão é estimativa, não dinheiro confirmado (revisão R4)
+    assert soltas == {"quantidade": 1, "comissao_brl": 0.0, "comissao_estimada_brl": 3.5}
 
 
 def test_shopee_api_assina_o_pedido_e_grava_comissoes(monkeypatch):

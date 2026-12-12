@@ -4,8 +4,11 @@ Régua do plano (seção 7.4, R23), números 💭 a recalibrar com ~300 vídeos 
 - a régua é a MEDIANA da própria conta nas últimas 30 publicações;
 - 24 h: decide o gancho (abaixo de 70% da mediana das 24 h da conta = gancho fraco);
 - 72 h: "promissor" = 3 vezes a mediana de visualizações;
-- 7 dias: "vencedor" se mede em reais: promissor cuja comissão por mil visualizações ficou
-  na mediana da conta ou acima. Sem vendas ligadas, o selo diz isso (não inventa).
+- 7 dias: "vencedor" se mede em reais: promissor cuja comissão CONFIRMADA por mil
+  visualizações ficou na mediana da conta ou acima. A régua de comissão só existe com pelo
+  menos 3 vídeos com venda (com 1 vídeo, a mediana seria ele mesmo); sem régua o selo é
+  "promissor_com_venda". Comissão zero nunca é "vencedor". Sem vendas ligadas, o selo diz
+  isso (não inventa).
 Número desconhecido nunca vira zero.
 """
 
@@ -17,6 +20,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 
 MINIMO_PARA_MEDIANA = 5
+MINIMO_VIDEOS_COM_VENDA = 3  # para existir régua de comissão por mil
 JANELA_MEDIANA = 30
 MARCOS_H = {"24h": 24, "72h": 72, "7d": 168}
 GANCHO_FRACO = 0.7
@@ -36,6 +40,15 @@ def mediana(valores: Sequence[int | float | None]) -> float | None:
         return None
     m = float(statistics.median(conhecidos))
     return m if m > 0 else None
+
+
+def mediana_por_mil(valores: Sequence[float]) -> float | None:
+    """Mediana da comissão por mil visualizações entre os vídeos com venda da conta. Com
+    menos de 3 vídeos com venda não há régua (devolve None)."""
+    conhecidos = [float(v) for v in valores if v is not None]
+    if len(conhecidos) < MINIMO_VIDEOS_COM_VENDA:
+        return None
+    return float(statistics.median(conhecidos))
 
 
 @dataclass
@@ -78,7 +91,8 @@ class Leitura:
     marcos: dict[str, dict]
     selo_24h: str | None  # gancho_bom | gancho_fraco | None
     selo_72h: str | None  # promissor | normal | None
-    selo_7d: str | None  # vencedor | promissor_sem_venda | sem_vendas_ligadas | normal | None
+    # vencedor | promissor_com_venda | promissor_sem_venda | sem_vendas_ligadas | normal | None
+    selo_7d: str | None
     comissao_por_mil: float | None
     explicacao: str
 
@@ -121,7 +135,14 @@ def avaliar(*, visualizacoes: int | None, publicado_em: datetime | None,
             selo_7d = "sem_vendas_ligadas"
             textos.append("promissor, mas sem vendas ligadas a este vídeo: importe o relatório "
                           "de comissões para saber se é vencedor")  # fmt: skip
-        elif mediana_comissao_por_mil is None or (por_mil or 0) >= mediana_comissao_por_mil:
+        elif not por_mil:
+            selo_7d = "promissor_sem_venda"  # comissão zero nunca é vencedor
+        elif mediana_comissao_por_mil is None:
+            selo_7d = "promissor_com_venda"
+            textos.append(f"promissor e com venda, mas a conta ainda não tem "
+                          f"{MINIMO_VIDEOS_COM_VENDA} vídeos com venda para comparar: ainda "
+                          "não dá para dizer que é vencedor")  # fmt: skip
+        elif por_mil >= mediana_comissao_por_mil:
             selo_7d = "vencedor"
         else:
             selo_7d = "promissor_sem_venda"

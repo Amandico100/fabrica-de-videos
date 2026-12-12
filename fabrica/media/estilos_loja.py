@@ -197,10 +197,98 @@ def com_emoji(texto: str, emoji: str, fonte: str, completo: bool) -> str:
     return f"{texto} {{\\fn{FAMILIA_EMOJI}}}{emoji}{{\\fn{fonte}}}"
 
 
+JEITOS_DE_ENTRAR = {
+    "pop": "aparece com um pulinho",
+    "deslize": "entra deslizando de lado",
+    "subir": "sobe devagar",
+}
+
+
+def _hex(valor: str) -> str:
+    """Nome de cor ('amarelo') ou '#rrggbb' -> '#RRGGBB' (o painel pinta com isto)."""
+    bruto = legendas._CORES.get(valor.strip().lower(), valor.strip())
+    return "#" + bruto.lstrip("#").upper()
+
+
+def cores(estilo: Estilo) -> dict:
+    """As cores reais que o vídeo usa (as mesmas das linhas de estilo do ASS)."""
+    return {
+        "texto": _hex(estilo.cor_texto),
+        "fundo": _hex(estilo.cor_fundo),  # cor da caixa (com caixa) ou do contorno (sem)
+        "caixa": estilo.caixa,
+        "destaque": _hex(estilo.cor_destaque),  # palavra falada na legenda
+        "item": _hex(estilo.cor_item),
+        "texto_item": _hex(estilo.cor_texto_item),
+        "chamada": _hex(estilo.cor_chamada),
+        "contorno_legenda": _hex(estilo.contorno_legenda),
+    }
+
+
 def lista_publica() -> list[dict]:
     return [
         {"id": e.id, "nome": e.nome, "descricao": e.descricao, "fonte": e.fonte,
-         "animacao": e.animacao, "emoji": bool(e.emoji_gancho or e.emoji_chamada),
-         "maiusculas": e.maiusculas, "padrao": e.id == ESTILO_PADRAO}
+         "fonte_legenda": e.fonte_legenda, "animacao": e.animacao,
+         "jeito_de_entrar": JEITOS_DE_ENTRAR.get(e.animacao, e.animacao),
+         "cores": cores(e), "emoji": bool(e.emoji_gancho or e.emoji_chamada),
+         "emojis": [x for x in (e.emoji_gancho, e.emoji_chamada) if x],
+         "maiusculas": e.maiusculas, "padrao": e.id == ESTILO_PADRAO,
+         "amostra_url": f"/api/loja/estilos/{e.id}/amostra.png"}
         for e in ESTILOS.values()
     ]  # fmt: skip
+
+
+# ------------------------------------------------------------------ amostra (imagem)
+
+AMOSTRA_VERSAO = 1  # mude quando o desenho mudar: as amostras guardadas são refeitas
+AMOSTRA_LARGURA, AMOSTRA_ALTURA = 540, 960
+AMOSTRA_FUNDO = "0x55606E"  # cinza neutro: mostra caixa, contorno e brilho
+AMOSTRA_GANCHO = "SIM, custou só R$ 19,90"
+AMOSTRA_CHAMADA = "Toque no carrinho"
+
+
+def pasta_amostras() -> Path:
+    return get_settings().data_dir / "estilos_amostras"
+
+
+def amostra_png(estilo_id: str) -> Path:
+    """Imagem de amostra do estilo, desenhada pelo MESMO código que põe os textos no vídeo
+    (`montagem_produto.ass_por_cima` + ffmpeg), gerada uma vez e guardada em `dados/`.
+
+    Sem as fontes livres (sem internet), a amostra sai com a fonte do sistema, igual ao
+    vídeo; o nome do arquivo guarda isso, e a amostra é refeita quando as fontes chegarem.
+    """
+    import uuid
+
+    from fabrica.media import ffmpeg
+    from fabrica.media import montagem_produto as mp
+
+    estilo = obter(estilo_id)
+    completo, _ = garantir_fontes(estilo)
+    pasta = pasta_amostras()
+    pasta.mkdir(parents=True, exist_ok=True)
+    destino = pasta / f"{estilo.id}_v{AMOSTRA_VERSAO}_{'livre' if completo else 'sistema'}.png"
+    if destino.is_file():
+        return destino
+    blocos = [mp.Bloco(0.0, 2.0, AMOSTRA_GANCHO, "gancho"),
+              mp.Bloco(0.0, 2.0, AMOSTRA_CHAMADA, "chamada")]  # fmt: skip
+    ass = mp.ass_por_cima(blocos, largura=AMOSTRA_LARGURA, altura=AMOSTRA_ALTURA, estilo=estilo,
+                          fontes_completas=completo)  # fmt: skip
+    marca = uuid.uuid4().hex[:8]
+    arquivo_ass = pasta / f"_{estilo.id}_{marca}.ass"
+    temporario = pasta / f"_{estilo.id}_{marca}.png"
+    arquivo_ass.write_text(ass, encoding="utf-8")
+    filtro = f"subtitles=filename={ffmpeg.filter_path(arquivo_ass)}"
+    fontes = pasta_para(estilo, completo)
+    if fontes is not None and fontes.is_dir():
+        filtro += f":fontsdir={ffmpeg.filter_path(fontes)}"
+    try:
+        ffmpeg._ffmpeg(
+            "-f", "lavfi", "-i",
+            f"color=c={AMOSTRA_FUNDO}:s={AMOSTRA_LARGURA}x{AMOSTRA_ALTURA}:d=2:r=10",
+            "-vf", filtro, "-ss", "1.0", "-frames:v", "1", str(temporario),
+        )  # fmt: skip
+        temporario.replace(destino)
+    finally:
+        arquivo_ass.unlink(missing_ok=True)
+        temporario.unlink(missing_ok=True)
+    return destino

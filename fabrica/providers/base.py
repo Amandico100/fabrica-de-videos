@@ -56,6 +56,16 @@ class Cap:
     COMPOSE_PRODUCT = "compose.product"  # vídeo de produto montado com o material real
     # Imagem nível máximo (fabrica/qualidade_imagem.py)
     SET_IDENTITY = "image.set_identity"  # o conjunto da ficha é o mesmo rosto? qual destoa?
+    # Voz do personagem criada pela fábrica (fabrica/placa/narracao.py): descrição -> tomadas
+    # de referência -> a mais limpa vira a voz fixa
+    VOICE_DESIGN = "audio.voice_design"
+    # Fala para fala (fabrica/placa/fala_para_fala.py): gravação humana (ou voz de texto) ->
+    # a mesma fala no timbre do personagem (Seed-VC 44 kHz). Saídas iguais às de audio.speech
+    # (audio + transcricao), para quem consome a narração não ver diferença.
+    VOICE_CONVERT = "audio.voice_convert"
+    # Fala nova e apresentador (fabrica/placa/fala.py, InfiniteTalk, prova 23)
+    REDUB = "video.redub"  # vídeo + áudio novo -> o mesmo vídeo com a boca no áudio novo
+    TALKING_HEAD = "video.talking_head"  # imagem do personagem + áudio -> vídeo falando
 
 
 @dataclass

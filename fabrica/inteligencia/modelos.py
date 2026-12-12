@@ -99,6 +99,8 @@ class PerfilVigiado(Base):
     confirmado_em: Mapped[datetime | None] = mapped_column(nullable=True)
     ultima_coleta_em: Mapped[datetime | None] = mapped_column(nullable=True)
     falhas_seguidas: Mapped[int] = mapped_column(Integer, default=0)
+    # O dono deixou de seguir: some da lista e a varredura não lê mais (o histórico fica).
+    removido_em: Mapped[datetime | None] = mapped_column(nullable=True)
 
 
 # Colunas acrescentadas depois que a tabela já existia (o banco do dono já tem a tabela de
@@ -108,6 +110,7 @@ _COLUNAS_NOVAS = [
     ("int_perfis_vigiados", "confirmado_em", "DATETIME"),
     ("int_perfis_vigiados", "ultima_coleta_em", "DATETIME"),
     ("int_perfis_vigiados", "falhas_seguidas", "INTEGER NOT NULL DEFAULT 0"),
+    ("int_perfis_vigiados", "removido_em", "DATETIME"),
 ]
 for _coluna in _COLUNAS_NOVAS:
     if _coluna not in _db._NEW_COLUMNS:

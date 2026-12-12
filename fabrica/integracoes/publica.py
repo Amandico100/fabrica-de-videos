@@ -33,6 +33,7 @@ EXTRATORES = (r"youtube.*", r"tiktok.*", r"vm\.tiktok", r"instagram.*", r"facebo
 LISTA_PERFIL = {"youtube", "tiktok"}  # redes em que o perfil inteiro é listável
 LE_VIDEO = {"youtube", "tiktok", "instagram", "facebook"}  # vídeo avulso: tenta pelo link
 PAUSA_S = 1.5
+TEMPO_MAXIMO_S = 300.0  # tempo TOTAL de uma leitura de vários vídeos (além dos 30 s por conexão)
 
 
 def _youtube_dl(opts: dict[str, Any]) -> Any:
@@ -207,8 +208,14 @@ class LeitorPublico:
     def ler_metricas(self, enderecos: list[str], *, ignorar_erros: bool = False
                      ) -> list[VideoLido]:  # fmt: skip
         saida: list[VideoLido] = []
+        inicio = time.monotonic()
         with _youtube_dl(self._opcoes() | {"noplaylist": True}) as ydl:
             for i, endereco in enumerate(enderecos):
+                if time.monotonic() - inicio > TEMPO_MAXIMO_S:
+                    if ignorar_erros:
+                        break
+                    raise IntegracaoErro(f"a leitura passou de {TEMPO_MAXIMO_S:.0f} s: o resto "
+                                         "fica para a próxima sincronização")  # fmt: skip
                 if i and self.pausa_s > 0:
                     time.sleep(self.pausa_s)
                 try:

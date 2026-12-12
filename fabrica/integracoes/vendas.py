@@ -79,6 +79,10 @@ def _numero(texto: Any) -> float | None:
             else t.replace(",", "")  # fmt: skip
     elif "," in t:
         t = t.replace(",", ".")
+    elif re.fullmatch(r"-?\d{1,3}(\.\d{3})+", t):
+        # ponto seguido de exatamente 3 dígitos é milhar ("R$ 1.500" = mil e quinhentos), a
+        # mesma regra da inteligência (fabrica.inteligencia.fontes.numero)
+        t = t.replace(".", "")
     try:
         return round(float(t), 2)
     except ValueError:
@@ -107,6 +111,28 @@ def _data(texto: Any) -> datetime | None:
         except ValueError:
             continue
     return None
+
+
+# Situação do pedido -> tipo da comissão. Só "confirmada" é dinheiro; "cancelada" não conta;
+# o resto (pendente, em análise, sem situação) é estimativa.
+_CANCELADA = ("cancel", "devolv", "reembols", "estorn", "refund", "invalid", "fraud",
+              "rejeit", "recusad", "expir", "failed")  # fmt: skip
+_PENDENTE = ("pendent", "pending", "unpaid", "nao pag", "aguard", "analise", "process",
+             "em transito", "a pagar")  # fmt: skip
+_CONFIRMADA = ("conclu", "complet", "pago", "paid", "liquidad", "settled", "aprovad",
+               "approved", "validad", "entregue", "delivered", "finaliz")  # fmt: skip
+
+
+def tipo_da_comissao(situacao: str, *, estimada: bool = False) -> str:
+    """'confirmada' | 'pendente' | 'cancelada' a partir do que a plataforma escreveu."""
+    texto = _norm(situacao)
+    if any(p in texto for p in _CANCELADA):
+        return "cancelada"
+    if estimada or any(p in texto for p in _PENDENTE):
+        return "pendente"
+    if any(p in texto for p in _CONFIRMADA):
+        return "confirmada"
+    return "pendente"
 
 
 def _ler_texto(conteudo: bytes) -> str:
@@ -176,6 +202,7 @@ def _gravar(session: Session, project: Project, plataforma: str, linha: dict[str
     venda.data = linha.get("data")
     venda.valor_brl = linha.get("valor")
     venda.comissao_brl = linha.get("comissao")
+    venda.comissao_estimada = bool(linha.get("comissao_estimada"))
     venda.situacao = str(linha.get("situacao") or "")[:80]
     venda.sub_id = str(linha.get("sub_id") or "")[:200]
     venda.conteudo = str(linha.get("conteudo") or "")[:500]
@@ -199,7 +226,10 @@ def importar_csv(session: Session, project: Project, plataforma: str, conteudo: 
     except csv.Error:
         dialeto = csv.excel
     leitor = csv.DictReader(io.StringIO(texto), dialect=dialeto)
-    cabecalho = leitor.fieldnames or []
+    try:
+        cabecalho = leitor.fieldnames or []
+    except csv.Error as exc:
+        raise _csv_quebrado(exc, 1) from None
     mapa = mapear_colunas(cabecalho)
     if "comissao" not in mapa and "valor" not in mapa:
         raise ServiceError(
@@ -210,11 +240,22 @@ def importar_csv(session: Session, project: Project, plataforma: str, conteudo: 
     resultado = {"novas": 0, "atualizadas": 0, "ignoradas": 0, "ligadas_a_video": 0,
                  "colunas_reconhecidas": mapa,
                  "colunas_que_faltaram": sorted(set(COLUNAS) - set(mapa))}  # fmt: skip
-    for bruta in leitor:
+    estimada = "estimad" in _norm(mapa.get("comissao", "")) or "estimated" in _norm(
+        mapa.get("comissao", ""))  # fmt: skip
+    resultado["comissao_estimada"] = estimada
+    linhas = iter(leitor)
+    while True:
+        try:
+            bruta = next(linhas)
+        except StopIteration:
+            break
+        except csv.Error as exc:
+            raise _csv_quebrado(exc, leitor.line_num) from None
         linha: dict[str, Any] = {campo: (bruta.get(coluna) or "").strip()
                                  for campo, coluna in mapa.items()}  # fmt: skip
         linha["valor"] = _numero(linha.get("valor"))
         linha["comissao"] = _numero(linha.get("comissao"))
+        linha["comissao_estimada"] = estimada
         linha["data"] = _data(linha.get("data"))
         if linha["valor"] is None and linha["comissao"] is None:
             resultado["ignoradas"] += 1
@@ -225,6 +266,14 @@ def importar_csv(session: Session, project: Project, plataforma: str, conteudo: 
         VendaAfiliado.project_id == project.id, VendaAfiliado.plataforma == plataforma,
         VendaAfiliado.publicacao_id.is_not(None)))))  # fmt: skip
     return resultado
+
+
+def _csv_quebrado(exc: Exception, linha: int) -> ServiceError:
+    return ServiceError(
+        f"o arquivo tem uma linha quebrada (perto da linha {linha}): {str(exc)[:120]}. Baixe "
+        "o relatório de novo pela plataforma, em CSV, sem abrir e salvar no Excel, e importe "
+        "outra vez."
+    )
 
 
 def religar(session: Session, project: Project) -> int:
@@ -245,7 +294,9 @@ def listar(session: Session, project: Project, limite: int = 500) -> list[dict[s
                              .order_by(VendaAfiliado.data.desc()).limit(limite))  # fmt: skip
     return [{"id": v.id, "plataforma": v.plataforma, "pedido": v.pedido, "produto": v.produto,
              "data": v.data.isoformat() if v.data else None, "valor_brl": v.valor_brl,
-             "comissao_brl": v.comissao_brl, "situacao": v.situacao, "sub_id": v.sub_id,
+             "comissao_brl": v.comissao_brl, "situacao": v.situacao,
+             "tipo_comissao": tipo_da_comissao(v.situacao, estimada=bool(v.comissao_estimada)),
+             "sub_id": v.sub_id,
              "conteudo": v.conteudo, "publicacao_id": v.publicacao_id, "origem": v.origem}
             for v in vendas]  # fmt: skip
 

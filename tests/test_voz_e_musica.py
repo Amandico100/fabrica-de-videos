@@ -457,7 +457,7 @@ def test_narrar_sem_escolher_a_voz_explica_as_opcoes(clipe_sintetico):
     with session_scope() as session:
         tarefa = next(t for t in session.get(Job, job_id).tasks if t.key == "voz/falar")
         erro = tarefa.last_attempt.error
-    assert "elevenlabs-voz" in erro and "gemini-voz" in erro and "Escolha" in erro
+    assert "elevenlabs-voz" in erro and "gemini-voz" in erro and "escolha" in erro
 
 
 def test_narrar_sem_acabamento_entrega_o_video_narrado(el, clipe_sintetico):

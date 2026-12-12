@@ -134,7 +134,8 @@ def test_receita_extra_quebrada_nao_derruba_a_lista(monkeypatch, tmp_path):
     pasta.mkdir()
     (pasta / "receitas_quebrada.py").write_text("raise RuntimeError('meio feita')\n")
     monkeypatch.setattr(fabrica, "__path__", [*fabrica.__path__, str(pasta)])
-    falhas = _CARREGAR_REAL()
+    monkeypatch.setattr(formatos, "_falhas_ao_carregar", {})
+    falhas = _CARREGAR_REAL(de_novo=True)
     assert "meio feita" in falhas["fabrica.receitas_quebrada"]
     assert len(formatos.cartoes()) == 10
 
@@ -353,8 +354,10 @@ def test_pasta_pronta_um_texto_por_rede_e_sem_simulado(api: TestClient, fila):
     assert "Conteúdo feito com IA." in gerado and "ligue no app" in gerado
     with (pasta / "agenda.csv").open(encoding="utf-8") as handle:
         linhas = list(csv.reader(handle))
-    assert linhas[0] == ["arquivo", "rede", "conta", "limite_dia", "legenda_arquivo"]
+    assert linhas[0] == ["arquivo", "rede", "conta", "limite_dia", "legenda_arquivo", "selo_ia"]
     assert len(linhas) == 5 and {row[2] for row in linhas[1:]} == {"@casa", "@lojinha"}
+    selos = {row[0]: row[5] for row in linhas[1:]}
+    assert selos[f"001_{jobs[0]}.mp4"] == "não" and selos[f"002_{jobs[1]}.mp4"] == "sim"
     assert api.get(f"/api/lotes/{lote['id']}").json()["pasta"]["pasta"] == str(pasta)
 
     com_teste = api.post(f"/api/lotes/{lote['id']}/pasta", json={"incluir_simulados": True})
@@ -369,3 +372,100 @@ def test_pasta_so_de_lote_confirmado(api: TestClient):
     lote = api.post(f"/api/campanhas/{base['campanha']['id']}/lotes", json={}).json()
     assert api.post(f"/api/lotes/{lote['id']}/pasta").status_code == 409
     assert api.post("/api/lotes/lpr_nada/pasta").status_code == 404
+
+
+# ---------------------------------------------------------------- rodada 4
+
+
+def test_simulado_incluido_na_pasta_nunca_entra_na_agenda(api: TestClient, fila):
+    """Achado E8: com "incluir simulados", o vídeo de teste vai para a pasta marcado, mas
+    nunca para a agenda de postagem."""
+    base = _montar(api)
+    lote = api.post(f"/api/campanhas/{base['campanha']['id']}/lotes", json={
+        "itens": [{"params": {"evidencia": "montagem"}}, {"params": {"evidencia": "simulado"}}],
+        "confirmar": True, "teto_usd": 1}).json()  # fmt: skip
+    jobs = [i["job_id"] for i in lote["itens"]]
+    for job_id in jobs:
+        assert engine.run_job(job_id) == "concluido"
+    resultado = api.post(f"/api/lotes/{lote['id']}/pasta", json={"incluir_simulados": True})
+    pasta = Path(resultado.json()["pasta"])
+    assert (pasta / f"SIMULADO_002_{jobs[1]}.mp4").is_file()
+    with (pasta / "agenda.csv").open(encoding="utf-8") as handle:
+        linhas = list(csv.reader(handle))[1:]
+    assert linhas and all(not row[0].startswith("SIMULADO") for row in linhas)
+    assert {row[0] for row in linhas} == {f"001_{jobs[0]}.mp4"}
+
+
+def test_teto_por_video_do_lote_zero_ou_negativo_e_recusado(api: TestClient):
+    """Achado P4 (parte do lote): 0 nunca vira "sem teto"."""
+    base = _montar(api)
+    url = f"/api/campanhas/{base['campanha']['id']}/lotes"
+    for valor in (0, -1, 0.0):
+        resposta = api.post(url, json={"quantidade": 1, "teto_por_video_usd": valor})
+        assert resposta.status_code == 400, valor
+        assert "maior que zero" in resposta.json()["detail"]
+    assert api.post(url, json={"quantidade": 1, "teto_por_video_usd": None}).status_code == 201
+
+
+def _parar_pelo_dia(job_id: str, libera_em: str) -> None:
+    with session_scope() as s:
+        job = s.get(Job, job_id)
+        job.status = "parado"
+        job.parada = {"tipo": "dia_projeto", "motivo": "teto do dia", "libera_em": libera_em}
+
+
+def test_parado_pelo_teto_do_dia_volta_sozinho_quando_o_dia_vira(api: TestClient, fila):
+    """B7: o dia virou (fuso de Brasília) → volta para a fila. Dia que não virou, lote pausado
+    pelo dono e pausa do dono ficam como estão."""
+    from fabrica import campanhas
+
+    base = _montar(api)
+    url = f"/api/campanhas/{base['campanha']['id']}/lotes"
+    lote = api.post(url, json={"quantidade": 3, "confirmar": True, "teto_usd": 1}).json()
+    pausado = api.post(url, json={"quantidade": 1, "confirmar": True, "teto_usd": 1}).json()
+    virou, nao_virou, de_pausa = (i["job_id"] for i in lote["itens"])
+    no_pausado = pausado["itens"][0]["job_id"]
+    _parar_pelo_dia(virou, "2020-01-01T03:00:00+00:00")
+    _parar_pelo_dia(nao_virou, "2999-01-01T03:00:00+00:00")
+    _parar_pelo_dia(no_pausado, "2020-01-01T03:00:00+00:00")
+    api.post(f"/api/lotes/{pausado['id']}/pausar")
+    with session_scope() as s:
+        job = s.get(Job, de_pausa)
+        job.status = "parado"
+        job.parada = {"tipo": "pausa", "motivo": "pausa do dono", "libera_em": None}
+    with session_scope() as s:
+        soltos = campanhas.retomar_parados_pelo_dia(s)
+    assert soltos == [virou]
+    with session_scope() as s:
+        assert s.get(Job, virou).status == "pendente" and s.get(Job, virou).parada is None
+        for job_id in (nao_virou, de_pausa, no_pausado):
+            assert s.get(Job, job_id).status == "parado", job_id
+
+
+def test_retomada_automatica_so_liga_com_o_servidor(monkeypatch):
+    """B7: nunca liga dentro do pytest; com o servidor no ar, liga por padrão e a variável
+    de ambiente desliga."""
+    from fabrica import campanhas
+
+    assert campanhas.retomada_ligada() is False  # dentro do pytest
+    assert "desligada" in campanhas.ligar_retomada(lambda j: None)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.delenv("FABRICA_SERVIDOR", raising=False)
+    assert campanhas.retomada_ligada() is False  # sem `fabrica servir`
+    monkeypatch.setenv("FABRICA_SERVIDOR", "1")
+    assert campanhas.retomada_ligada() is True
+    monkeypatch.setenv(campanhas.VARIAVEL_RETOMADA, "0")
+    assert campanhas.retomada_ligada() is False
+
+
+def test_uma_volta_da_retomada_poe_na_fila(api: TestClient, fila):
+    from fabrica import campanhas
+
+    base = _montar(api)
+    lote = api.post(f"/api/campanhas/{base['campanha']['id']}/lotes",
+                    json={"quantidade": 1, "confirmar": True, "teto_usd": 1}).json()
+    job_id = lote["itens"][0]["job_id"]
+    _parar_pelo_dia(job_id, "2020-01-01T03:00:00+00:00")
+    enfileirados: list[str] = []
+    assert campanhas._uma_volta(enfileirados.append) == [job_id] and enfileirados == [job_id]
+    assert engine.run_job(job_id) == "concluido"

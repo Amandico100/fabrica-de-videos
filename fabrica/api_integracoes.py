@@ -28,6 +28,7 @@ _Corpo = Annotated[dict[str, Any] | None, Body()]
 
 # Os testes trocam por um dublê. Em produção fica None (= HTTP de verdade).
 transporte: Transporte | None = None
+LIMITE_ARQUIVO_VENDAS = 50 * 1024 * 1024  # 50 MB
 
 
 def _erro(exc: ServiceError) -> HTTPException:
@@ -53,6 +54,14 @@ def _data(valor: Any, campo: str) -> datetime | None:
     except ValueError:
         raise HTTPException(400, f"{campo}: use data e hora no formato 2026-12-13T18:30") from None
     return d if d.tzinfo else d.replace(tzinfo=UTC)
+
+
+def _booleano(valor: Any, campo: str) -> bool | None:
+    if valor is None:
+        return None
+    if not isinstance(valor, bool):
+        raise HTTPException(400, f"{campo}: use true ou false")
+    return valor
 
 
 def _projeto(session, slug: str):
@@ -157,12 +166,19 @@ def sincronizar_conta(conta_id: str, dados: _Corpo = None) -> dict[str, Any]:
 def sincronizar_projeto(slug: str) -> list[dict[str, Any]]:
     with session_scope() as session:
         _projeto(session, slug)
-    return servico.sincronizar_tudo(slug, transporte=transporte)
+    try:
+        return servico.sincronizar_tudo(slug, transporte=transporte)
+    except ServiceError as exc:
+        raise _erro(exc) from exc
 
 
 @router.post("/integracoes/sincronizar")
 def sincronizar_tudo() -> list[dict[str, Any]]:
-    return servico.sincronizar_tudo(transporte=transporte)
+    """409 se outra sincronização (manual ou agendada) já está rodando."""
+    try:
+        return servico.sincronizar_tudo(transporte=transporte)
+    except ServiceError as exc:
+        raise _erro(exc) from exc
 
 
 @router.get("/integracoes/agendador")
@@ -231,12 +247,25 @@ def publicacoes_pendentes(slug: str) -> list[dict[str, Any]]:
         return servico.publicacoes_pendentes(session, _projeto(session, slug))
 
 
+@router.get("/projetos/{slug}/publicaveis")
+def publicaveis(slug: str, conta_id: str | None = None, limite: int = 100) -> dict[str, Any]:
+    """Vídeos prontos do projeto com ``pode_publicar`` e ``motivo`` (por vídeo e por conta):
+    o painel desabilita o botão "Pedir publicação" e mostra o motivo."""
+    try:
+        with session_scope() as session:
+            return servico.publicaveis(session, _projeto(session, slug), conta_id=conta_id,
+                                       limite=limite)  # fmt: skip
+    except ServiceError as exc:
+        raise _erro(exc) from exc
+
+
 # ---------------------------------------------------------------- publicações
 
 
 @router.post("/publicacoes", status_code=201)
 def registrar(dados: _Corpo = None) -> dict[str, Any]:
-    """O dono colou o link: ``{conta_id*, endereco*, job_id, publicado_em, ler_agora=true}``."""
+    """O dono colou o link: ``{conta_id*, endereco*, job_id, publicado_em, selo_ia,
+    ler_agora=true}``. ``selo_ia`` vazio = decide pelo vídeo (IA liga; montagem desliga)."""
     corpo = _corpo(dados)
     try:
         with session_scope() as session:
@@ -244,14 +273,18 @@ def registrar(dados: _Corpo = None) -> dict[str, Any]:
                                     str(corpo.get("endereco") or ""),
                                     job_id=corpo.get("job_id") or None,
                                     publicado_em=_data(corpo.get("publicado_em"), "publicado_em"),
-                                    titulo=str(corpo.get("titulo") or ""))  # fmt: skip
+                                    titulo=str(corpo.get("titulo") or ""),
+                                    selo_ia=_booleano(corpo.get("selo_ia"), "selo_ia"))
             pub_id, conta_id = pub.id, pub.conta_id
     except ServiceError as exc:
         raise _erro(exc) from exc
     aviso = ""
     if corpo.get("ler_agora", True):
-        resultado = servico.sincronizar_conta(conta_id, limite=10, transporte=transporte)
-        aviso = resultado.get("erro") or ""
+        try:
+            resultado = servico.sincronizar_conta(conta_id, limite=10, transporte=transporte)
+            aviso = resultado.get("erro") or ""
+        except servico.JaSincronizando:
+            aviso = "a leitura das contas já está rodando: os números chegam em instantes"
     with session_scope() as session:
         pub = servico.obter_publicacao(session, pub_id)
         return servico.publicacao_dict(pub) | {"aviso_leitura": aviso,
@@ -273,8 +306,10 @@ def digitar_numeros(pub_id: str, dados: _Corpo = None) -> dict[str, Any]:
 @router.post("/publicacoes/pedir", status_code=201)
 def pedir(dados: _Corpo = None) -> dict[str, Any]:
     """Pede a publicação de um vídeo pronto: ``{job_id*, conta_id*, legenda, titulo, hashtags,
-    link, selo_ia=true, publicidade=true, horario, rascunho=false}``. Nasce esperando a
-    aprovação do dono."""
+    link, selo_ia, publicidade=true, horario, rascunho=false}``. Nasce esperando a
+    aprovação do dono. ``selo_ia`` vazio = decide pelo vídeo: ligado se tem IA (e não
+    desliga), desligado em montagem sem IA (o dono pode ligar); a resposta traz
+    ``selo_ia_motivo``."""
     corpo = _corpo(dados)
     extras = sorted(set(corpo) - {"job_id", "conta_id", "legenda", "titulo", "hashtags", "link",
                                   "selo_ia", "publicidade", "horario", "rascunho"})
@@ -289,7 +324,7 @@ def pedir(dados: _Corpo = None) -> dict[str, Any]:
                 session, job_id=str(corpo.get("job_id") or ""),
                 conta_id=str(corpo.get("conta_id") or ""), legenda=corpo.get("legenda"),
                 titulo=str(corpo.get("titulo") or ""), hashtags=hashtags, link=corpo.get("link"),
-                selo_ia=bool(corpo.get("selo_ia", True)),
+                selo_ia=_booleano(corpo.get("selo_ia"), "selo_ia"),
                 publicidade=bool(corpo.get("publicidade", True)),
                 horario=_data(corpo.get("horario"), "horario"),
                 rascunho=bool(corpo.get("rascunho", False)))  # fmt: skip
@@ -310,18 +345,33 @@ def aprovar(pub_id: str, dados: _Corpo = None) -> dict[str, Any]:
 
 @router.post("/publicacoes/{pub_id}/enviar")
 def enviar(pub_id: str) -> dict[str, Any]:
-    """Manda a publicação aprovada para a rede (ou para a pasta pronta, se a conta é manual)."""
+    """Manda a publicação aprovada para a rede (ou para a pasta pronta, se a conta é manual).
+
+    Nunca posta duas vezes: o segundo clique (ou um clique durante o envio) leva 409. Se a
+    conexão cai no meio, a publicação fica ``incerta`` (409 dizendo para conferir na rede) e
+    só sai de novo pelo ``/resolver`` com a confirmação do dono. A falha fica registrada na
+    própria publicação (``estado`` e ``erro``)."""
     try:
-        with session_scope() as session:
-            pub = servico.enviar(session, pub_id, transporte=transporte)
-            return servico.publicacao_dict(pub)
+        return servico.enviar(pub_id, transporte=transporte)
     except ServiceError as exc:
-        # a falha fica registrada na publicação (estado "falhou"): grava antes de responder
-        if not isinstance(exc, servico.EstadoInvalido):
-            with session_scope() as session:
-                pub = session.get(servico.Publicacao, pub_id)
-                if pub is not None and pub.estado == "aprovada":
-                    pub.estado, pub.erro = "falhou", segredos.limpar_texto(str(exc))
+        raise _erro(exc) from exc
+
+
+@router.post("/publicacoes/{pub_id}/resolver")
+def resolver(pub_id: str, dados: _Corpo = None) -> dict[str, Any]:
+    """Publicação ``incerta`` (a conexão caiu no envio), depois que o dono conferiu na rede:
+    ``{"acao": "saiu", "endereco": "https://..."}`` | ``{"acao": "nao_saiu"}`` |
+    ``{"acao": "reenviar", "confirmo_que_nao_saiu": true}``."""
+    corpo = _corpo(dados)
+    extras = sorted(set(corpo) - {"acao", "endereco", "confirmo_que_nao_saiu"})
+    if extras:
+        raise HTTPException(400, f"campos desconhecidos: {', '.join(extras)}")
+    try:
+        return servico.resolver(pub_id, str(corpo.get("acao") or ""),
+                                endereco=corpo.get("endereco") or None,
+                                confirmo_que_nao_saiu=corpo.get("confirmo_que_nao_saiu") is True,
+                                transporte=transporte)  # fmt: skip
+    except ServiceError as exc:
         raise _erro(exc) from exc
 
 
@@ -340,10 +390,18 @@ def cancelar(pub_id: str) -> dict[str, Any]:
 @router.post("/projetos/{slug}/vendas/importar")
 async def importar_vendas(slug: str, arquivo: UploadFile = File(...),
                           plataforma: str = Form("shopee")) -> dict[str, Any]:  # fmt: skip
-    """Relatório de pedidos/comissões baixado da plataforma (CSV)."""
-    conteudo = await arquivo.read()
-    if len(conteudo) > 50 * 1024 * 1024:
-        raise HTTPException(400, "arquivo grande demais (máximo 50 MB)")
+    """Relatório de pedidos/comissões baixado da plataforma (CSV). Lido em blocos: passou de
+    50 MB, para de ler e recusa."""
+    partes: list[bytes] = []
+    lido = 0
+    while bloco := await arquivo.read(1024 * 1024):
+        lido += len(bloco)
+        if lido > LIMITE_ARQUIVO_VENDAS:
+            raise HTTPException(400, f"arquivo grande demais (máximo "
+                                     f"{LIMITE_ARQUIVO_VENDAS // (1024 * 1024) or 1} MB): baixe "
+                                     "um período menor na plataforma")  # fmt: skip
+        partes.append(bloco)
+    conteudo = b"".join(partes)
     try:
         with session_scope() as session:
             return vendas.importar_csv(session, _projeto(session, slug), plataforma, conteudo,

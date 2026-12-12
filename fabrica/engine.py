@@ -14,7 +14,7 @@ import shutil
 import time
 import traceback
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +39,7 @@ from fabrica.db import (
 from fabrica.media import ffmpeg
 from fabrica.providers import get_provider, metered_ids
 from fabrica.providers.base import Cap, NotCharged, ProviderError, RunContext
-from fabrica.recipes import delivered_key, get_recipe
+from fabrica.recipes import delivered_key, delivered_keys, get_recipe
 
 EventFn = Callable[[str, dict[str, Any]], None]
 
@@ -1186,6 +1186,10 @@ def redo_task(
     if provider:
         catalog.choose(target.capability, provider)  # valida ANTES de mexer em qualquer coisa
         target.provider_override = provider
+    if target.capability == Cap.COPY and "copy_editada" not in (params or {}):
+        # Achado E4: refazer a copy com uma nota (sem texto novo do dono) volta a chamar quem
+        # escreve (IA ou modelos); a edição anterior do dono não fica valendo para sempre.
+        params = {**(params or {}), "copy_editada": None}
     if params:
         target.params = {**target.params, **params}
     affected = _invalidate(session, job, target, note=note)
@@ -1265,6 +1269,134 @@ def approve_best(
     conference.approved = True
     session.flush()
     return {"conferencia": conference.key, "etapa": judged.key, "tentativa": chosen.number}
+
+
+class SemFinalistas(EngineError):
+    """A etapa não guardou candidatas para escolher (409 na API)."""
+
+
+_FINALISTA = "finalista_"
+
+
+def finalistas(task: Task) -> list[dict[str, Any]]:
+    """Candidatas que a etapa guardou (laço de qualidade da imagem: vencedora + finalistas),
+    na ordem do laço: 1 = a que o juiz escolheu, 2 e 3 = as seguintes. Cada uma com o
+    artefato, a nota do juiz, as medidas e se é a que vale agora. Vazio = etapa sem finalistas.
+    """
+    boa = task.last_good_attempt
+    if boa is None:
+        return []
+    saidas = boa.outputs or {}
+    numeros = sorted(int(k[len(_FINALISTA):]) for k in saidas
+                     if k.startswith(_FINALISTA) and k[len(_FINALISTA):].isdigit())  # fmt: skip
+    if not numeros or "imagem" not in saidas:
+        return []
+    ids = {1: saidas.get(f"{_FINALISTA}1") or saidas["imagem"]}
+    ids |= {n: saidas[f"{_FINALISTA}{n}"] for n in numeros if n != 1}
+    base = boa.cost_basis or {}
+    nomes = list(((base.get("laco") or {}).get("finalistas")) or [])
+    rodadas = {str(r.get("candidata")): r for r in base.get("rodadas") or [] if isinstance(r, dict)}
+    lista = []
+    for n in sorted(ids):
+        info = rodadas.get(nomes[n - 1]) if n - 1 < len(nomes) else None
+        juiz = (info or {}).get("juiz") or {}
+        lista.append({
+            "numero": n,
+            "artefato_id": ids[n],
+            "url": f"/api/artefatos/{ids[n]}",
+            "candidata": nomes[n - 1] if n - 1 < len(nomes) else None,
+            "nota_do_juiz": juiz.get("nota"),
+            "aprovada_pelo_juiz": juiz.get("aprovado"),
+            "motivo_do_juiz": juiz.get("motivo"),
+            "medidas": (info or {}).get("medida_local"),
+            "situacao": (info or {}).get("situacao"),
+            "em_uso": ids[n] == saidas["imagem"],
+        })  # fmt: skip
+    return lista
+
+
+def escolher_finalista(session: Session, job_id: str, task_key: str, numero: Any) -> dict[str, Any]:
+    """O dono troca a imagem da etapa por outra finalista que o laço guardou.
+
+    Nada é gerado de novo nem cobrado: abre uma tentativa nova (custo 0) com a finalista
+    escolhida como `imagem` e registra que a troca foi do dono. As etapas que USAM o
+    resultado desta (e a conferência dela) voltam a "desatualizado" e rodam de novo pelo
+    caminho normal; esta etapa não roda de novo.
+    """
+    job = session.get(Job, job_id)
+    if job is None:
+        raise EngineError(f"trabalho {job_id} não existe")
+    task = next((t for t in job.tasks if t.key == task_key), None)
+    if task is None:
+        raise EngineError(f"a etapa '{task_key}' não existe no trabalho {job_id}")
+    lista = finalistas(task)
+    if not lista or task.status != Status.DONE:
+        raise SemFinalistas(
+            f"a etapa '{task_key}' não tem finalistas para escolher: só a imagem feita com o "
+            "laço de qualidade (nível Padrão ou Máximo) guarda candidatas. Para mudar o "
+            "resultado, use \"pedir correção\" nesta etapa."
+        )
+    if isinstance(numero, bool) or not isinstance(numero, int):
+        raise EngineError("diga o número da finalista (1, 2 ou 3)")
+    escolhida = next((f for f in lista if f["numero"] == numero), None)
+    if escolhida is None:
+        opcoes = ", ".join(str(f["numero"]) for f in lista)
+        raise EngineError(f"a finalista {numero} não existe nesta etapa (tem: {opcoes})")
+    atual = task.last_good_attempt
+    assert atual is not None
+    if escolhida["em_uso"]:
+        return {"etapa": task.key, "finalista": numero, "refazer": [], "mudou": False}
+    saidas = dict(atual.outputs)
+    saidas[f"{_FINALISTA}1"] = lista[0]["artefato_id"]
+    saidas["imagem"] = escolhida["artefato_id"]
+    quando = now()
+    origem = atual.cost_basis or {}
+    nova = Attempt(
+        id=new_id("att"),
+        task_id=task.id,
+        number=len(task.attempts) + 1,
+        job_version=job.version + 1,
+        provider=atual.provider,
+        model=atual.model,
+        model_version=atual.model_version,
+        status=Status.DONE,
+        evidence=atual.evidence,
+        outputs=saidas,
+        cost_usd=0.0,
+        cost_basis={
+            "tipo": "escolha do dono",
+            "o_que_e": f"o dono trocou a imagem pela finalista {numero}; nada foi gerado nem "
+            f"cobrado de novo (o custo está na tentativa {atual.number})",
+            "por": "dono",
+            "quando": quando.isoformat(),
+            "finalista_escolhida": numero,
+            "tentativa_de_origem": atual.number,
+            **{k: origem[k] for k in ("laco", "rodadas") if k in origem},
+        },
+        started_at=quando,
+        finished_at=quando,
+        duration_s=0.0,
+    )
+    task.attempts.append(nova)
+    session.flush()
+    task.escolhida = nova.id  # vale mais que a última (mesmo mecanismo de "aprovar a melhor")
+    afetadas = _downstream(list(job.tasks), task.key)
+    for outra in afetadas:
+        outra.status = Status.STALE
+        outra.approved = False
+        outra.escolhida = None
+    tocadas = {task.key, *(t.key for t in afetadas)}
+    by_key = {t.key: t for t in job.tasks}
+    for outra in job.tasks:
+        if outra.confere and outra.confere in tocadas:
+            by_key[outra.confere].rodadas_auto = 0
+            outra.gate = _human_gate(outra)
+            outra.approved = False
+    job.version += 1
+    job.status = _final_status(job)
+    session.flush()
+    return {"etapa": task.key, "finalista": numero, "refazer": [t.key for t in afetadas],
+            "mudou": True}  # fmt: skip
 
 
 def give_up(session: Session, job_id: str, task_key: str) -> str:
@@ -1402,6 +1534,8 @@ class JobSummary:
     delivered: str | None  # tarefa cujo vídeo é o entregue (ex.: "final/som")
     output_seconds: float
     cost_brl_per_output_minute: float | None
+    # Todos os vídeos entregues: o principal e as variações (final/loja-v2...), na ordem.
+    entregues: list[str] = field(default_factory=list)
 
     def as_dict(self) -> dict[str, Any]:
         return self.__dict__.copy()
@@ -1459,6 +1593,7 @@ def summarize(session: Session, job_id: str) -> JobSummary:
         delivered=delivered,
         output_seconds=output_seconds,
         cost_brl_per_output_minute=per_minute,
+        entregues=delivered_keys(outputs),
     )
 
 

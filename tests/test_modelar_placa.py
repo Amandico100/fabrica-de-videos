@@ -252,6 +252,31 @@ def test_falha_na_geracao_guarda_custo_e_apaga(tmp_path, clipe_sintetico):
     assert "não paga essas partes outra vez" in str(erro.value)
 
 
+def test_criacao_sem_resposta_e_conta_fora_do_ar_nao_vira_nada_cobrado(tmp_path, clipe_sintetico):
+    """Revisão P1: a criação estourou o prazo (a máquina pode ter ligado) e a conta não deu
+    para conferir. Antes: nenhuma tentativa registrada → "nada foi cobrado" e a reserva
+    zerada. Agora: erro com o pior caso como custo parcial e o aviso para limpar."""
+    prov, api = _provedor(tmp_path, falhar={"criar_estoura", "listar_depois_de_criar"})
+    with pytest.raises(ErroPlaca) as erro:
+        prov.run(_ctx(tmp_path, clipe_sintetico, teto_placa_usd=1.0))
+    assert not isinstance(erro.value, NotCharged)
+    assert len(api.pedidos) == 1  # não ligou uma segunda
+    pedido = api.pedidos[0]
+    preco = next(o.usd_por_hora for o in api.opcoes() if o.placa == pedido["placa"])
+    assert erro.value.custo_parcial_usd >= preco * (pedido["prazo_min"] + 5) / 60 - 1e-9
+    assert "fabrica placa limpar" in str(erro.value)
+
+
+def test_criacao_que_estoura_mas_liga_e_cobrada_e_apagada(tmp_path, clipe_sintetico):
+    """Revisão P1: a 1ª criação dá erro mas a máquina ligou; a fábrica apaga e cobra as duas."""
+    prov, api = _provedor(tmp_path, falhar={"criar_estoura"})
+    r = prov.run(_ctx(tmp_path, clipe_sintetico, teto_placa_usd=1.0))
+    assert len(api.pedidos) == 2 and api.pods == {}
+    ids = [t["pod_id"] for t in r.cost_basis["tentativas_de_placa"]]
+    assert ids == [api.pedidos[0]["id"], api.pedidos[1]["id"]]
+    assert all(t["apagada"] for t in r.cost_basis["tentativas_de_placa"])
+
+
 def test_rascunho_16qps_sem_voz_e_sem_som(tmp_path, clipe_sintetico):
     prov, api = _provedor(tmp_path)
     r = prov.run(_ctx(tmp_path, clipe_sintetico, qualidade="rascunho"))

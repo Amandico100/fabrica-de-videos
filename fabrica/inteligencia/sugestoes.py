@@ -229,6 +229,7 @@ def sugerir(*, provedor: str | None = None, pais: str | None = None) -> dict[str
                 f"{custo_parcial:.4f}. Use a montagem grátis ou tente de novo mais tarde."
             ) from None
         itens = json.loads(resultado.outputs["sugestoes"].read_text(encoding="utf-8"))
+    itens = {**itens, "sugestoes": com_acao(itens.get("sugestoes") or [], rank)}
     with session_scope() as session:
         s = SugestaoMercado(
             provedor=entrada.provider, modelo=resultado.model, evidencia=resultado.evidence,
@@ -238,6 +239,28 @@ def sugerir(*, provedor: str | None = None, pais: str | None = None) -> dict[str
         session.add(s)
         session.flush()
         return sugestao_dict(s)
+
+
+def com_acao(sugestoes: list[dict[str, Any]], rank: dict[str, Any]) -> list[dict[str, Any]]:
+    """Cada sugestão ganha a ``acao`` pronta para o botão do painel (nada é criado sozinho):
+    nicho citado -> criar projeto; produto citado -> criar oferta."""
+    from fabrica.inteligencia.nichos import sem_acento
+
+    saida = []
+    for s in sugestoes:
+        texto = sem_acento(f"{s.get('projeto', '')} {s.get('porque', '')}")
+        acao = None
+        for n in rank.get("nichos_sugeridos") or []:
+            if sem_acento(n["nicho"]) in texto:
+                acao = n.get("acao")
+                break
+        if acao is None:
+            for p in rank.get("produtos_em_alta") or []:
+                if sem_acento(p["titulo"][:30]) in texto:
+                    acao = p.get("acao")
+                    break
+        saida.append({**s, "acao": acao})
+    return saida
 
 
 def sugestao_dict(s: SugestaoMercado) -> dict[str, Any]:

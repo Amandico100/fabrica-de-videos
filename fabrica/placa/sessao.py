@@ -21,6 +21,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import datetime as dt
+import http.client
 import json
 import math
 import re
@@ -36,6 +37,14 @@ from fabrica.placa import PASTA_MAQUINA
 from fabrica.providers.base import NotCharged, ProviderError
 
 PREFIXO = "fabrica-"
+# Trava entre processos (painel e linha de comando): uma placa por vez neste computador.
+TRAVA_PADRAO = "placa_runpod"
+PLACA_OCUPADA = (
+    "já há um vídeo usando a placa alugada neste computador (a fábrica liga uma placa por vez). "
+    "Este vídeo não ligou nada e nada foi cobrado: rode-o de novo quando o outro terminar (o "
+    "andamento aparece no painel)."
+)
+LIMPAR = "há máquina ligada cobrando: apague com `fabrica placa limpar` (ou no site do RunPod)"
 W = "/root/prova"
 IMAGEM_PADRAO = "runpod/pytorch:3.0.0-cu1281-torch291-ubuntu2404"
 
@@ -118,18 +127,27 @@ class ApiRunPodHttp:
                     txt = r.read().decode("utf-8", "replace")
                     return json.loads(txt) if txt.strip() else {}
             except urllib.error.HTTPError as e:
-                txt = e.read().decode("utf-8", "replace")[:1500]
+                try:
+                    txt = e.read().decode("utf-8", "replace")[:1500]
+                except Exception:  # noqa: BLE001 - corpo do erro cortado: o código basta
+                    txt = ""
                 if e.code in (409, 429, 500, 502, 503, 504) and i < tentativas - 1:
-                    self._dormir(min(float(e.headers.get("Retry-After") or (2 + 3 * i)), 20))
+                    try:
+                        espera = float(e.headers.get("Retry-After") or (2 + 3 * i))
+                    except (TypeError, ValueError):
+                        espera = 2 + 3 * i
+                    self._dormir(min(espera, 20))
                     ultimo = f"HTTP {e.code}: {txt}"
                     continue
                 raise ErroPlaca(f"RunPod {metodo} {caminho} -> HTTP {e.code}: {txt}") from None
-            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-                ultimo = repr(e)
+            # Rede caída, SSL, resposta cortada (IncompleteRead) ou JSON inválido: tudo vira
+            # ErroPlaca. Nada de rede pode escapar daqui sem rótulo (quem apaga conta com isso).
+            except (OSError, http.client.HTTPException, ValueError) as e:
+                ultimo = repr(e)[:300]
                 if i < tentativas - 1:
                     self._dormir(2 + 3 * i)
                     continue
-                raise ErroPlaca(f"RunPod {metodo} {caminho} -> rede: {e!r}") from None
+                raise ErroPlaca(f"RunPod {metodo} {caminho} -> rede: {ultimo}") from None
         raise ErroPlaca(f"RunPod {metodo} {caminho} -> {ultimo}")
 
     def saldo(self) -> float:
@@ -180,17 +198,26 @@ class ApiRunPodHttp:
         return r.get("pods", r if isinstance(r, list) else [])
 
     def volumes(self) -> list[dict[str, Any]]:
+        """Volumes na conta. Consulta que falhou entra como item `{"tipo", "erro"}`: quem
+        confere o zero nunca pode tomar "não consegui ver" por "não há nada" (só o 404, tipo
+        de volume que a conta não tem, conta como zero)."""
         achados: list[dict[str, Any]] = []
         for tipo in ("network-volumes", "global-volumes", "external-volumes"):
             try:
                 r = self._req("GET", "/" + tipo)
             except ErroPlaca as e:
-                achados.append({"tipo": tipo, "erro": str(e)[:200]})
+                if "HTTP 404" not in str(e):
+                    achados.append({"tipo": tipo, "erro": str(e)[:200]})
                 continue
-            itens = r if isinstance(r, list) else [x for v in r.values() if isinstance(v, list)
-                                                    for x in v]  # fmt: skip
+            if isinstance(r, list):
+                itens = r
+            elif isinstance(r, dict):
+                itens = [x for v in r.values() if isinstance(v, list) for x in v]
+            else:
+                achados.append({"tipo": tipo, "erro": f"resposta inesperada: {str(r)[:100]}"})
+                continue
             achados += [{"tipo": tipo, **i} for i in itens if isinstance(i, dict)]
-        return [v for v in achados if "erro" not in v]
+        return achados
 
     def executar(self, pod_id: str, comando: list[str], timeout_s: int = 25) -> dict[str, Any]:
         """Roda um comando dentro da máquina (endpoint exec, sem SSH)."""
@@ -320,9 +347,16 @@ class Tentativa:
     def custo(self, agora: float) -> float:
         return self.minutos(agora) / 60 * self.usd_por_hora
 
+    def pior_caso(self, agora: float) -> float:
+        """Apagada: o medido. Não confirmada: até a hora marcada para ela se apagar sozinha."""
+        if self.apagada:
+            return self.custo(agora)
+        return max(self.custo(agora), self.usd_por_hora * (self.prazo_min + 5) / 60)
+
     def como_dict(self, agora: float) -> dict[str, Any]:
         return {
-            "pod_id": self.pod_id, "placa": self.placa, "nuvem": self.nuvem,
+            "pod_id": self.pod_id or "desconhecido (a criação não respondeu)",
+            "placa": self.placa, "nuvem": self.nuvem,
             "usd_por_hora": self.usd_por_hora, "prazo_min": self.prazo_min,
             "stop_at": self.stop_at, "minutos_ligada": round(self.minutos(agora), 2),
             "custo_usd": round(self.custo(agora), 4), "apagada": self.apagada,
@@ -345,6 +379,7 @@ class Sessao:
         relogio: Callable[[], float] = time.monotonic,
         dormir: Callable[[float], None] = time.sleep,
         avisar: Callable[[str], None] | None = None,
+        pasta_trava: Path | None = None,
     ) -> None:
         limites.conferir()
         self.api, self.lim = api, limites
@@ -355,11 +390,48 @@ class Sessao:
         self.atual: Tentativa | None = None
         self.conferencia: dict[str, Any] = {}
         self.saldo_antes: float | None = None
+        self._pasta_trava = pasta_trava
+        self._trava: Any = None  # arquivo aberto com a trava do sistema operacional
+        self._ultima_opcao: tuple[Opcao, int] | None = None
+
+    # ---- trava "uma placa por vez" entre processos
+    def _pegar_trava(self) -> None:
+        """Trava de arquivo do sistema operacional (como `fabrica.locks`): some sozinha se o
+        processo morrer, então nunca prende o próximo trabalho para sempre."""
+        if self._trava is not None:
+            return
+        from fabrica import locks
+        from fabrica.config import get_settings
+
+        pasta = self._pasta_trava or get_settings().work_dir
+        pasta.mkdir(parents=True, exist_ok=True)
+        nome = str(getattr(self.api, "nome_trava", TRAVA_PADRAO) or TRAVA_PADRAO)
+        handle = (pasta / f"{nome}.lock").open("a+b")
+        try:
+            locks._try_lock(handle)
+        except OSError:
+            handle.close()
+            raise NotCharged(PLACA_OCUPADA) from None
+        self._trava = handle
+
+    def _soltar_trava(self) -> None:
+        if self._trava is None:
+            return
+        from fabrica import locks
+
+        handle, self._trava = self._trava, None
+        locks._unlock(handle)
 
     # ---- contas
     def custo_usd(self) -> float:
         agora = self.relogio()
         return sum(t.custo(agora) for t in self.tentativas)
+
+    def custo_pior_caso_usd(self) -> float:
+        """Medido para as máquinas confirmadas como apagadas; para as que não confirmaram,
+        o pior caso (até a hora marcada para se apagarem sozinhas)."""
+        agora = self.relogio()
+        return sum(t.pior_caso(agora) for t in self.tentativas)
 
     def minutos_ligada(self) -> float:
         return self.atual.minutos(self.relogio()) if self.atual else 0.0
@@ -398,6 +470,43 @@ class Sessao:
     def _sobras(self) -> list[dict[str, Any]]:
         return [m for m in self.api.maquinas() if str(m.get("name", "")).startswith(PREFIXO)]
 
+    def _minhas_na_conta(self) -> list[dict[str, Any]]:
+        """Máquinas com o nome desta sessão (único por trabalho). Pode levantar."""
+        return [m for m in self.api.maquinas() if str(m.get("name", "")) == self.lim.nome]
+
+    def _adotar(self, m: dict[str, Any]) -> Tentativa:
+        """Máquina com o nome desta sessão que a fábrica não registrou (a criação deu erro mas
+        o RunPod ligou): vira tentativa, para ser apagada e cobrada no pior caso se não sumir."""
+        pod_id = str(m.get("id") or "")
+        for t in self.tentativas:
+            if t.pod_id == pod_id:
+                return t
+        sem_id = next((t for t in self.tentativas if not t.pod_id), None)
+        if sem_id is not None:
+            sem_id.pod_id = pod_id
+            sem_id.erro = "a criação deu erro, mas a máquina ligou: achada pelo nome e apagada"
+            return sem_id
+        opcao, prazo = self._ultima_opcao or (Opcao("desconhecida", "SECURE", self.lim.usd_por_hora_max),
+                                              int(self.lim.prazo_max_min))  # fmt: skip
+        t = Tentativa(pod_id=pod_id, placa=opcao.placa, nuvem=opcao.nuvem,
+                      usd_por_hora=opcao.usd_por_hora, prazo_min=prazo, inicio=self.relogio(),
+                      erro="máquina desta sessão achada na conta sem registro: apagada")  # fmt: skip
+        self.tentativas.append(t)
+        return t
+
+    def _erro_presa(self, t: Tentativa) -> ErroPlaca:
+        """Uma máquina não confirmou que sumiu: a fábrica NÃO liga outra (pagaria duas)."""
+        gasto = self.custo_pior_caso_usd()
+        return ErroPlaca(
+            f"a placa {t.pod_id or '(sem número)'} não confirmou que foi apagada; por segurança "
+            "a fábrica não liga outra enquanto isso. Ela se apaga sozinha na hora marcada "
+            f"({t.stop_at or 'prazo da sessão'}), mas {LIMPAR}. Gasto contado no pior caso: "
+            f"US$ {gasto:.2f}.",
+            custo_parcial_usd=gasto,
+            base_custo_parcial=self.base_custo() | {"aviso": "máquina não confirmada como "
+                                                    "apagada: contado o pior caso"},
+        )  # fmt: skip
+
     def _escolher(self, excluir: set[tuple[str, str]]) -> tuple[Opcao, int] | None:
         candidatas = [
             o for o in self.api.opcoes()
@@ -405,9 +514,10 @@ class Sessao:
             and (o.placa, o.nuvem) not in excluir
         ]  # fmt: skip
         escolhas: list[tuple[float, int, Opcao, int]] = []
+        ja_gasto = self.custo_pior_caso_usd()
         for o in candidatas:
             prazo = int(min(self.lim.prazo_max_min,
-                            (self.lim.teto_usd * 0.95 - self.custo_usd()) / o.usd_por_hora * 60 - 5))  # fmt: skip
+                            (self.lim.teto_usd * 0.95 - ja_gasto) / o.usd_por_hora * 60 - 5))  # fmt: skip
             if prazo < self.lim.minimo_util_min:
                 continue
             previsto = self.lim.minutos_previstos(o.placa) if self.lim.minutos_previstos else 1.0
@@ -421,12 +531,24 @@ class Sessao:
         return escolhas[0][2], escolhas[0][3]
 
     def abrir(self) -> Maquina:
-        """Liga a máquina (ou levanta ErroPlaca/NotCharged com o que fazer)."""
+        """Liga a máquina (ou levanta ErroPlaca/NotCharged com o que fazer).
+
+        Pega a trava "uma placa por vez" (solta no fim de `fechar()`; se nada foi ligado e
+        a abertura falhou, solta na hora)."""
         if not self.api.tem_chave():
             raise NotCharged(
                 "falta a chave RUNPOD_API_KEY no arquivo .env: sem ela a fábrica não liga a "
                 "placa. Nada foi cobrado."
             )
+        self._pegar_trava()
+        try:
+            return self._abrir()
+        except BaseException:
+            if not self.tentativas:
+                self._soltar_trava()  # nada ligado: não prende o próximo trabalho
+            raise
+
+    def _abrir(self) -> Maquina:
         sobras = self._sobras()
         if sobras:
             nomes = ", ".join(f"{m.get('name')} ({m.get('id')})" for m in sobras)
@@ -463,6 +585,8 @@ class Sessao:
             if self._subir(tent):
                 return self.maquina  # type: ignore[return-value]
             self._apagar(tent)
+            if not tent.apagada:  # nunca liga a segunda com a primeira ainda cobrando
+                raise self._erro_presa(tent)
             excluir.add((opcao.placa, opcao.nuvem))
             if opcao.nuvem == "COMMUNITY":  # comunitária que travou uma vez: não insiste
                 excluir.update((o.placa, o.nuvem) for o in self.api.opcoes()
@@ -471,7 +595,7 @@ class Sessao:
                 raise self._erro_sem_placa()
 
     def _erro_sem_placa(self) -> ErroPlaca:
-        gasto = self.custo_usd()
+        gasto = self.custo_pior_caso_usd()
         return ErroPlaca(
             f"a placa não ligou em {self.lim.espera_placa_min:.0f} minutos (nenhuma placa da "
             f"lista ficou pronta dentro do teto de US$ {self.lim.teto_usd:.2f}). Nada foi "
@@ -494,21 +618,60 @@ class Sessao:
             f"{prazo} min (pior caso US$ {opcao.usd_por_hora * (prazo + 5) / 60:.2f})"
         )
         inicio = self.relogio()
+        self._ultima_opcao = (opcao, prazo)
         try:
             pod = self.api.criar(
                 nome=self.lim.nome, imagem=self.lim.imagem, placa=opcao.placa, nuvem=opcao.nuvem,
                 disco_gb=self.lim.disco_gb, prazo_min=prazo, comando=comando,
                 ram_min_gb=self.lim.ram_min_gb, cuda_min=self.lim.cuda_min,
             )  # fmt: skip
-        except ProviderError as exc:
-            self.avisar(f"criação recusada pelo RunPod: {str(exc)[:200]}")
+            pod_id = str((pod or {}).get("id") or "")
+            if not pod_id:
+                raise ErroPlaca(f"o RunPod respondeu à criação sem o número da máquina: {str(pod)[:200]}")
+        except Exception as exc:  # noqa: BLE001 - erro de rede no meio: a máquina pode ter ligado
+            self.avisar(f"criação deu erro no RunPod: {str(exc)[:200]}; confiro se ligou mesmo assim")
+            self._procurar_fantasma(opcao, prazo, inicio)
             return None
-        tent = Tentativa(pod_id=str(pod["id"]), placa=opcao.placa, nuvem=opcao.nuvem,
+        tent = Tentativa(pod_id=pod_id, placa=opcao.placa, nuvem=opcao.nuvem,
                          usd_por_hora=opcao.usd_por_hora, prazo_min=prazo, inicio=inicio,
                          stop_at=pod.get("stopAt"))  # fmt: skip
         self.tentativas.append(tent)
         self.atual = tent
         return tent
+
+    def _procurar_fantasma(self, opcao: Opcao, prazo: int, inicio: float) -> None:
+        """O pedido de criação falhou (prazo estourado, 500, rede). O RunPod pode ter ligado a
+        máquina mesmo assim: procura pelo nome desta sessão, adota e apaga. Se não dá para
+        conferir a conta, para tudo (contando o pior caso) em vez de ligar outra."""
+        conferiu = False
+        for vez in range(3):
+            try:
+                achadas = self._minhas_na_conta()
+                conferiu = True
+            except Exception:  # noqa: BLE001 - conta fora do ar: tenta de novo
+                achadas = []
+            conhecidas = {t.pod_id for t in self.tentativas if t.apagada}
+            achadas = [m for m in achadas if str(m.get("id") or "") not in conhecidas]
+            if achadas:
+                for m in achadas:
+                    t = self._adotar(m)
+                    t.placa, t.nuvem, t.usd_por_hora = opcao.placa, opcao.nuvem, opcao.usd_por_hora
+                    t.prazo_min, t.inicio = prazo, inicio
+                    t.erro = "a criação deu erro, mas a máquina ligou: achada pelo nome e apagada"
+                    self.avisar(f"a criação deu erro mas a máquina {t.pod_id} ligou: apago agora")
+                    self._apagar(t)
+                    if not t.apagada:
+                        raise self._erro_presa(t)
+                return
+            if vez < 2:
+                self.dormir(10)
+        if conferiu:
+            return  # a conta respondeu e não há máquina desta sessão: a criação não ligou nada
+        t = Tentativa(pod_id="", placa=opcao.placa, nuvem=opcao.nuvem,
+                      usd_por_hora=opcao.usd_por_hora, prazo_min=prazo, inicio=inicio,
+                      erro="a criação não respondeu e a conta do RunPod não pôde ser conferida")  # fmt: skip
+        self.tentativas.append(t)
+        raise self._erro_presa(t)
 
     def _subir(self, tent: Tentativa) -> bool:
         limite_s = 180 if tent.nuvem == "COMMUNITY" else 420
@@ -569,62 +732,216 @@ class Sessao:
         return ok
 
     def _apagar(self, tent: Tentativa) -> None:
-        """Apaga ESTA máquina (pelo id) e espera ela sumir da conta."""
+        """Apaga ESTA máquina (pelo id) e espera ela sumir da conta. Nunca levanta: qualquer
+        erro (de rede ou não) vira aviso e a próxima tentativa de apagar."""
+        if not tent.pod_id:
+            return  # sem número: quem acha pelo nome é o `fechar()`
         for i in range(5):
             try:
                 self.api.apagar(tent.pod_id)
                 break
-            except ProviderError as exc:
-                self.avisar(f"falha ao apagar {tent.pod_id} ({str(exc)[:120]}); de novo")
+            except Exception as exc:  # noqa: BLE001 - apagar é o que protege o dinheiro
+                self._avisar_seguro(f"falha ao apagar {tent.pod_id} ({str(exc)[:120]}); de novo")
                 self.dormir(5 + 5 * i)
         for _ in range(12):
             try:
-                restam = [m for m in self.api.maquinas() if m.get("id") == tent.pod_id]
-            except ProviderError:
+                restam = [m for m in self.api.maquinas() if str(m.get("id")) == tent.pod_id]
+            except Exception:  # noqa: BLE001 - não deu para ver: conta como ainda lá
                 restam = [{"id": tent.pod_id}]
             if not restam:
                 tent.apagada = True
                 break
-            with contextlib.suppress(ProviderError):
-                self.api.apagar(str(restam[0].get("id")))
+            with contextlib.suppress(Exception):  # tenta de novo na próxima volta
+                self.api.apagar(tent.pod_id)
             self.dormir(10)
         tent.fim = self.relogio()
         if self.atual is tent:
             self.atual = None
             self.maquina = None
 
+    def _avisar_seguro(self, texto: str) -> None:
+        with contextlib.suppress(Exception):  # aviso nunca derruba quem apaga
+            self.avisar(texto)
+
+    def _apagar_pelo_nome(self) -> None:
+        """Apaga toda máquina com o nome desta sessão, registrada ou não (criação que deu erro
+        mas ligou). Marca como apagada a tentativa que sumiu da conta depois."""
+        try:
+            minhas = self._minhas_na_conta()
+        except Exception as exc:  # noqa: BLE001 - a conferência abaixo marca zero = False
+            self._avisar_seguro(f"não consegui listar as máquinas para apagar: {str(exc)[:120]}")
+            return
+        for m in minhas:
+            t = self._adotar(m)
+            t.apagada = False
+            t.fim = None
+            self._apagar(t)
+        try:
+            vivas = {str(m.get("id")) for m in self._minhas_na_conta()}
+        except Exception:  # noqa: BLE001
+            return
+        agora = self.relogio()
+        for t in self.tentativas:
+            if t.apagada:
+                continue
+            if not t.pod_id:  # a conta respondeu e não há máquina desta sessão: nunca ligou
+                t.apagada, t.fim = True, t.inicio
+                t.erro += "; a conta do RunPod não mostrou máquina nenhuma desta sessão"
+            elif t.pod_id not in vivas:
+                t.apagada = True
+                t.fim = t.fim if t.fim is not None else agora
+
     def fechar(self) -> dict[str, Any]:
-        """Apaga a máquina (se houver) e confere que sobrou zero máquina `fabrica-` e zero volume.
+        """Apaga a máquina (se houver) e toda máquina com o nome desta sessão, e confere que
+        sobrou zero máquina `fabrica-` e zero volume.
 
         Nunca levanta: o resultado fica em `self.conferencia` (o provedor decide o que dizer).
+        Solta a trava "uma placa por vez" no fim, aconteça o que acontecer.
         """
-        if self.atual is not None:
-            self._apagar(self.atual)
         try:
-            restantes = [{"id": m.get("id"), "nome": m.get("name"), "estado": m.get("status")}
-                         for m in self._sobras()]  # fmt: skip
-            volumes = self.api.volumes()
+            if self.atual is not None:
+                self._apagar(self.atual)
+            if self.tentativas or self._ultima_opcao is not None:
+                self._apagar_pelo_nome()
+            try:
+                restantes = [{"id": m.get("id"), "nome": m.get("name"), "estado": m.get("status")}
+                             for m in self._sobras()]  # fmt: skip
+                volumes = self.api.volumes()
+                falhas = [v for v in volumes if "erro" in v]
+                self.conferencia = {
+                    "maquinas_fabrica_restantes": restantes,
+                    "volumes": volumes,
+                    "zero": not restantes and not volumes,
+                    "minhas_apagadas": all(t.apagada for t in self.tentativas),
+                    **({"erro": "não consegui consultar os volumes: "
+                        + "; ".join(str(v["erro"])[:120] for v in falhas)} if falhas else {}),
+                }  # fmt: skip
+            except Exception as exc:  # noqa: BLE001 - "não consegui ver" nunca vira "zero"
+                self.conferencia = {
+                    "zero": False, "erro": f"não consegui conferir a conta: {str(exc)[:200]}",
+                    "minhas_apagadas": all(t.apagada for t in self.tentativas),
+                }  # fmt: skip
+        except Exception as exc:  # noqa: BLE001 - fechar nunca levanta
             self.conferencia = {
-                "maquinas_fabrica_restantes": restantes,
-                "volumes": volumes,
-                "zero": not restantes and not volumes,
-                "minhas_apagadas": all(t.apagada for t in self.tentativas),
-            }
-        except ProviderError as exc:
-            self.conferencia = {
-                "zero": False, "erro": f"não consegui conferir a conta: {str(exc)[:200]}",
+                "zero": False, "erro": f"falha ao fechar a sessão: {str(exc)[:200]}",
                 "minhas_apagadas": all(t.apagada for t in self.tentativas),
             }  # fmt: skip
+        finally:
+            self._soltar_trava()
         return self.conferencia
 
     def aviso_de_sobra(self) -> str | None:
-        """Texto para o fundador se alguma máquina NÃO sumiu (None = tudo apagado)."""
+        """Texto para o fundador se alguma máquina NÃO sumiu ou a conferência final não deu
+        zero (None = tudo apagado e conferido)."""
         presas = [t for t in self.tentativas if not t.apagada]
-        if not presas:
+        if presas:
+            t = presas[0]
+            return (
+                f"ATENÇÃO: a placa {t.pod_id or '(sem número: a criação não respondeu)'} não "
+                "sumiu da conta do RunPod depois de apagada. Ela se apaga sozinha no prazo "
+                f"({t.stop_at or 'hora marcada'}), mas rode agora `fabrica placa limpar` ou "
+                "apague no site do RunPod."
+            )
+        c = self.conferencia
+        if not c or c.get("zero", True):
             return None
-        t = presas[0]
+        if c.get("maquinas_fabrica_restantes"):
+            ids = ", ".join(str(m.get("id")) for m in c["maquinas_fabrica_restantes"])
+            return f"ATENÇÃO: sobrou máquina da fábrica na conta do RunPod ({ids}): {LIMPAR}."
+        if c.get("erro"):
+            return (
+                f"ATENÇÃO: {c['erro']}. Pode haver máquina ou disco cobrando: rode `fabrica placa "
+                "estado` e, se aparecer máquina da fábrica, `fabrica placa limpar`."
+            )
         return (
-            f"ATENÇÃO: a placa {t.pod_id} não sumiu da conta do RunPod depois de apagada. Ela "
-            f"se apaga sozinha no prazo ({t.stop_at or 'hora marcada'}), mas rode agora "
-            "`fabrica placa limpar` ou apague no site do RunPod."
+            "ATENÇÃO: há volume (disco) na conta do RunPod, que cobra mesmo parado. A fábrica "
+            "não cria volumes: confira com `fabrica placa estado` e apague no site do RunPod."
         )
+
+
+# ---------------------------------------------------------------- estado e limpeza da conta
+
+
+def estado_da_conta(api: ApiRunPod) -> dict[str, Any]:
+    """Saldo, máquinas e volumes (consulta grátis). Toda máquina com o prefixo da fábrica é
+    sobra que cobra, esteja ou não nas tentativas registradas. Nunca levanta."""
+    r: dict[str, Any] = {"tem_chave": api.tem_chave()}
+    if not r["tem_chave"]:
+        return r | {"o_que_fazer": "coloque RUNPOD_API_KEY no arquivo .env"}
+    erros: list[str] = []
+    try:
+        r["saldo_usd"] = round(float(api.saldo()), 4)
+    except Exception as exc:  # noqa: BLE001
+        erros.append(f"saldo: {str(exc)[:150]}")
+    try:
+        maquinas = api.maquinas()
+    except Exception as exc:  # noqa: BLE001
+        maquinas = None
+        erros.append(f"máquinas: {str(exc)[:150]}")
+    r["maquinas"] = [
+        {"id": m.get("id"), "nome": m.get("name"), "estado": m.get("status"),
+         "da_fabrica": str(m.get("name", "")).startswith(PREFIXO)}
+        for m in (maquinas or [])
+    ]  # fmt: skip
+    r["sobras_da_fabrica"] = [m for m in r["maquinas"] if m["da_fabrica"]]
+    try:
+        volumes = api.volumes()
+    except Exception as exc:  # noqa: BLE001
+        volumes = []
+        erros.append(f"volumes: {str(exc)[:150]}")
+    r["volumes"] = [v for v in volumes if "erro" not in v]
+    erros += [f"volumes ({v.get('tipo')}): {str(v['erro'])[:150]}" for v in volumes if "erro" in v]
+    r["erros"] = erros
+    avisos = []
+    if r["sobras_da_fabrica"]:
+        avisos.append(f"ATENÇÃO: {LIMPAR}.")
+    if r["volumes"]:
+        avisos.append("ATENÇÃO: há volume (disco) na conta, que cobra mesmo parado: apague no "
+                      "site do RunPod.")  # fmt: skip
+    if erros:
+        avisos.append("não consegui conferir tudo; rode de novo em 1 minuto.")
+    r["aviso"] = " ".join(avisos) or None
+    r["zero"] = maquinas is not None and not r["maquinas"] and not r["volumes"] and not erros
+    return r
+
+
+def limpar_sobras(api: ApiRunPod, *, dormir: Callable[[float], None] = time.sleep,
+                  esperas: int = 6) -> dict[str, Any]:  # fmt: skip
+    """Apaga TODA máquina com o prefixo da fábrica (ligada ou parada) e confere. Nunca toca
+    em máquina de outro nome. Nunca levanta: diz o que apagou, o que falhou e o que restou."""
+    try:
+        alvo = [m for m in api.maquinas() if str(m.get("name", "")).startswith(PREFIXO)]
+    except Exception as exc:  # noqa: BLE001
+        return {"apagadas": [], "falhas": [], "restam": [],
+                "erro": f"não consegui listar as máquinas: {str(exc)[:200]}"}  # fmt: skip
+    pedidas: list[dict[str, Any]] = []
+    falhas: list[dict[str, Any]] = []
+    for m in alvo:
+        item = {"id": str(m.get("id")), "nome": m.get("name")}
+        try:
+            api.apagar(item["id"])
+            pedidas.append(item)
+        except Exception as exc:  # noqa: BLE001 - segue apagando as outras
+            falhas.append(item | {"erro": str(exc)[:200]})
+    restam: list[dict[str, Any]] = []
+    erro = ""
+    for vez in range(max(1, esperas)):
+        try:
+            restam = [{"id": str(m.get("id")), "nome": m.get("name")} for m in api.maquinas()
+                      if str(m.get("name", "")).startswith(PREFIXO)]  # fmt: skip
+            erro = ""
+        except Exception as exc:  # noqa: BLE001
+            erro = f"não consegui conferir: {str(exc)[:200]}"
+            restam = [{"id": i["id"], "nome": i["nome"]} for i in pedidas + falhas]
+        if not restam:
+            break
+        for m in restam:  # pede de novo (DELETE repetido é inofensivo)
+            with contextlib.suppress(Exception):
+                api.apagar(m["id"])
+        if vez < esperas - 1:
+            dormir(10)
+    ids_restam = {m["id"] for m in restam}
+    return {
+        "apagadas": [i for i in pedidas + falhas if i["id"] not in ids_restam],
+        "falhas": falhas, "restam": restam, **({"erro": erro} if erro else {}),
+    }  # fmt: skip

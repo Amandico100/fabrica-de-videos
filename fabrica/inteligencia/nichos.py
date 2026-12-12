@@ -23,11 +23,18 @@ _LISTA: tuple[tuple[str, str], ...] = (
     ("infoproduto: idiomas",
      "ingles|english|espanhol|spanish|idioma|vocabulario|pronuncia|fluencia|teacher|"
      "aprender lingua"),
-    ("moda plus size", "plus size|plussize|gordinha|curvy|tamanho grande|g1 g2|plus-size"),
-    ("moda praia", "biquini|bikini|maio|moda praia|saida de praia|canga|swimsuit|beachwear"),
+    ("moda plus size",
+     "plus size|plussize|gordinha|curvy|tamanho grande|tamanhos grandes|g1 g2|plus-size|"
+     "moda gg|moda curvy|mid size|midsize"),
+    ("moda praia",
+     "biquini|biquinis|bikini|bikinis|maio de praia|maio feminino|maio body|maios|"
+     "moda praia|saida de praia|canga|swimsuit|swimwear|beachwear|sunquini|cortininha|"
+     "fio dental praia"),
     ("moda fitness",
-     "legging|moda fitness|roupa fitness|conjunto fitness|top fitness|short fitness|"
-     "short esportivo|dry fit|activewear|shorts esportivo|macaquinho fitness"),
+     "legging|leggings|moda fitness|roupa fitness|roupa de academia|roupas de academia|"
+     "look academia|look fitness|looks fitness|conjunto fitness|top fitness|top academia|"
+     "short fitness|short esportivo|dry fit|activewear|shorts esportivo|macaquinho fitness|"
+     "bermuda ciclista|sports bra|gym wear|gymwear|workout set|workout clothes"),
     ("perfumes", "perfume|body splash|fragrancia|colonia|eau de|arabe|fragrance|parfum"),
     ("beleza e cuidados com a pele",
      "skin|skincare|serum|peptideo|ghk|anti-idade|antiidade|anti idade|manchas|rugas|"
@@ -45,10 +52,12 @@ _LISTA: tuple[tuple[str, str], ...] = (
      "proteina|termogenico|supplement|protein|creatine|gym|workout|yoga"),
     ("pet",
      "pet|pets|cachorro|cachorros|gato|gatos|racao|coleira|areia sanitaria|dog|dogs|cat|cats|"
-     "puppy|filhote"),
+     "puppy|filhote|arranhador|comedouro|caminha pet|cama pet|tapete higienico|"
+     "petisco|antipulgas|guia retratil|pet shop|caixa de transporte"),
     ("bebê e infantil",
-     "bebe|bebes|fralda|enxoval|infantil|crianca|brinquedo|lego|boneca|baby|toy|toys|kids|"
-     "maternidade"),
+     "bebe|bebes|fralda|fraldas|enxoval|infantil|crianca|criancas|brinquedo|lego|boneca|"
+     "baby|toy|toys|kids|maternidade|mamadeira|chupeta|carrinho de bebe|berco|babador|"
+     "body de bebe|layette|gestante|gravida|recem-nascido|recem nascido"),
     ("casa e cozinha",
      "cozinha|panela|frigideira|air fryer|airfryer|fritadeira|garrafa|copo|termic|pote|"
      "organizador|organizacao|limpeza|aspirador|mop|vassoura|lixeira|toalha|lencol|cama|"
@@ -97,6 +106,18 @@ def _padrao(palavra: str) -> str:
 _REGRAS = {
     nicho: re.compile("|".join(_padrao(p) for p in palavras)) for nicho, palavras in NICHOS.items()
 }  # palavra longa casa no começo de uma palavra do texto ("termic" casa "termica")
+
+# Termos de busca por nicho para as fontes que aceitam busca (busca no YouTube). O Mercado
+# Livre Tendências e o Google Trends não aceitam termo: lá estes nichos aparecem quando as
+# palavras acima casam com o que a fonte trouxe no dia.
+BUSCAS_POR_NICHO: dict[str, dict[str, tuple[str, ...]]] = {
+    "moda praia": {"BR": ("provador biquini moda praia",), "US": ("swimsuit try on haul",)},
+    "moda fitness": {"BR": ("roupa de academia shopee achadinhos",),
+                     "US": ("workout set try on haul",)},
+    "moda plus size": {"BR": ("provador moda plus size",), "US": ("plus size try on haul",)},
+    "pet": {"BR": ("achadinhos pet cachorro gato",), "US": ("amazon pet finds",)},
+    "bebê e infantil": {"BR": ("achadinhos bebe shopee",), "US": ("amazon baby finds",)},
+}  # fmt: skip
 
 # Buscas genéricas demais para virar projeto ("produtos", "presente").
 BUSCAS_GENERICAS = {

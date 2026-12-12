@@ -18,18 +18,24 @@ from typing import Any
 
 log = logging.getLogger("fabrica.integracoes")
 MINIMO_HORAS = 1.0
+ESPERA_AO_DESLIGAR_S = 2.0
+PRIMEIRA_RODADA_S = 1.0
 
 _estado: dict[str, Any] = {"horas": 0.0, "ultima": None, "proxima": None, "rodadas": 0,
                            "ultimo_resultado": None}  # fmt: skip
+# Cada laço tem o SEU sinal de parar: religar cria um sinal novo e o laço antigo (mesmo que
+# ainda esteja no meio de uma sincronização) sai assim que terminar a rodada.
 _parar = threading.Event()
 _fio: threading.Thread | None = None
 _trava = threading.Lock()
 
 
-def _laco(horas: float) -> None:
+def _laco(horas: float, parar: threading.Event) -> None:
     from fabrica.integracoes import servico
 
-    while not _parar.wait(timeout=1 if _estado["rodadas"] == 0 else horas * 3600):
+    primeira = True
+    while not parar.wait(timeout=PRIMEIRA_RODADA_S if primeira else horas * 3600):
+        primeira = False
         try:
             resultado = servico.sincronizar_tudo()
             _estado["ultimo_resultado"] = {"contas": len(resultado),
@@ -42,16 +48,16 @@ def _laco(horas: float) -> None:
 
 
 def ligar(horas: float) -> dict[str, Any]:
-    global _fio
+    global _fio, _parar
     if horas and horas < MINIMO_HORAS:
         raise ValueError(f"intervalo mínimo: {MINIMO_HORAS:g} hora (educação com as redes)")
     with _trava:
         desligar_sem_trava()
         _estado["horas"] = float(horas or 0)
         if horas:
-            _parar.clear()
+            _parar = threading.Event()  # sinal novo: o do laço antigo continua ligado
             _estado["rodadas"] = 0
-            _fio = threading.Thread(target=_laco, args=(float(horas),), daemon=True,
+            _fio = threading.Thread(target=_laco, args=(float(horas), _parar), daemon=True,
                                     name="redes-sincronizar")  # fmt: skip
             _fio.start()
     return situacao()
@@ -61,7 +67,7 @@ def desligar_sem_trava() -> None:
     global _fio
     _parar.set()
     if _fio is not None and _fio.is_alive():
-        _fio.join(timeout=2)
+        _fio.join(timeout=ESPERA_AO_DESLIGAR_S)
     _fio = None
 
 

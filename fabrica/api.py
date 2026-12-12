@@ -78,8 +78,12 @@ async def _lifespan(_app: FastAPI):
 
     varredura.recuperar_presas()
     log.info(agendador.ligar())
+    from fabrica import campanhas  # teto do dia: o vídeo parado volta sozinho quando o dia vira
+
+    log.info(campanhas.ligar_retomada(runner.submit))
     yield
     agendador.desligar()
+    campanhas.desligar_retomada()
 
 
 app = FastAPI(title="Fábrica de vídeos", version=__version__, lifespan=_lifespan)
@@ -301,6 +305,9 @@ def _task(task: Task) -> dict[str, Any]:
             name: _artifact_url(aid) for name, aid in (good.outputs if good else {}).items()
         },
         "tentativas": [_attempt(a) for a in task.attempts],
+        # Candidatas guardadas pelo laço de qualidade (vazio = etapa sem finalistas); escolha
+        # outra com POST /api/trabalhos/{id}/finalista.
+        "finalistas": engine.finalistas(task),
     }
 
 
@@ -566,6 +573,8 @@ class ApagarColeta(BaseModel):
 
 @app.get("/api/saude")
 def saude() -> dict[str, Any]:
+    from fabrica import formatos
+
     settings = get_settings()
     return {
         "versao": __version__,
@@ -579,6 +588,8 @@ def saude() -> dict[str, Any]:
         # Arquivo de cookies da coleta: só se está configurado, nunca o caminho.
         "cookies_coleta": bool(settings.cookies_file),
         "provedores": registered(),
+        # Receitas que não carregaram (ex.: formatos de loja): o painel mostra o aviso.
+        "receitas_com_erro": formatos.erros_de_carga(),
     }
 
 
@@ -785,6 +796,11 @@ class AprovarFicha(BaseModel):
 class AprovarMelhor(BaseModel):
     tarefa: str  # a conferência (ou a etapa conferida)
     tentativa: int | None = None  # vazio = a de maior nota
+
+
+class EscolherFinalista(BaseModel):
+    tarefa: str  # chave da etapa (ex.: t000/quadro)
+    finalista: int  # 1 = a escolhida pelo juiz; 2 e 3 = as seguintes
 
 
 class Desistir(BaseModel):
@@ -1410,7 +1426,7 @@ def _estimar_tarefa(session: Session, task: Task) -> dict[str, Any]:
         entry = catalog.choose(task.capability, task.provider_override)
     except catalog.CatalogError as exc:
         # SPEC-016 (P6b): etapa sem campeão e sem modelo escolhido fica "não estimado".
-        motivo = str(exc) if task.provider_override else f"sem campeão no catálogo: {exc}"
+        motivo = str(exc)  # já em português, dizendo onde escolher (catalog.choose)
         return {"capacidade": task.capability, "modelo_id": None, "estimado": False,
                 "pago": False, "motivo": motivo}  # fmt: skip
     provider = get_provider(entry.provider)
@@ -1824,6 +1840,26 @@ def aprovar_melhor(job_id: str, body: AprovarMelhor) -> dict[str, Any]:
     runner.submit(job_id)
     with session_scope() as session:
         return _job_detail(session, session.get(Job, job_id))
+
+
+@app.post("/api/trabalhos/{job_id}/finalista")
+def escolher_finalista(job_id: str, body: EscolherFinalista) -> dict[str, Any]:
+    """O dono troca a imagem de uma etapa por outra finalista do laço de qualidade. Nada é
+    gerado de novo; as etapas que dependem dela rodam de novo pelo caminho normal."""
+    if runner.is_active(job_id):
+        raise HTTPException(409, "o trabalho está rodando; espere terminar para trocar a imagem")
+    with session_scope() as session:
+        _or_404(session.get(Job, job_id), "trabalho")
+        try:
+            troca = engine.escolher_finalista(session, job_id, body.tarefa, body.finalista)
+        except engine.SemFinalistas as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except engine.EngineError as exc:
+            raise HTTPException(400, str(exc)) from exc
+    if troca["mudou"]:
+        runner.submit(job_id)
+    with session_scope() as session:
+        return _job_detail(session, session.get(Job, job_id)) | {"troca": troca}
 
 
 @app.post("/api/trabalhos/{job_id}/desistir")

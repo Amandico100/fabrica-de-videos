@@ -438,5 +438,115 @@
   "motivo": "Shorts listados em 11/12/2026",
   "nome": "iGreenAppleWear",
   "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.youtube.com/channel/UCvEv5ponj8zVp6xBW_ocAjw",
+  "plataforma": "youtube",
+  "pais": "BR",
+  "nicho": "moda praia",
+  "origem": "busca pública do YouTube 'provador biquini moda praia' (rodada 4)",
+  "motivo": "Shorts listados pelo yt-dlp em 11/12/2026 (só metadados): biquínis e moda praia (inclusive infantil) e peças plus size",
+  "nome": "MM MODA FEMININA",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.youtube.com/channel/UCu_Al-bSlqBoP8fyaLcFflA",
+  "plataforma": "youtube",
+  "pais": "BR",
+  "nicho": "moda plus size",
+  "origem": "busca pública do YouTube 'provador plus size achadinhos' (rodada 4)",
+  "motivo": "Shorts listados pelo yt-dlp em 11/12/2026 (só metadados): looks plus size",
+  "nome": "Cinderela de Mentira",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.youtube.com/channel/UC0zQQjQ60T9XYS3tS-oFaWw",
+  "plataforma": "youtube",
+  "pais": "BR",
+  "nicho": "moda plus size",
+  "origem": "busca pública do YouTube 'provador plus size achadinhos' (rodada 4)",
+  "motivo": "Shorts listados pelo yt-dlp em 11/12/2026 (só metadados): looks de lojas (Marisa, C&A, Pernambucanas); vídeos longos de moda plus size",
+  "nome": "Isa Danntas",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.youtube.com/channel/UCsKneoQQHq93LsJpfspj_6A",
+  "plataforma": "youtube",
+  "pais": "BR",
+  "nicho": "pet",
+  "origem": "busca pública do YouTube 'achadinhos pet cachorro gato' (rodada 4)",
+  "motivo": "Shorts listados pelo yt-dlp em 11/12/2026 (só metadados): produtos e cuidados para cachorro",
+  "nome": "Tudo Sobre Cachorros (Halina Medina)",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.youtube.com/channel/UC3i0saG2wQkuPx8oKg6oBRw",
+  "plataforma": "youtube",
+  "pais": "BR",
+  "nicho": "bebê e infantil",
+  "origem": "busca pública do YouTube 'achadinhos para bebe shopee mamae' (rodada 4)",
+  "motivo": "Shorts listados pelo yt-dlp em 11/12/2026 (só metadados): comprinhas e enxoval de bebê, brinquedos",
+  "nome": "Comprinhas Baby",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@petz",
+  "plataforma": "tiktok",
+  "pais": "BR",
+  "nicho": "pet",
+  "origem": "loja de pet conhecida (Petz), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): vídeos de pet da loja; até 364 mil visualizações",
+  "nome": "Petz",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@cobasi",
+  "plataforma": "tiktok",
+  "pais": "BR",
+  "nicho": "pet",
+  "origem": "loja de pet conhecida (Cobasi), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): vídeos de pet da loja",
+  "nome": "Cobasi",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@cupshe",
+  "plataforma": "tiktok",
+  "pais": "US",
+  "nicho": "moda praia",
+  "origem": "marca de moda praia (Cupshe Swim), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): biquínis e moda praia",
+  "nome": "Cupshe",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@gymshark",
+  "plataforma": "tiktok",
+  "pais": "US",
+  "nicho": "moda fitness",
+  "origem": "marca de roupa fitness (Gymshark), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): roupa e rotina de treino",
+  "nome": "Gymshark",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@chewy",
+  "plataforma": "tiktok",
+  "pais": "US",
+  "nicho": "pet",
+  "origem": "loja de pet (Chewy), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): vídeos de pet da loja",
+  "nome": "Chewy",
+  "confirmado_em": "2026-12-11"
+ },
+ {
+  "endereco": "https://www.tiktok.com/@torrid",
+  "plataforma": "tiktok",
+  "pais": "US",
+  "nicho": "moda plus size",
+  "origem": "marca de moda plus size (Torrid), conferida na rodada 4",
+  "motivo": "tiktok listado pelo yt-dlp em 11/12/2026 (só metadados): looks plus size",
+  "nome": "Torrid",
+  "confirmado_em": "2026-12-11"
  }
 ]

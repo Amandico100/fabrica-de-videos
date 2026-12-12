@@ -17,6 +17,7 @@ import html
 import json
 import re
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
@@ -409,6 +410,37 @@ def _listar_pelo_catalogo(
         return json.loads(resultado.outputs["lista"].read_text(encoding="utf-8"))
 
 
+# yt-dlp só tem tempo limite por conexão (30 s): um perfil travado (muitas páginas, rede lenta)
+# podia segurar a varredura inteira. Este é o tempo TOTAL máximo por perfil ou busca.
+TEMPO_MAXIMO_POR_PERFIL_S = 240.0
+
+
+class TempoEsgotado(RuntimeError):
+    """A leitura de um perfil passou do tempo total máximo."""
+
+
+def _com_tempo_maximo(funcao: Callable[..., Any], *args: Any, limite_s: float) -> Any:
+    """Roda ``funcao`` num fio à parte e desiste depois de ``limite_s`` segundos. O fio que
+    passou do tempo é abandonado (o resultado dele é descartado)."""
+    resultado: dict[str, Any] = {}
+
+    def alvo() -> None:
+        try:
+            resultado["ok"] = funcao(*args)
+        except BaseException as exc:  # noqa: BLE001 - devolvido a quem chamou
+            resultado["erro"] = exc
+
+    fio = threading.Thread(target=alvo, daemon=True, name="inteligencia-perfil")
+    fio.start()
+    fio.join(limite_s)
+    if fio.is_alive():
+        raise TempoEsgotado(f"a leitura passou de {limite_s:.0f} s sem terminar e foi pulada "
+                            "(tenta de novo na próxima varredura)")  # fmt: skip
+    if "erro" in resultado:
+        raise resultado["erro"]
+    return resultado["ok"]
+
+
 def _data_iso(valor: Any) -> datetime | None:
     if not valor:
         return None
@@ -486,7 +518,8 @@ def _coletar_perfis(ctx: Contexto, pais: str) -> list[Item]:
         try:
             if itens or falhas:
                 time.sleep(ctx.rede.pausa_s)
-            dados = _listar_pelo_catalogo(endereco, perfil["plataforma"], limite, detalhar)
+            dados = _com_tempo_maximo(_listar_pelo_catalogo, endereco, perfil["plataforma"],
+                                      limite, detalhar, limite_s=TEMPO_MAXIMO_POR_PERFIL_S)
         except Exception as exc:  # noqa: BLE001 - um perfil ruim não derruba os outros
             falhas += 1
             ctx.avisos.append(f"perfil {perfil['endereco']}: {str(exc)[:200]}")
@@ -503,20 +536,32 @@ def _coletar_perfis(ctx: Contexto, pais: str) -> list[Item]:
     return itens
 
 
-CONSULTAS_PADRAO = {
-    "BR": [
-        "achadinhos casa e cozinha",
-        "achadinhos shopee utilidades",
-        "produto viral tiktok shop",
-        "achadinhos beleza maquiagem",
-        "provador moda plus size",
-    ],
-    "US": [
-        "tiktok made me buy it",
-        "amazon kitchen finds",
-        "tiktok shop finds",
-    ],
-}
+def _consultas_padrao() -> dict[str, list[str]]:
+    from fabrica.inteligencia.nichos import BUSCAS_POR_NICHO
+
+    base = {
+        "BR": [
+            "achadinhos casa e cozinha",
+            "achadinhos shopee utilidades",
+            "produto viral tiktok shop",
+            "achadinhos beleza maquiagem",
+        ],
+        "US": [
+            "tiktok made me buy it",
+            "amazon kitchen finds",
+            "tiktok shop finds",
+        ],
+    }
+    # moda praia, fitness, plus size, pet e bebê (nichos que o dono quer poder escolher)
+    for por_pais in BUSCAS_POR_NICHO.values():
+        for pais, termos in por_pais.items():
+            for termo in termos:
+                if termo not in base.setdefault(pais, []):
+                    base[pais].append(termo)
+    return base
+
+
+CONSULTAS_PADRAO = _consultas_padrao()
 
 
 def _coletar_youtube_busca(ctx: Contexto, pais: str) -> list[Item]:
@@ -529,7 +574,8 @@ def _coletar_youtube_busca(ctx: Contexto, pais: str) -> list[Item]:
         # vêm numa prateleira que o yt-dlp não lê): busca normal, e o ranking pune vídeo longo.
         endereco = "https://www.youtube.com/results?search_query=" + quote(consulta)
         try:
-            dados = _listar_pelo_catalogo(endereco, "youtube", ctx.limite_por_lista)
+            dados = _com_tempo_maximo(_listar_pelo_catalogo, endereco, "youtube",
+                                      ctx.limite_por_lista, limite_s=TEMPO_MAXIMO_POR_PERFIL_S)
         except Exception as exc:  # noqa: BLE001
             ctx.avisos.append(f"busca no YouTube '{consulta}': {str(exc)[:200]}")
             continue
@@ -705,7 +751,7 @@ def _coletar_echotik(ctx: Contexto, pais: str) -> list[Item]:
 
 
 SHOPEE_URL = "https://open-api.affiliate.shopee.com.br/graphql"
-SHOPEE_CHAVES = ("SHOPEE_AFILIADO_APP_ID", "SHOPEE_AFILIADO_SEGREDO")
+SHOPEE_CHAVES = ("SHOPEE_AFILIADO_APP_ID", "SHOPEE_AFILIADO_SECRET")
 SHOPEE_CONSULTA = (
     "{productOfferV2(listType: 2, sortType: 2, page: 1, limit: 50){nodes{itemId productName "
     "commissionRate price sales ratingStar imageUrl productLink offerLink shopName}}}"
@@ -913,7 +959,7 @@ FONTES: tuple[Fonte, ...] = (
         "Ofertas com comissão, link curto de afiliado, relatório de conversão.",
         "grátis",
         "Precisa de App ID e segredo da conta de afiliado do dono (no .env: "
-        "SHOPEE_AFILIADO_APP_ID e SHOPEE_AFILIADO_SEGREDO).",
+        "SHOPEE_AFILIADO_APP_ID e SHOPEE_AFILIADO_SECRET).",
         "Adaptador pronto e testado com resposta gravada; sem chave, não roda.",
         _coletar_shopee,
         SHOPEE_URL,

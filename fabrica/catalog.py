@@ -71,16 +71,69 @@ def choose(capability: str, override: str | None = None, *, path: Path = CATALOG
     diz exatamente o que falta. Assim um "simulado" nunca passa por resultado real.
     """
     entries = [e for e in load(path) if e.capability == capability]
+    nome, onde = nome_amigavel(capability)
     if override:
         for entry in entries:
             if override in (entry.id, entry.provider):
                 return entry
-        raise CatalogError(f"'{override}' não está no catálogo para a capacidade {capability}")
+        raise CatalogError(
+            f"'{override}' não está no catálogo para {nome}: escolha outra opção em "
+            f"'{onde}' no formulário."
+        )
     for entry in entries:
         if entry.state == CHAMPION:
             return entry
-    options = ", ".join(f"{e.id} ({e.state})" for e in entries) or "nenhuma"
+    options = ", ".join(e.id for e in entries if e.state != "aposentado") or "nenhuma ainda"
     raise CatalogError(
-        f"nenhum campeão definido para {capability}. Opções no catálogo: {options}. "
-        "Escolha uma explicitamente ou promova um candidato."
+        f"Falta escolher quem faz {nome}. Abra '{onde}' no formulário e escolha uma opção "
+        f"(ou cadastre a chave do serviço no arquivo .env). Opções: {options}."
     )
+
+
+# Capacidade -> (o que é, em português simples; onde o dono escolhe no formulário).
+NOMES_AMIGAVEIS: dict[str, tuple[str, str]] = {
+    "audio.speech": ("a voz", "Quem fala"),
+    "audio.music": ("a música", "Música"),
+    "audio.sfx": ("os efeitos sonoros", "Efeitos sonoros"),
+    "audio.master": ("o acabamento do som", "Som"),
+    "audio.transcribe": ("a transcrição da fala", "Transcrição"),
+    "image.generate": ("a imagem", "Quem faz a imagem"),
+    "image.keyframe": ("a imagem-base", "Quem faz a imagem"),
+    "image.edit": ("a edição da imagem", "Quem faz a imagem"),
+    "image.edit_identity": ("as fotos do personagem", "Ficha do personagem"),
+    "image.face_similarity": ("a conferência de rosto", "Conferência de rosto"),
+    "image.set_identity": ("a conferência da ficha", "Ficha do personagem"),
+    "image.face_crop": ("o recorte do rosto", "Conferência de rosto"),
+    "image.framing": ("o enquadramento", "Enquadramento"),
+    "video.replace_character": ("o vídeo", "Quem faz o vídeo"),
+    "video.animate_base": ("animar o personagem na placa alugada", "Quem faz o vídeo"),
+    "video.redub": ("a fala nova (a pessoa do vídeo dizendo outro áudio)", "Fala nova"),
+    "video.talking_head": ("o apresentador que fala (imagem + áudio)", "Quem faz o vídeo"),
+    "audio.voice_convert": ("a troca de voz", "Quem fala"),
+    "video.burned_text": ("a leitura de legenda no vídeo", "Legenda"),
+    "compose.captions": ("a legenda", "Legenda"),
+    "compose.voice": ("a troca de voz no vídeo", "Quem fala"),
+    "compose.dub": ("a dublagem", "Quem fala"),
+    "compose.product": ("a montagem do vídeo de produto", "Montagem"),
+    "compose.stills": ("a montagem com imagens", "Montagem"),
+    "compose.concat": ("a montagem", "Montagem"),
+    "compose.compare": ("o comparativo", "Montagem"),
+    "compose.multicam": ("a montagem de vários ângulos", "Montagem"),
+    "media.cut": ("o corte", "Montagem"),
+    "media.frame": ("a captura de quadro", "Montagem"),
+    "media.conform": ("o ajuste do vídeo", "Montagem"),
+    "media.mirror": ("o espelhamento", "Montagem"),
+    "text.copy": ("a copy (texto de venda)", "Quem escreve a copy"),
+    "text.script": ("o roteiro", "Quem escreve o roteiro"),
+    "text.translate": ("a tradução", "Tradução"),
+    "text.mentions": ("a leitura de nomes e preços", "Nomes e preços"),
+    "text.market": ("a análise de mercado", "Mercado"),
+    "judge.vision": ("o juiz de qualidade", "Juiz de qualidade"),
+    "collect.list": ("a coleta de vídeos", "Coleta"),
+    "collect.download": ("o download de vídeos", "Coleta"),
+}
+
+
+def nome_amigavel(capability: str) -> tuple[str, str]:
+    """(o que é, onde escolher) em português simples; desconhecida não vira erro."""
+    return NOMES_AMIGAVEIS.get(capability, ("esta etapa", "Quem faz cada parte"))

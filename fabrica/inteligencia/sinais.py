@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -81,14 +81,20 @@ def _num(nome: str, valor: Any, d: Descoberta, evidencia: str, dia: str) -> dict
 
 
 def _carregar(dias_atras: int = 30) -> tuple[list[Descoberta], dict[str, list[FotoDiaria]]]:
+    """Descobertas e fotos dos últimos ``dias_atras`` dias (foto mais velha não entra)."""
+    corte = (datetime.now(UTC).date() - timedelta(days=dias_atras)).isoformat()
     with session_scope() as session:
         descobertas = session.scalars(
             select(Descoberta).where(Descoberta.estado != "nao_interessa")
         ).all()
         fotos: dict[str, list[FotoDiaria]] = defaultdict(list)
-        for f in session.scalars(select(FotoDiaria).order_by(FotoDiaria.dia)):
+        for f in session.scalars(
+            select(FotoDiaria).where(FotoDiaria.dia >= corte).order_by(FotoDiaria.dia)
+        ):
             fotos[f.descoberta_id].append(f)
-        vigiados = set(session.scalars(select(PerfilVigiado.endereco)))
+        # perfil que o dono deixou de seguir sai do ranking (o histórico fica no banco)
+        vigiados = set(session.scalars(select(PerfilVigiado.endereco).where(
+            PerfilVigiado.removido_em.is_(None))))  # fmt: skip
         session.expunge_all()
     # Vídeo de perfil só conta se o perfil é (ou foi) da inteligência: perfis da Mineração
     # de projetos (ex.: o canal do Blender da Bancada) não entram no ranking de mercado.
@@ -109,6 +115,54 @@ def _hoje_e_antes(lista: list[FotoDiaria]) -> tuple[FotoDiaria | None, FotoDiari
     if not lista:
         return None, None
     return lista[-1], (lista[-2] if len(lista) > 1 else None)
+
+
+# ---------------------------------------------------------------- ainda vale? (R7)
+
+
+def _lista_da_fonte(d: Descoberta) -> tuple[str, str, str]:
+    """A "lista" em que a descoberta aparece: o vídeo, no perfil (ou busca) de onde veio; o
+    produto, na lista da fonte naquele país (ex.: Amazon Cozinha BR, ML buscas que crescem)."""
+    if d.tipo == "video":
+        return d.fonte, d.pais, str((d.meta or {}).get("grupo") or d.autor or "")
+    return d.fonte, d.pais, d.categoria or ""
+
+
+def ainda_valem(descobertas: list[Descoberta], fotos: dict[str, list[FotoDiaria]]
+                ) -> tuple[list[Descoberta], int]:  # fmt: skip
+    """Só fica o que apareceu na ÚLTIMA leitura da lista dele. Produto visto semanas atrás que
+    não veio na leitura mais recente da mesma fonte e país "saiu do ranking" (não é mais "em
+    alta"). Devolve (as que valem, quantas saíram)."""
+    ultimo: dict[tuple[str, str, str], str] = {}
+    for d in descobertas:
+        lista = fotos.get(d.id)
+        if lista:
+            chave = _lista_da_fonte(d)
+            ultimo[chave] = max(ultimo.get(chave, ""), lista[-1].dia)
+    valem, sairam = [], 0
+    for d in descobertas:
+        lista = fotos.get(d.id)
+        if not lista:
+            continue
+        if lista[-1].dia != ultimo[_lista_da_fonte(d)]:
+            sairam += 1
+            continue
+        valem.append(d)
+    return valem, sairam
+
+
+def _dia_br(dia: str) -> str:
+    try:
+        return date.fromisoformat(dia).strftime("%d/%m")
+    except ValueError:
+        return dia
+
+
+def _dias_entre(antes: str, depois: str) -> int:
+    try:
+        return max((date.fromisoformat(depois) - date.fromisoformat(antes)).days, 1)
+    except ValueError:
+        return 1
 
 
 # ---------------------------------------------------------------- repetição entre fontes
@@ -231,10 +285,30 @@ def produtos_em_alta(descobertas: list[Descoberta], fotos: dict[str, list[FotoDi
             "fonte": _fonte(d), "categoria": d.categoria, "link": d.link,
             "miniatura": d.miniatura_arquivo or d.miniatura_url, "pontos": round(pontos, 1),
             "motivo": "; ".join(motivo), "numeros": numeros, "repeticao": rep,
-            "estado": d.estado, "dia": hoje.dia,
+            "estado": d.estado, "dia": hoje.dia, "acao": acao_de_produto(d, hoje),
         })  # fmt: skip
     linhas.sort(key=lambda x: (-x["pontos"], x["titulo"]))
     return linhas[:limite]
+
+
+def acao_de_produto(d: Descoberta, hoje: FotoDiaria) -> dict[str, Any]:
+    """O dado pronto para o botão "criar oferta" (nada é criado sozinho)."""
+    acao: dict[str, Any] = {
+        "tipo": "criar_oferta", "nome": d.titulo[:120], "preco": hoje.preco,
+        "moeda": hoje.moeda or None, "link": d.link, "fonte": _fonte(d), "nicho": d.nicho,
+        "descoberta_id": d.id,
+        "preco_rotulo": "publicado pela fonte" if hoje.preco is not None else None,
+    }  # fmt: skip
+    if hoje.vendas_estimadas is not None:
+        acao["vendas_30_dias"] = hoje.vendas_estimadas
+        acao["vendas_rotulo"] = hoje.evidencia  # "estimado pela fonte" quando for o caso
+    if hoje.evidencia == "estimado pela fonte" and hoje.valor is not None:
+        acao["valor_estimado"] = {"valor": hoje.valor, "rotulo": "estimado pela fonte",
+                                  "o_que_e": hoje.valor_rotulo}  # fmt: skip
+    if d.tipo == "busca":
+        acao["observacao"] = ("é uma busca em alta, não um produto: escolha o produto exato "
+                              "(e o link de afiliado) antes de criar a oferta")  # fmt: skip
+    return acao
 
 
 def _ja_havia_fonte(d: Descoberta, todas: list[Descoberta]) -> bool:
@@ -279,10 +353,14 @@ def videos_para_modelar(
                 numeros.append(_num("curtidas", hoje.curtidas, d, "publicado pela fonte", hoje.dia))
             if hoje.dias_no_ar is not None:
                 numeros.append(_num("dias no ar", hoje.dias_no_ar, d, "calculado aqui", hoje.dia))
-            ganho = None
+            ganho = None  # visualizações a mais POR DIA desde a leitura anterior
             if antes and antes.visualizacoes is not None and hoje.visualizacoes is not None:
-                ganho = hoje.visualizacoes - antes.visualizacoes
-                numeros.append(_num(f"visualizações a mais desde {antes.dia}", ganho, d,
+                # o rodízio lê cada perfil a cada 2 a 5 dias: divide pelo intervalo de verdade
+                total = hoje.visualizacoes - antes.visualizacoes
+                ganho = round(total / _dias_entre(antes.dia, hoje.dia))
+                numeros.append(_num(f"visualizações a mais desde {antes.dia}", total, d,
+                                    "calculado aqui", hoje.dia))  # fmt: skip
+                numeros.append(_num(f"visualizações a mais por dia desde {antes.dia}", ganho, d,
                                     "calculado aqui", hoje.dia))  # fmt: skip
             duracao = (d.meta or {}).get("duracao")
             curto = duracao is not None and duracao <= MAX_DURACAO_CURTO_S
@@ -307,8 +385,9 @@ def videos_para_modelar(
                 motivo.append(f"curto ({duracao:.0f} s)")
             elif longo:
                 motivo.append(f"longo ({duracao / 60:.0f} min): serve de ideia, não de molde")
-            if ganho:
-                motivo.append(f"+{ganho:,} visualizações em 1 dia".replace(",", "."))
+            if ganho and antes is not None:
+                numero = f"{ganho:,}".replace(",", ".")
+                motivo.append(f"+{numero} visualizações por dia, desde {_dia_br(antes.dia)}")
             linhas.append({
                 "id": d.id, "titulo": d.titulo, "autor": d.autor, "nicho": d.nicho,
                 "pais": d.pais, "fonte": _fonte(d), "grupo": grupo, "link": d.link,
@@ -318,6 +397,10 @@ def videos_para_modelar(
                 "publicado_em": d.publicado_em.isoformat() if d.publicado_em else None,
                 "pontos": round(pontos, 1), "motivo": "; ".join(motivo) or nota.motivo,
                 "numeros": numeros, "estado": d.estado, "dia": hoje.dia,
+                "acao": {"tipo": "modelar_video", "url": d.link, "duracao_s": duracao,
+                         "titulo": d.titulo[:120], "descoberta_id": d.id,
+                         "plataforma": (d.meta or {}).get("plataforma"),
+                         "rota": f"/api/inteligencia/descobertas/{d.id}/modelar"},
             })  # fmt: skip
     linhas.sort(key=lambda x: (-x["pontos"], -(x["visualizacoes"] or 0)))
     return linhas[:limite]
@@ -393,10 +476,12 @@ def nichos_sugeridos(produtos: list[dict[str, Any]], videos: list[dict[str, Any]
                             "evidencia": "publicado pela fonte (soma calculada aqui)"})  # fmt: skip
         if repetidos:
             motivo.append(f"{len(repetidos)} itens aparecem em mais de uma fonte")
+        formato = FORMATO_POR_NICHO.get(nicho, FORMATO_PADRAO)
         linhas.append({
             "nicho": nicho, "pontos": round(pontos, 1), "paises": sorted(g["paises"]),
-            "motivo": "; ".join(motivo), "numeros": numeros,
-            "formato": FORMATO_POR_NICHO.get(nicho, FORMATO_PADRAO),
+            "motivo": "; ".join(motivo), "numeros": numeros, "formato": formato,
+            "acao": {"tipo": "criar_projeto", "nicho": nicho, "formato": formato,
+                     "paises": sorted(g["paises"])},
             "exemplos_produtos": [p["titulo"][:80] for p in (g["produtos"] + g["buscas"])[:4]],
             "exemplos_videos": [{"titulo": v["titulo"][:80], "link": v["link"],
                                  "visualizacoes": v["visualizacoes"]} for v in g["videos"][:3]],
@@ -412,6 +497,7 @@ def ranking(
     *, pais: str | None = None, nicho: str | None = None, limite: int = 30
 ) -> dict[str, Any]:
     descobertas, fotos = _carregar()
+    descobertas, sairam = ainda_valem(descobertas, fotos)
     if pais:
         descobertas = [d for d in descobertas if d.pais == pais.upper()]
     produtos = produtos_em_alta(descobertas, fotos, limite=200)
@@ -433,8 +519,91 @@ def ranking(
         "nichos_sugeridos": nichos,
         "videos_por_nicho": por_nicho(videos),
         "ideias_em_videos_longos": ideias_longas,
+        "sairam_do_ranking": sairam,
         "como_ler": (
             "pontos = soma simples dos sinais (posição, subida, persistência, repetição entre "
-            "fontes, vezes a mediana, visualizações). Compare itens entre si; não é venda real."
+            "fontes, vezes a mediana, visualizações). Compare itens entre si; não é venda real. "
+            "Só entra o que veio na leitura mais recente da sua lista; o resto saiu do ranking."
         ),
     }
+
+
+# ---------------------------------------------------------------- resumo da tela inicial
+
+
+def _uma_frase(motivo: str, partes: int = 2) -> str:
+    frase = "; ".join(p for p in (motivo or "").split("; ")[:partes] if p)
+    return (frase[:1].upper() + frase[1:] + ".") if frase else ""
+
+
+def situacao_das_fontes(ultima: dict[str, Any] | None) -> dict[str, Any]:
+    """Quantas fontes funcionaram na última varredura, quantas estão barradas e quantas
+    esperam chave do dono (as pagas e as instáveis ficam à parte)."""
+    from fabrica.inteligencia import fontes as F
+
+    resultado = (ultima or {}).get("resultado") or {}
+    automaticas = {f.id for f in F.que_funcionam()}
+    detalhe = []
+    for fonte in F.FONTES:
+        respostas = [r.get("situacao") for k, r in resultado.items()
+                     if k.startswith(f"{fonte.id}:") and isinstance(r, dict)]  # fmt: skip
+        if fonte.id in automaticas or respostas:
+            if any(r in ("ok", "vazia") for r in respostas):
+                situacao = "funcionando"
+            elif "barrado" in respostas:
+                situacao = "barrada"
+            elif "precisa_de_chave" in respostas:
+                situacao = "esperando_chave"
+            elif respostas:
+                situacao = "com_erro"
+            else:
+                situacao = "nao_varrida"
+        elif fonte.situacao == F.PRECISA_DE_CHAVE:
+            situacao = "esperando_chave"
+        elif fonte.situacao == F.BARRADO:
+            situacao = "barrada"
+        elif fonte.situacao == F.PAGO:
+            situacao = "paga"
+        else:
+            situacao = "instavel"
+        detalhe.append({"id": fonte.id, "nome": fonte.nome, "situacao": situacao})
+    contagem = defaultdict(int)
+    for d in detalhe:
+        contagem[d["situacao"]] += 1
+    return {"funcionando": contagem["funcionando"], "barradas": contagem["barrada"],
+            "esperando_chave": contagem["esperando_chave"], "com_erro": contagem["com_erro"],
+            "nao_varridas": contagem["nao_varrida"], "pagas": contagem["paga"],
+            "instaveis": contagem["instavel"], "detalhe": detalhe}  # fmt: skip
+
+
+def resumo(*, nichos: int = 3, produtos: int = 5, videos: int = 5) -> dict[str, Any]:
+    """Para a tela inicial: os melhores nichos, produtos em alta e vídeos para modelar que
+    ainda valem (só o que veio na leitura mais recente da sua lista), cada um com o motivo em
+    uma frase e a ``acao`` pronta para o botão; mais a última varredura e as fontes."""
+    from fabrica.inteligencia.varredura import ultimas_varreduras
+
+    rank = ranking(limite=60)
+    so_produtos = [p for p in rank["produtos_em_alta"] if p["tipo"] == "produto"]
+    buscas = [p for p in rank["produtos_em_alta"] if p["tipo"] != "produto"]
+    lista_produtos = (so_produtos + buscas)[:produtos]
+    terminadas = [v for v in ultimas_varreduras(10) if v["terminada_em"]]
+    ultima = terminadas[0] if terminadas else None
+    return {
+        "ultima_varredura": ({"id": ultima["id"], "terminada_em": ultima["terminada_em"],
+                              "situacao": ultima["situacao"]} if ultima else None),
+        "ultimo_dia_com_dados": rank["ultimo_dia_com_dados"],
+        "fontes": situacao_das_fontes(ultima),
+        "nichos": [{"nicho": n["nicho"], "motivo": _uma_frase(n["motivo"]),
+                    "formato": n["formato"], "paises": n["paises"], "pontos": n["pontos"],
+                    "acao": n["acao"]} for n in rank["nichos_sugeridos"][:nichos]],
+        "produtos": [{"id": p["id"], "titulo": p["titulo"], "tipo": p["tipo"],
+                      "nicho": p["nicho"], "fonte": p["fonte"], "miniatura": p["miniatura"],
+                      "motivo": _uma_frase(p["motivo"]) or f"em alta em {p['fonte']}.",
+                      "pontos": p["pontos"], "acao": p["acao"]} for p in lista_produtos],
+        "videos": [{"id": v["id"], "titulo": v["titulo"], "autor": v["autor"],
+                    "nicho": v["nicho"], "fonte": v["fonte"], "miniatura": v["miniatura"],
+                    "visualizacoes": v["visualizacoes"], "duracao": v["duracao"],
+                    "motivo": _uma_frase(v["motivo"]), "pontos": v["pontos"],
+                    "acao": v["acao"]} for v in rank["videos_para_modelar"][:videos]],
+        "sairam_do_ranking": rank["sairam_do_ranking"],
+    }  # fmt: skip

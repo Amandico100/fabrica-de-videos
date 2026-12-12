@@ -86,7 +86,7 @@ VELOCIDADE_24QPS: dict[str, Medida] = {
 FATOR_SAGE = Medida(138 / 166, MEDIDO, "prova 19: 138 s com SageAttention quente contra 166 s")
 FATOR_16QPS = Medida(1 / 1.9, CALCULADO, "R15: 24 qps custa 1,9 vez o tempo de 16 qps")
 FIXO_MIN = Medida(4.35, MEDIDO, "prova 19 (5090 SECURE): criar, subir, saúde, instalar, ComfyUI")
-VOZ_S_POR_S = Medida(78 / 35, MEDIDO, "prova 19: 78 s de placa para 35 s de fala")
+VOZ_S_POR_S = Medida(78.3 / 30, MEDIDO, "prova 22 (A40): Seed-VC 44 kHz, tom automático, 50 passos: 78 s de placa para 30 s de fala na 1ª chamada (baixa o modelo); 28 a 34 s nas seguintes")
 BAIXAR_MIN_POR_TOMADA = Medida(0.4, ESTIMADO, "envio e download pelo exec do RunPod")
 PRIMEIRA_GERACAO_EXTRA_S = Medida(12.0, MEDIDO, "prova 19: 178 s frio contra 166 s quente")
 PRECO_REFERENCIA_H = Medida(1.39, MEDIDO, "RunPod SECURE, RTX 5090, preço visto em 2026-12-10")
@@ -275,3 +275,143 @@ def imagem_base(tomadas: int, nivel_video: str | None, *, usd_brl: float = 5.70,
         "marca": CALCULADO,
         "fonte": f"{USD_NANOBANANA.fonte}; {USD_JUIZ_QUADRO.fonte}; {BRL_IMAGEM_MAXIMA.fonte}",
     }
+
+
+# ---------------------------------------------------------------- fala nova e apresentador (InfiniteTalk)
+#
+# Prova 23 (P4, 11/12/2026, A40 SECURE a US$ 0,59/h; dados/insumos/prova23/): InfiniteTalk sobre o
+# Wan 2.1 I2V 14B 480p fp8 + lightx2v, pelo ComfyUI-WanVideoWrapper (commit fixo), 125 quadros a 25 qps.
+# - vídeo→vídeo (fala nova): 4 passos começando no 2, força do áudio 1,5 → boca 6,91 ± 0,11 (meta 5,98),
+#   identidade 0,846 (entrada 0,858); começando no 1 NÃO passa (5,58). Refaz também mãos e cabeça.
+# - imagem→vídeo (apresentador do zero): 6 passos do começo, força do áudio 1,0 → boca 8,56 ± 0,04,
+#   identidade 0,891.
+# Só 5 s foram provados: acima disso o motor divide em trechos e emenda (não provado em placa real).
+
+FALA_QPS = 25  # o InfiniteTalk trabalha a 25 qps (o áudio manda no tempo)
+FALA_LARGURA, FALA_ALTURA = 480, 832  # retrato; paisagem inverte
+V2V_PASSOS, V2V_INICIO, V2V_FORCA_AUDIO = 4, 2, 1.5  # 📊 prova 23 (o exemplo oficial do wrapper)
+I2V_FORCA_AUDIO = 1.0
+FALA_SEMENTE = 2  # a da prova 23
+PLACA_FALA = "NVIDIA A40"
+# Placas de 48 GB (o InfiniteTalk foi provado na A40 de 46 GB; a 5090 de 32 GB não foi provada).
+PLACAS_FALA = ("NVIDIA A40", "NVIDIA RTX A6000", "NVIDIA L40S", "NVIDIA L40",
+               "NVIDIA RTX 6000 Ada Generation")  # fmt: skip
+PRECO_FALA_H = Medida(0.59, MEDIDO, "RunPod SECURE, A40, preço visto na prova 23 (11/12/2026)")
+V2V_S_POR_S = Medida(150.5 / 5, MEDIDO, "prova 23 (A40): 150 s de placa por 5 s, vídeo→vídeo 4 passos começando no 2")
+I2V_S_POR_S = Medida(295.3 / 5, MEDIDO, "prova 23 (A40): 295 s de placa por 5 s, imagem→vídeo 6 passos")
+FIXO_FALA_MIN = Medida(2.75, MEDIDO, "prova 23 (A40): criar, subir, saúde, enviar, instalar e subir o ComfyUI em 2,7 min")
+FALA_NO_MODELAR_EXTRA_MIN = Medida(1.5, ESTIMADO, "reiniciar o ComfyUI com o InfiniteTalk e carregar os pesos (a instalação corre junto com as gerações)")
+FALA_PROVADA_ATE_S = 5.0  # 📊 a prova 23 cobriu 5 s (125 quadros, duas janelas de 81 quadros)
+TRECHO_FALA_MAX_S = Medida(20.0, ESTIMADO, "trecho máximo por geração: acima de 5 s não foi provado em placa real")
+
+
+@dataclass(frozen=True)
+class NivelFala:
+    id: str
+    nome: str
+    passos_i2v: int  # o vídeo→vídeo usa sempre 4 passos começando no 2 (provado)
+    tentativas: int  # gerações (sementes) por trecho; com mais de uma, o medidor de boca escolhe
+    ampliar: bool  # nitidez na ampliação (CPU, sem IA)
+    descricao: str = ""
+
+
+NIVEIS_FALA: dict[str, NivelFala] = {
+    "rascunho": NivelFala(
+        "rascunho", "Rascunho", passos_i2v=4, tentativas=1, ampliar=False,
+        descricao="Uma geração; no apresentador, 4 passos em vez de 6 (💭 não medido: a boca pode "
+        "sair menos fiel). Para ver se vale.",
+    ),
+    "padrao": NivelFala(
+        "padrao", "Padrão", passos_i2v=6, tentativas=1, ampliar=False,
+        descricao="Os valores que passaram na prova 23 (boca 8,56 no apresentador; 6,91 na fala nova).",
+    ),
+    "maximo": NivelFala(
+        "maximo", "Máximo", passos_i2v=6, tentativas=2, ampliar=True,
+        descricao="Padrão + duas gerações com sementes diferentes, a melhor boca escolhida pelo "
+        "medidor, e ampliação com nitidez.",
+    ),
+}  # fmt: skip
+
+
+def nivel_fala(nome: str | None) -> NivelFala:
+    chave = str(nome or NIVEL_PADRAO).strip().lower()
+    if chave not in NIVEIS_FALA:
+        raise ValueError(f"nível de qualidade '{nome}' não existe: use rascunho, padrao ou maximo")
+    return NIVEIS_FALA[chave]
+
+
+def trechos_da_fala(duracao_s: float, trecho_max_s: float | None = None) -> int:
+    limite = float(trecho_max_s or TRECHO_FALA_MAX_S.valor)
+    return max(1, math.ceil(round(duracao_s / limite, 6)))
+
+
+def segundos_de_fala(duracao_s: float, modo: str, nivel_id: str | None = None) -> float:
+    """Segundos de placa (A40) para UMA geração de `duracao_s` de fala."""
+    if modo == "v2v":
+        return V2V_S_POR_S.valor * duracao_s
+    passos = nivel_fala(nivel_id).passos_i2v
+    return I2V_S_POR_S.valor * duracao_s * passos / 6
+
+
+def _itens_fala(duracao_s: float, modo: str, niv: NivelFala) -> list[dict[str, Any]]:
+    trechos = trechos_da_fala(duracao_s)
+    gen_min = segundos_de_fala(duracao_s, modo, niv.id) * niv.tentativas / 60
+    medida = V2V_S_POR_S if modo == "v2v" else I2V_S_POR_S
+    o_que = ("fala nova: dublar o vídeo com o áudio novo (InfiniteTalk vídeo→vídeo)" if modo == "v2v"
+             else "apresentador: a imagem fala o áudio (InfiniteTalk imagem→vídeo)")
+    if niv.tentativas > 1:
+        o_que += f", {niv.tentativas} gerações (a melhor boca fica)"
+    if trechos > 1:
+        o_que += f", em {trechos} trechos"
+    marca = CALCULADO if (modo == "v2v" or niv.passos_i2v == 6) else ESTIMADO
+    return [
+        {"o_que": o_que, "minutos": round(gen_min, 2), "marca": marca, "fonte": medida.fonte
+         + ("" if marca == CALCULADO else "; 4 passos = 4/6 do tempo (💭 não medido)")},
+        {"o_que": "baixar cada saída", "minutos": round(BAIXAR_MIN_POR_TOMADA.valor * trechos * niv.tentativas, 2),
+         "marca": BAIXAR_MIN_POR_TOMADA.marca, "fonte": BAIXAR_MIN_POR_TOMADA.fonte},
+    ]  # fmt: skip
+
+
+def estimar_fala(
+    duracao_s: float,
+    modo: str,
+    qualidade: str | None = None,
+    *,
+    usd_por_hora: float | None = None,
+    usd_brl: float = 5.70,
+    teto_usd: float | None = None,
+) -> Estimativa:
+    """Custo previsto de uma sessão SÓ de fala (apresentador ou fala nova avulsa), antes de gerar."""
+    niv = nivel_fala(qualidade)
+    preco = float(usd_por_hora if usd_por_hora is not None else PRECO_FALA_H.valor)
+    itens = [{"o_que": "ligar, testar e instalar a placa (InfiniteTalk)", "minutos": FIXO_FALA_MIN.valor,
+              "marca": FIXO_FALA_MIN.marca, "fonte": FIXO_FALA_MIN.fonte},
+             *_itens_fala(duracao_s, modo, niv)]  # fmt: skip
+    minutos = sum(i["minutos"] for i in itens)
+    usd = minutos / 60 * preco
+    est = Estimativa(nivel=niv.id, segundos_video=float(duracao_s), tomadas=trechos_da_fala(duracao_s),
+                     placa=PLACA_FALA, usd_por_hora=preco, itens=itens, minutos_placa=minutos,
+                     usd=usd, usd_brl=usd_brl)  # fmt: skip
+    est.teto_usd = float(teto_usd) if teto_usd else teto_sugerido(usd)
+    if duracao_s > FALA_PROVADA_ATE_S + 0.5:
+        est.itens.append({"o_que": f"aviso: só {FALA_PROVADA_ATE_S:.0f} s foram provados em placa real; "
+                          "acima disso o tempo é proporcional ao medido", "minutos": 0.0,
+                          "marca": ESTIMADO, "fonte": TRECHO_FALA_MAX_S.fonte})  # fmt: skip
+    return est
+
+
+def todos_os_niveis_fala(duracao_s: float, modo: str, **kw: Any) -> dict[str, dict[str, Any]]:
+    return {n: estimar_fala(duracao_s, modo, n, **kw).como_dict() for n in NIVEIS_FALA}
+
+
+def acrescentar_fala(est: Estimativa, duracao_s: float, *, teto_usd: float | None = None) -> Estimativa:
+    """Fala nova DENTRO da modelar (mesma sessão): soma a instalação extra e o vídeo→vídeo."""
+    niv = nivel_fala(est.nivel)
+    est.itens.append({"o_que": "instalar o InfiniteTalk e reiniciar o ComfyUI (mesma placa)",
+                      "minutos": FALA_NO_MODELAR_EXTRA_MIN.valor, "marca": FALA_NO_MODELAR_EXTRA_MIN.marca,
+                      "fonte": FALA_NO_MODELAR_EXTRA_MIN.fonte})  # fmt: skip
+    est.itens += _itens_fala(duracao_s, "v2v", niv)
+    est.minutos_placa = sum(i["minutos"] for i in est.itens)
+    est.usd = est.minutos_placa / 60 * est.usd_por_hora
+    est.teto_usd = float(teto_usd) if teto_usd else teto_sugerido(est.usd)
+    return est
