@@ -8,6 +8,7 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 - **Situação:** em andamento
 - **Pronto e testado até sexta 23h (772 testes verdes):** painel escuro com todas as telas (Início, Criar, Projetos, Biblioteca, Formatos com estratégia de venda, Produção, Mercado, Redes, Ofertas, Contas, Campanhas e Lotes com teto de gasto); vídeo de produto com narração e achadinhos, com copy e 6 estilos; inteligência de mercado com as fontes grátis e sugestões com motivo; cadastro de contas e leitura pública de números do TikTok e do YouTube; ficha de personagem no nível máximo com juiz; provas de voz e de fala nova aprovadas
 - **Provado de verdade em 12/12 de madrugada:** modelar um vídeo pela fábrica com a placa alugada (5 segundos do seu vídeo de teste; a placa ligou e apagou sozinha; custo total US$ 0,20). Cinco defeitos apareceram e foram corrigidos. Falta você olhar o vídeo e dizer o que achou do rosto, da boca e da voz
+- **Demonstração de domingo montada (12/12, 5h, sem gasto):** projeto "Casa e cozinha" no painel de verdade, com 3 produtos de demonstração, 2 campanhas e 4 vídeos de loja prontos. O passeio pelo painel real achou 7 defeitos, todos corrigidos. Os clipes são de outras pessoas, então a fábrica não deixa esses vídeos irem para a pasta de postar: para ter vídeo postável faltam os seus 3 produtos
 - **Pronto no código, falta provar de verdade:** voz por gravação, fala nova, apresentador, vídeo com várias tomadas e nível máximo na placa (cada um é um teste de centavos, esperando o seu "liberado"); publicar pelo painel (só testado com dublês; espera as contas)
 - **Sábado:** correções da revisão independente; ligar ao motor a voz aberta (R$ 0,04 por minuto), a troca de voz sem rouquidão, a fala nova e o apresentador criado do zero; rotas que o painel pediu; quarta rodada do painel
 - **Depende de:** a sua opinião sobre o vídeo modelado; US$ 10 no RunPod para manequim e produto na mão; três produtos para a demonstração
@@ -99,9 +100,9 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 
 **Salto de qualidade (10/12/2026, fim da tarde):** você deu nota 4 de 10 ao teste acima (rosto de outra pessoa, boca parada, cara de IA). Refiz o mesmo trecho com três mudanças e o resultado mudou de patamar: `dados/insumos/prova14/dono_praia_v2_duas_cameras_IA_kling.mp4` (5 s, duas câmeras com corte, 1080p, sua voz). O que mudou: (1) o rosto agora vem das suas **fotos nítidas**, não do vídeo borrado (semelhança com as fotos subiu de 0,21–0,27 para 0,32–0,42 na imagem-base; mínimo 0,36); (2) o modelo de vídeo passou a ser o **Kling Motion Control**, que copia gesto, cabeça e boca quadro a quadro; (3) um **plano fechado** além do aberto, onde a boca aparece. 📊 Custou US$ 3,77 do saldo do RunPod (sem depósito novo), incluindo um teste caro do Seedance 2.5 que não serviu para este uso. **O que ainda falta:** a boca melhorou muito mas não passou no meu critério mais rigoroso (0,63; mínimo 0,70), porque no seu vídeo original a boca é um borrão; o conserto é um passe de boca guiado pelo som da voz (próximo teste) e gravar com o rosto maior e de frente para a luz. Faltam também: trecho longo, tirar o eco da voz e som de praia de verdade.
 
-## Escolher o modelo campeão medindo
+## Escolher o melhor modelo medindo
 - **Situação:** em andamento
-- **Entrega:** o mesmo clipe refeito por cada modelo candidato, lado a lado, com nota, tempo e R$ por minuto medidos
+- **Entrega:** o mesmo clipe refeito por cada modelo em teste, lado a lado, com nota, tempo e R$ por minuto medidos
 - **Depende de:** nada para continuar (os modelos de ponta do RunPod saem do saldo que já existe)
 - **Tamanho:** 2 a 3 dias
 - **Documento:** SPEC-003 e as pesquisas `docs/pesquisa/R7-modelos-de-video-dez-2026.md` e `R10-catalogo-wavespeed-e-reguas.md`
@@ -114,7 +115,7 @@ Saiu em 10/12/2026, de graça, com o seu token do Hugging Face: `dados/saidas/jo
 
 **O modo que troca pessoa + roupa + cenário de uma vez funcionou** (no teste do seu vídeo, ver "Transformar o seu próprio vídeo"). Falta: medir o Wan 2.2 Animate na nossa placa (é a conta que decide a meta com qualidade) e a rodada de réguas com os fechados (Seedance 2.5, Kling 4.0, Wan 3.0, HappyWan), que pede uns US$ 4 de crédito no WaveSpeed e fica para quando houver orçamento.
 
-**Rodada de réguas feita (10/12/2026, fim da tarde):** descobri que o RunPod vende modelos de ponta por chamada, do mesmo saldo (`docs/pesquisa/R12-endpoints-publicos-do-runpod.md`). No seu trecho de 5 s: **Kling Motion Control** US$ 0,35, copia a atuação à risca (campeão provisório); **Pruna Video Edit** US$ 0,23, a melhor semelhança de rosto (0,46 a 0,53) mas só 480p (candidato barato); **Seedance 2.5** US$ 2,42, muito realista mas refaz a voz e inventa gestos (fica para criar vídeo do zero). Tabela completa no R13. Faltam: Kling 3.0, Wan 3.0 e HappyWan (só no WaveSpeed, pedem depósito) e o caminho barato em placa alugada, agora comparado contra esta régua.
+**Rodada de réguas feita (10/12/2026, fim da tarde):** descobri que o RunPod vende modelos de ponta por chamada, do mesmo saldo (`docs/pesquisa/R12-endpoints-publicos-do-runpod.md`). No seu trecho de 5 s: **Kling Motion Control** US$ 0,35, copia a atuação à risca (o melhor até agora); **Pruna Video Edit** US$ 0,23, a melhor semelhança de rosto (0,46 a 0,53) mas só 480p (opção barata); **Seedance 2.5** US$ 2,42, muito realista mas refaz a voz e inventa gestos (fica para criar vídeo do zero). Tabela completa no R13. Faltam: Kling 3.0, Wan 3.0 e HappyWan (só no WaveSpeed, pedem depósito) e o caminho barato em placa alugada, agora comparado contra esta régua.
 
 ## Ficha de personagem
 - **Situação:** em andamento
@@ -200,7 +201,7 @@ Construído em 10/12/2026: aba "Padrões" no projeto, "Novo trabalho" mostra de 
 ## Produção em lote
 - **Situação:** a fazer
 - **Entrega:** fila com teto de gasto por dia e por lote, estimativa antes de começar, pausa e retomada, degraus de 10, 30 e 200 vídeos por dia
-- **Depende de:** padrões do projeto (abaixo), modelo campeão e juiz automático
+- **Depende de:** padrões do projeto (abaixo), melhor modelo escolhido e juiz automático
 - **Tamanho:** 4 a 5 dias
 - **Documento:** SPEC-009 (aprovada por juiz independente, 91/100, em 10/12/2026)
 
