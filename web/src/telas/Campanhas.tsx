@@ -2,8 +2,19 @@
 // de N vídeos de cada campanha, com a situação e o custo de cada trabalho.
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, type Campanha, type FormatoApi, type Lote, type ProjetoCompleto, type Qualidade } from "../api";
+import {
+  api,
+  type Campanha,
+  type FormatoApi,
+  type ItemLote,
+  type Lote,
+  type ProjetoCompleto,
+  type Qualidade,
+  type ResultadoPasta,
+} from "../api";
 import { VazioBonito } from "../componentes";
+import { EstrategiaCampanha } from "../estrategia";
+import { EscolhaEstilo } from "../loja";
 import { bloqueioSimples } from "../formatos";
 import { brl, data, usd } from "../texto";
 import { Carregando, Erro, EvidenciaSelo, mensagem, useCarregar } from "../ui";
@@ -14,11 +25,13 @@ const ROTULO_ESTADO_ITEM: Record<string, string> = {
   rodando: "Fazendo",
   esperando_voce: "Esperando você",
   parado: "Parado",
+  pausado: "Pausado",
   falhou: "Deu erro",
   pronto: "Pronto",
 };
 
 const COR_ESTADO_ITEM: Record<string, string> = {
+  pausado: "bg-sky-400/15 text-sky-200 ring-sky-400/40",
   rascunho: "bg-white/[0.07] text-slate-300 ring-white/15",
   na_fila: "bg-white/[0.07] text-slate-300 ring-white/15",
   rodando: "bg-accent-soft text-accent-strong ring-accent/40",
@@ -32,6 +45,7 @@ const ROTULO_SITUACAO_LOTE: Record<string, string> = {
   rascunho: "Rascunho (nada criado ainda)",
   cancelado: "Cancelado",
   rodando: "Em produção",
+  pausado: "Pausado por você",
   esperando_voce: "Esperando você",
   concluido: "Pronto",
   com_falha: "Com falha",
@@ -164,6 +178,7 @@ function CartaoCampanha({
       {aberta && (
         <div className="space-y-4 border-t border-line px-4 py-4">
           <Lotes c={c} p={p} formato={formato} qualidades={qualidades} />
+          <EstrategiaCampanha c={c} />
         </div>
       )}
     </li>
@@ -249,14 +264,17 @@ function PedirLote({
   const [qualidade, setQualidade] = useState(c.qualidade_efetiva || "padrao");
   const [fontes, setFontes] = useState<Set<string>>(new Set());
   const [teto, setTeto] = useState("");
+  const [tetoLote, setTetoLote] = useState("");
   const [rascunho, setRascunho] = useState<Lote | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const tetoLoteNum = numeroUsd(tetoLote);
 
   // Mudou o pedido: o rascunho antigo não vale mais (é cancelado no servidor).
   function mudou() {
     if (rascunho) void api.cancelarLote(rascunho.id).catch(() => {});
     setRascunho(null);
+    setTetoLote("");
   }
 
   async function calcular(e: FormEvent) {
@@ -272,6 +290,8 @@ function PedirLote({
         confirmar: false,
       });
       setRascunho(l);
+      const sugerido = l.estimativa?.teto_sugerido_usd;
+      setTetoLote(sugerido != null ? String(sugerido).replace(".", ",") : "");
     } catch (err) {
       setErro(mensagem(err));
     } finally {
@@ -281,10 +301,14 @@ function PedirLote({
 
   async function confirmar() {
     if (!rascunho) return;
+    if (tetoLoteNum == null) {
+      setErro("Escreva o teto do lote em dólares (o máximo que estes vídeos podem gastar juntos).");
+      return;
+    }
     setOcupado(true);
     setErro(null);
     try {
-      const l = await api.confirmarLote(rascunho.id, true);
+      const l = await api.confirmarLote(rascunho.id, tetoLoteNum, true);
       setRascunho(null);
       await onPedido(l);
     } catch (err) {
@@ -405,13 +429,41 @@ function PedirLote({
         <div className="space-y-2 rounded-[10px] border border-accent/50 bg-accent-soft/40 p-3">
           <p className="text-[0.8rem] text-muted">Custo estimado (pela tabela do formato; o real aparece por vídeo):</p>
           <p className="font-display text-xl tabular">{rascunho.estimativa?.texto ?? "sem estimativa"}</p>
-          {rascunho.avisos.map((a) => (
-            <p key={a} className="text-[0.82rem] text-amber-200">
-              {a}
+          {rascunho.avisos
+            .filter((a) => !/defina o teto do lote/i.test(a))
+            .map((a) => (
+              <p key={a} className="text-[0.82rem] text-amber-200">
+                {a}
+              </p>
+            ))}
+          <div className="rounded-[9px] border border-line-strong bg-canvas/60 p-2.5">
+            <label htmlFor={`teto-lote-${c.id}`} className="field-label">
+              Teto do lote (US$) <span className="font-normal text-amber-200">obrigatório</span>
+            </label>
+            <div className="flex items-center gap-2">
+              <span className="font-display text-lg text-muted">US$</span>
+              <input
+                id={`teto-lote-${c.id}`}
+                className="input w-32 font-display text-lg tabular"
+                inputMode="decimal"
+                value={tetoLote}
+                onChange={(e) => setTetoLote(e.target.value)}
+                aria-describedby={`teto-lote-ajuda-${c.id}`}
+              />
+            </div>
+            <p id={`teto-lote-ajuda-${c.id}`} className="field-help">
+              O máximo que os {rascunho.quantidade} vídeos podem gastar juntos. Chegou nele, o lote para e espera você.
+              {rascunho.estimativa?.teto_sugerido_usd != null &&
+                ` Sugestão pela estimativa: ${usd(rascunho.estimativa.teto_sugerido_usd)}.`}
             </p>
-          ))}
+          </div>
           <div className="flex gap-2">
-            <button type="button" className="btn btn-primary flex-1" disabled={ocupado} onClick={() => void confirmar()}>
+            <button
+              type="button"
+              className="btn btn-primary flex-1"
+              disabled={ocupado || tetoLoteNum == null}
+              onClick={() => void confirmar()}
+            >
               {ocupado ? "Criando…" : `Começar ${rascunho.quantidade} ${rascunho.quantidade === 1 ? "vídeo" : "vídeos"}`}
             </button>
             <button type="button" className="btn btn-secondary" disabled={ocupado} onClick={mudou}>
@@ -424,22 +476,160 @@ function PedirLote({
   );
 }
 
+function numeroUsd(texto: string): number | null {
+  const n = Number(texto.trim().replace(/\s|US\$/g, "").replace(",", "."));
+  return texto.trim() && Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** Por que um vídeo parou, em palavras simples, a partir de `parada.tipo`. */
+function motivoParada(it: ItemLote): string | null {
+  const p = it.parada;
+  if (!p) return null;
+  if (p.tipo === "lote") return "Parou no teto do lote. Aumente o teto do lote para continuar.";
+  if (p.tipo === "dia_projeto")
+    return `Parou no teto do dia do projeto${p.libera_em ? `; libera em ${data(p.libera_em)}` : ""}.`;
+  if (p.tipo === "video") return "Chegou no teto por vídeo: abra o vídeo e decida.";
+  if (p.tipo === "pausa") return "Lote pausado por você.";
+  return p.motivo || null;
+}
+
 function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void> }) {
   const lote = useCarregar(() => api.lote(id), [id]);
   const l = lote.dados;
   const andando = l?.situacao === "rodando";
-  const { recarregar } = lote;
+  const { recarregar, definir } = lote;
   useEffect(() => {
     if (!andando) return;
-    const h = window.setInterval(() => void recarregar(), 10_000);
+    const h = window.setInterval(() => void recarregar(), 5_000);
     return () => window.clearInterval(h);
   }, [andando, recarregar]);
   const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [mudandoTeto, setMudandoTeto] = useState(false);
+  const [novoTeto, setNovoTeto] = useState("");
+  const [pasta, setPasta] = useState<ResultadoPasta | null>(null);
+
+  async function agir(fn: () => Promise<Lote>, depois?: string) {
+    setOcupado(true);
+    setErro(null);
+    setAviso(null);
+    try {
+      definir(await fn());
+      if (depois) setAviso(depois);
+      await onMudou();
+    } catch (e) {
+      setErro(mensagem(e));
+    } finally {
+      setOcupado(false);
+    }
+  }
 
   if (lote.erro && !l) return <div className="p-3"><Erro>{lote.erro}</Erro></div>;
   if (!l) return <div className="p-3"><Carregando /></div>;
+
+  const itens = l.itens ?? [];
+  const confirmado = l.estado === "confirmado";
+  const pausado = l.estado === "pausado";
+  const gasto = l.gasto_pago_usd ?? 0;
+  const teto = l.teto_usd ?? null;
+  const fracao = teto ? Math.min(1, gasto / teto) : 0;
+  const paradosLote = itens.filter((i) => i.parada?.tipo === "lote").length;
+  const paradosDia = itens.filter((i) => i.parada?.tipo === "dia_projeto");
+  // Vídeo-base pronto que ainda aceita variação (até 3 versões contando o base).
+  const versoesDe = (jobId: string) => 1 + itens.filter((i) => i.entrada?.variacao_de === jobId).length;
+
   return (
     <div className="space-y-3 border-t border-line p-3">
+      {/* teto do lote: a barra é o que mais importa aqui */}
+      {l.estado !== "rascunho" && l.estado !== "cancelado" && (
+        <div className="rounded-[10px] border border-line bg-canvas/50 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-sm text-muted">
+              Gasto pago do lote{" "}
+              <span className="font-display text-lg text-ink tabular">{usd(gasto)}</span>
+              {teto != null && (
+                <>
+                  {" "}de <span className="font-display text-lg text-ink tabular">{usd(teto)}</span> (teto)
+                </>
+              )}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {confirmado && (
+                <button type="button" className="btn btn-secondary btn-small" disabled={ocupado} onClick={() => void agir(() => api.pausarLote(l.id), "Lote pausado. O que está rodando termina a etapa atual e para.")}>
+                  Pausar
+                </button>
+              )}
+              {pausado && (
+                <button type="button" className="btn btn-primary btn-small" disabled={ocupado} onClick={() => void agir(() => api.retomarLote(l.id), "Lote retomado: os vídeos voltaram para a fila.")}>
+                  Retomar
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                onClick={() => {
+                  setMudandoTeto((v) => !v);
+                  setNovoTeto(teto != null ? String(teto).replace(".", ",") : "");
+                }}
+              >
+                Mudar o teto
+              </button>
+            </div>
+          </div>
+          {teto != null && (
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={0} aria-valuemax={teto} aria-valuenow={gasto} aria-label="Quanto do teto do lote já foi gasto">
+              <div className={`h-full rounded-full ${fracao >= 1 ? "bg-orange-400" : "bg-accent-fill"}`} style={{ width: `${Math.max(2, fracao * 100)}%` }} />
+            </div>
+          )}
+          {mudandoTeto && (
+            <form
+              className="mt-3 flex flex-wrap items-end gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const n = numeroUsd(novoTeto);
+                if (n == null) return setErro("Escreva o novo teto em dólares, maior que zero.");
+                setMudandoTeto(false);
+                void agir(() => api.mudarTetoLote(l.id, n, "pelo painel"), "Teto mudado. Os vídeos que agora cabem voltaram para a fila.");
+              }}
+            >
+              <label className="text-sm">
+                <span className="field-label">Novo teto do lote (US$)</span>
+                <input className="input w-32 tabular" inputMode="decimal" value={novoTeto} onChange={(e) => setNovoTeto(e.target.value)} />
+              </label>
+              <button type="submit" className="btn btn-primary btn-small" disabled={ocupado}>
+                Salvar teto
+              </button>
+            </form>
+          )}
+          {(l.alteracoes_teto ?? []).length > 0 && (
+            <p className="mt-2 text-[0.78rem] text-muted">
+              Teto mudado {l.alteracoes_teto!.length} {l.alteracoes_teto!.length === 1 ? "vez" : "vezes"}; a última:{" "}
+              {usd(l.alteracoes_teto!.at(-1)!.para)} em {data(l.alteracoes_teto!.at(-1)!.quando)}.
+            </p>
+          )}
+        </div>
+      )}
+
+      {paradosLote > 0 && (
+        <p role="alert" className="rounded-md border border-orange-400/50 bg-orange-400/10 px-3 py-2 text-sm text-orange-100">
+          <strong>O lote parou no teto.</strong> {paradosLote} {paradosLote === 1 ? "vídeo espera" : "vídeos esperam"}: aumente o teto do
+          lote (botão “Mudar o teto”) para continuar, ou deixe como está.
+        </p>
+      )}
+      {paradosDia.length > 0 && (
+        <p role="alert" className="rounded-md border border-orange-400/50 bg-orange-400/10 px-3 py-2 text-sm text-orange-100">
+          <strong>Parou no teto do dia do projeto.</strong> Volta a rodar amanhã
+          {paradosDia[0]?.parada?.libera_em ? ` (a partir de ${data(paradosDia[0].parada.libera_em)})` : ""}, ou aumente o teto por dia
+          nos Padrões do projeto.
+        </p>
+      )}
+      {pausado && (
+        <p className="rounded-md border border-sky-400/40 bg-sky-400/10 px-3 py-2 text-sm text-sky-100">
+          Lote pausado. Nada novo começa até você clicar em “Retomar”.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <EvidenciaSelo evidencia={l.evidencia || "nenhuma"} />
         <span>
@@ -451,30 +641,64 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
         )}
         {l.estimativa?.texto && <span className="text-muted">estimado: {l.estimativa.texto}</span>}
         {l.estado === "rascunho" && (
-          <button
-            type="button"
-            className="btn btn-ghost btn-small ml-auto"
-            onClick={async () => {
-              try {
-                await api.cancelarLote(l.id);
-                await onMudou();
-              } catch (e) {
-                setErro(mensagem(e));
-              }
-            }}
-          >
+          <button type="button" className="btn btn-ghost btn-small ml-auto" disabled={ocupado} onClick={() => void agir(() => api.cancelarLote(l.id))}>
             Cancelar rascunho
           </button>
         )}
+        {(confirmado || pausado) && (l.contagem?.pronto ?? 0) > 0 && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-small ml-auto"
+            disabled={ocupado}
+            onClick={async () => {
+              setOcupado(true);
+              setErro(null);
+              try {
+                setPasta(await api.pastaLote(l.id));
+              } catch (e) {
+                setErro(mensagem(e));
+              } finally {
+                setOcupado(false);
+              }
+            }}
+          >
+            Montar pasta pronta
+          </button>
+        )}
       </div>
-      <Erro>{erro}</Erro>
-      {l.avisos.map((a) => (
-        <p key={a} className="text-[0.82rem] text-amber-200">
-          {a}
-        </p>
-      ))}
+      <Erro onFechar={() => setErro(null)}>{erro}</Erro>
+      {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
+      {l.avisos
+        .filter((a) => !/parados por teto/i.test(a) || paradosLote === 0)
+        .map((a) => (
+          <p key={a} className="text-[0.82rem] text-amber-200">
+            {a}
+          </p>
+        ))}
+      {pasta && (
+        <div className="rounded-[10px] border border-emerald-400/40 bg-emerald-400/10 p-3 text-sm">
+          <p className="font-semibold text-emerald-100">
+            Pasta pronta: {pasta.videos.length} {pasta.videos.length === 1 ? "vídeo" : "vídeos"}
+          </p>
+          <p className="break-all text-[0.8rem] text-muted">{pasta.pasta}</p>
+          {pasta.pulados.length > 0 && (
+            <ul className="mt-1 text-[0.8rem] text-amber-200">
+              {pasta.pulados.map((p) => (
+                <li key={`${p.ordem}-${p.job_id}`}>
+                  Vídeo {p.ordem} ficou de fora: {p.motivo}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-1 text-[0.78rem] text-muted">Nada saiu da máquina. Vídeo simulado nunca entra na pasta.</p>
+        </div>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {(l.itens ?? []).map((it) => {
+        {itens.map((it) => {
+          const motivo = motivoParada(it);
+          const ehVariacao = !!it.entrada?.variacao_de;
+          const cabem = it.job_id && !ehVariacao && it.estado === "pronto" ? 3 - versoesDe(it.job_id) : 0;
+          const ordemBase = ehVariacao ? itens.find((x) => x.job_id === it.entrada?.variacao_de)?.ordem : undefined;
           const conteudo = (
             <>
               <div
@@ -491,25 +715,45 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
                 </div>
               </div>
               <div className="mt-1 flex justify-between text-[0.8rem]">
-                <span className="text-muted">Vídeo {it.ordem}</span>
+                <span className="text-muted">
+                  Vídeo {it.ordem}
+                  {ehVariacao && ` (variação${ordemBase ? ` do ${ordemBase}` : ""})`}
+                </span>
                 <span className="tabular">{brl(it.custo_brl)}</span>
               </div>
-              {it.erro && <p className="text-[0.75rem] text-red-200">{it.erro}</p>}
             </>
           );
           return (
             <li key={it.id}>
               {it.job_id ? (
-                <Link to={`/trabalho/${it.job_id}`} className="block hover:opacity-90">
+                <Link to={`/trabalho/${it.job_id}`} className="block hover:opacity-90" aria-label={`Abrir o vídeo ${it.ordem}`}>
                   {conteudo}
                 </Link>
               ) : (
                 conteudo
               )}
+              {motivo && <p className="mt-0.5 text-[0.75rem] text-orange-200">{motivo}</p>}
+              {it.erro && <p className="text-[0.75rem] text-red-200">{it.erro}</p>}
+              {cabem > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small mt-1 w-full"
+                  disabled={ocupado}
+                  title="Mesmo produto com outro gancho, outra abertura e outra ordem de cortes. Usa o mesmo teto do lote."
+                  onClick={() => void agir(() => api.variacoesLote(l.id, it.job_id!, 1), `Pedi uma variação do vídeo ${it.ordem}.`)}
+                >
+                  Pedir variação ({cabem} {cabem === 1 ? "cabe" : "cabem"})
+                </button>
+              )}
             </li>
           );
         })}
       </ul>
+      {itens.some((i) => i.estado === "pronto" && !i.entrada?.variacao_de) && (
+        <p className="text-[0.78rem] text-muted">
+          Variações: até 3 versões do mesmo vídeo (contando o original). Poste no máximo 3 por conta, com 48 h entre elas.
+        </p>
+      )}
     </div>
   );
 }
@@ -536,6 +780,9 @@ function NovaCampanha({
   const [escolhidas, setEscolhidas] = useState<Set<string>>(new Set());
   const [qualidade, setQualidade] = useState("");
   const [nome, setNome] = useState("");
+  const [narracao, setNarracao] = useState("sem");
+  const [estilo, setEstilo] = useState("");
+  const ehLoja = formato === "produto_narrado" || formato === "achadinhos";
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const ordenados = [...formatos].sort(
@@ -553,6 +800,7 @@ function NovaCampanha({
         contas: [...escolhidas],
         nome: nome.trim(),
         qualidade: qualidade || null,
+        ...(ehLoja ? { params: { narracao, ...(estilo ? { estilo_visual: estilo } : {}) } } : {}),
       });
       await onCriada(c);
     } catch (err) {
@@ -652,6 +900,26 @@ function NovaCampanha({
           <input id="cp-nome" className="input" value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Mop na Shopee" />
         </div>
       </div>
+      {ehLoja && (
+        <div className="space-y-4 rounded-[12px] border border-line bg-paper p-3">
+          <fieldset>
+            <legend className="field-label">Narração dos vídeos</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {[
+                ["sem", "Sem voz: textos na tela e música", "Grátis. Sem selo de IA quando o vídeo é só filmagem real e texto."],
+                ["voz", "Voz gerada lê a copy", "Centavos por vídeo (serviço de voz pago). Leva selo “feito com IA”."],
+              ].map(([v, t, d]) => (
+                <label key={v} className={`cursor-pointer rounded-[9px] border p-2.5 text-sm ${narracao === v ? "border-accent bg-accent-soft/70" : "border-line hover:border-line-strong"}`}>
+                  <input type="radio" name="cp-narracao" className="mr-1.5" checked={narracao === v} onChange={() => setNarracao(v!)} />
+                  <span className="font-semibold">{t}</span>
+                  <span className="mt-0.5 block text-[0.78rem] text-muted">{d}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <EscolhaEstilo valor={estilo} onMudar={setEstilo} />
+        </div>
+      )}
       <Erro>{erro}</Erro>
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary" disabled={ocupado || !ofertaId || !formato}>

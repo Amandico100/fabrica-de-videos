@@ -24,6 +24,10 @@ import {
   usd,
 } from "../texto";
 import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
+import { EscolhaEstilo, PreviaCopy, SeletorOferta } from "../loja";
+import { AvisoProcedencia, CustoPlaca, VozDoPersonagem } from "../modelar";
+
+const RECEITAS_LOJA = new Set(["produto_narrado", "achadinhos"]);
 
 // Grupos que começam fechados (opções que quase ninguém mexe).
 const GRUPOS_FECHADOS = new Set(["Detalhes", "Transcrição"]);
@@ -170,7 +174,7 @@ function DesenhoAntesDepois() {
 
 function valorInicial(c: Campo): unknown {
   if (c.tipo === "sim_nao") return Boolean(c.padrao);
-  if (c.tipo === "referencias") return [];
+  if (c.tipo === "referencias" || c.tipo === "ofertas") return [];
   if (c.padrao == null) return "";
   return c.padrao;
 }
@@ -187,6 +191,7 @@ function Formulario({
   const navegar = useNavigate();
   const catalogo = useCarregar(() => api.catalogo(), []);
   const ehModelar = receita.id === "modelar";
+  const ehLoja = RECEITAS_LOJA.has(receita.id);
 
   const [fonteId, setFonteId] = useState(projeto.fontes.at(-1)?.id ?? "");
   const [tomadas, setTomadas] = useState<Set<number>>(new Set());
@@ -277,7 +282,7 @@ function Formulario({
         if (c.capacidade && typeof v === "string" && v) provedores[c.capacidade] = v;
       } else if (c.tipo === "personagem") {
         if (typeof v === "string" && v) personagem_id = v;
-      } else if (c.tipo === "referencias") {
+      } else if (c.tipo === "referencias" || c.tipo === "ofertas") {
         if (Array.isArray(v) && v.length) params[c.nome] = v;
       } else if (c.tipo === "sim_nao") {
         params[c.nome] = Boolean(v);
@@ -352,8 +357,10 @@ function Formulario({
   // `modelar` sem modelo de vídeo de verdade: hoje só sai o quadro-chave; o vídeo é simulado.
   const campoVideo = receita.campos.find((c) => c.tipo === "provedor" && c.capacidade === CAP_VIDEO);
   const escolhidoVideo = campoVideo ? (catalogo.dados ?? []).find((o) => o.id === valores[campoVideo.nome]) : undefined;
+  // Na placa alugada o vídeo é feito pela placa, não pelo modelo de vídeo do catálogo.
   const semVideoIA =
     ehModelar &&
+    String(valores.motor_video ?? "") !== "placa" &&
     !!catalogo.dados &&
     (!temVideoIA(catalogo.dados) || !escolhidoVideo || ehSimulado(escolhidoVideo.id, escolhidoVideo.provedor));
   const avisoCriar = AVISO_ANTES_DE_CRIAR[receita.id];
@@ -401,6 +408,13 @@ function Formulario({
     else grupos.push([c.grupo, [c]]);
   }
   const campoModo = ehModelar ? receita.campos.find((c) => c.nome === "modo") : undefined;
+  const naPlaca = ehModelar && String(valores.motor_video ?? "") === "placa" && !!fonteId;
+  // O que a prévia da copy recebe: os dados de oferta que você escreveu no formulário.
+  const paramsCopy: Record<string, unknown> = {};
+  for (const k of ["produto", "beneficios", "preco", "produtos", "tema", "chamada_final", "detalhes"]) {
+    const v = valores[k];
+    if (typeof v === "string" && v.trim()) paramsCopy[k] = v.trim();
+  }
   const campoVersoes = ehModelar ? receita.campos.find((c) => c.nome === "versoes") : undefined;
 
   return (
@@ -432,6 +446,11 @@ function Formulario({
               ))}
             </select>
             {fonte.carregando && !fonte.dados && <p className="field-help">Lendo as tomadas…</p>}
+            {ehModelar && fonte.dados && (
+              <div className="mt-2">
+                <AvisoProcedencia fonte={fonte.dados} />
+              </div>
+            )}
             <Erro>{fonte.erro}</Erro>
             {ehModelar && listaTomadas.length > 0 && (
               <fieldset className="mt-3">
@@ -491,8 +510,28 @@ function Formulario({
                     catalogo={catalogo.dados ?? []}
                   />
                   <EtiquetaOrigem origem={origemDe(c)} onVoltar={() => voltarAoPadrao(c)} />
+                  {ehModelar && c.tipo === "personagem" && typeof valores[c.nome] === "string" && valores[c.nome] !== "" && (
+                    <div className="mt-2">
+                      <VozDoPersonagem personagemId={String(valores[c.nome])} />
+                    </div>
+                  )}
                 </div>
               ))}
+              {ehLoja && grupo === "Copy" && (
+                <div className="border-t border-line pt-4">
+                  <p className="mb-2 font-semibold">Copy antes do vídeo</p>
+                  <PreviaCopy
+                    slug={projeto.slug}
+                    formato={receita.id}
+                    ofertaId={typeof valores.oferta_id === "string" ? valores.oferta_id : ""}
+                    ofertasIds={Array.isArray(valores.ofertas_ids) ? (valores.ofertas_ids as string[]) : []}
+                    params={paramsCopy}
+                    variacao={String(valores.variacao ?? "1")}
+                    onEscolher={(n) => definir("variacao", n)}
+                    provedor={typeof corpo.provedores?.["text.copy"] === "string" ? corpo.provedores["text.copy"] : null}
+                  />
+                </div>
+              )}
               {grupo === "O que entra no vídeo novo" && campoVersoes && (
                 <Versoes campo={campoVersoes} valor={versoes} onMudar={(v) => definir("versoes", v)} />
               )}
@@ -512,7 +551,16 @@ function Formulario({
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-6" aria-label="Custo e criação">
-        {campoQualidade && visivelQualidade && (
+        {naPlaca && (
+          <CustoPlaca
+            fonteId={fonteId}
+            tomadas={listaTomadas.length > 0 && tomadas.size > 0 && tomadas.size < listaTomadas.length ? [...tomadas].sort((a, b) => a - b) : null}
+            camadas={Boolean(valores.camadas)}
+            nivel={String(valores.qualidade ?? campoQualidade?.padrao ?? "padrao")}
+            onNivel={(n) => definir("qualidade", n)}
+          />
+        )}
+        {campoQualidade && visivelQualidade && !naPlaca && (
           <NivelQualidade
             campo={campoQualidade}
             valor={String(valores.qualidade ?? campoQualidade.padrao ?? "padrao")}
@@ -784,7 +832,22 @@ function CampoView({
     </label>
   );
 
+  if (campo.nome === "estilo_visual") {
+    return <EscolhaEstilo valor={String(valor ?? "")} onMudar={onMudar} />;
+  }
   switch (campo.tipo) {
+    case "oferta":
+    case "ofertas":
+      return (
+        <SeletorOferta
+          slug={projeto.slug}
+          multiplo={campo.tipo === "ofertas"}
+          valor={campo.tipo === "ofertas" ? (Array.isArray(valor) ? (valor as string[]) : []) : String(valor ?? "")}
+          onMudar={onMudar}
+          rotulo={campo.rotulo}
+          ajuda={campo.ajuda}
+        />
+      );
     case "sim_nao":
       return (
         <label className="flex items-start gap-2 text-sm">

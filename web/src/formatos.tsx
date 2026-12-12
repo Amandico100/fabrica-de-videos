@@ -293,6 +293,8 @@ export interface FormatoComSituacao extends Formato {
   pede?: string[];
   /** Prévia de verdade (dados/previas_formatos), com etiqueta honesta. */
   previa?: PreviaFormato;
+  /** Cartão que veio do motor (GET /api/formatos): tem página de detalhe e estratégia. */
+  doMotor?: boolean;
 }
 
 /**
@@ -343,6 +345,7 @@ export function situarFormatos(receitas: Receita[] | null, doMotor?: FormatoApi[
         bloqueio: bloqueioSimples(m.bloqueio),
         custo: m.custo?.texto,
         pede: m.pede_do_dono,
+        doMotor: true,
       };
     });
   // "Criar do zero" e as ferramentas não são cartões do motor: vêm da lista local.

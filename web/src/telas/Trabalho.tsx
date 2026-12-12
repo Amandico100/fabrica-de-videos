@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, type ItemCatalogo, type Tarefa, type TomadaFonte, type Trabalho } from "../api";
 import { ComparadorImagens, ComparadorVideos } from "../Comparar";
 import { opcoesDe } from "../EscolhaModelo";
+import { Finalistas, PortaoCopy, PublicacoesDoVideo, ehTarefaCopy, tarefasComFinalistas } from "../trabalhoExtras";
 import {
   AVISO_SELO_IA,
   EXPLICA_EVIDENCIA,
@@ -232,7 +233,18 @@ export default function TrabalhoTela() {
       ))}
 
       {/* -------- roteiro (portão de texto): ler antes de aprovar */}
-      {portoesTexto.map((p) => (
+      {t.tarefas.filter(ehTarefaCopy).map((p) => (
+        <PortaoCopy
+          key={p.chave}
+          t={t}
+          tarefa={p}
+          ocupado={ocupado || ativo}
+          onAprovar={() => agir(() => api.aprovar(t.id, p.chave))}
+          onCorrigir={(nota) => agir(() => api.refazer(t.id, p.chave, nota))}
+          onTrabalho={definir}
+        />
+      ))}
+      {portoesTexto.filter((p) => !ehTarefaCopy(p)).map((p) => (
         <PortaoRoteiro
           key={p.chave}
           tarefa={p}
@@ -346,6 +358,14 @@ export default function TrabalhoTela() {
         />
       )}
 
+      {/* -------- finalistas do laço de qualidade de imagem */}
+      {tarefasComFinalistas(t.tarefas).map((x) => (
+        <Finalistas key={x.chave} tarefa={x} rotulo={rotuloEtapa(x.chave).toLowerCase()} />
+      ))}
+
+      {/* -------- onde o vídeo foi postado e os números de cada postagem */}
+      <PublicacoesDoVideo t={t} temIA={temIA} />
+
       {/* -------- tomadas */}
       <section aria-labelledby="tit-tomadas" className={porTomada.length > 0 ? "space-y-3" : "hidden"}>
         <div className="flex items-baseline justify-between gap-3">
@@ -409,6 +429,9 @@ const TITULO_SEM_FONTE: Record<string, string> = {
   rostos: "Rostos da personagem",
   ficha: "Ficha da personagem",
   criar: "Vídeo do zero",
+  produto_narrado: "Vídeo de produto",
+  achadinhos: "Achadinhos",
+  copy_loja: "Copy de produto",
 };
 
 /** Portão de texto (roteiro): pelo campo novo da API, ou pela chave da etapa enquanto ele não vem. */
@@ -607,7 +630,9 @@ function resumoAprovacao(novo: Trabalho, antes: number): string {
 }
 
 interface CenaRoteiro {
-  numero?: number;
+  numero?: number | string;
+  /** Copy de loja: a que variação a linha pertence ("1.2" = variação 1, fala 2). */
+  variacao?: number;
   fala?: string;
   duracao_s?: number;
   descricao_visual?: string;
@@ -678,12 +703,16 @@ function PortaoRoteiro({
       {cenas.length > 0 && (
         <ol className="space-y-2">
           {cenas.map((c, i) => (
-            <li key={i} className="flex gap-3 rounded-md border border-line bg-raised px-3 py-2.5">
+            <li key={i} className="space-y-2">
+              {c.variacao != null && cenas[i - 1]?.variacao !== c.variacao && (
+                <h3 className={`text-lg font-semibold ${i > 0 ? "pt-3" : ""}`}>Variação {c.variacao}</h3>
+              )}
+              <div className="flex gap-3 rounded-md border border-line bg-raised px-3 py-2.5">
               <span
                 aria-hidden="true"
                 className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-fill font-display text-sm font-semibold text-white"
               >
-                {c.numero ?? i + 1}
+                {String(c.numero ?? i + 1).split(".").pop()}
               </span>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -703,6 +732,7 @@ function PortaoRoteiro({
                     <span className="font-semibold text-ink">Texto na tela:</span> {c.texto_de_tela}
                   </p>
                 )}
+              </div>
               </div>
             </li>
           ))}

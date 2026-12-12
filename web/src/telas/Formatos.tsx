@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { Cabecalho, CartaoFormato } from "../componentes";
 import { carregarFormatos, type FormatoComSituacao } from "../formatos";
@@ -50,6 +51,14 @@ function Grupo({ titulo, lista, compacto }: { titulo: string; lista: FormatoComS
         {lista.map((f) => (
           <li key={f.id}>
             <CartaoFormato f={f} para={`/criar?formato=${f.id}`} compacto={compacto} />
+            {f.doMotor && (
+              <Link
+                to={`/formatos/${f.id}`}
+                className="mt-1.5 inline-block px-1 text-[0.85rem] font-semibold text-accent hover:underline"
+              >
+                Ver a estratégia de venda
+              </Link>
+            )}
           </li>
         ))}
       </ul>

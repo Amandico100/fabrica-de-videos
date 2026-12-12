@@ -21,6 +21,7 @@ import Inicio from "./telas/Inicio";
 import Projetos from "./telas/Projetos";
 import Criar from "./telas/Criar";
 import Formatos from "./telas/Formatos";
+import FormatoDetalhe from "./telas/FormatoDetalhe";
 import Biblioteca from "./telas/Biblioteca";
 import Producao from "./telas/Producao";
 import Mercado from "./telas/Mercado";
@@ -49,7 +50,7 @@ const CRIACAO: ItemNav[] = [
   { para: "/criar", rotulo: "Criar", icone: <IconeCriar /> },
   { para: "/projetos", rotulo: "Projetos", icone: <IconeProjetos />, tambem: /^\/projeto\/[^/]+(\/(?!personagens\/).*)?$/ },
   { para: "/biblioteca", rotulo: "Biblioteca", icone: <IconeBiblioteca />, tambem: /^\/projeto\/[^/]+\/personagens\// },
-  { para: "/formatos", rotulo: "Formatos", icone: <IconeFormatos /> },
+  { para: "/formatos", rotulo: "Formatos", icone: <IconeFormatos />, tambem: /^\/formatos\// },
   { para: "/producao", rotulo: "Produção", icone: <IconeProducao />, tambem: /^\/trabalho\// },
 ];
 
@@ -217,6 +218,7 @@ export default function App() {
               <Route path="/projetos" element={<Projetos />} />
               <Route path="/biblioteca" element={<Biblioteca />} />
               <Route path="/formatos" element={<Formatos />} />
+              <Route path="/formatos/:id" element={<FormatoDetalhe />} />
               <Route path="/producao" element={<Producao />} />
               <Route path="/mercado" element={<Mercado />} />
               <Route path="/redes" element={<Redes />} />
