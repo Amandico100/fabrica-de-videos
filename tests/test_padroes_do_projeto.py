@@ -333,6 +333,10 @@ _BASES = {
     "criar": [{"tema": "x"}],
     "traduzir": [{"idioma_destino": "en"}],
     "dublar": [{"idioma_destino": "en"}],
+    # Formatos de loja: sem o produto (ou a lista) a receita recusa, como a `criar` sem tema.
+    "produto_narrado": [{"produto": "x"}],
+    "achadinhos": [{"produtos": "a\nb\nc"}],
+    "copy_loja": [{"produto": "x"}],
 }
 
 

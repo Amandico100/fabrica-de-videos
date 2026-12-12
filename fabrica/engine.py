@@ -91,6 +91,8 @@ def create_job(
         raise EngineError("a receita gerou chaves de tarefa repetidas")
     known = set(keys)
     overrides = provider_overrides or {}
+    if recipe.provedores_padrao is not None:  # ex.: imagem-base da modelar na placa (laço máximo)
+        overrides = {**recipe.provedores_padrao(job.params), **overrides}
     for order, spec in enumerate(specs):
         missing = [d for d in spec.depends_on if d not in known]
         if missing:
@@ -163,7 +165,7 @@ def _encadeia_identidade(tasks: dict[str, Task], task: Task) -> str | None:
 # o juiz nunca libera sozinho uma etapa de vídeo PAGA: o fundador aprova o quadro antes.
 JUIZ_LIBERADO_PARA_SEGUIR_SOZINHO = False
 # Etapas de vídeo que o juiz do quadro-chave libera (a GPU cara vem aqui).
-_ETAPAS_DE_VIDEO = frozenset({Cap.REPLACE_CHARACTER})
+_ETAPAS_DE_VIDEO = frozenset({Cap.REPLACE_CHARACTER, Cap.ANIMATE_BASE})
 _DESLIGUE_O_SOZINHO = (
     "Desmarque 'Seguir sem me esperar' (e deixe 'aprovar o quadro' ligado): você aprova o "
     "quadro já vendo a nota do juiz."
@@ -1056,6 +1058,9 @@ def condicao_continua(session: Session, job: Job) -> bool:
             return False
         proxima = estimativa_da_proxima(session, job)
         return gastos.gasto_do_trabalho_usd(session, job.id, pagos) + proxima > teto_video + 1e-9
+    if tipo in ("pausa", "lote", "dia_projeto"):  # SPEC-020: lote pausado, teto do lote/dia
+        proxima = 0.0 if tipo == "pausa" else estimativa_da_proxima(session, job)
+        return gastos.ainda_barrado(session, job, tipo, proxima, pagos)
     return True
 
 

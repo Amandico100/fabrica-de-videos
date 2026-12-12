@@ -379,6 +379,30 @@ def fontes(projeto: Annotated[str, typer.Option("--projeto", "-p")]) -> None:
                  f"{source.rights:<10} {source.title}")  # fmt: skip
 
 
+def _estimar_placa(source: Source, params: dict) -> None:
+    """Custo previsto da placa nos três níveis, em reais por minuto, antes de criar nada."""
+    from fabrica.placa import custo
+    from fabrica.recipes import select_shots
+
+    tomadas = select_shots(list(source.shots), params)
+    duracoes = [s.end - s.start for s in tomadas]
+    teto = params.get("teto_placa_usd")
+    _say(f"Placa alugada: {len(tomadas)} tomada(s), {sum(duracoes):.1f} s de vídeo. "
+         "Só a placa; a imagem-base de cada tomada é cobrada à parte, uma vez.")  # fmt: skip
+    for nome in custo.NIVEIS:
+        est = custo.estimar(duracoes, nome, usd_brl=get_settings().usd_brl, teto_usd=teto,
+                            camadas=bool(params.get("camadas")) and nome == "maximo")
+        _say(f"  {est.texto()}")
+        for item in est.itens:
+            _say(f"      {item['marca']}  {item['o_que']}: {item['minutos']:.1f} min "
+                 f"({item['fonte']})")  # fmt: skip
+        img = custo.imagem_base(len(duracoes), nome, usd_brl=get_settings().usd_brl,
+                                qualidade_imagem=params.get("qualidade_imagem"))
+        _say(f"      {img['marca']}  + imagens-base ({len(duracoes)}, laço {img['nivel_imagem']}): "
+             f"R$ {img['minimo_brl']:.2f} a R$ {img['pior_caso_brl']:.2f} "
+             "(uma vez por tomada)")  # fmt: skip
+
+
 @app.command("modelar")
 def modelar(
     fonte: Annotated[str, typer.Argument(help="Id da fonte (src_...)")],
@@ -470,6 +494,46 @@ def modelar(
         str | None,
         typer.Option(help="O que muda, numa frase (ex.: 'trocar o moletom pela jaqueta')"),
     ] = None,
+    motor_video: Annotated[
+        str | None,
+        typer.Option(help="placa (anima a imagem-base numa placa alugada: a receita aprovada) "
+                     "ou servico (cobrado por segundo, só régua). --qualidade já liga a placa"),
+    ] = None,
+    qualidade: Annotated[
+        str | None, typer.Option(help="Na placa: rascunho, padrao ou maximo (liga a placa)")
+    ] = None,
+    espelhar: Annotated[
+        bool, typer.Option("--espelhar", help="Na placa: espelha a atuação antes de gerar")
+    ] = False,
+    voz_alvo: Annotated[
+        Path | None,
+        typer.Option(exists=True, dir_okay=False,
+                     help="Na placa: amostra da voz do personagem (10 a 30 s)"),
+    ] = None,
+    teto_placa: Annotated[
+        float | None, typer.Option(help="Na placa: teto da sessão em US$ (apaga antes)")
+    ] = None,
+    descricao_personagem: Annotated[
+        str | None, typer.Option(help="Na placa: quem é o personagem, em inglês")
+    ] = None,
+    provedor_placa: Annotated[
+        str | None,
+        typer.Option(help="Na placa: quem anima (padrão: o campeão; simulado-placa = teste)"),
+    ] = None,
+    so_estimar: Annotated[
+        bool,
+        typer.Option("--so-estimar", help="Na placa: mostra o custo dos 3 níveis e sai, sem criar"),
+    ] = False,
+    camadas: Annotated[
+        bool,
+        typer.Option("--camadas", help="Na placa, nível máximo: fundo com vida (precisa de "
+                     "referência de cenário sem pessoa)"),
+    ] = False,
+    revisar_mencoes: Annotated[
+        bool,
+        typer.Option("--revisar-mencoes", help="Na placa: marca nome, @, preço e cupom do "
+                     "original e para para você revisar antes de gerar"),
+    ] = False,
 ) -> None:
     """Cria e executa um trabalho de modelagem sobre uma fonte.
 
@@ -494,9 +558,19 @@ def modelar(
                         ("limiar_ia", limiar_ia), ("limiar_rosto", limiar_rosto),
                         ("max_tentativas", max_tentativas), ("aprovar_quadro", aprovar_quadro),
                         ("roupa", roupa), ("cenario", cenario),
-                        ("resolucao", resolucao)):  # fmt: skip
+                        ("resolucao", resolucao), ("motor_video", motor_video),
+                        ("qualidade", qualidade), ("teto_placa_usd", teto_placa),
+                        ("descricao_personagem", descricao_personagem)):  # fmt: skip
         if value not in (None, ""):
             params[name] = value
+    if qualidade and not motor_video:
+        params["motor_video"] = "placa"  # níveis de qualidade só existem na placa
+    if espelhar:
+        params["espelhar"] = True
+    if camadas:
+        params["camadas"] = True
+    if revisar_mencoes:
+        params["revisar_mencoes"] = True
     if trilha:
         params["trilha"] = str(trilha.resolve())
     if aprovar_sozinho:
@@ -508,7 +582,8 @@ def modelar(
     overrides = {
         cap: chosen
         for cap, chosen in ((Cap.REPLACE_CHARACTER, provedor), (Cap.KEYFRAME, provedor_quadro),
-                            (Cap.JUDGE, provedor_juiz))  # fmt: skip
+                            (Cap.JUDGE, provedor_juiz),
+                            (Cap.ANIMATE_BASE, provedor_placa))  # fmt: skip
         if chosen
     }
     _ai_audio(params, overrides, trilha_descricao, musica_por, efeitos_ia)
@@ -519,6 +594,12 @@ def modelar(
                 params["referencia_artifact"] = _enviar_referencia(
                     session, referencia, source.project_id
                 )
+            if so_estimar:
+                _estimar_placa(source, params)
+                return
+            if voz_alvo:
+                params["voz_alvo_artifact"] = _enviar_referencia(session, voz_alvo,
+                                                                 source.project_id)  # fmt: skip
             job = _criar_com_padroes(
                 session, project=source.project, source=source, recipe_id="modelar",
                 params=params, overrides=overrides, personagem=personagem,
@@ -1518,6 +1599,80 @@ def referencia_remover(
 
 # ---------------------------------------------------------------- personagem (SPEC-004)
 
+placa_app = typer.Typer(
+    no_args_is_help=True,
+    help="Placa alugada no RunPod: ver o que está ligado e apagar sobras (não liga nada).",
+)
+app.add_typer(placa_app, name="placa")
+
+
+def _api_runpod():
+    from fabrica.placa.sessao import ApiRunPodHttp
+
+    api = ApiRunPodHttp(get_settings().secret("runpod_api_key"))
+    if not api.tem_chave():
+        _fail("falta a chave RUNPOD_API_KEY no arquivo .env")
+    return api
+
+
+@placa_app.command("estado")
+def placa_estado() -> None:
+    """Saldo, máquinas e volumes na conta do RunPod (consulta grátis)."""
+    from fabrica.placa.sessao import PREFIXO
+
+    api = _api_runpod()
+    _say(f"Saldo do RunPod: US$ {api.saldo():.2f}")
+    maquinas = api.maquinas()
+    for m in maquinas:
+        dono = "da fábrica" if str(m.get("name", "")).startswith(PREFIXO) else "outra"
+        _say(f"  máquina {m.get('id')}  {m.get('name')}  {m.get('status')}  ({dono})")
+    volumes = api.volumes()
+    for v in volumes:
+        _say(f"  volume {v.get('id')}  {v.get('name')}  ({v.get('tipo')})")
+    if not maquinas and not volumes:
+        _say("  nenhuma máquina e nenhum volume: nada sendo cobrado")
+
+
+@placa_app.command("voz")
+def placa_voz(
+    personagem: Annotated[str, typer.Argument(help="Id do personagem (chr_...)")],
+    arquivo: Annotated[Path, typer.Argument(exists=True, dir_okay=False,
+                                            help="Amostra da voz: 10 a 30 s de fala limpa")],
+) -> None:
+    """Guarda a amostra da voz do personagem (vale para todo vídeo modelado dele)."""
+    from fabrica.db import Character
+    from fabrica.placa import voz
+
+    with session_scope() as session:
+        character = session.get(Character, personagem)
+        if character is None:
+            _fail(f"personagem {personagem} não existe")
+        try:
+            r = voz.guardar_amostra(session, character, arquivo, de="linha de comando")
+        except services.ServiceError as exc:
+            _fail(str(exc))
+        _say(f"Amostra de voz guardada: {r['amostra']} ({r['duracao_s']:.1f} s)")
+
+
+@placa_app.command("limpar")
+def placa_limpar() -> None:
+    """Apaga toda máquina com nome `fabrica-` que tenha sobrado (ligada ou parada)."""
+    from fabrica.placa.sessao import PREFIXO
+
+    api = _api_runpod()
+    apagadas = []
+    for m in api.maquinas():
+        if str(m.get("name", "")).startswith(PREFIXO):
+            api.apagar(str(m["id"]))
+            apagadas.append(str(m["id"]))
+    _say(f"Apagadas: {', '.join(apagadas) or 'nenhuma'}")
+    restam = [m for m in api.maquinas() if str(m.get("name", "")).startswith(PREFIXO)]
+    if restam:
+        _fail(f"ainda aparecem na conta: {', '.join(str(m.get('id')) for m in restam)}; "
+              "rode de novo em 1 minuto ou apague no site do RunPod")  # fmt: skip
+    _say("Conferido: nenhuma máquina da fábrica na conta.")
+
+
 personagem_app = typer.Typer(
     no_args_is_help=True,
     help="Ficha de personagem: bíblia, rostos, rosto-mestre, ficha e aprovação.",
@@ -1896,6 +2051,15 @@ def enquadramento(fonte: Annotated[str, typer.Argument(help="Id da fonte (src_..
             _say(f"  t{shot.index:03d}  {e.get('tipo', '?'):<9} lado={e.get('lado', '?'):<6} "
                  f"rosto={e.get('tamanho_rosto')}  perfil={e.get('perfil_fracao')}  "
                  f"quadros={e.get('quadros_com_rosto')}/{e.get('quadros')}")  # fmt: skip
+
+
+from fabrica.integracoes.cli_redes import app as _redes_app  # noqa: E402 (redes no painel)
+
+app.add_typer(_redes_app, name="redes")
+
+from fabrica.inteligencia.cli import app as _inteligencia_app  # noqa: E402 (mercado)
+
+app.add_typer(_inteligencia_app, name="inteligencia")
 
 
 if __name__ == "__main__":

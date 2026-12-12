@@ -115,8 +115,10 @@ def test_sem_os_parametros_novos_o_plano_fica_igual(api: TestClient, clipe_sinte
     chave = tarefas["t000/quadro-chave"]
     # com personagem, o recorte do rosto original entra como referência de expressão
     assert set(chave.inputs) == {"quadro", "personagem", "expressao"}
-    # papéis da ficha e enquadramento medido, como antes; nada de instrução nem modo
-    assert set(chave.params) == {"roupa", "referencias", "enquadramento"}
+    # papéis da ficha e enquadramento medido, como antes; nada de instrução nem modo.
+    # Desde 11/12/2026 a imagem-base leva também o nível do laço de qualidade (máximo por padrão).
+    assert set(chave.params) == {"roupa", "referencias", "enquadramento", "qualidade_imagem"}
+    assert chave.params["qualidade_imagem"] == "maximo"
     assert chave.params["referencias"] == ["mestre"]
     assert set(tarefas["t000/transformar"].inputs) == {"video", "quadro", "personagem"}
     # a roupa escrita segue também para o vídeo (quem edita por instrução usa; os outros não)

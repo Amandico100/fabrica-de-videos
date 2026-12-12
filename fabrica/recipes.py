@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fabrica import ficha
-from fabrica.db import Job, Shot, Source
+from fabrica.db import Job, Rights, Shot, Source
 from fabrica.providers.base import Cap
 
 
@@ -67,6 +67,9 @@ class Recipe:
     precisa_de_fonte: bool = True  # False: trabalho sem vídeo de origem (ex.: rostos)
     # Formulário do painel. Vazio: a receita não aparece na tela "Novo trabalho".
     campos: tuple[Campo, ...] = ()
+    # Provedores que a receita sugere quando quem cria o trabalho não escolheu (capacidade ->
+    # id do catálogo). O que vier no pedido sempre vale mais. Ex.: imagem-base da `modelar`.
+    provedores_padrao: Callable[[dict[str, Any]], dict[str, str]] | None = None
 
 
 _RECIPES: dict[str, Recipe] = {}
@@ -276,35 +279,30 @@ def _conferencias_do_quadro(
     return specs
 
 
-def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
-    """Troca o personagem tomada a tomada e remonta o vídeo.
+def _preparo_do_quadro(params: dict[str, Any]) -> dict[str, Any]:
+    """O que todas as tomadas da `modelar` usam para o quadro-chave (a imagem-base).
 
-    Sem personagem de referência:  recortar → transformar → ajustar → montar → comparar
-    Com personagem de referência:  recortar → quadro0 → quadro-chave → transformar → ajustar...
-
-    O quadro-chave é o primeiro quadro da tomada já com o nosso personagem, roupa e cenário.
-    Custa centavos e dá para aprovar ANTES de gastar GPU de vídeo. Cada tomada é
-    independente: refazer uma não toca nas outras.
+    Com ficha (personagem), cada tomada recebe as imagens que combinam com o enquadramento
+    medido na importação. Sem ficha, a imagem única de sempre.
     """
-    params = job.params
-    selected = select_shots(shots, params)
-    source_ref = {"artifact": source.artifact_id}
-    # Com ficha (personagem), cada tomada recebe as imagens que combinam com o enquadramento
-    # medido na importação. Sem ficha, a imagem única de sempre.
     ficha_roles: dict[str, str] = dict(params.get("ficha") or {})
     if ficha_roles and ficha.MESTRE not in ficha_roles:
         raise ValueError("a ficha do personagem não tem o rosto-mestre")
     character = params.get("referencia_artifact")
     if ficha_roles:
         character = ficha_roles[ficha.MESTRE]
-    # A etapa de vídeo também recebe roupa e cenário escritos: quem edita por instrução
-    # (hf-joyai-video-edit) monta a frase com eles; os demais provedores ignoram.
-    transform_params = {
-        k: params[k] for k in ("modo", "resolucao", "semente", "roupa", "cenario") if k in params
-    }
     keyframe_params = {
         k: params[k] for k in ("roupa", "cenario", "prompt_completo", "semente") if k in params
     }
+    # Imagem-base no laço de qualidade (fabrica/qualidade_imagem.py): máximo por padrão (paga-se
+    # uma vez por tomada e é o que mais pesa); rascunho só no vídeo rascunho da placa. Provedor
+    # que não é o laço ignora estes parâmetros.
+    keyframe_params["qualidade_imagem"] = str(params.get("qualidade_imagem") or "").strip() or (
+        "rascunho" if motor_video(params) == "placa" and params.get("qualidade") == "rascunho"
+        else "maximo"
+    )
+    if params.get("teto_imagem_usd") not in (None, ""):
+        keyframe_params["teto_imagem_usd"] = params["teto_imagem_usd"]
     # Dentes da bíblia (vazio: o provedor usa o padrão de dentes bonitos e naturais).
     if ficha_roles and str(params.get("dentes") or "").strip():
         keyframe_params["dentes"] = str(params["dentes"]).strip()
@@ -322,7 +320,6 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     instrucao = str(params.get("instrucao") or "").strip()
     if instrucao:
         keyframe_params["instrucao"] = instrucao
-        transform_params["instrucao"] = instrucao
     if modo in MODOS_REFERENCIA:
         keyframe_params["modo"] = modo
     if variacao := str(params.get("variacao") or "").strip():
@@ -333,6 +330,138 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
     # vídeo fica, e muda só a roupa, o cenário ou o objeto.
     with_keyframe = bool(character or ref_inputs or instrucao)
     juiz = _juiz_da_modelar(params, with_keyframe=with_keyframe, mestre=character)
+    return {
+        "ficha_roles": ficha_roles, "character": character, "keyframe_params": keyframe_params,
+        "max_refs": max_refs, "ref_inputs": ref_inputs, "instrucao": instrucao,
+        "with_keyframe": with_keyframe, "juiz": juiz,
+    }  # fmt: skip
+
+
+def _quadro_chave_da_tomada(
+    shot: Shot,
+    prefix: str,
+    video_key: str,
+    q: dict[str, Any],
+    params: dict[str, Any],
+) -> tuple[list[TaskSpec], str, list[str], str | None]:
+    """Etapas do quadro-chave de uma tomada: quadro0 → [rosto-original] → quadro-chave →
+    [conferências]. Devolve (etapas, chave do quadro-chave, de quem o vídeo depende, personagem
+    da tomada). `video_key`: etapa que entrega o vídeo da tomada (recorte ou recorte espelhado).
+    """
+    specs: list[TaskSpec] = []
+    character, ficha_roles, juiz = q["character"], q["ficha_roles"], q["juiz"]
+    ref_inputs = q["ref_inputs"]
+    shot_character = character
+    shot_keyframe_params = dict(q["keyframe_params"])
+    extra_refs: dict[str, Any] = {}
+    if ficha_roles:
+        framing = (shot.meta or {}).get("enquadramento")
+        roles, why = ficha.referencias_do_quadro(ficha_roles, framing, q["max_refs"])
+        shot_character = ficha_roles[roles[0]]
+        shot_keyframe_params["referencias"] = roles
+        if framing and framing.get("tipo"):
+            shot_keyframe_params["enquadramento"] = {
+                "tipo": framing["tipo"], "lado": framing.get("lado", "frente")
+            }  # fmt: skip
+        if why:
+            shot_keyframe_params["motivo_referencia"] = why
+        # Provedor que aceita várias imagens lê "personagens"; os demais, a primeira.
+        if len(roles) > 1:
+            extra_refs["personagens"] = [{"artifact": ficha_roles[r]} for r in roles]
+    frame_key, key_key = f"{prefix}/quadro0", f"{prefix}/quadro-chave"
+    specs.append(
+        TaskSpec(
+            key=frame_key,
+            capability=Cap.FRAME,
+            inputs={"video": ref(video_key)},
+            params={"t": 0.0},
+            depends_on=[video_key],
+            shot_id=shot.id,
+        )
+    )
+    key_deps = [frame_key]
+    if shot_character and params.get("referencia_expressao", True):
+        # Recorte do rosto original (local, grátis): o quadro-chave copia dele a
+        # boca, os olhos e a inclinação da cabeça, e só a identidade vem do
+        # personagem. Sem rosto, a etapa conclui sem saída e o quadro segue sem ele.
+        crop_key = f"{prefix}/rosto-original"
+        specs.append(
+            TaskSpec(
+                key=crop_key,
+                capability=Cap.FACE_CROP,
+                inputs={"imagem": ref(frame_key, "imagem")},
+                depends_on=[frame_key],
+                shot_id=shot.id,
+            )
+        )
+        extra_refs["expressao"] = ref(crop_key, "imagem") | {"opcional": "sim"}
+        key_deps.append(crop_key)
+    specs.append(
+        TaskSpec(
+            key=key_key,
+            capability=Cap.KEYFRAME,
+            inputs={
+                "quadro": ref(frame_key, "imagem"),
+                **({"personagem": {"artifact": shot_character}} if shot_character else {}),
+                **extra_refs,
+                **ref_inputs,
+            },
+            params=shot_keyframe_params,
+            depends_on=key_deps,
+            shot_id=shot.id,
+            # Portão ligado por padrão: ninguém gasta GPU de vídeo sem ver o quadro.
+            # Com juiz, o portão passa para a (última) conferência: o juiz olha
+            # primeiro e o fundador aprova já vendo a nota.
+            gate=bool(params.get("aprovar_quadro", True)) and juiz is None,
+        )
+    )
+    deps = [key_key]
+    if juiz is not None:
+        personagem_imgs = list(
+            extra_refs.get("personagens")
+            or ([{"artifact": shot_character}] if shot_character else [])
+        )
+        # O juiz compara os dentes do quadro com os da ficha, mesmo se o corte de
+        # imagens do quadro-chave os deixou de fora.
+        for papel in ficha.PAPEIS_DENTES:
+            item = {"artifact": ficha_roles[papel]} if papel in ficha_roles else None
+            if item and item not in personagem_imgs:
+                personagem_imgs.append(item)
+        conferencias = _conferencias_do_quadro(
+            juiz, prefix=prefix, key_key=key_key, frame_key=frame_key,
+            shot_id=shot.id, mestre=character, personagem=personagem_imgs,
+            referencias=[i for itens in ref_inputs.values() for i in itens],
+            keyframe_params=shot_keyframe_params,
+        )  # fmt: skip
+        specs += conferencias
+        deps += [c.key for c in conferencias]
+    return specs, key_key, deps, shot_character
+
+
+def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
+    """Troca o personagem tomada a tomada e remonta o vídeo.
+
+    Sem personagem de referência:  recortar → transformar → ajustar → montar → comparar
+    Com personagem de referência:  recortar → quadro0 → quadro-chave → transformar → ajustar...
+
+    O quadro-chave é o primeiro quadro da tomada já com o nosso personagem, roupa e cenário.
+    Custa centavos e dá para aprovar ANTES de gastar GPU de vídeo. Cada tomada é
+    independente: refazer uma não toca nas outras.
+    """
+    params = job.params
+    if motor_video(params) == "placa":
+        return _plan_modelar_placa(job, source, shots)
+    selected = select_shots(shots, params)
+    source_ref = {"artifact": source.artifact_id}
+    # A etapa de vídeo também recebe roupa e cenário escritos: quem edita por instrução
+    # (hf-joyai-video-edit) monta a frase com eles; os demais provedores ignoram.
+    transform_params = {
+        k: params[k] for k in ("modo", "resolucao", "semente", "roupa", "cenario") if k in params
+    }
+    q = _preparo_do_quadro(params)
+    if q["instrucao"]:
+        transform_params["instrucao"] = q["instrucao"]
+    with_keyframe = q["with_keyframe"]
     specs: list[TaskSpec] = []
     parts: list[dict[str, str]] = []
     originals: list[dict[str, str]] = []
@@ -352,93 +481,14 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
         swap_inputs: dict[str, Any] = {"video": ref(cut_key)}
         swap_deps = [cut_key]
         if with_keyframe:
-            shot_character = character
-            shot_keyframe_params = dict(keyframe_params)
-            extra_refs: dict[str, Any] = {}
-            if ficha_roles:
-                framing = (shot.meta or {}).get("enquadramento")
-                roles, why = ficha.referencias_do_quadro(ficha_roles, framing, max_refs)
-                shot_character = ficha_roles[roles[0]]
-                shot_keyframe_params["referencias"] = roles
-                if framing and framing.get("tipo"):
-                    shot_keyframe_params["enquadramento"] = {
-                        "tipo": framing["tipo"], "lado": framing.get("lado", "frente")
-                    }  # fmt: skip
-                if why:
-                    shot_keyframe_params["motivo_referencia"] = why
-                # Provedor que aceita várias imagens lê "personagens"; os demais, a primeira.
-                if len(roles) > 1:
-                    extra_refs["personagens"] = [{"artifact": ficha_roles[r]} for r in roles]
-            frame_key, key_key = f"{prefix}/quadro0", f"{prefix}/quadro-chave"
-            specs.append(
-                TaskSpec(
-                    key=frame_key,
-                    capability=Cap.FRAME,
-                    inputs={"video": ref(cut_key)},
-                    params={"t": 0.0},
-                    depends_on=[cut_key],
-                    shot_id=shot.id,
-                )
+            kf_specs, key_key, kf_deps, shot_character = _quadro_chave_da_tomada(
+                shot, prefix, cut_key, q, params
             )
-            key_deps = [frame_key]
-            if shot_character and params.get("referencia_expressao", True):
-                # Recorte do rosto original (local, grátis): o quadro-chave copia dele a
-                # boca, os olhos e a inclinação da cabeça, e só a identidade vem do
-                # personagem. Sem rosto, a etapa conclui sem saída e o quadro segue sem ele.
-                crop_key = f"{prefix}/rosto-original"
-                specs.append(
-                    TaskSpec(
-                        key=crop_key,
-                        capability=Cap.FACE_CROP,
-                        inputs={"imagem": ref(frame_key, "imagem")},
-                        depends_on=[frame_key],
-                        shot_id=shot.id,
-                    )
-                )
-                extra_refs["expressao"] = ref(crop_key, "imagem") | {"opcional": "sim"}
-                key_deps.append(crop_key)
-            specs.append(
-                TaskSpec(
-                    key=key_key,
-                    capability=Cap.KEYFRAME,
-                    inputs={
-                        "quadro": ref(frame_key, "imagem"),
-                        **({"personagem": {"artifact": shot_character}} if shot_character else {}),
-                        **extra_refs,
-                        **ref_inputs,
-                    },
-                    params=shot_keyframe_params,
-                    depends_on=key_deps,
-                    shot_id=shot.id,
-                    # Portão ligado por padrão: ninguém gasta GPU de vídeo sem ver o quadro.
-                    # Com juiz, o portão passa para a (última) conferência: o juiz olha
-                    # primeiro e o fundador aprova já vendo a nota.
-                    gate=bool(params.get("aprovar_quadro", True)) and juiz is None,
-                )
-            )
+            specs += kf_specs
             swap_inputs["quadro"] = ref(key_key, "imagem")
             if shot_character:
                 swap_inputs["personagem"] = {"artifact": shot_character}
-            swap_deps.append(key_key)
-            if juiz is not None:
-                personagem_imgs = list(
-                    extra_refs.get("personagens")
-                    or ([{"artifact": shot_character}] if shot_character else [])
-                )
-                # O juiz compara os dentes do quadro com os da ficha, mesmo se o corte de
-                # imagens do quadro-chave os deixou de fora.
-                for papel in ficha.PAPEIS_DENTES:
-                    item = {"artifact": ficha_roles[papel]} if papel in ficha_roles else None
-                    if item and item not in personagem_imgs:
-                        personagem_imgs.append(item)
-                conferencias = _conferencias_do_quadro(
-                    juiz, prefix=prefix, key_key=key_key, frame_key=frame_key,
-                    shot_id=shot.id, mestre=character, personagem=personagem_imgs,
-                    referencias=[i for itens in ref_inputs.values() for i in itens],
-                    keyframe_params=shot_keyframe_params,
-                )  # fmt: skip
-                specs += conferencias
-                swap_deps += [c.key for c in conferencias]
+            swap_deps += kf_deps
         specs.append(
             TaskSpec(
                 key=swap_key,
@@ -496,6 +546,203 @@ def _plan_modelar(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]
             depends_on=["final/original", novo],
         )
     )
+    return specs
+
+
+# ------------------------------------------------------------------ modelar na placa alugada
+
+MOTORES_VIDEO = ("servico", "placa")
+
+
+def motor_video(params: dict[str, Any]) -> str:
+    """Onde a `modelar` gera o vídeo. O pedido manda; sem pedido, nível de qualidade (do
+    trabalho, do lote ou do padrão do projeto) quer dizer placa, porque os níveis só existem
+    nela; sem nada, o modo antigo por serviço (régua), para trabalhos e testes antigos."""
+    pedido = str(params.get("motor_video") or "").strip().lower()
+    if pedido:
+        if pedido not in MOTORES_VIDEO:
+            raise ValueError(f"motor_video '{pedido}' não existe: use placa ou servico")
+        return pedido
+    return "placa" if params.get("qualidade") else "servico"
+# Parâmetros da receita que vão direto para a etapa de placa (o provedor lê).
+_PARAMS_DA_PLACA = ("descricao_personagem", "roupa", "cenario", "texto_wan", "texto_pose",
+                    "teto_placa_usd", "prazo_max_min", "espera_placa_min", "texto_fundo",
+                    "recorte_extra")  # fmt: skip
+
+
+IMAGEM_BASE_MAXIMA = "maximo-quadro"  # laço Nano Banana Pro + juiz (fabrica/qualidade_imagem.py)
+
+
+def _provedores_da_modelar(params: dict[str, Any]) -> dict[str, str]:
+    """Na placa, a imagem-base sai pelo laço de qualidade: o campeão de image.keyframe se houver;
+    senão, `maximo-quadro` pelo nome (se estiver no catálogo)."""
+    from fabrica import catalog
+
+    try:
+        if motor_video(params) != "placa":
+            return {}
+    except ValueError:
+        return {}
+    try:
+        catalog.choose(Cap.KEYFRAME)
+        return {}  # há campeão: ele vale
+    except catalog.CatalogError:
+        pass
+    ids = {e.id for e in catalog.load() if e.capability == Cap.KEYFRAME}
+    return {Cap.KEYFRAME: IMAGEM_BASE_MAXIMA} if IMAGEM_BASE_MAXIMA in ids else {}
+
+
+def _plan_modelar_placa(job: Job, source: Source, shots: list[Shot]) -> list[TaskSpec]:
+    """Modelar no modo "animar a imagem-base na placa" (receita aprovada pelo dono, R15).
+
+    Por tomada: recortar → [espelhar] → quadro0 → [rosto-original] → imagem-base (quadro-chave,
+    com portão: o dono aprova a imagem barata antes de gastar placa) → [conferências].
+    Depois, UMA etapa `placa/animar` para o trabalho inteiro (uma sessão de placa: ligar custa
+    minutos de espera) que anima cada imagem-base com a atuação e troca a voz; e então
+    montar → acabamento → comparar. O vídeo final não leva imagem nem som gravado do original.
+
+    `qualidade`: rascunho (16 qps, sem voz), padrao (24 qps + voz + acabamento) ou maximo
+    (padrão + melhor de 2 gerações pelo medidor + ampliação). Ver fabrica/placa/custo.py.
+    """
+    from fabrica.placa import custo
+
+    params = job.params
+    nivel = custo.nivel(params.get("qualidade"))
+    camadas = bool(params.get("camadas"))
+    if camadas and nivel.id != "maximo":
+        raise ValueError(
+            "camadas (fundo com vida) são do nível máximo: escolha qualidade máximo ou desligue "
+            "as camadas"
+        )
+    if source.rights == Rights.REFERENCE:
+        raise ValueError(
+            "este vídeo está marcado como referência (de terceiros): a trava do motor ainda não "
+            "manda vídeo de terceiros para a placa alugada (falta a chave por projeto da "
+            "SPEC-017). Use um vídeo próprio, licenciado ou sintético."
+        )
+    selected = select_shots(shots, params)
+    # O laço de qualidade da imagem-base já julga (gerar → medir → juiz → corrigir): sem a
+    # conferência por juiz de novo. O portão humano da imagem-base continua.
+    q = _preparo_do_quadro({k: v for k, v in params.items() if k != "aprovar_sozinho"}
+                           | {"juiz": "nenhum"})
+    if not q["with_keyframe"]:
+        raise ValueError(
+            "o modo placa anima uma imagem-base: escolha um personagem, uma referência (roupa, "
+            "cenário) ou escreva o que muda"
+        )
+    voz_alvo = str(params.get("voz_alvo_artifact") or "").strip()
+    if nivel.voz and not voz_alvo:
+        # A amostra da voz guardada na ficha do personagem (biblioteca), se houver.
+        from sqlalchemy.orm import object_session
+
+        from fabrica.placa import voz as placa_voz
+
+        session = object_session(job)
+        voz_alvo = placa_voz.amostra_do_personagem(session, params.get("personagem_id")) or ""
+    if nivel.voz and not voz_alvo:
+        raise ValueError(
+            f"o nível {nivel.nome} troca a voz pela do personagem e não há amostra de voz: envie "
+            "uma (10 a 30 s) para o personagem (painel: POST /api/personagens/<id>/voz; linha de "
+            "comando: fabrica placa voz <personagem> <arquivo>) ou mande voz_alvo neste vídeo. "
+            "Sem voz, use o nível rascunho (sai sem som)."
+        )
+    cenario_limpo = None
+    if camadas:
+        cenarios = q["ref_inputs"].get("cenario") or []
+        if not cenarios:
+            raise ValueError(
+                "as camadas precisam de uma imagem do cenário SEM pessoa: escolha uma referência "
+                "de cenário da biblioteca do projeto (a placa de fundo nasce dela, uma vez por "
+                "cenário)"
+            )
+        cenario_limpo = cenarios[0]
+    espelhar = bool(params.get("espelhar"))
+    source_ref = {"artifact": source.artifact_id}
+    specs: list[TaskSpec] = []
+    guias: list[dict[str, str]] = []
+    imagens: list[dict[str, str]] = []
+    deps: list[str] = []
+    tomadas: list[dict[str, Any]] = []
+    originals: list[dict[str, str]] = []
+    for shot in selected:
+        prefix = f"t{shot.index:03d}"
+        cut_key = f"{prefix}/recortar"
+        specs.append(
+            TaskSpec(key=cut_key, capability=Cap.CUT, inputs={"video": source_ref},
+                     params={"start": shot.start, "end": shot.end}, shot_id=shot.id)
+        )  # fmt: skip
+        video_key = cut_key
+        if espelhar:
+            # Na atuação, ANTES de gerar: o texto e o rosto gerados saem do lado certo.
+            video_key = f"{prefix}/espelhar"
+            specs.append(
+                TaskSpec(key=video_key, capability=Cap.MIRROR, inputs={"video": ref(cut_key)},
+                         depends_on=[cut_key], shot_id=shot.id)
+            )  # fmt: skip
+        kf_specs, key_key, kf_deps, _ = _quadro_chave_da_tomada(shot, prefix, video_key, q, params)
+        specs += kf_specs
+        guias.append(ref(video_key))
+        imagens.append(ref(key_key, "imagem"))
+        deps += [video_key, *kf_deps]
+        tomadas.append({"chave": prefix, "duracao": round(shot.end - shot.start, 3)})
+        originals.append(ref(cut_key))
+    if params.get("revisar_mencoes"):
+        # Menções do original (nome, @, preço, cupom): transcreve a fonte nesta máquina, marca os
+        # trechos e PARA para o dono revisar antes de gastar placa (plano, seção 5.6).
+        specs.append(
+            TaskSpec(key="fonte/transcrever", capability=Cap.TRANSCRIBE,
+                     inputs={"video": source_ref},
+                     params=_pick(params, "modelo_whisper", "idioma"))
+        )  # fmt: skip
+        specs.append(
+            TaskSpec(key="fonte/mencoes", capability=Cap.MENTIONS,
+                     inputs={"transcricao": ref("fonte/transcrever", "transcricao")},
+                     depends_on=["fonte/transcrever"], gate=True, gate_tipo="texto")
+        )  # fmt: skip
+        deps.append("fonte/mencoes")
+    probe = source.probe or {}
+    placa_params: dict[str, Any] = {
+        "qualidade": nivel.id,
+        "tomadas": tomadas,
+        "semente": int(params.get("semente") or 42),
+        "fps_saida": probe.get("fps") or 30,
+        "largura_saida": probe.get("width") or 1080,
+        "altura_saida": probe.get("height") or 1920,
+        "espelhar": espelhar,
+        # Procedência: o trabalho guarda de que fonte veio cada coisa (para parar de usar uma).
+        "fonte": {"id": source.id, "direitos": source.rights, "titulo": source.title},
+        **_pick(params, *_PARAMS_DA_PLACA),
+    }
+    placa_inputs: dict[str, Any] = {"guias": guias, "imagens": imagens}
+    if nivel.voz:
+        placa_inputs["voz_alvo"] = {"artifact": voz_alvo}
+    if cenario_limpo is not None:
+        placa_inputs["cenario_limpo"] = cenario_limpo
+        placa_params["camadas"] = True
+    specs.append(
+        TaskSpec(key="placa/animar", capability=Cap.ANIMATE_BASE, inputs=placa_inputs,
+                 params=placa_params, depends_on=list(dict.fromkeys(deps)))
+    )  # fmt: skip
+    frame = {"width": probe["width"], "height": probe["height"], "fps": probe["fps"] or 30}
+    specs.append(
+        TaskSpec(key="final/original", capability=Cap.CONCAT, inputs={"partes": originals},
+                 params=frame, depends_on=[r["task"] for r in originals])
+    )  # fmt: skip
+    partes = [ref("placa/animar", f"video_{t['chave']}") for t in tomadas]
+    specs.append(
+        TaskSpec(key="final/montar", capability=Cap.CONCAT, inputs={"partes": partes},
+                 params=frame, depends_on=["placa/animar"])
+    )  # fmt: skip
+    # Acabamento: ligado por padrão no padrão e no máximo (o que vier no pedido vale mais).
+    acabamento = {"som": nivel.acabamento} | params
+    finishing, novo = _finishing_specs(acabamento, "final/montar")
+    specs += finishing
+    specs.append(
+        TaskSpec(key="final/comparar", capability=Cap.COMPARE,
+                 inputs={"esquerda": ref("final/original"), "direita": ref(novo)},
+                 params={"left_label": "ORIGINAL", "right_label": "FABRICA"},
+                 depends_on=["final/original", novo])
+    )  # fmt: skip
     return specs
 
 
@@ -733,6 +980,7 @@ def _campos_acabamento(ligado: bool) -> tuple[Campo, ...]:
     )  # fmt: skip
 
 
+_PLACA = "Placa alugada"
 _CAMPOS_MODELAR = (
     Campo("personagem_id", "Personagem", "personagem", grupo="O que entra no vídeo novo",
           ajuda="Quem vai aparecer no lugar da pessoa do vídeo. Sem personagem, a pessoa do "
@@ -785,6 +1033,28 @@ _CAMPOS_MODELAR = (
           ajuda="Só se não houver referência de cenário. Vazio: mantém o original."),
     Campo("semente", "Semente", "numero", grupo="Detalhes",
           ajuda="O mesmo número repete o mesmo resultado. Vazio: sorteado."),
+    # Padrão do formulário = placa (decisão do coordenador, 11/12): o dono pede pelo painel e
+    # cai na receita aprovada. Fora do formulário (API/linha de comando sem nada), vale
+    # `motor_video()`: nível de qualidade liga a placa; sem nada, o modo antigo (régua).
+    Campo("motor_video", "Onde o vídeo é gerado", "opcao", padrao="placa", grupo=_PLACA,
+          opcoes=("placa", "servico"),
+          rotulos=("Placa alugada: anima a imagem-base aprovada (receita aprovada)",
+                   "Serviço cobrado por segundo (só régua de comparação)"),
+          ajuda="Placa: uma máquina alugada por tempo gera todas as tomadas do vídeo, com prazo "
+          "e teto; ela é apagada no fim. Você aprova a imagem-base de cada tomada antes."),
+    Campo("espelhar", "Espelhar o vídeo", "sim_nao", padrao=False, grupo=_PLACA,
+          ajuda="O que é esquerdo vira direito. Grátis, aplicado antes de gerar."),
+    Campo("descricao_personagem", "Quem é o personagem (em inglês)", "texto", grupo=_PLACA,
+          ajuda="Ex.: a man with short dark hair, clean-shaven. Ajuda o modelo de vídeo."),
+    Campo("revisar_mencoes", "Revisar nomes, @ e preços do original antes", "sim_nao",
+          padrao=False, grupo=_PLACA,
+          ajuda="Transcreve o vídeo original nesta máquina e marca o que cita nome, @, produto, "
+          "preço ou cupom. O trabalho para até você ler. Grátis."),
+    Campo("camadas", "Fundo com vida (camadas)", "sim_nao", padrao=False, grupo=_PLACA,
+          ajuda="Só no máximo. Precisa de uma referência de cenário sem pessoa. A placa de fundo "
+          "é feita uma vez por cenário e fica guardada."),
+    Campo("teto_placa_usd", "Teto da placa (US$)", "numero", grupo=_PLACA,
+          ajuda="A placa é apagada antes de passar dele. Vazio: 1,5 × o previsto + US$ 0,10."),
     *_campos_acabamento(False),
 )  # fmt: skip
 
@@ -860,6 +1130,7 @@ register(
             "primeira imagem de cada tomada antes de gastar com o vídeo."
         ),
         plan=_plan_modelar,
+        provedores_padrao=_provedores_da_modelar,
         campos=_CAMPOS_MODELAR,
         params_help={
             "tomadas": "lista de índices de tomadas a processar (padrão: todas)",
@@ -901,7 +1172,32 @@ register(
             **_FINISHING_HELP,
             "legendas": "transcreve o vídeo novo e queima legendas nele (padrão: não)",
             "cameras": "jogo de câmeras no vídeo novo (padrão: não)",
-            "som": "acabamento de som no vídeo novo (padrão: não)",
+            "som": "acabamento de som no vídeo novo (padrão: não; na placa, sim no padrão e no "
+            "máximo)",
+            "motor_video": "servico (padrão: modelo cobrado por segundo, só régua) ou placa "
+            "(anima a imagem-base aprovada numa placa alugada: a receita aprovada)",
+            "qualidade": "na placa: rascunho (16 qps, sem voz), padrao (24 qps + voz do "
+            "personagem + acabamento) ou maximo (padrão + melhor de 2 gerações + ampliação)",
+            "espelhar": "na placa: espelha a atuação antes de gerar (grátis)",
+            "voz_alvo_artifact": "na placa: amostra da voz do personagem (id do artefato; 10 a "
+            "30 s); obrigatória no padrão e no máximo",
+            "descricao_personagem": "na placa: quem é o personagem, em inglês (vai no texto do "
+            "modelo de vídeo)",
+            "texto_wan": "na placa: texto completo do modelo de vídeo (substitui o montado)",
+            "texto_pose": "na placa: descrição do vídeo-guia, em inglês",
+            "teto_placa_usd": "na placa: teto da sessão em dólares (padrão: 1,5 × o previsto + "
+            "0,10); a placa é apagada antes de passar dele",
+            "prazo_max_min": "na placa: minutos máximos ligada (padrão: 60)",
+            "espera_placa_min": "na placa: quanto esperar por placa disponível (padrão: 15)",
+            "qualidade_imagem": "imagem-base: rascunho, padrao ou maximo do laço de qualidade "
+            "(padrão: maximo; na placa em rascunho, rascunho)",
+            "teto_imagem_usd": "imagem-base: teto de gasto por imagem final do laço",
+            "camadas": "na placa, nível máximo: fundo com vida em camadas (precisa de uma "
+            "referência de cenário SEM pessoa; a placa de fundo é feita uma vez por cenário)",
+            "texto_fundo": "na placa, camadas: o movimento do fundo, em inglês",
+            "revisar_mencoes": "na placa: transcreve o original, marca nome, @, preço e cupom e "
+            "para para você revisar antes de gerar (grátis)",
+            "recorte_extra": "na placa, camadas: segundo objeto recortado junto (ex.: table)",
         },
     )
 )
@@ -1304,6 +1600,11 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
     juiz_olho = str(params.get("juiz_olho") or "nenhum")
     if juiz_olho not in ("nenhum", "ia"):
         raise ValueError("juiz das imagens sem medidor: use 'nenhum' (você confere) ou 'ia'")
+    # Nível da imagem (qualidade_imagem.py): a ficha paga uma vez, então sai no máximo por
+    # padrão. Quem usa é o gerador "laço de qualidade" (catálogo maximo-*); os outros ignoram.
+    from fabrica import qualidade_imagem
+
+    nivel_imagem = qualidade_imagem.nivel_dos_params(params).id
     # Corpo-mestre: a 1ª pose de corpo aprovada (neste trabalho ou numa versão já aprovada).
     corpo_aqui = completa and ficha.CORPO_MESTRE in papeis
     corpo_aprovado = params.get("corpo_mestre")
@@ -1327,6 +1628,8 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
                                       "conferencia": conferencia}  # fmt: skip
         if externa:
             gen_params["feita_fora"] = True
+        else:
+            gen_params["qualidade_imagem"] = nivel_imagem
         ancora = False
         if pose is not None and pose.ancora_corpo:
             if externa:
@@ -1388,7 +1691,38 @@ def _plan_ficha(job: Job, source: Source | None, shots: list[Shot]) -> list[Task
                 max_tentativas=tries,
             )
         )
+    if nivel_imagem == "maximo" and not externa:
+        specs += _conjunto_da_ficha(specs, mestre, params)
     return specs
+
+
+def _conjunto_da_ficha(
+    specs: list[TaskSpec], mestre: str, params: dict[str, Any]
+) -> list[TaskSpec]:
+    """Ficha nível máximo: no fim, o conjunto inteiro contra ele mesmo (grátis, local). A pose
+    que destoa faz a etapa falhar dizendo qual refazer; nada sai "aprovado" com outro rosto."""
+    geradas = [
+        s for s in specs
+        if s.capability == Cap.IMAGE_EDIT_IDENTITY
+        and s.params.get("conferencia") in (ficha.CONF_ROSTO, ficha.CONF_ANGULO)
+    ]  # fmt: skip
+    if not geradas:
+        return []
+    conjunto_params: dict[str, Any] = {
+        "papeis": [s.params["papel"] for s in geradas],
+        "conferencias": {s.params["papel"]: s.params["conferencia"] for s in geradas},
+    }
+    conjunto_params |= _pick(params, "limiar", "limiar_angulo")
+    return [
+        TaskSpec(
+            key="conjunto/conferir",
+            capability=Cap.SET_IDENTITY,
+            inputs={"mestre": {"artifact": mestre},
+                    "imagens": [ref(s.key, "imagem") for s in geradas]},  # fmt: skip
+            params=conjunto_params,
+            depends_on=[s.key for s in specs],
+        )
+    ]
 
 
 # Critérios do juiz por IA para as imagens SEM medidor local (gancho; desligado por padrão).
@@ -1480,6 +1814,10 @@ register(
             "juiz_olho": "imagens sem medidor local (nuca, costas, mãos, dentes, cenário): "
             "nenhum (padrão: você confere no olho) ou ia (judge.vision, pago)",
             "max_tentativas": "tentativas automáticas por imagem, de 1 a 5 (padrão: 3)",
+            "qualidade_imagem": "rascunho, padrao ou maximo (padrão: maximo). Com o gerador "
+            "'laço de qualidade' (maximo-identidade) cada pose sai do laço com juiz; no máximo, "
+            "o conjunto inteiro é conferido no fim (a pose que destoa é apontada)",
+            "teto_imagem_usd": "teto de gasto por pose no laço de qualidade (padrão do nível)",
         },
         precisa_de_fonte=False,
     )
@@ -1734,3 +2072,17 @@ register(
         precisa_de_fonte=False,
     )
 )
+
+
+# Formatos de loja (produto_narrado, achadinhos, copy_loja): registram-se ao importar.
+# Erro nesse módulo não derruba as outras receitas: fica no log e em ERROS_DE_CARGA.
+ERROS_DE_CARGA: dict[str, str] = {}
+try:
+    from fabrica import receitas_loja  # noqa: E402, F401
+except Exception as _exc:  # noqa: BLE001 - módulo de receita com erro não derruba o resto
+    import logging as _logging
+
+    ERROS_DE_CARGA["fabrica.receitas_loja"] = repr(_exc)
+    _logging.getLogger("fabrica.recipes").exception(
+        "as receitas de loja não carregaram (produto_narrado, achadinhos, copy_loja): %r", _exc
+    )

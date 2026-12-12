@@ -6,6 +6,7 @@ from fabrica.providers.arquivo import Arquivo
 from fabrica.providers.base import Provider, ProviderError
 from fabrica.providers.claude_texto import ClaudeJuiz, ClaudeRoteiro, ClaudeTraducao
 from fabrica.providers.elevenlabs import ElevenLabsEfeito, ElevenLabsVoz
+from fabrica.providers.espelho_local import EspelhoLocal
 from fabrica.providers.fal_ai import FalH3MaxRecast, FalWan22Animate
 from fabrica.providers.ffmpeg_local import FfmpegLocal
 from fabrica.providers.gemini_audio import GeminiMusica, GeminiVoz
@@ -16,10 +17,12 @@ from fabrica.providers.hf_spaces import (
     HfWan22Animate,
     HfZImage,
 )
+from fabrica.providers.mencoes_local import MencoesLocal
 from fabrica.providers.openai_identidade import OpenAIIdentidade
 from fabrica.providers.openai_imagem import OpenAIEdicao, OpenAIImagem, OpenAIQuadro
 from fabrica.providers.openai_texto import OpenAIJuiz, OpenAIRoteiro, OpenAITraducao
 from fabrica.providers.opencv_local import OpencvLocal
+from fabrica.providers.runpod_placa import RunPodPlacaWan, SimuladoPlaca
 from fabrica.providers.simulado import Simulado
 from fabrica.providers.viggle import ViggleRemake
 from fabrica.providers.wavespeed import WaveSpeedScail2, WaveSpeedWan22Animate
@@ -94,3 +97,26 @@ register(ClaudeJuiz())
 register(OpenAITraducao())
 register(OpenAIRoteiro())
 register(OpenAIJuiz())
+# Modelar na placa alugada (fabrica/placa): provedor de verdade, o simulado e o espelho local.
+register(RunPodPlacaWan())
+register(SimuladoPlaca())
+register(EspelhoLocal())
+# Imagem nível máximo: editor do endpoint público do RunPod e o laço de qualidade (ficha e
+# imagem-base). Importados aqui embaixo para não mexer na ordem dos de cima.
+from fabrica.providers.runpod_endpoint_imagem import (  # noqa: E402
+    RunPodNanoBananaProEdicao,
+    RunPodNanoBananaProIdentidade,
+    RunPodNanoBananaProQuadro,
+)
+from fabrica.qualidade_imagem import ConjuntoRostoLocal, QualidadeImagem  # noqa: E402
+
+register(RunPodNanoBananaProQuadro())
+register(RunPodNanoBananaProEdicao())
+register(RunPodNanoBananaProIdentidade())
+register(QualidadeImagem())
+register(ConjuntoRostoLocal())
+register(MencoesLocal())
+# Inteligência de mercado: sugestões de nicho e de projeto (`text.market`).
+from fabrica.inteligencia.provedores import registrar as _registrar_mercado  # noqa: E402
+
+_registrar_mercado()

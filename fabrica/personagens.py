@@ -373,8 +373,13 @@ def criar_ficha(
     juiz_olho: str | None = None,
     juiz: str | None = None,
     externa: dict[str, Any] | None = None,
+    qualidade_imagem: str | None = None,
+    teto_imagem_usd: float | None = None,
 ) -> Job:
     """Trabalho `ficha`: variações da mesma pessoa a partir do mestre, cada uma conferida.
+
+    `qualidade_imagem` (rascunho, padrao, maximo; padrão maximo) e `teto_imagem_usd` valem
+    para o gerador "laço de qualidade" (catálogo maximo-*): ver `fabrica/qualidade_imagem.py`.
 
     `externa` (só na completa): a ficha foi feita fora e as imagens chegam prontas
     (`importar_ficha_externa`); nada é gerado pelo motor.
@@ -446,6 +451,10 @@ def criar_ficha(
         )
     if papeis:
         params["papeis"] = list(papeis)
+    if qualidade_imagem:
+        params["qualidade_imagem"] = qualidade_imagem
+    if teto_imagem_usd is not None:
+        params["teto_imagem_usd"] = float(teto_imagem_usd)
     try:
         return engine.create_job(
             session,

@@ -47,6 +47,15 @@ class Cap:
     FACE_CROP = "image.face_crop"  # recorte do rosto do quadro original (referência de expressão)
     # Criar do zero (SPEC-007)
     COMPOSE_STILLS = "compose.stills"  # vídeo a partir de imagens paradas + narração
+    # Modelar na placa alugada (fabrica/placa): uma sessão anima a imagem-base de cada tomada
+    ANIMATE_BASE = "video.animate_base"
+    MIRROR = "media.mirror"  # espelhar a atuação antes de gerar (grátis, CPU)
+    MENTIONS = "text.mentions"  # nome, @, preço e cupom do original, para o dono revisar
+    # Formatos de loja (receitas_loja.py)
+    COPY = "text.copy"  # copy de produto: 3 variações de gancho, narração, telas e legenda
+    COMPOSE_PRODUCT = "compose.product"  # vídeo de produto montado com o material real
+    # Imagem nível máximo (fabrica/qualidade_imagem.py)
+    SET_IDENTITY = "image.set_identity"  # o conjunto da ficha é o mesmo rosto? qual destoa?
 
 
 @dataclass

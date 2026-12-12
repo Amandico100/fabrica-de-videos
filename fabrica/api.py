@@ -74,7 +74,12 @@ async def _lifespan(_app: FastAPI):
     if recovered:
         log.warning("trabalhos interrompidos recuperados: %s", ", ".join(recovered))
     coleta.recuperar_presas()
+    from fabrica.inteligencia import agendador, varredura  # inteligência de mercado
+
+    varredura.recuperar_presas()
+    log.info(agendador.ligar())
     yield
+    agendador.desligar()
 
 
 app = FastAPI(title="Fábrica de vídeos", version=__version__, lifespan=_lifespan)
@@ -603,6 +608,7 @@ _CHAVE_POR_PREFIXO = {
     "fal-": "fal_key",
     "wavespeed-": "wavespeed_api_key",
     "viggle-": "viggle_api_key",
+    "runpod-": "runpod_api_key",  # placa alugada (fabrica/placa)
 }
 _CHAVE_POR_PROVEDOR = {"hf-wan22-animate": "hf_token", "hf-joyai-video-edit": "hf_token"}
 
@@ -1111,7 +1117,8 @@ _PAPEIS_IMAGEM = ("quadro", "personagem", *referencias.TIPOS)
 # já validada, versão-base do rascunho e o personagem dono do trabalho.
 _PARAMS_SO_DO_SERVIDOR = frozenset({"ficha", "referencia_artifact", "referencias_por_papel",
                                     "ficha_versao", "dentes", "corpo_mestre", "biblia_pedido",
-                                    "ficha_versao_base", "personagem_id"})  # fmt: skip
+                                    "ficha_versao_base", "personagem_id",
+                                    "oferta"})  # fmt: skip
 # Receitas que só nascem pelas rotas do personagem (elas validam bíblia, mestre e corpo).
 _RECEITAS_DO_PERSONAGEM = frozenset({"ficha", "rostos"})
 
@@ -1158,6 +1165,13 @@ def _pedido_do_trabalho(
     except KeyError as exc:
         raise HTTPException(400, str(exc).strip("'\"")) from exc
     params = juncao.params
+    if params.get("oferta_id"):  # SPEC-020: a fotografia da oferta só entra pelo servidor
+        from fabrica import ofertas
+
+        try:
+            params["oferta"] = ofertas.snapshot(session, str(params["oferta_id"]), project_id)
+        except services.ServiceError as exc:
+            raise HTTPException(400, str(exc)) from exc
     try:
         versoes = int(params.pop("versoes", 1) or 1)
     except (TypeError, ValueError):
@@ -2082,6 +2096,30 @@ def ver_roteiro() -> dict[str, Any]:
         ],
     }
 
+
+from fabrica.api_maquina import router as _rotas_da_maquina  # noqa: E402 (SPEC-020)
+
+app.include_router(_rotas_da_maquina)
+
+from fabrica.api_integracoes import router as _rotas_das_redes  # noqa: E402 (redes no painel)
+
+app.include_router(_rotas_das_redes)
+
+from fabrica.api_midia import router as _rotas_de_midia  # noqa: E402 (miniaturas e prévias)
+
+app.include_router(_rotas_de_midia)
+
+from fabrica.api_inteligencia import router as _rotas_da_inteligencia  # noqa: E402 (mercado)
+
+app.include_router(_rotas_da_inteligencia)
+
+from fabrica.api_placa import router as _rotas_da_placa  # noqa: E402 (modelar na placa)
+
+app.include_router(_rotas_da_placa)
+
+from fabrica.api_loja import router as _rotas_da_loja  # noqa: E402 (formatos de loja)
+
+app.include_router(_rotas_da_loja)
 
 # O painel compilado (web/dist) é servido na raiz. Precisa vir depois das rotas /api.
 if WEB_DIST.is_dir():

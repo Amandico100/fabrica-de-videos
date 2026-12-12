@@ -123,4 +123,162 @@ def autorizar(
                        "proxima_usd": round(estimativa_usd, 4)},  # fmt: skip
             )
         guard |= {"teto_video_usd": teto_video, "gasto_video_antes_usd": round(do_video, 4)}
+    if job is not None:
+        guard |= _autorizar_lote_e_dia(session, provedor, estimativa_usd, provedores_pagos, job)
     return guard
+
+
+# ---------------------------------------------------------------- lote e dia (SPEC-020)
+#
+# Lote: o trabalho criado por um lote de produção leva `params.lote_producao`; o teto e o
+# estado (pausado) vêm da tabela do lote, que é a única fonte da verdade (aumentar o teto vale
+# na hora para todos os vídeos do lote). Dia: `tetos.por_dia_usd` da fotografia do trabalho
+# (padrão do projeto, SPEC-016), contando o gasto pago do projeto desde 00:00 no fuso.
+
+FUSO = "America/Sao_Paulo"
+
+
+def agora():  # trocado nos testes para controlar o relógio
+    from fabrica.db import now
+
+    return now()
+
+
+def _fuso():
+    from datetime import timedelta, timezone
+
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(FUSO)
+    except Exception:  # noqa: BLE001 - sem base de fusos: Brasília não tem horário de verão
+        return timezone(timedelta(hours=-3))
+
+
+def _inicio_e_fim_do_dia():
+    from datetime import UTC, timedelta
+
+    local = agora().astimezone(_fuso())
+    inicio = local.replace(hour=0, minute=0, second=0, microsecond=0)
+    return inicio.astimezone(UTC), (inicio + timedelta(days=1)).astimezone(UTC)
+
+
+def _lote_do_trabalho(job: Any) -> str | None:
+    lote = (getattr(job, "params", None) or {}).get("lote_producao")
+    return str(lote) if lote else None
+
+
+def _estado_e_teto_do_lote(session: Session, lote_id: str) -> tuple[str | None, float | None]:
+    from fabrica.campanhas import LoteProducao
+
+    lote = session.get(LoteProducao, lote_id)
+    if lote is None:
+        return None, None
+    return lote.estado, lote.teto_usd
+
+
+def gasto_do_lote_usd(session: Session, lote_id: str, provedores_pagos: list[str]) -> float:
+    """Custo cobrado ou reservado das tentativas pagas de todos os vídeos do lote."""
+    from fabrica.db import Job
+
+    if not provedores_pagos:
+        return 0.0
+    total = session.scalar(
+        select(func.coalesce(func.sum(Attempt.cost_usd), 0.0))
+        .join(Task, Task.id == Attempt.task_id)
+        .join(Job, Job.id == Task.job_id)
+        .where(func.json_extract(Job.params, "$.lote_producao") == lote_id,
+               Attempt.provider.in_(provedores_pagos))
+    )  # fmt: skip
+    return float(total or 0.0)
+
+
+def teto_do_dia(job: Any) -> float | None:
+    valor = ((getattr(job, "padroes", None) or {}).get("tetos") or {}).get("por_dia_usd")
+    return float(valor) if isinstance(valor, int | float) and valor > 0 else None
+
+
+def gasto_do_dia_do_projeto_usd(
+    session: Session, project_id: str, provedores_pagos: list[str]
+) -> float:
+    """Gasto pago do projeto desde 00:00 de hoje (fuso de Brasília), pelo início da tentativa:
+    uma reserva aberta às 23:59 conta no dia em que começou."""
+    from datetime import UTC
+
+    from fabrica.db import Job
+
+    if not provedores_pagos:
+        return 0.0
+    inicio, fim = _inicio_e_fim_do_dia()
+    linhas = session.execute(
+        select(Attempt.started_at, Attempt.cost_usd)
+        .join(Task, Task.id == Attempt.task_id)
+        .join(Job, Job.id == Task.job_id)
+        .where(Job.project_id == project_id, Attempt.provider.in_(provedores_pagos))
+    ).all()
+    total = 0.0
+    for quando, custo in linhas:
+        if quando is None:
+            continue
+        quando = quando if quando.tzinfo else quando.replace(tzinfo=UTC)
+        if inicio <= quando < fim:
+            total += float(custo or 0.0)
+    return total
+
+
+def _barrado(
+    session: Session, job: Any, tipo: str, estimativa_usd: float, provedores_pagos: list[str]
+) -> TetoAtingido | None:
+    """O motivo de barrar `tipo` agora (None = não barra). Mesma conta na hora de chamar e
+    na hora de conferir se a parada ainda vale (`ainda_barrado`)."""
+    lote_id = _lote_do_trabalho(job)
+    if tipo in ("pausa", "lote") and lote_id:
+        estado, teto = _estado_e_teto_do_lote(session, lote_id)
+        if tipo == "pausa" and estado == "pausado":
+            return TetoAtingido("o lote está pausado: retome o lote para este vídeo continuar",
+                                tipo="pausa", dados={"lote_id": lote_id})  # fmt: skip
+        if tipo == "lote" and teto is not None:
+            do_lote = gasto_do_lote_usd(session, lote_id, provedores_pagos)
+            if do_lote + estimativa_usd > teto + 1e-9:
+                return TetoAtingido(
+                    f"o lote parou porque chegou ao teto de US$ {teto:.2f} (já gastou "
+                    f"US$ {do_lote:.2f}; a próxima etapa custa cerca de US$ "
+                    f"{estimativa_usd:.2f}). Aumente o teto do lote ou desista dos vídeos que "
+                    "faltam.",
+                    tipo="lote",
+                    dados={"lote_id": lote_id, "teto_usd": teto, "gasto_usd": round(do_lote, 4),
+                           "proxima_usd": round(estimativa_usd, 4)},
+                )  # fmt: skip
+    if tipo == "dia_projeto":
+        teto_dia = teto_do_dia(job)
+        if teto_dia is not None:
+            hoje = gasto_do_dia_do_projeto_usd(session, job.project_id, provedores_pagos)
+            if hoje + estimativa_usd > teto_dia + 1e-9:
+                _, amanha = _inicio_e_fim_do_dia()
+                return TetoAtingido(
+                    f"o projeto chegou ao teto do dia de US$ {teto_dia:.2f} (hoje já gastou "
+                    f"US$ {hoje:.2f}). O vídeo continua sozinho amanhã, ou aumente o teto por "
+                    "dia nos padrões do projeto.",
+                    tipo="dia_projeto",
+                    libera_em=amanha.isoformat(),
+                    dados={"teto_usd": teto_dia, "gasto_usd": round(hoje, 4),
+                           "proxima_usd": round(estimativa_usd, 4)},
+                )  # fmt: skip
+    return None
+
+
+def _autorizar_lote_e_dia(
+    session: Session, provedor: str, estimativa_usd: float, provedores_pagos: list[str], job: Any
+) -> dict[str, float]:
+    for tipo in ("pausa", "lote", "dia_projeto"):
+        motivo = _barrado(session, job, tipo, estimativa_usd, provedores_pagos)
+        if motivo is not None:
+            raise motivo
+    return {}
+
+
+def ainda_barrado(
+    session: Session, job: Any, tipo: str, estimativa_usd: float, provedores_pagos: list[str]
+) -> bool:
+    """A parada `tipo` (pausa, lote, dia_projeto) ainda vale? Sem abrir tentativa."""
+    return _barrado(session, job, tipo, estimativa_usd, provedores_pagos) is not None

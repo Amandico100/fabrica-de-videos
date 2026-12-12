@@ -385,6 +385,7 @@ def get_engine() -> Engine:
         if sqlite:
             with _engine.connect() as conn:
                 conn.exec_driver_sql("PRAGMA journal_mode=WAL")
+        _registrar_tabelas_da_maquina()
         Base.metadata.create_all(_engine)
         _add_missing_columns(_engine)
         _factory = sessionmaker(_engine, expire_on_commit=False)
@@ -404,7 +405,19 @@ _NEW_COLUMNS = [
     ("attempts", "veredito", "JSON"),
     ("jobs", "padroes", "JSON NOT NULL DEFAULT '{}'"),
     ("jobs", "parada", "JSON"),
+    # SPEC-020, segunda fase (tabelas da máquina criadas na primeira fase).
+    ("campanhas", "estrategia", "JSON"),
+    ("lotes_producao", "teto_usd", "FLOAT"),
+    ("lotes_producao", "alteracoes_teto", "JSON"),
 ]
+
+
+def _registrar_tabelas_da_maquina() -> None:
+    """Tabelas da estrutura da máquina (SPEC-020) moram nos módulos delas. Importá-los aqui
+    garante que `create_all` as crie mesmo quando ninguém mais importou esses módulos."""
+    from fabrica import campanhas, contas, ofertas  # noqa: F401
+    from fabrica.integracoes import modelos  # noqa: F401 (redes ligadas ao painel)
+    from fabrica.inteligencia import modelos as _intel  # noqa: F401 (inteligência de mercado)
 
 
 def _add_missing_columns(engine: Engine) -> None:

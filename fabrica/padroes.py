@@ -48,6 +48,20 @@ TRAVAS = {
 
 ORIGEM_TRABALHO, ORIGEM_PROJETO, ORIGEM_FABRICA = "trabalho", "projeto", "fabrica"
 
+# Níveis de qualidade (SPEC-020): padrão do projeto e `params.qualidade` por trabalho. Aqui só
+# se guarda e valida; quem interpreta o nível são as receitas.
+NIVEIS_QUALIDADE = ("rascunho", "padrao", "maximo")
+QUALIDADE_PADRAO = "padrao"
+QUALIDADES = (
+    {"id": "rascunho", "nome": "Rascunho",
+     "descricao": "O mais barato e rápido, para testar a ideia. Uma tentativa, resolução menor."},
+    {"id": "padrao", "nome": "Padrão",
+     "descricao": "O dia a dia: qualidade para postar, com o custo de sempre."},
+    {"id": "maximo", "nome": "Máximo",
+     "descricao": "O melhor possível: imagem-base caprichada, melhor de 2 ou 3 tentativas "
+                  "pelos medidores e ampliação. Custa mais."},
+)  # fmt: skip
+
 
 @dataclass(frozen=True)
 class Def:
@@ -124,6 +138,9 @@ CAMPOS: tuple[Def, ...] = (
         ajuda="Guardado agora; aplicado pela fila em lote (SPEC-009)."),
     Def("importacao.tomada_max_s", "numero", "Importação", "Tamanho máximo da tomada (s)",
         minimo=5.0, maximo=10.0, ajuda="Vale para os próximos vídeos importados."),
+    Def("qualidade", "opcao", "Qualidade", "Nível de qualidade", param="qualidade",
+        opcoes=NIVEIS_QUALIDADE, rotulos=("Rascunho", "Padrão", "Máximo"),
+        ajuda="Vale para todo vídeo novo; cada campanha, lote ou vídeo pode trocar."),
 )  # fmt: skip
 POR_NOME = {d.nome: d for d in CAMPOS}
 
@@ -557,6 +574,9 @@ def preparar(
         "false", "0", "nao", "não"
     ):  # fmt: skip
         raise PadroesErro(ROTEIRO_SEMPRE_LIDO)
+    if pedido.get("qualidade") not in (None, "", *NIVEIS_QUALIDADE):
+        raise PadroesErro(f"nível de qualidade '{pedido['qualidade']}' não existe: use "
+                          f"{', '.join(NIVEIS_QUALIDADE)}")  # fmt: skip
     pedido = {k: v for k, v in pedido.items() if k != "aprovar_roteiro"}
     versao, valores = vigentes(session, project) if usar else (0, {})
     juncao = juntar(recipe_id, pedido, provedores, personagem_id, valores, versao)

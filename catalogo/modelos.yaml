@@ -606,3 +606,231 @@ entradas:
     observacao: "Ficha de personagem, opção mais cara: até 14 imagens, 1k (padrão), 2k ou 4k. Manda o rosto-mestre para o WaveSpeed."
     limites: {max_imagens: 14}
     custo: {tipo: pago, usd_base_1k: 0.050, usd_base_2k: 0.070, usd_base_4k: 0.140, usd_por_imagem_de_entrada: 0.005, nota: "preço cheio = base + 0,005 por imagem (1k com 1 imagem: 0,055); desconto do dia de 10%; consulta de preço em 2026-12-10"}
+
+  # ---- Formatos de loja (fabrica/receitas_loja.py): copy de produto e montagem do material real ----
+
+  - id: copy-modelo
+    capacidade: text.copy
+    provedor: copy-modelo
+    modelo: modelos de frase do R23 + dados da oferta (sem IA)
+    estado: campeao
+    licenca: própria
+    observacao: "Copy grátis, nesta máquina: 3 variações (preço ou novidade, curiosidade, POV) montadas com modelos de frase prontos e só os dados que o dono informou. Não é IA (rótulo montagem). Para texto mais natural, escolha openai-copy ou claude-copy."
+    custo: {tipo: cpu-local}
+
+  - id: openai-copy
+    capacidade: text.copy
+    provedor: openai-copy
+    modelo: gpt-5.6-sol (esforço baixo)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/models/gpt-5.6-sol
+    observacao: "3 variações de copy de produto (gancho até 8 palavras, falas, textos de tela, chamada, legenda e hashtags), conferidas pela fábrica: sem promessa garantida, cura, depoimento inventado ou número fora dos dados da oferta. Manda só o texto da oferta."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, nota: "raciocínio cobrado como saída; mesma tabela do openai-roteiro, conferida em 2026-12-09"}
+
+  - id: claude-copy
+    capacidade: text.copy
+    provedor: claude-copy
+    modelo: claude-opus-5-5 (esforço médio)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (Anthropic)
+    fonte: https://platform.claude.com/docs/en/about-claude/pricing
+    observacao: "A mesma copy do openai-copy (mesmas regras e conferência), pelo Claude. Ainda não testado de verdade."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 4.00, usd_por_milhao_tokens_saida: 20.00, nota: "mesma tabela do claude-roteiro, conferida em 2026-12-09"}
+
+  - id: ffmpeg-loja
+    capacidade: compose.product
+    provedor: loja-montagem
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg + libass)
+    observacao: "Monta o vídeo de produto vertical (1080x1920) com a filmagem e as fotos reais: gancho na tela desde o 1º quadro, cortes de 1 a 2 s, textos de tela, legenda da narração, chamada final com seta, efeitos nos cortes e −14 LUFS. Nenhum pixel do produto é gerado (montagem)."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+
+  # ---- Placa alugada (fabrica/placa): a receita "modelar" no modo "animar a imagem-base" ----
+  # Uma sessão de placa por trabalho anima a imagem-base aprovada de cada tomada com a atuação do
+  # original (Wan-Animate-2 destilado) e troca a voz (Seed-VC). Serviços cobrados por segundo de
+  # vídeo (Kling, Seedance, WaveSpeed, fal) continuam só como régua em video.replace_character.
+
+  - id: runpod-placa-wan-animate2
+    capacidade: video.animate_base
+    provedor: runpod-placa-wan-animate2
+    modelo: Wan-Animate-2 destilado int8 (Comfy-Org, ComfyUI v0.48.1) + Seed-VC v1, placa alugada no RunPod
+    estado: campeao
+    licenca: Apache-2.0 (Wan-Animate-2) · GPL-3.0 (Seed-VC, roda na placa, não é distribuído) · placa paga por tempo
+    fonte: docs/pesquisa/R15-modelo-aberto-na-placa-alugada.md
+    observacao: "A receita aprovada pelo dono (R15, provas 19 a 21): 480x832, 4 passos (6 e 10 não melhoram, medido), 24 qps no padrão (boca fiel: LSE-C 6,36 contra 6,43 do original, medido), 16 qps no rascunho. Uma máquina por trabalho, com prazo e teto obrigatórios; apaga sempre e confere zero. Precisa de RUNPOD_API_KEY e FABRICA_SPEND_CAP_USD. Manda atuação, imagem-base e fala para a placa (externo): vídeo de terceiros fica travado até a SPEC-017."
+    custo: {tipo: pago, base: "placa por tempo", usd_por_hora_referencia: 1.39, nota: "RTX 5090 SECURE do RunPod em 2026-12-10 (comunitária US$ 0,69/h quando há); 138 a 166 s de placa por 5 s de vídeo a 24 qps (medido na prova 19); a reserva é o teto da sessão"}
+
+  - id: simulado-placa
+    capacidade: video.animate_base
+    provedor: simulado-placa
+    estado: bancada
+    licenca: n/a
+    observacao: "Não usa IA nem liga placa: o mesmo encanamento contra um RunPod de mentira. O vídeo sai com a faixa SIMULADO e a voz é um tom. Só valida fila, sessão, cache, custo e montagem."
+    custo: {tipo: ficticio, usd_por_hora_referencia: 1.39}
+
+  - id: espelho-local
+    capacidade: media.mirror
+    provedor: espelho-local
+    estado: campeao
+    licenca: LGPL/GPL (ffmpeg)
+    observacao: "Espelha a atuação (o que é esquerdo vira direito) antes de gerar. Grátis, nesta máquina."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  - id: mencoes-local
+    capacidade: text.mentions
+    provedor: mencoes-local
+    estado: campeao
+    licenca: própria
+    observacao: "Marca na transcrição do original nome próprio, @, preço e cupom, para o dono revisar antes de gerar. Regras locais, sem IA: pode marcar a mais."
+    custo: {tipo: cpu-local, usd_por_segundo: 0}
+
+  # ---- Imagem nível máximo (fabrica/qualidade_imagem.py): ficha e imagem-base "triplo A" ----
+  # Custo de UMA vez por personagem ou por cena. O laço gera candidatas, mede de graça nesta
+  # máquina (rosto, identidade contra as fotos, luz no rosto), paga o juiz só para as que
+  # passaram, corrige o pedido e tenta de novo; para quando passa, quando acabam as rodadas ou
+  # no teto. Níveis no parâmetro `qualidade_imagem` (ou `qualidade`): rascunho, padrao, maximo.
+
+  - id: runpod-nanobanana-pro-quadro
+    capacidade: image.keyframe
+    provedor: runpod-nanobanana-pro-quadro
+    modelo: Nano Banana Pro Edit (endpoint público do RunPod, nano-banana-pro-edit)
+    estado: candidato
+    licenca: modelo fechado (Google) · serviço pago por chamada no saldo do RunPod
+    fonte: docs/pesquisa/R12-endpoints-publicos-do-runpod.md
+    observacao: "Candidato a campeão da imagem-base: o editor que a bancada provou (prova14 e prova16: 50 a 150 s, US$ 0,14 cobrados). Mesmas entradas do openai-quadro; até 14 imagens; 2K por padrão (mesmo preço do 1K). O custo registrado é o que o RunPod devolve em output.cost. Precisa de RUNPOD_API_KEY e WAVESPEED_API_KEY (envio gratuito das imagens). Manda as imagens para fora."
+    limites: {max_imagens: 14}
+    custo: {tipo: pago, usd_por_imagem_1k_2k: 0.14, usd_por_imagem_4k: 0.24, nota: "R12, conferido na bancada em 2026-12-10 (output.cost = 0,14 em 4 chamadas)"}
+
+  - id: runpod-nanobanana-pro-identidade
+    capacidade: image.edit_identity
+    provedor: runpod-nanobanana-pro-identidade
+    modelo: Nano Banana Pro Edit (endpoint público do RunPod, nano-banana-pro-edit)
+    estado: candidato
+    licenca: modelo fechado (Google) · serviço pago por chamada no saldo do RunPod
+    fonte: docs/pesquisa/R12-endpoints-publicos-do-runpod.md
+    observacao: "Pose da ficha a partir do rosto-mestre (e do corpo-mestre), como o openai-identidade. 2K por padrão. Custo real em output.cost."
+    limites: {max_imagens: 14}
+    custo: {tipo: pago, usd_por_imagem_1k_2k: 0.14, usd_por_imagem_4k: 0.24, nota: "R12, conferido na bancada em 2026-12-10"}
+
+  - id: runpod-nanobanana-pro-edicao
+    capacidade: image.edit
+    provedor: runpod-nanobanana-pro-edicao
+    modelo: Nano Banana Pro Edit (endpoint público do RunPod, nano-banana-pro-edit)
+    estado: candidato
+    licenca: modelo fechado (Google) · serviço pago por chamada no saldo do RunPod
+    fonte: docs/pesquisa/R12-endpoints-publicos-do-runpod.md
+    observacao: "Edita uma imagem trocando roupa, cenário ou objeto pelas referências (troca de rosto pelas fotos, como a imagem-base C do R13)."
+    limites: {max_imagens: 14}
+    custo: {tipo: pago, usd_por_imagem_1k_2k: 0.14, usd_por_imagem_4k: 0.24, nota: "R12, conferido na bancada em 2026-12-10"}
+
+  - id: openai-juiz-imagem
+    capacidade: judge.vision
+    provedor: openai-juiz
+    modelo: gpt-5.6-sol com visão (esforço baixo, saída até 4.000 tokens)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/guides/images-vision
+    observacao: "O juiz do laço de qualidade de imagem: uma candidata por vez, com a régua escrita em fabrica/qualidade_imagem.py (realismo de pele, olhos e dentes, mãos, cabelo, proporções, luz uniforme no rosto, fundo, sem texto, mesma pessoa). Esforço baixo e saída menor para o pior caso caber em centavos."
+    esforco: low
+    saida_maxima: 4000
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 5.00, usd_por_milhao_tokens_saida: 30.00, tokens_por_imagem: "⌈largura/32⌉ × ⌈altura/32⌉ × 1,2", nota: "raciocínio cobrado como saída; conferido em 2026-12-09"}
+
+  - id: maximo-identidade
+    capacidade: image.edit_identity
+    provedor: qualidade-imagem
+    modelo: "laço de qualidade: GPT Image 2.6 (openai-identidade) + juiz gpt-5.6-sol"
+    estado: candidato
+    gerador: openai-identidade
+    juiz: openai-juiz-imagem
+    nivel_padrao: maximo
+    qualidade_gerador: {rascunho: medium, padrao: medium, maximo: high}
+    teto_usd: {rascunho: 0.30, padrao: 0.80, maximo: 1.50}
+    licenca: a do gerador e a do juiz (serviços pagos)
+    observacao: "Ficha nível máximo: cada pose sai do laço (candidatas, medida grátis, juiz exigente, correção, teto). Candidato a campeão da ficha. Devolve a vencedora, as finalistas, a folha lado a lado e o relatório de cada rodada."
+    custo: {tipo: pago, nota: "soma das chamadas de dentro; reserva = pior caso do nível, limitado ao teto"}
+
+  - id: maximo-identidade-nanobanana-pro
+    capacidade: image.edit_identity
+    provedor: qualidade-imagem
+    modelo: "laço de qualidade: Nano Banana Pro (RunPod) + juiz gpt-5.6-sol"
+    estado: candidato
+    gerador: runpod-nanobanana-pro-identidade
+    juiz: openai-juiz-imagem
+    nivel_padrao: maximo
+    teto_usd: {rascunho: 0.30, padrao: 0.80, maximo: 1.50}
+    licenca: a do gerador e a do juiz (serviços pagos)
+    observacao: "A mesma ficha nível máximo com o editor do RunPod (US$ 0,14 por candidata, cobrado). Ainda sem prova no motor."
+    custo: {tipo: pago, nota: "soma das chamadas de dentro; reserva = pior caso do nível, limitado ao teto"}
+
+  - id: maximo-quadro
+    capacidade: image.keyframe
+    provedor: qualidade-imagem
+    modelo: "laço de qualidade: Nano Banana Pro (RunPod) + juiz gpt-5.6-sol"
+    estado: candidato
+    gerador: runpod-nanobanana-pro-quadro
+    juiz: openai-juiz-imagem
+    nivel_padrao: maximo
+    teto_usd: {rascunho: 0.30, padrao: 0.80, maximo: 1.50}
+    licenca: a do gerador e a do juiz (serviços pagos)
+    observacao: "Imagem-base nível máximo da modelar: candidatas pelo editor provado na bancada, juiz com a régua do quadro (mesma pessoa, pose e boca do original, realismo, luz uniforme no rosto). Candidato a campeão de image.keyframe."
+    custo: {tipo: pago, nota: "soma das chamadas de dentro; reserva = pior caso do nível, limitado ao teto"}
+
+  - id: maximo-quadro-openai
+    capacidade: image.keyframe
+    provedor: qualidade-imagem
+    modelo: "laço de qualidade: GPT Image 2.6 (openai-quadro) + juiz gpt-5.6-sol"
+    estado: candidato
+    gerador: openai-quadro
+    juiz: openai-juiz-imagem
+    nivel_padrao: maximo
+    qualidade_gerador: {rascunho: medium, padrao: medium, maximo: high}
+    teto_usd: {rascunho: 0.30, padrao: 0.80, maximo: 1.50}
+    licenca: a do gerador e a do juiz (serviços pagos)
+    observacao: "A mesma imagem-base nível máximo, só com o saldo da OpenAI."
+    custo: {tipo: pago, nota: "soma das chamadas de dentro; reserva = pior caso do nível, limitado ao teto"}
+
+  - id: maximo-imagem
+    capacidade: image.generate
+    provedor: qualidade-imagem
+    modelo: "laço de qualidade: GPT Image 2.6 (openai-imagem) + juiz gpt-5.6-sol"
+    estado: candidato
+    gerador: openai-imagem
+    juiz: openai-juiz-imagem
+    nivel_padrao: maximo
+    qualidade_gerador: {rascunho: medium, padrao: medium, maximo: high}
+    teto_usd: {rascunho: 0.30, padrao: 0.80, maximo: 1.50}
+    licenca: a do gerador e a do juiz (serviços pagos)
+    observacao: "Rosto-mestre ou imagem de cena só por texto, no laço (sem fotos de referência, o juiz julga realismo e régua, sem identidade)."
+    custo: {tipo: pago, nota: "soma das chamadas de dentro; reserva = pior caso do nível, limitado ao teto"}
+
+  - id: conjunto-rosto-local
+    capacidade: image.set_identity
+    provedor: conjunto-rosto-local
+    modelo: YuNet 2023mar + SFace 2021dec (OpenCV Zoo), todas as imagens contra todas
+    estado: campeao
+    licenca: MIT (YuNet) · Apache-2.0 (SFace)
+    observacao: "Ficha nível máximo: confere se o conjunto inteiro é o mesmo rosto e aponta a imagem que destoa (média abaixo de 0,363, ou 0,30 de lado, ou 0,15 abaixo da mediana do conjunto; limiares a calibrar). Grátis, nesta máquina."
+    custo: {tipo: cpu-local}
+
+  # ---------------------------------------------------------------- inteligência de mercado
+
+  - id: mercado-montagem
+    capacidade: text.market
+    provedor: mercado-montagem
+    modelo: frases prontas + números do ranking (sem IA)
+    estado: campeao
+    licenca: própria
+    observacao: "Sugestões de nicho e de projeto montadas com os números da varredura, cada um com a fonte. Grátis, nesta máquina; rótulo montagem."
+    custo: {tipo: cpu-local}
+
+  - id: openai-mercado
+    capacidade: text.market
+    provedor: openai-mercado
+    modelo: gpt-5.6-terra (esforço baixo)
+    estado: candidato
+    licenca: modelo fechado · serviço pago (OpenAI)
+    fonte: https://developers.openai.com/api/docs/models/gpt-5.6-terra
+    observacao: "3 a 5 sugestões em português simples; número que não está nos sinais faz a resposta ser recusada. Manda só números e títulos públicos. Teste real em 11/12/2026: US$ 0,0181."
+    custo: {tipo: pago, usd_por_milhao_tokens_entrada: 2.00, usd_por_milhao_tokens_saida: 12.00, nota: "mesma tabela do openai-traducao, conferida em 2026-12-09"}
