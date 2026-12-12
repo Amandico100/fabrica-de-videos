@@ -7,14 +7,37 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (10/12/2026, fim da noite):** RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (11/12/2026, 22h40):** RunPod **US$ 3,68** (provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,41 (hoje: US$ 0,36 em copy, mercado e ficha no máximo) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- Orçamento anterior (10/12/2026, fim da noite): RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Pôr US$ 10 no RunPod hoje à noite (2 minutos)
+## [ ] Liberar até US$ 1,00 do saldo que já existe para o primeiro vídeo modelado feito pelo motor (1 minuto)
+- **Para quê:** o "modelar" já roda dentro do motor e do painel, mas até agora só com placa de mentira nos testes. Falta a prova de verdade: um trecho de 5 segundos do SEU vídeo de teste, placa alugada ligada e apagada pelo próprio motor. É o que me deixa dizer "o botão do painel funciona de verdade" no domingo
+- **Custo:** previsão de US$ 0,25 (R$ 1,40); teto de US$ 1,00. Sai do saldo de US$ 3,68 que já está no RunPod. Não precisa do depósito
+- **Critério escrito antes:** o vídeo sai, a boca passa no medidor (5,9), a placa aparece apagada no fim e o custo medido fica dentro de 30% do previsto
+- **Tempo seu:** 1 minuto: responda "liberado" no chat
+- **Quando:** assim que puder; enquanto isso sigo no que não gasta
+- **Minha recomendação:** liberar (nota 92). Se não liberar, o modelar fica "pronto no código, não provado na placa" até o depósito
+
+## [ ] Assistir aos testes cegos de voz e me dizer as letras (5 minutos)
+- **Para quê:** escolher a voz padrão de narração e confirmar que a rouquidão sumiu. Mandei os vídeos no chat em 11/12 à noite: "teste cego das vozes" (A a F) e "teste cego da troca de voz" (A a E). Também mandei a "fala nova" (mesma pessoa dizendo outro texto) e o apresentador criado do zero
+- **Custo:** R$ 0 (as provas custaram US$ 0,68 e já estão pagas)
+- **Tempo seu:** 5 minutos: me diga a letra preferida de cada teste e se a fala nova convence
+- **Quando:** quando puder
+- **Minha recomendação:** fazer (nota 90). Sem resposta, eu sigo com a vencedora dos medidores (voz aberta VoxCPM2, cerca de R$ 0,04 por minuto)
+
+## [ ] Pôr US$ 10 no RunPod (2 minutos)
 - **Para quê:** é o que paga os testes de vídeo deste fim de semana (manequim, produto na mão, o primeiro vídeo modelado feito pelo painel). Você disse em 11/12 que deposita hoje à noite
 - **Custo:** US$ 10
 - **Tempo seu:** 2 minutos (runpod.io → Billing → Add credits)
-- **Quando:** hoje, 11/12. Me avise no chat quando cair
+- **Quando:** quando conseguir (em 11/12 à noite você avisou que ainda não fez). Me avise no chat quando cair
 - **Minha recomendação:** fazer (nota 95). Sem o depósito, eu sigo só no que não gasta
+
+## [ ] Criar a conta grátis da EchoTik e me mandar a chave (5 minutos)
+- **Para quê:** é a peça que falta na inteligência de mercado. As fontes de graça (Mercado Livre, Google, YouTube, perfis públicos do TikTok) mostram o que se busca e o que viraliza, mas **não mostram o que vende no TikTok Shop**; o TikTok, a Meta e a Shopee barram leitura automática sem conta. A EchoTik traz vendas estimadas por produto e por vídeo e tem porta para o nosso sistema ler sozinho
+- **Custo:** R$ 0 no plano grátis. Se servir, o plano pago é cerca de US$ 13 por mês; eu aviso antes
+- **Tempo seu:** 5 minutos: criar a conta em echotik.live, conferir se o Brasil aparece na lista de países e me dizer; o passo a passo da chave eu trago no chat
+- **Quando:** quando puder
+- **Minha recomendação:** fazer (nota 85). Alternativas: Kalodata (R$ 229,90 por mês, melhor dado do Brasil, mas sem porta automática: leitura à mão), nota 60; FastMoss (US$ 16 por mês), nota 70. Sem nenhuma, a inteligência fica só com busca e viralização, sem vendas
 
 ## [ ] Mandar os vídeos de casa e cozinha e de achadinhos que você quer como modelo (5 minutos)
 - **Para quê:** você disse que ia anexar; ainda não chegaram. Na pasta só há os de 11/12 ao meio-dia (perfume, roupa, beleza, manequim). São eles que mostram o estilo que eu tenho de igualar e passar
@@ -47,7 +70,7 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - **Respondidas em 11/12/2026, à noite.** Resumo: construir a todo vapor (sem lista de congelados); casa e cozinha primeiro, com nicho livre por projeto; formatos de loja prontos (manequim, produto sendo usado, achadinhos); modelar vídeos é o padrão, sem advogado; qualquer funil de especialista; três níveis de qualidade (Rascunho, Padrão, Máximo); painel escuro; sem acordo escrito, sem contador; personagem parecido com famosa fica para depois. Pacotes a lojistas: opcional, expliquei no chat.
 
 ## [x] Liberar as provas de voz e de fala nova com o saldo que já existe
-- **Liberado em 11/12/2026.** Teto de US$ 3,50 do saldo de US$ 4,36. Eu digo no chat quanto custou.
+- **Liberado em 11/12/2026 e feito.** As duas passaram. Custo: US$ 0,68 (teto US$ 3,00). Voz aberta sem rouquidão a cerca de R$ 0,04 por minuto; fala nova com a boca certa a cerca de R$ 1,70 por minuto; apresentador criado do zero a cerca de R$ 3,30 por minuto.
 
 ## [ ] Liberar a troca de voz na chave do ElevenLabs (3 minutos)
 - **Para quê:** você pediu para testar a troca de voz também com IA paga. A chave que temos só permite "texto para fala"; o ElevenLabs recusou a troca de voz (sem cobrar). Serve como régua de qualidade contra o modelo aberto, que já funciona e custa quase nada

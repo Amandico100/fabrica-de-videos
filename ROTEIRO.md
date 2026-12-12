@@ -6,10 +6,12 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 
 ## Fim de semana de 12 e 13/12: construir a todo vapor (você pediu o máximo pronto até domingo)
 - **Situação:** em andamento
-- **Entrega:** seis frentes ao mesmo tempo, cada uma com um agente: (1) painel em modo escuro, com navegação nova (Início, Criar, Projetos, Biblioteca, Formatos, Produção); (2) estrutura do projeto: ofertas, contas, formatos como cartões, níveis de qualidade, campanha e lote; (3) formatos de loja: produto com narração, achadinhos, gerador de copy e variações; (4) modelar dentro do motor, com a placa alugada, os três níveis de qualidade e a opção de espelhar; (5) provas pagas de voz e de fala nova; (6) passo a passo das contas
-- **Depende de:** US$ 10 no RunPod (hoje à noite), os vídeos de casa e cozinha que você ia anexar e três produtos para a demonstração
+- **Pronto e testado até sexta 23h (772 testes verdes):** painel escuro com todas as telas (Início, Criar, Projetos, Biblioteca, Formatos com estratégia de venda, Produção, Mercado, Redes, Ofertas, Contas, Campanhas e Lotes com teto de gasto); vídeo de produto com narração e achadinhos, com copy e 6 estilos; inteligência de mercado com as fontes grátis e sugestões com motivo; cadastro de contas e leitura pública de números do TikTok e do YouTube; ficha de personagem no nível máximo com juiz; provas de voz e de fala nova aprovadas
+- **Pronto no código, falta provar de verdade:** modelar vídeo pela fábrica com a placa alugada (só testado com placa de mentira; espera o seu "liberado" de US$ 1,00); publicar pelo painel (só testado com dublês; espera as contas)
+- **Sábado:** correções da revisão independente; ligar ao motor a voz aberta (R$ 0,04 por minuto), a troca de voz sem rouquidão, a fala nova e o apresentador criado do zero; rotas que o painel pediu; quarta rodada do painel
+- **Depende de:** o seu "liberado" de US$ 1,00; depois, US$ 10 no RunPod para manequim e produto na mão; três produtos para a demonstração
 - **Tamanho:** o que couber até domingo; eu digo no chat o que ficou pronto e o que não ficou
-- **Documento:** suas respostas estão no item 00 do `ESTADO.md`
+- **Documento:** item 00 do `ESTADO.md`
 
 ## Plano da máquina completa de vendas
 - **Situação:** pronto
@@ -19,11 +21,11 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 - **Documento:** `docs/PLANO-MAQUINA-DE-VENDAS.md`; visão na seção 0 de `docs/VISAO-DO-DONO.md`
 
 ## Provas pagas dos formatos (no lugar da rodada 6)
-- **Situação:** em andamento
-- **Entrega:** quatro respostas, uma por sessão de placa. **Voz** (qual voz aberta em português não soa rouca) e **fala nova** (a boca acompanha um texto diferente): liberadas por você em 11/12, rodando com o saldo que já existe (teto US$ 3,50). **Produto colado de volta** e **manequim**: depois do depósito e das fotos
-- **Depende de:** o depósito e as fotos de três peças e de três produtos
-- **Tamanho:** cerca de US$ 3,6 a 5,1 no total, com teto de US$ 8
-- **Documento:** plano, seção 12.3
+- **Situação:** em andamento (2 de 4 prontas)
+- **Entrega:** quatro respostas, uma por sessão de placa. **Voz: passou** (voz aberta em português sem rouquidão, cerca de R$ 0,04 por minuto; a troca de voz também perdeu a rouquidão). **Fala nova: passou** (a mesma pessoa dizendo outro texto com a boca certa, cerca de R$ 1,70 por minuto; e o apresentador criado do zero, cerca de R$ 3,30 por minuto). As duas custaram US$ 0,68. **Produto colado de volta** e **manequim**: depois do depósito e das fotos
+- **Depende de:** o depósito de US$ 10 e as fotos de três peças e de três produtos
+- **Tamanho:** faltam cerca de US$ 2 a 3, com teto de US$ 5
+- **Documento:** plano, seção 12.3; resultados em `dados/insumos/prova22/` e `prova23/`
 
 ## Postar e medir
 - **Situação:** esperando você
