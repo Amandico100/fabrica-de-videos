@@ -3,8 +3,10 @@
 // Lê fabrica/api_inteligencia.py. Todo número mostra a fonte e se é estimado.
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { api, type ItemRanking, type NichoSugerido, type NumeroMercado, type Projeto } from "../api";
+import { BotaoAcaoMercado } from "../acaoMercado";
+import { ErroApi, api, type ItemRanking, type NichoSugerido, type NumeroMercado, type Projeto, type SugestoesMercado } from "../api";
 import { Cabecalho, GradeEsqueleto, VazioBonito } from "../componentes";
+import { data } from "../texto";
 import { Erro, mensagem, useCarregar } from "../ui";
 
 function numero(n: unknown): string {
@@ -24,13 +26,19 @@ const ehTikTokShop = (p: ItemRanking) => /tiktok shop/i.test(p.fonte);
 export default function Mercado() {
   const [pais, setPais] = useState("");
   const [todosTT, setTodosTT] = useState(false);
-  const ranking = useCarregar(() => api.ranking(pais).catch(() => null), [pais]);
+  const ranking = useCarregar(() => api.ranking(pais), [pais]);
   const projetos = useCarregar(() => api.projetos().catch(() => [] as Projeto[]), []);
   const r = ranking.dados;
   const lojaTT = (r?.produtos_em_alta ?? []).filter(ehTikTokShop);
   const outros = (r?.produtos_em_alta ?? []).filter((p) => !ehTikTokShop(p));
   const porNicho = r?.videos_por_nicho ?? {};
   const nichosComVideo = Object.keys(porNicho);
+  const semNada =
+    !!r &&
+    (r.produtos_em_alta ?? []).length === 0 &&
+    Object.keys(porNicho).length === 0 &&
+    (r.nichos_sugeridos ?? []).length === 0 &&
+    (r.ideias_em_videos_longos ?? []).length === 0;
 
   return (
     <div className="space-y-10">
@@ -60,15 +68,38 @@ export default function Mercado() {
         procura. Cada número mostra de onde veio; “estimado” é estimativa da própria fonte, não venda conferida.
       </Cabecalho>
 
-      {ranking.carregando && !r && <GradeEsqueleto quantos={6} proporcao="aspect-video" colunas="grid-cols-2 lg:grid-cols-3" />}
-      {!ranking.carregando && !r && (
-        <VazioBonito titulo="A busca de mercado não respondeu">Confira se a fábrica está atualizada e clique em “Varrer agora”.</VazioBonito>
+      {ranking.carregando && !r && !ranking.erro && (
+        <div className="space-y-2">
+          <p role="status" className="text-sm text-muted">
+            Montando o ranking com os dados da última varredura… (pode levar alguns segundos)
+          </p>
+          <GradeEsqueleto quantos={6} proporcao="aspect-video" colunas="grid-cols-2 lg:grid-cols-3" />
+        </div>
       )}
-      {r && (
+      {ranking.erro && !r && (
+        <VazioBonito
+          titulo="Não consegui montar o ranking"
+          acao={
+            <button type="button" className="btn btn-secondary" onClick={() => void ranking.recarregar()}>
+              Tentar de novo
+            </button>
+          }
+        >
+          A fábrica respondeu: {ranking.erro}. Se continuar, clique em “Varrer agora” para buscar dados novos.
+        </VazioBonito>
+      )}
+      {semNada && (
+        <VazioBonito titulo="Ainda não há varredura com resultado">
+          Clique em “Varrer agora” (no alto da tela). A fábrica olha de graça o que vende e o que viraliza no Brasil e lá fora; leva
+          alguns minutos.
+        </VazioBonito>
+      )}
+      {r && !semNada && (
         <>
           <p className="text-[0.82rem] text-muted">
             Dados até {r.ultimo_dia_com_dados ?? "—"}. {r.como_ler}
           </p>
+          <Sugestoes />
 
           <Secao titulo="Mais vendidos no TikTok Shop" vazio="Nenhum produto do TikTok Shop nesta varredura.">
             {lojaTT.length > 0 && (
@@ -141,9 +172,15 @@ export default function Mercado() {
               </ul>
             </Secao>
           )}
+          {(r.sairam_do_ranking ?? 0) > 0 && (
+            <p className="border-t border-line pt-3 text-[0.8rem] text-muted">
+              Saíram do ranking: {r.sairam_do_ranking} {r.sairam_do_ranking === 1 ? "item" : "itens"} que não vieram na leitura mais
+              recente das fontes (não aparecem mais aqui).
+            </p>
+          )}
         </>
       )}
-      <Erro>{ranking.erro}</Erro>
+      {r && <Erro>{ranking.erro}</Erro>}
       <PerfisAcompanhados />
     </div>
   );
@@ -194,7 +231,9 @@ function BotaoVarrer({ onTerminou }: { onTerminou: () => Promise<void> }) {
           try {
             await api.varrer();
             setRodando(true);
+            setMsg("Varredura começou. Leva alguns minutos; a tela atualiza sozinha.");
           } catch (e) {
+            if (e instanceof ErroApi && e.status === 409) setRodando(true);
             setMsg(mensagem(e));
           }
         }}
@@ -253,7 +292,18 @@ function Numeros({ numeros }: { numeros: NumeroMercado[] }) {
 }
 
 /** "Quero modelar este" (escolhe o projeto) e "Não interessa". */
-function Acoes({ item, projetos, tipo }: { item: ItemRanking; projetos: Projeto[]; tipo: "video" | "produto" }) {
+function Acoes({
+  item,
+  projetos,
+  tipo,
+  soDescartar = false,
+}: {
+  item: ItemRanking;
+  projetos: Projeto[];
+  tipo: "video" | "produto";
+  /** O botão principal já é a ação do motor: aqui fica só o "Não interessa". */
+  soDescartar?: boolean;
+}) {
   const [escolhendo, setEscolhendo] = useState(false);
   const [slug, setSlug] = useState(projetos[0]?.slug ?? "");
   const [feito, setFeito] = useState<string | null>(item.estado === "quero_modelar" ? "Já está num projeto." : null);
@@ -290,9 +340,11 @@ function Acoes({ item, projetos, tipo }: { item: ItemRanking; projetos: Projeto[
     <div className="space-y-1.5">
       {!escolhendo ? (
         <div className="flex gap-1.5">
-          <button type="button" className="btn btn-primary btn-small flex-1" onClick={() => setEscolhendo(true)}>
-            Quero modelar este
-          </button>
+          {!soDescartar && (
+            <button type="button" className="btn btn-primary btn-small flex-1" onClick={() => setEscolhendo(true)}>
+              Quero modelar este
+            </button>
+          )}
           <button
             type="button"
             className="btn btn-ghost btn-small"
@@ -368,8 +420,9 @@ function CartaoProduto({ item, projetos }: { item: ItemRanking; projetos: Projet
         </div>
         <Numeros numeros={item.numeros ?? []} />
         {item.motivo && <p className="text-[0.78rem] leading-snug text-muted">{item.motivo}</p>}
-        <div className="mt-auto pt-1">
-          <Acoes item={item} projetos={projetos} tipo="produto" />
+        <div className="mt-auto space-y-1.5 pt-1">
+          {item.acao ? <BotaoAcaoMercado acao={item.acao} /> : null}
+          <Acoes item={item} projetos={projetos} tipo="produto" soDescartar={!!item.acao} />
         </div>
       </div>
     </li>
@@ -400,8 +453,10 @@ function CartaoVideo({ item, projetos }: { item: ItemRanking; projetos: Projeto[
           {numero(item.visualizacoes)} visualizações
           {item.vezes_a_mediana != null && <span className="text-muted"> ({numero(item.vezes_a_mediana)}× a mediana do perfil)</span>}
         </div>
-        <div className="mt-auto pt-1">
-          <Acoes item={item} projetos={projetos} tipo="video" />
+        {item.motivo && <p className="text-[0.78rem] leading-snug text-muted">{item.motivo}</p>}
+        <div className="mt-auto space-y-1.5 pt-1">
+          {item.acao ? <BotaoAcaoMercado acao={item.acao} /> : null}
+          <Acoes item={item} projetos={projetos} tipo="video" soDescartar={!!item.acao} />
         </div>
       </div>
     </li>
@@ -428,9 +483,11 @@ function CartaoNicho({ n }: { n: NichoSugerido }) {
       {n.exemplos_produtos && n.exemplos_produtos.length > 0 && (
         <p className="text-[0.82rem] text-muted">Exemplos: {n.exemplos_produtos.join("; ")}</p>
       )}
-      <Link to="/projetos" className="inline-block text-sm font-semibold text-accent hover:underline">
-        Abrir um projeto neste nicho
-      </Link>
+      {n.acao ? (
+        <BotaoAcaoMercado acao={n.acao} />
+      ) : (
+        <BotaoAcaoMercado acao={{ tipo: "criar_projeto", nicho: n.nicho }} />
+      )}
     </li>
   );
 }
@@ -444,7 +501,8 @@ function PerfisAcompanhados() {
   const [nicho, setNicho] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  if (perfis.erro && !perfis.dados) return null;
+  const [removendo, setRemovendo] = useState<string | null>(null);
+  if (perfis.erro && !perfis.dados) return <Erro>Não consegui ler os perfis acompanhados: {perfis.erro}</Erro>;
   return (
     <section className="space-y-3" aria-labelledby="tit-perfis">
       <h2 id="tit-perfis" className="text-[1.3rem] font-semibold">
@@ -499,12 +557,92 @@ function PerfisAcompanhados() {
             <span className="text-muted">{p.pais}</span>
             {p.nicho && <span className="text-muted">{p.nicho}</span>}
             {!p.ativo && <span className="text-[0.75rem] text-amber-200">pausado</span>}
-            <span className="text-[0.72rem] text-faint" title="A fábrica ainda não tem o botão de parar de acompanhar">
-              remover: em breve
+            <span className="text-[0.72rem] text-faint" title={p.confirmado_em ? `conferido em ${data(p.confirmado_em)}` : undefined}>
+              {p.origem ? `de onde veio: ${p.origem}` : ""}
             </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              disabled={removendo === p.id}
+              onClick={async () => {
+                if (!window.confirm(`Parar de acompanhar ${p.endereco}? Os vídeos dele saem do ranking; o histórico fica.`)) return;
+                setRemovendo(p.id);
+                setErro(null);
+                try {
+                  await api.deixarDeSeguir(p.id);
+                  await perfis.recarregar();
+                } catch (err) {
+                  setErro(mensagem(err));
+                } finally {
+                  setRemovendo(null);
+                }
+              }}
+            >
+              {removendo === p.id ? "Removendo…" : "Remover"}
+            </button>
+            {p.ultimo_erro && <p className="w-full text-[0.78rem] text-red-200">Última leitura deu erro: {p.ultimo_erro}</p>}
           </li>
         ))}
       </ul>
+      {perfis.dados && perfis.dados.length === 0 && <p className="text-sm text-muted">Nenhum perfil acompanhado. Cole um endereço acima.</p>}
+      {perfis.carregando && !perfis.dados && <p className="text-sm text-muted">Carregando os perfis…</p>}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ sugestões
+
+/** Sugestões de projeto escritas a partir dos sinais (montagem grátis por padrão), com o botão. */
+function Sugestoes() {
+  const ultimas = useCarregar(() => api.sugestoes(), []);
+  const [gerando, setGerando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [nova, setNova] = useState<SugestoesMercado | null>(null);
+  const atual = nova ?? ultimas.dados?.[0] ?? null;
+  return (
+    <section className="panel space-y-3 p-4" aria-labelledby="tit-sugestoes">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="tit-sugestoes" className="text-[1.15rem] font-semibold">
+          Sugestões da fábrica
+        </h2>
+        <button
+          type="button"
+          className="btn btn-secondary btn-small"
+          disabled={gerando}
+          onClick={async () => {
+            setGerando(true);
+            setErro(null);
+            try {
+              setNova(await api.gerarSugestoes());
+            } catch (e) {
+              setErro(mensagem(e));
+            } finally {
+              setGerando(false);
+            }
+          }}
+        >
+          {gerando ? "Escrevendo…" : atual ? "Sugerir de novo" : "Sugerir projetos"}
+        </button>
+      </div>
+      <p className="text-[0.8rem] text-muted">
+        Escritas a partir dos números da varredura, com a fonte de cada um. Sem custo (montagem de frases, sem IA).
+      </p>
+      {erro && <Erro>{erro}</Erro>}
+      {ultimas.carregando && !ultimas.dados && <p className="text-sm text-muted">Carregando…</p>}
+      {atual && atual.sugestoes.length === 0 && <p className="text-sm text-muted">Nenhuma sugestão nesta rodada.</p>}
+      {atual && atual.sugestoes.length > 0 && (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {atual.sugestoes.map((x, i) => (
+            <li key={i} className="space-y-1.5 rounded-[12px] border border-line bg-paper p-3 text-sm">
+              <p className="font-semibold">{x.projeto}</p>
+              <p className="text-[0.84rem] text-muted">{x.porque}</p>
+              {x.formato && <p className="text-[0.8rem]">Formato: {x.formato}</p>}
+              {x.acao && <BotaoAcaoMercado acao={x.acao} />}
+            </li>
+          ))}
+        </ul>
+      )}
+      {atual?.criada_em && <p className="text-[0.75rem] text-muted">Escritas em {data(atual.criada_em)}.</p>}
     </section>
   );
 }

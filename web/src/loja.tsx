@@ -1,6 +1,6 @@
 // Peças dos formatos de loja (produto narrado, achadinhos): escolher a oferta com foto e preço,
 // escolher o estilo dos textos vendo uma amostra, e ler/editar as 3 variações de copy.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type CopyLoja, type EstiloLoja, type Oferta, type VariacaoCopy } from "./api";
 import { brl } from "./texto";
@@ -118,55 +118,84 @@ export function SeletorOferta({
 
 // ------------------------------------------------------------------ estilo visual
 
-/**
- * Cores de cada estilo, copiadas de fabrica/media/estilos_loja.py só para desenhar a amostra.
- * Se a rota passar a mandar as cores, valem as dela.
- */
-const CORES_LOCAIS: Record<string, { texto: string; fundo: string; chamada: string; caixa: boolean; brilho?: string; css: string }> = {
-  classico: { texto: "#000000", fundo: "#FFFFFF", chamada: "#FFE600", caixa: true, css: '"Arial Black", Arial, sans-serif' },
-  impacto: { texto: "#FFFFFF", fundo: "#000000", chamada: "#FFE600", caixa: false, css: 'Anton, Impact, "Arial Narrow", sans-serif' },
-  neon: { texto: "#FFFFFF", fundo: "#00E5FF", chamada: "#FF3EA5", caixa: false, brilho: "#00E5FF", css: '"Poppins Black", "Segoe UI Black", sans-serif' },
-  suave: { texto: "#3A1F2B", fundo: "#FFD6E7", chamada: "#FFD6E7", caixa: true, css: '"Poppins ExtraBold", "Segoe UI Black", sans-serif' },
-  revista: { texto: "#FFFFFF", fundo: "#1A1A1A", chamada: "#F5D06F", caixa: false, css: '"DM Serif Display", Georgia, serif' },
-  achado: { texto: "#000000", fundo: "#FFE600", chamada: "#FF8A00", caixa: true, css: '"Bebas Neue", Impact, "Arial Narrow", sans-serif' },
+/** Fonte parecida, só para o desenho de reserva (quando a amostra real não carrega). */
+const FONTE_CSS: Record<string, string> = {
+  classico: '"Arial Black", Arial, sans-serif',
+  impacto: 'Anton, Impact, "Arial Narrow", sans-serif',
+  neon: '"Poppins Black", "Segoe UI Black", sans-serif',
+  suave: '"Poppins ExtraBold", "Segoe UI Black", sans-serif',
+  revista: '"DM Serif Display", Georgia, serif',
+  achado: '"Bebas Neue", Impact, "Arial Narrow", sans-serif',
 };
 
+/**
+ * Amostra do estilo: a imagem desenhada pelo PRÓPRIO motor (mesmo código que põe os textos no
+ * vídeo). Se a imagem não carregar, um desenho aproximado com as cores que o motor mandou.
+ */
 function AmostraEstilo({ e }: { e: EstiloLoja }) {
-  const local = CORES_LOCAIS[e.id] ?? CORES_LOCAIS.classico!;
+  const [falhou, setFalhou] = useState(false);
+  const [carregou, setCarregou] = useState(false);
+  if (e.amostra_url && !falhou) {
+    return (
+      <span className="relative block h-full w-full">
+        {!carregou && <span aria-hidden="true" className="esqueleto absolute inset-0" />}
+        <img
+          src={e.amostra_url}
+          alt={`Amostra real do estilo ${e.nome}`}
+          loading="lazy"
+          onLoad={() => setCarregou(true)}
+          onError={() => setFalhou(true)}
+          className="h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
   const cor = {
-    texto: e.cor_texto ?? local.texto,
-    fundo: e.cor_fundo ?? local.fundo,
-    chamada: e.cor_chamada ?? local.chamada,
-    caixa: e.caixa ?? local.caixa,
+    texto: e.cores?.texto ?? "#FFFFFF",
+    fundo: e.cores?.fundo ?? "#000000",
+    chamada: e.cores?.chamada ?? e.cores?.destaque ?? "#FFE600",
+    caixa: e.cores?.caixa ?? false,
   };
-  const gancho = e.maiusculas ? "SIM, CUSTOU SÓ R$ 29" : "Sim, custou só R$ 29";
+  const gancho = e.maiusculas ? "SIM, CUSTOU SÓ R$ 19,90" : "Sim, custou só R$ 19,90";
   const estiloTexto = cor.caixa
     ? { background: cor.fundo, color: cor.texto, padding: "0.12em 0.4em", borderRadius: "0.18em", boxDecorationBreak: "clone" as const }
-    : {
-        color: cor.texto,
-        WebkitTextStroke: `0.05em ${cor.fundo}`,
-        textShadow: local.brilho ? `0 0 0.35em ${local.brilho}, 0 0 0.7em ${local.brilho}` : `0.06em 0.08em 0 rgba(0,0,0,.65)`,
-      };
-  if (e.amostra) {
-    return <img src={e.amostra} alt={`Amostra do estilo ${e.nome}`} className="h-full w-full object-cover" />;
-  }
+    : { color: cor.texto, WebkitTextStroke: `0.05em ${cor.fundo}`, textShadow: "0.06em 0.08em 0 rgba(0,0,0,.65)" };
+  const fonte = FONTE_CSS[e.id] ?? FONTE_CSS.classico;
   return (
-    <div className="relative h-full w-full bg-[radial-gradient(120%_80%_at_50%_30%,#3b3f4c_0%,#1b1e26_55%,#0d0f14_100%)]">
-      {/* o produto, desenhado: só para dar contexto ao texto */}
-      <div aria-hidden="true" className="absolute left-1/2 top-[48%] h-[26%] w-[42%] -translate-x-1/2 rounded-[30%_30%_18%_18%] bg-gradient-to-b from-slate-300/80 to-slate-500/70 shadow-[0_18px_30px_-10px_rgba(0,0,0,.8)]" />
-      <div className="absolute inset-x-[7%] top-[15%] text-center leading-[1.15]" style={{ fontFamily: local.css, fontSize: "0.98rem" }}>
+    <div className="relative h-full w-full bg-[#55606E]" title="Desenho aproximado: a amostra real não carregou">
+      <div className="absolute inset-x-[7%] top-[15%] text-center leading-[1.15]" style={{ fontFamily: fonte, fontSize: "0.98rem" }}>
         <span style={estiloTexto}>
           {gancho}
-          {e.emoji ? " 🔥" : ""}
+          {e.emojis?.[0] ? ` ${e.emojis[0]}` : ""}
         </span>
       </div>
-      <div className="absolute inset-x-[7%] bottom-[12%] text-center" style={{ fontFamily: local.css, fontSize: "0.78rem" }}>
+      <div className="absolute inset-x-[7%] bottom-[12%] text-center" style={{ fontFamily: fonte, fontSize: "0.78rem" }}>
         <span style={{ ...estiloTexto, ...(cor.caixa ? { background: cor.chamada, color: "#000" } : { color: cor.chamada }) }}>
           {e.maiusculas ? "TOQUE NO CARRINHO" : "Toque no carrinho"}
-          {e.emoji ? " 🛒" : ""}
+          {e.emojis?.[1] ? ` ${e.emojis[1]}` : ""}
         </span>
       </div>
+      <span className="absolute inset-x-0 bottom-1 text-center text-[0.6rem] text-white/80">desenho aproximado</span>
     </div>
+  );
+}
+
+/** As cores do estilo, como bolinhas (as mesmas que o motor usa no vídeo). */
+function CoresDoEstilo({ e }: { e: EstiloLoja }) {
+  const lista = [
+    ["texto", e.cores?.texto],
+    ["fundo", e.cores?.fundo],
+    ["chamada", e.cores?.chamada],
+    ["destaque", e.cores?.destaque],
+  ].filter((x): x is [string, string] => !!x[1]);
+  const unicas = lista.filter(([, c], i) => lista.findIndex(([, d]) => d === c) === i);
+  if (!unicas.length) return null;
+  return (
+    <span className="mt-1 flex gap-1" aria-label={`Cores: ${unicas.map(([n, c]) => `${n} ${c}`).join(", ")}`}>
+      {unicas.map(([n, c]) => (
+        <span key={n} title={`${n}: ${c}`} className="h-3 w-3 rounded-full ring-1 ring-white/30" style={{ background: c }} />
+      ))}
+    </span>
   );
 }
 
@@ -181,9 +210,10 @@ export function EscolhaEstilo({ valor, onMudar }: { valor: string; onMudar: (v: 
     <fieldset>
       <legend className="field-label">Estilo dos textos</legend>
       <p className="-mt-0.5 mb-2 text-[0.82rem] text-muted">
-        Fonte, cores e jeito de entrar na tela. Amostra desenhada aqui, aproximada; no vídeo, tudo fica na área segura do
-        TikTok, Reels e Shorts.
+        Fonte, cores e jeito de entrar na tela. A amostra é desenhada pela própria fábrica, do mesmo jeito que sai no
+        vídeo; no vídeo, tudo fica na área segura do TikTok, Reels e Shorts.
       </p>
+      {estilos.carregando && !estilos.dados && <p className="text-sm text-muted">Carregando os estilos…</p>}
       <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))]">
         {lista.map((e) => {
           const marcado = atual === e.id;
@@ -206,7 +236,8 @@ export function EscolhaEstilo({ valor, onMudar }: { valor: string; onMudar: (v: 
                     {e.nome}
                     {e.padrao && <span className="font-normal text-muted"> (padrão)</span>}
                   </span>
-                  <span className="block text-[0.72rem] text-muted">{ROTULO_ANIMACAO[e.animacao] ?? e.animacao}</span>
+                  <span className="block text-[0.72rem] text-muted">{e.jeito_de_entrar ?? ROTULO_ANIMACAO[e.animacao] ?? e.animacao}</span>
+                  <CoresDoEstilo e={e} />
                 </span>
               </button>
             </li>
@@ -323,6 +354,8 @@ export function CartaoVariacao({
 /**
  * Prévia da copy no formulário: escreve as 3 variações antes do vídeo (pelo mesmo caminho de
  * POST /api/loja/copy, que é um trabalho com custo registrado) e deixa escolher qual usar.
+ * O texto pode ser editado aqui: a versão editada vai no pedido do vídeo (`copy_editada`) e a
+ * fábrica confere as regras (frase proibida, preço igual ao da oferta) ao criar.
  */
 export function PreviaCopy({
   slug,
@@ -333,6 +366,9 @@ export function PreviaCopy({
   variacao,
   onEscolher,
   provedor,
+  editada,
+  onEditada,
+  erroDaCopy,
 }: {
   slug: string;
   formato: string;
@@ -342,22 +378,31 @@ export function PreviaCopy({
   variacao: string;
   onEscolher: (n: string) => void;
   provedor: string | null;
+  /** Versão editada pelo dono que vai no pedido (null = a fábrica escreve de novo ao criar). */
+  editada: VariacaoCopy[] | null;
+  onEditada: (v: VariacaoCopy[] | null) => void;
+  /** Erro do motor sobre a copy editada (frase proibida, preço diferente), mostrado aqui. */
+  erroDaCopy?: string | null;
 }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [copy, setCopy] = useState<CopyLoja | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [esperando, setEsperando] = useState(false);
-  const ofertas = useCarregar(() => (ofertasIds.length ? api.ofertas(slug) : Promise.resolve([] as Oferta[])), [slug, ofertasIds.join(",")]);
-
-  // Achadinhos com ofertas: a receita da copy recebe a lista "Nome | benefício | preço".
-  const produtos = useMemo(() => {
-    if (!ofertasIds.length || !ofertas.dados) return "";
-    return ofertasIds
-      .map((id) => ofertas.dados!.find((o) => o.id === id))
-      .filter((o): o is Oferta => !!o)
-      .map((o) => [o.nome, o.pode_dizer[0] ?? "", o.preco_brl != null ? brl(o.preco_brl) : ""].join(" | "))
-      .join("\n");
-  }, [ofertasIds, ofertas.dados]);
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState<VariacaoCopy[]>([]);
+  // Mudou a oferta ou os produtos: a prévia antiga não vale mais (nem a versão editada).
+  const assinatura = JSON.stringify([formato, ofertaId, ofertasIds, params]);
+  const ultima = useRef(assinatura);
+  useEffect(() => {
+    if (ultima.current === assinatura) return;
+    ultima.current = assinatura;
+    if (copy || editada) {
+      setCopy(null);
+      setEditando(false);
+      onEditada(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [assinatura]);
 
   useEffect(() => {
     if (!jobId || !esperando) return;
@@ -386,14 +431,17 @@ export function PreviaCopy({
   async function escrever() {
     setErro(null);
     setCopy(null);
+    setEditando(false);
+    onEditada(null);
     try {
-      const corpo: Record<string, unknown> = { ...params };
-      if (formato === "achadinhos" && produtos && !corpo.produtos) corpo.produtos = produtos;
+      const achadinhosComOfertas = formato === "achadinhos" && ofertasIds.length > 0;
       const t = await api.gerarCopy({
         projeto: slug,
         formato,
         oferta_id: formato === "produto_narrado" && ofertaId ? ofertaId : null,
-        params: corpo,
+        // Achadinhos: as ofertas vão pela lista (o "não pode dizer" de todas vale).
+        ofertas_ids: achadinhosComOfertas ? ofertasIds : null,
+        params,
         provedor,
       });
       setJobId(t.id);
@@ -402,6 +450,8 @@ export function PreviaCopy({
       setErro(mensagem(e));
     }
   }
+
+  const mostradas = editando ? rascunho : (editada ?? copy?.variacoes ?? []);
 
   return (
     <div className="space-y-3">
@@ -416,23 +466,76 @@ export function PreviaCopy({
       <Erro>{erro}</Erro>
       {copy && (
         <>
+          {editada && !editando && (
+            <p className="rounded-md border border-accent/50 bg-accent-soft/60 px-3 py-2 text-[0.84rem]">
+              <strong>Sua versão editada vai no vídeo.</strong> A fábrica confere as regras ao criar (sem frase proibida, preço
+              igual ao da oferta).{" "}
+              <button type="button" className="text-accent underline" onClick={() => onEditada(null)}>
+                Desfazer minha edição
+              </button>
+            </p>
+          )}
+          {erroDaCopy && (
+            <div role="alert" className="rounded-md border border-red-400/50 bg-red-400/10 px-3 py-2 text-sm text-red-100">
+              <strong>A fábrica recusou a copy editada:</strong> {erroDaCopy} Corrija o texto abaixo e tente criar de novo.
+            </div>
+          )}
           <div className="grid gap-3 xl:grid-cols-3">
-            {copy.variacoes.map((v, i) => (
+            {mostradas.map((v, i) => (
               <div key={i} className="space-y-1.5">
-                <CartaoVariacao v={v} n={i + 1} editando={false} emUso={variacao === String(i + 1)} />
-                <button
-                  type="button"
-                  className={`btn btn-small w-full ${variacao === String(i + 1) ? "btn-primary" : "btn-secondary"}`}
-                  onClick={() => onEscolher(String(i + 1))}
-                >
-                  {variacao === String(i + 1) ? "Esta vai no vídeo" : `Usar a variação ${i + 1}`}
-                </button>
+                <CartaoVariacao
+                  v={v}
+                  n={i + 1}
+                  editando={editando}
+                  emUso={variacao === String(i + 1)}
+                  onMudar={(nova) => setRascunho((r) => r.map((x, j) => (j === i ? nova : x)))}
+                />
+                {!editando && (
+                  <button
+                    type="button"
+                    className={`btn btn-small w-full ${variacao === String(i + 1) ? "btn-primary" : "btn-secondary"}`}
+                    onClick={() => onEscolher(String(i + 1))}
+                  >
+                    {variacao === String(i + 1) ? "Esta vai no vídeo" : `Usar a variação ${i + 1}`}
+                  </button>
+                )}
               </div>
             ))}
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!editando ? (
+              <button
+                type="button"
+                className="btn btn-secondary btn-small"
+                onClick={() => {
+                  setRascunho(structuredClone(editada ?? copy.variacoes));
+                  setEditando(true);
+                }}
+              >
+                {editada ? "Editar de novo" : "Editar o texto"}
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-small"
+                  onClick={() => {
+                    onEditada(rascunho);
+                    setEditando(false);
+                  }}
+                >
+                  Usar minha versão no vídeo
+                </button>
+                <button type="button" className="btn btn-ghost btn-small" onClick={() => setEditando(false)}>
+                  Cancelar a edição
+                </button>
+              </>
+            )}
+          </div>
           <p className="text-[0.8rem] text-muted">
-            Esta é uma prévia. Ao criar, a fábrica escreve a copy do vídeo e para nela: você lê, edita palavra por palavra e
-            aprova antes de qualquer vídeo ser montado.
+            {editada
+              ? "Ao criar, o vídeo usa o seu texto (sem chamar quem escreve). Você ainda vê a copy no trabalho antes de montar."
+              : "Esta é uma prévia. Ao criar, a fábrica escreve a copy do vídeo e para nela: você lê, edita palavra por palavra e aprova antes de qualquer vídeo ser montado."}
             {jobId && (
               <>
                 {" "}

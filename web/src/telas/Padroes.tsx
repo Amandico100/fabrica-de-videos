@@ -366,7 +366,7 @@ function SelectModelo({
   const opcoes = catalogo.filter((e) => e.capacidade === capacidade && e.estado !== "aposentado");
   return (
     <select id={id} className="input" value={String(valor ?? "")} onChange={(e) => onMudar(e.target.value || null)}>
-      <option value="">Padrão da fábrica (campeão)</option>
+      <option value="">Padrão da fábrica</option>
       {opcoes.map((e) => (
         <option key={e.id} value={e.id}>
           {e.modelo ?? e.id}

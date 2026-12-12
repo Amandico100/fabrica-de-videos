@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, type Conta, type CopyLoja, type Publicacao, type Tarefa, type Trabalho, type VariacaoCopy } from "./api";
 import { nomeRede } from "./estrategia";
 import { CartaoVariacao } from "./loja";
+import { AcoesPublicacao, EstadoPublicacao } from "./publicacao";
 import { data } from "./texto";
 import { Erro, EvidenciaSelo, mensagem, useCarregar } from "./ui";
 
@@ -158,38 +159,44 @@ export function PortaoCopy({
 
 // ------------------------------------------------------------------ finalistas da imagem
 
-interface Candidata {
-  candidata: string;
-  arquivo?: string;
-  juiz?: { nota?: number | null; aprovado?: boolean | null; motivo?: string | null; defeitos?: string[] | null } | null;
-  reprovada_na_medida_local?: string[];
-}
-
 interface RelatorioLaco {
-  nivel?: string;
   situacao?: string;
   atingiu?: boolean;
-  finalistas?: string[];
-  gasto_usd?: number;
-  teto_usd?: number;
   rodadas_feitas?: number;
-  candidatas?: Candidata[];
 }
 
 /** Tarefas cuja tentativa valendo trouxe finalistas (laço de qualidade máxima). */
 export function tarefasComFinalistas(tarefas: Tarefa[]): Tarefa[] {
-  return tarefas.filter((x) => {
-    const a = x.tentativas.find((y) => y.numero === x.escolhida) ?? [...x.tentativas].reverse().find((y) => y.estado === "concluido");
-    return !!a?.saidas.finalista_2;
-  });
+  return tarefas.filter((x) => (x.finalistas ?? []).length > 1);
 }
 
-export function Finalistas({ tarefa, rotulo }: { tarefa: Tarefa; rotulo: string }) {
-  const a =
+/**
+ * As candidatas do laço de qualidade lado a lado: imagem, nota do juiz, motivo, qual está em
+ * uso e o botão "Usar esta". Trocar não gera nem cobra de novo; só as etapas que usam esta
+ * imagem são refeitas.
+ */
+export function Finalistas({
+  t,
+  tarefa,
+  rotulo,
+  ocupado,
+  onTrabalho,
+}: {
+  t: Trabalho;
+  tarefa: Tarefa;
+  rotulo: string;
+  ocupado: boolean;
+  onTrabalho: (novo: Trabalho) => void;
+}) {
+  const lista = tarefa.finalistas ?? [];
+  const valendo =
     tarefa.tentativas.find((y) => y.numero === tarefa.escolhida) ??
     [...tarefa.tentativas].reverse().find((y) => y.estado === "concluido");
   const [rel, setRel] = useState<RelatorioLaco | null>(null);
-  const url = a?.saidas.relatorio ?? null;
+  const [trocando, setTrocando] = useState<number | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const url = valendo?.saidas.relatorio ?? null;
   useEffect(() => {
     if (!url) return;
     let vivo = true;
@@ -201,16 +208,34 @@ export function Finalistas({ tarefa, rotulo }: { tarefa: Tarefa; rotulo: string 
       vivo = false;
     };
   }, [url]);
-  if (!a) return null;
-  const imagens = [a.saidas.imagem, a.saidas.finalista_2, a.saidas.finalista_3];
-  const nomes = rel?.finalistas ?? [];
-  const cand = (i: number) => rel?.candidatas?.find((c) => c.candidata === nomes[i]);
+  const rodando = t.estado === "rodando" || t.na_fila;
+
+  async function usar(n: number) {
+    if (!window.confirm(`Usar a finalista ${n} em ${rotulo}? As etapas que usam esta imagem serão refeitas. Não gera nem cobra a imagem de novo.`)) return;
+    setTrocando(n);
+    setErro(null);
+    setAviso(null);
+    try {
+      const novo = await api.escolherFinalista(t.id, tarefa.chave, n);
+      onTrabalho(novo);
+      const troca = novo.troca;
+      setAviso(
+        troca && !troca.mudou
+          ? "Essa já era a imagem em uso: nada mudou."
+          : `Trocado. ${troca && troca.refazer.length ? `${troca.refazer.length} ${troca.refazer.length === 1 ? "etapa será refeita" : "etapas serão refeitas"} com a nova imagem.` : "As etapas seguintes serão refeitas."} A imagem não foi gerada nem cobrada de novo.`,
+      );
+    } catch (e) {
+      setErro(mensagem(e));
+    } finally {
+      setTrocando(null);
+    }
+  }
 
   return (
     <section className="panel space-y-3 p-4" aria-label={`Finalistas: ${rotulo}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-lg font-semibold">Finalistas de {rotulo}</h3>
-        <EvidenciaSelo evidencia={a.evidencia} />
+        {valendo && <EvidenciaSelo evidencia={valendo.evidencia} />}
       </div>
       {rel?.situacao && (
         <p className={`text-sm ${rel.atingiu ? "text-emerald-200" : "text-amber-200"}`}>
@@ -218,61 +243,74 @@ export function Finalistas({ tarefa, rotulo }: { tarefa: Tarefa; rotulo: string 
           {rel.rodadas_feitas != null && ` ${rel.rodadas_feitas} ${rel.rodadas_feitas === 1 ? "rodada" : "rodadas"}.`}
         </p>
       )}
-      <ul className="grid gap-3 sm:grid-cols-3">
-        {imagens.map((src, i) =>
-          src ? (
-            <li key={i} className={`overflow-hidden rounded-[12px] border ${i === 0 ? "border-accent ring-1 ring-accent/40" : "border-line"} bg-paper`}>
-              <a href={src} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
-                <img src={src} alt={`Finalista ${i + 1}`} className="aspect-[3/4] w-full object-cover" />
-              </a>
-              <div className="space-y-1 p-2.5 text-[0.84rem]">
-                <div className="flex items-baseline justify-between">
-                  <span className="font-semibold">{i === 0 ? "Escolhida" : `Finalista ${i + 1}`}</span>
-                  {cand(i)?.juiz?.nota != null && (
-                    <span className="font-display text-base tabular">nota {Number(cand(i)!.juiz!.nota).toLocaleString("pt-BR")}</span>
-                  )}
-                </div>
-                {cand(i)?.juiz?.motivo && <p className="text-muted">{cand(i)!.juiz!.motivo}</p>}
-                {(cand(i)?.juiz?.defeitos ?? []).length > 0 && (
-                  <p className="text-[0.78rem] text-amber-200">Defeitos: {cand(i)!.juiz!.defeitos!.join("; ")}</p>
+      <p className="text-[0.82rem] text-muted">
+        Compare lado a lado. Trocar de finalista não gera nem cobra de novo: só as etapas que usam esta imagem são refeitas.
+      </p>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {lista.map((f) => (
+          <li key={f.numero} className={`overflow-hidden rounded-[12px] border bg-paper ${f.em_uso ? "border-accent ring-2 ring-accent/40" : "border-line"}`}>
+            <a href={f.url} target="_blank" rel="noreferrer" title="Abrir em tamanho real" className="relative block">
+              <img src={f.url} alt={`Finalista ${f.numero}`} className="aspect-[3/4] w-full object-cover" />
+              {f.em_uso && (
+                <span className="absolute left-2 top-2 rounded-full bg-accent-fill px-2 py-0.5 text-[0.75rem] font-bold text-white shadow">Em uso</span>
+              )}
+            </a>
+            <div className="space-y-1 p-2.5 text-[0.84rem]">
+              <div className="flex items-baseline justify-between">
+                <span className="font-semibold">
+                  Finalista {f.numero}
+                  {f.numero === 1 && <span className="font-normal text-muted"> (a do juiz)</span>}
+                </span>
+                {f.nota_do_juiz != null ? (
+                  <span className="font-display text-base tabular" title="Nota do juiz automático, de 0 a 10">
+                    nota {Number(f.nota_do_juiz).toLocaleString("pt-BR")}
+                  </span>
+                ) : (
+                  <span className="text-[0.78rem] text-muted">sem nota do juiz</span>
                 )}
-                {!cand(i)?.juiz && rel && <p className="text-[0.78rem] text-muted">Sem nota do juiz.</p>}
               </div>
-            </li>
-          ) : null,
-        )}
+              {f.aprovada_pelo_juiz != null && (
+                <p className={`text-[0.78rem] ${f.aprovada_pelo_juiz ? "text-emerald-200" : "text-amber-200"}`}>
+                  {f.aprovada_pelo_juiz ? "O juiz aprovou." : "O juiz não aprovou."}
+                </p>
+              )}
+              {f.motivo_do_juiz && <p className="text-muted">{f.motivo_do_juiz}</p>}
+              {!f.em_uso && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-small mt-1 w-full"
+                  disabled={ocupado || rodando || trocando != null}
+                  title={rodando ? "Espere o trabalho terminar a etapa atual." : undefined}
+                  onClick={() => void usar(f.numero)}
+                >
+                  {trocando === f.numero ? "Trocando…" : "Usar esta"}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
       </ul>
-      {a.saidas.finalistas && (
-        <a href={a.saidas.finalistas} target="_blank" rel="noreferrer" className="inline-block text-[0.82rem] text-accent underline">
-          Ver as finalistas lado a lado
+      {rodando && <p className="text-[0.8rem] text-muted">O trabalho está rodando: a troca fica liberada quando ele parar.</p>}
+      {erro && <p role="alert" className="text-sm text-red-200">{erro}</p>}
+      {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
+      {valendo?.saidas.finalistas && (
+        <a href={valendo.saidas.finalistas} target="_blank" rel="noreferrer" className="inline-block text-[0.82rem] text-accent underline">
+          Ver a folha com as finalistas lado a lado
         </a>
       )}
-      <p className="text-[0.8rem] text-muted">
-        A fábrica segue com a escolhida. Trocar por outra finalista ainda não dá pelo painel; se preferir outra, peça correção
-        dizendo qual e por quê.
-      </p>
     </section>
   );
 }
 
 // ------------------------------------------------------------------ publicações
 
-const ROTULO_ESTADO_PUB: Record<string, string> = {
-  aguardando_aprovacao: "Esperando sua aprovação",
-  aprovada: "Aprovada, falta enviar",
-  manual: "Na pasta pronta: poste no app e cole o link",
-  enviada: "Enviada",
-  agendada: "Agendada",
-  publicada: "Publicada",
-  falhou: "Deu erro",
-  cancelada: "Cancelada",
-};
 
 export function SeloDesempenho({ p }: { p: Publicacao }) {
   const l = p.leitura;
   if (!l) return null;
   const selos: { texto: string; cor: string }[] = [];
   if (l.selo_7d === "vencedor") selos.push({ texto: "Vencedor", cor: "bg-emerald-500 text-emerald-950" });
+  else if (l.selo_7d === "promissor_com_venda") selos.push({ texto: "Promissor, com venda", cor: "bg-emerald-300 text-emerald-950" });
   else if (l.selo_72h === "promissor") selos.push({ texto: "Promissor", cor: "bg-amber-400 text-amber-950" });
   if (l.selo_24h === "gancho_fraco") selos.push({ texto: "Gancho fraco", cor: "bg-red-400/80 text-red-950" });
   return (
@@ -293,6 +331,15 @@ function n(v: number | null | undefined): string {
 export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }) {
   const pubs = useCarregar(() => api.publicacoesDoTrabalho(t.id), [t.id]);
   const contas = useCarregar(() => api.contas(t.projeto_slug).catch(() => [] as Conta[]), [t.projeto_slug]);
+  // O que o motor diz deste vídeo: pode publicar? em qual conta? por que não?
+  const publicavel = useCarregar(
+    () =>
+      t.estado === "concluido"
+        ? api.publicaveis(t.projeto_slug).then((r) => r.videos.find((v) => v.job_id === t.id) ?? null).catch(() => null)
+        : Promise.resolve(null),
+    [t.projeto_slug, t.id, t.estado],
+  );
+  const pv = publicavel.dados;
   const [modo, setModo] = useState<"" | "colar" | "pedir">("");
   const [contaId, setContaId] = useState("");
   const [endereco, setEndereco] = useState("");
@@ -343,8 +390,8 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
             <button
               type="button"
               className="btn btn-primary btn-small"
-              disabled={simulado}
-              title={simulado ? "Vídeo simulado (teste) nunca é publicado." : undefined}
+              disabled={simulado || (!!pv && !pv.pode_publicar)}
+              title={simulado ? "Vídeo simulado (teste) nunca é publicado." : pv && !pv.pode_publicar ? pv.motivo : undefined}
               onClick={() => setModo(modo === "pedir" ? "" : "pedir")}
             >
               Pedir publicação
@@ -355,6 +402,10 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
       {simulado && (
         <p className="text-[0.82rem] text-red-200">Este vídeo é SIMULADO (teste): não dá para pedir publicação. Dá para registrar um link à mão só para testar a tela.</p>
       )}
+      {!simulado && pv && !pv.pode_publicar && pv.motivo && (
+        <p className="text-[0.82rem] text-amber-200">Por que não dá para pedir agora: {pv.motivo}</p>
+      )}
+      {pv && pv.selo_ia_motivo && <p className="text-[0.8rem] text-muted">Selo “feito com IA”: {pv.selo_ia_motivo}.</p>}
       <Erro onFechar={() => setErro(null)}>{erro}</Erro>
       {aviso && <p role="status" className="text-sm text-emerald-200">{aviso}</p>}
 
@@ -371,7 +422,8 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
                     "Link registrado.",
                   )
                 : await agir(
-                    () => api.pedirPublicacao({ job_id: t.id, conta_id: contaId, ...(legenda.trim() ? { legenda: legenda.trim() } : {}), selo_ia: true }),
+                    // Sem selo_ia: a fábrica decide pelo vídeo (liga se tem IA; nunca desliga com IA).
+                    () => api.pedirPublicacao({ job_id: t.id, conta_id: contaId, ...(legenda.trim() ? { legenda: legenda.trim() } : {}) }),
                     "Pedido criado. Ele espera a sua aprovação abaixo.",
                   );
             if (ok) {
@@ -385,11 +437,15 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
             <span className="field-label">Conta</span>
             <select className="input max-w-sm" value={contaId} onChange={(e) => setContaId(e.target.value)}>
               <option value="">Escolha…</option>
-              {(contas.dados ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.arroba} ({nomeRede(c.rede)})
-                </option>
-              ))}
+              {(contas.dados ?? []).map((c) => {
+                const naConta = modo === "pedir" ? pv?.contas.find((x) => x.conta_id === c.id) : undefined;
+                const travada = !!naConta && !naConta.pode_publicar;
+                return (
+                  <option key={c.id} value={c.id} disabled={travada}>
+                    {c.arroba} ({nomeRede(c.rede)}){travada ? `: ${naConta!.motivo}` : naConta ? `, ${naConta.como}` : ""}
+                  </option>
+                );
+              })}
             </select>
           </label>
           {contas.dados && contas.dados.length === 0 && <p className="text-sm text-amber-200">Cadastre uma conta na aba Contas do projeto.</p>}
@@ -414,8 +470,9 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
                 <textarea className="input" rows={3} value={legenda} onChange={(e) => setLegenda(e.target.value)} />
               </label>
               <p className="rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[0.84rem] text-amber-100">
-                Nada sai sem a sua aprovação: o pedido nasce esperando você. Selo “feito com IA” ligado
-                {temIA ? " (este vídeo tem etapa feita por IA)" : ""}; aviso de publicidade (#publi) ligado.
+                Nada sai sem a sua aprovação: o pedido nasce esperando você. Selo “feito com IA”:{" "}
+                {pv?.selo_ia_motivo || (temIA ? "ligado (este vídeo tem etapa feita por IA)" : "a fábrica decide pelo vídeo")}; aviso de
+                publicidade (#publi) ligado.
               </p>
               <button type="submit" className="btn btn-primary" disabled={ocupado}>
                 Criar pedido de publicação
@@ -436,10 +493,12 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-semibold">{c?.arroba ?? p.conta_id}</span>
                   <span className="text-sm text-muted">{nomeRede(p.rede)}</span>
-                  <span className="rounded-full bg-raised px-2 py-0.5 text-[0.75rem] font-semibold ring-1 ring-line-strong">
-                    {ROTULO_ESTADO_PUB[p.estado] ?? p.estado}
-                  </span>
-                  {p.selo_ia && <span className="text-[0.75rem] text-emerald-200">selo IA ligado</span>}
+                  <EstadoPublicacao p={p} />
+                  {p.selo_ia && (
+                    <span className="text-[0.75rem] text-emerald-200" title={p.selo_ia_motivo || undefined}>
+                      selo IA ligado
+                    </span>
+                  )}
                   {p.publicado_em && <span className="text-[0.78rem] text-muted">em {data(p.publicado_em)}</span>}
                   {p.endereco && (
                     <a href={p.endereco} target="_blank" rel="noreferrer" className="text-[0.82rem] text-accent underline">
@@ -447,7 +506,7 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
                     </a>
                   )}
                 </div>
-                {p.erro && <p className="text-[0.82rem] text-red-200">{p.erro}</p>}
+                {p.erro && p.estado !== "incerta" && <p className="text-[0.82rem] text-red-200">{p.erro}</p>}
                 <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                   <div>
                     <dt className="text-[0.72rem] text-muted">Visualizações</dt>
@@ -463,31 +522,8 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
                   </div>
                   {p.medido_em && <div className="self-end text-[0.75rem] text-muted">lido em {data(p.medido_em)}</div>}
                 </dl>
+                <AcoesPublicacao p={p} onMudou={pubs.recarregar} compacto />
                 <div className="flex flex-wrap gap-2">
-                  {p.estado === "aguardando_aprovacao" && (
-                    <button type="button" className="btn btn-approve btn-small" disabled={ocupado} onClick={() => void agir(() => api.aprovarPublicacao(p.id), "Aprovada. Agora é só enviar.")}>
-                      Aprovar publicação
-                    </button>
-                  )}
-                  {p.estado === "aprovada" && (
-                    <button
-                      type="button"
-                      className="btn btn-primary btn-small"
-                      disabled={ocupado}
-                      onClick={() => {
-                        if (window.confirm("Enviar este vídeo para a conta agora? Conta com postagem manual vai para a pasta pronta.")) {
-                          void agir(() => api.enviarPublicacao(p.id), "Enviado.");
-                        }
-                      }}
-                    >
-                      Enviar
-                    </button>
-                  )}
-                  {["aguardando_aprovacao", "aprovada", "manual", "falhou"].includes(p.estado) && (
-                    <button type="button" className="btn btn-ghost btn-small" disabled={ocupado} onClick={() => void agir(() => api.cancelarPublicacao(p.id), "Cancelada.")}>
-                      Cancelar
-                    </button>
-                  )}
                   {p.estado === "publicada" && (
                     <button type="button" className="btn btn-ghost btn-small" onClick={() => setDigitando(digitando === p.id ? null : p.id)}>
                       Digitar números

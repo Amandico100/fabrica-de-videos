@@ -3,6 +3,7 @@
 // (a mesa de luz da sala de montagem), cada uma com a régua de semelhança contra o mestre.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { BlocoVoz } from "../voz";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   api,
@@ -221,6 +222,8 @@ export default function PersonagemTela() {
           {mestre && <SecaoFicha c={c} trabalho={ficha} catalogo={catalogo.dados ?? []} onMudou={recarregarTudo} />}
         </Passo>
       )}
+
+      <BlocoVoz personagemId={c.id} />
 
       <Aviso>
         Avatar de IA em anúncio precisa ser identificado como tal (regra do CONAR; texto ainda não conferido na fonte). Isto

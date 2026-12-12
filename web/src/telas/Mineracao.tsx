@@ -1,7 +1,7 @@
 // Aba "Mineração" do projeto (SPEC-010): acompanhar perfis de outras pessoas, ver quais
 // vídeos estouraram e baixar os melhores como REFERÊNCIA (só estudo local).
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api, type PerfilMonitorado, type VideoMinerado } from "../api";
 import {
   ROTULO_PLATAFORMA,
@@ -230,7 +230,10 @@ function Acompanhar({ slug, onFeito }: { slug: string; onFeito: () => Promise<vo
 }
 
 function BaixarAvulso({ slug, onFeito }: { slug: string; onFeito: () => Promise<void> }) {
-  const [endereco, setEndereco] = useState("");
+  // Vindo do Mercado ("Modelar este vídeo"): ?endereco=... já preenche o campo.
+  const [busca] = useSearchParams();
+  const doMercado = busca.get("endereco") ?? "";
+  const [endereco, setEndereco] = useState(doMercado);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -253,7 +256,16 @@ function BaixarAvulso({ slug, onFeito }: { slug: string; onFeito: () => Promise<
   }
 
   return (
-    <form onSubmit={enviar} className="panel space-y-2 p-4" aria-label="Baixar um vídeo avulso">
+    <form
+      onSubmit={enviar}
+      className={`panel space-y-2 p-4 ${doMercado ? "border-accent ring-1 ring-accent/40" : ""}`}
+      aria-label="Baixar um vídeo avulso"
+    >
+      {doMercado && (
+        <p className="rounded-md bg-accent-soft/60 px-2.5 py-1.5 text-[0.82rem]">
+          Veio do Mercado. Baixe como referência; depois abra “Novo trabalho” e escolha “Refazer vídeo” com ele.
+        </p>
+      )}
       <label htmlFor="avulso-endereco" className="field-label">
         Baixar um vídeo avulso
       </label>

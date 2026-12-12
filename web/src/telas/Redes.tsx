@@ -2,12 +2,13 @@
 // espera aprovação para sair (fabrica/api_integracoes.py). Nada é publicado sem aprovação.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type NumerosConta, type Publicacao, type SituacaoRede } from "../api";
+import { ErroApi, api, type NumerosConta, type Publicacao, type SituacaoRede, type VideoPublicavel } from "../api";
 import { Cabecalho, VazioBonito } from "../componentes";
+import { AcoesPublicacao, EstadoPublicacao } from "../publicacao";
 import { nomeRede } from "../estrategia";
 import { SeloDesempenho } from "../trabalhoExtras";
-import { brl, data } from "../texto";
-import { Carregando, Erro, mensagem, useCarregar } from "../ui";
+import { ROTULO_RECEITA, brl, data } from "../texto";
+import { Carregando, Erro, EvidenciaSelo, mensagem, useCarregar } from "../ui";
 
 function autorizada(v: boolean | Record<string, boolean>): boolean {
   return typeof v === "boolean" ? v : Object.values(v ?? {}).some(Boolean);
@@ -86,6 +87,9 @@ export default function Redes() {
 
 function RedesDoProjeto({ slug }: { slug: string }) {
   const contas = useCarregar(() => api.integracoesDoProjeto(slug), [slug]);
+  // Pedir publicação muda a fila "Esperando você": as duas listas recarregam juntas.
+  const [versao, setVersao] = useState(0);
+  const mudou = () => setVersao((v) => v + 1);
 
   if (contas.erro && !contas.dados) {
     return (
@@ -111,11 +115,15 @@ function RedesDoProjeto({ slug }: { slug: string }) {
   }
   return (
     <div className="space-y-8">
-      <Pendentes slug={slug} />
+      <Pendentes key={`p${versao}`} slug={slug} onMudou={mudou} />
+      <Publicaveis key={`v${versao}`} slug={slug} onMudou={mudou} />
       <section className="space-y-3" aria-labelledby="tit-contas">
-        <h2 id="tit-contas" className="text-[1.25rem] font-semibold">
-          Contas
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id="tit-contas" className="text-[1.25rem] font-semibold">
+            Contas
+          </h2>
+          <LerTodas slug={slug} onFeito={async () => { await contas.recarregar(); mudou(); }} />
+        </div>
         <ul className="grid gap-4 xl:grid-cols-2">
           {contas.dados.map((c) => (
             <CartaoConta key={c.conta_id} c={c} onMudou={contas.recarregar} />
@@ -129,6 +137,39 @@ function RedesDoProjeto({ slug }: { slug: string }) {
 }
 
 // ------------------------------------------------------------------ conta
+
+/** Lê os números de todas as contas do projeto (uma leitura por vez na fábrica inteira). */
+function LerTodas({ slug, onFeito }: { slug: string; onFeito: () => Promise<void> }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [msg, setMsg] = useState<{ texto: string; erro: boolean } | null>(null);
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {msg && <span role="status" className={`text-[0.82rem] ${msg.erro ? "text-red-200" : "text-amber-100"}`}>{msg.texto}</span>}
+      <button
+        type="button"
+        className="btn btn-secondary btn-small"
+        disabled={ocupado}
+        onClick={async () => {
+          setOcupado(true);
+          setMsg(null);
+          try {
+            const r = await api.sincronizarProjeto(slug);
+            const lidos = r.reduce((n, x) => n + (x.lidos ?? 0), 0);
+            const erros = r.filter((x) => !x.ok).length;
+            setMsg({ texto: `Li ${lidos} ${lidos === 1 ? "vídeo" : "vídeos"}${erros ? `; ${erros} conta(s) não deram para ler` : ""}.`, erro: false });
+            await onFeito();
+          } catch (e) {
+            setMsg({ texto: mensagem(e), erro: !(e instanceof ErroApi && e.status === 409) });
+          } finally {
+            setOcupado(false);
+          }
+        }}
+      >
+        {ocupado ? "Lendo as contas…" : "Ler números de todas as contas"}
+      </button>
+    </span>
+  );
+}
 
 function CartaoConta({ c, onMudou }: { c: SituacaoRede; onMudou: () => Promise<void> }) {
   const [erro, setErro] = useState<string | null>(null);
@@ -146,7 +187,8 @@ function CartaoConta({ c, onMudou }: { c: SituacaoRede; onMudou: () => Promise<v
       setAviso(ok ? ok(r) : null);
       await onMudou();
     } catch (e) {
-      setErro(mensagem(e));
+      if (e instanceof ErroApi && e.status === 409) setAviso(e.message);
+      else setErro(mensagem(e));
     } finally {
       setOcupado(false);
     }
@@ -294,7 +336,8 @@ function VideosDaConta({ contaId }: { contaId: string }) {
         ) : (
           "(precisa de pelo menos 5 vídeos com número)"
         )}
-        . Promissor = 3 vezes a mediana em 72 h; vencedor = vende acima da mediana em 7 dias. Réguas estimadas, a calibrar.
+        . Promissor = 3 vezes a mediana em 72 h; “promissor, com venda” = já vendeu em 7 dias; vencedor só com 3 ou mais vídeos
+        com venda. Comissão “confirmada” é de pedido concluído; “a confirmar” ainda pode cair. Réguas estimadas, a calibrar.
       </p>
       <ul className="divide-y divide-line">
         {d.publicacoes.map((p) => (
@@ -322,9 +365,16 @@ function VideosDaConta({ contaId }: { contaId: string }) {
             )}
             <Marcos p={p} />
             <SeloDesempenho p={p} />
-            {(p.vendas ?? 0) > 0 && (
-              <span className="text-sm tabular text-emerald-200">
-                {p.vendas} vendas, {brl(p.comissao_brl ?? 0)} de comissão
+            {((p.vendas ?? 0) > 0 || (p.vendas_canceladas ?? 0) > 0) && (
+              <span className="text-sm tabular">
+                <span className="text-emerald-200">{p.vendas ?? 0} {(p.vendas ?? 0) === 1 ? "venda" : "vendas"}</span>
+                {p.comissao_brl != null && <span className="text-emerald-200">, {brl(p.comissao_brl)} confirmados</span>}
+                {p.comissao_estimada_brl != null && (
+                  <span className="text-amber-200" title="Pedido ainda não concluído ou valor estimado: pode cair">
+                    , {brl(p.comissao_estimada_brl)} a confirmar
+                  </span>
+                )}
+                {(p.vendas_canceladas ?? 0) > 0 && <span className="text-muted">, {p.vendas_canceladas} cancelada(s)</span>}
               </span>
             )}
           </li>
@@ -336,78 +386,171 @@ function VideosDaConta({ contaId }: { contaId: string }) {
 
 // ------------------------------------------------------------------ aprovação
 
-function Pendentes({ slug }: { slug: string }) {
+function Pendentes({ slug, onMudou }: { slug: string; onMudou: () => void }) {
   const pend = useCarregar(() => api.publicacoesPendentes(slug), [slug]);
-  const [erro, setErro] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState(false);
+  const recarregarPend = pend.recarregar;
   const lista = pend.dados ?? [];
+  const incertas = lista.filter((p) => p.estado === "incerta");
+  // Enquanto algo está "enviando", confere a cada 5 s.
+  const enviando = lista.some((p) => p.estado === "enviando");
+  useEffect(() => {
+    if (!enviando) return;
+    const h = window.setInterval(() => void recarregarPend(), 5000);
+    return () => window.clearInterval(h);
+  }, [enviando, recarregarPend]);
+  if (pend.erro && !pend.dados) return <Erro>{pend.erro}</Erro>;
   if (lista.length === 0) return null;
-  async function agir(fn: () => Promise<unknown>) {
-    setOcupado(true);
-    setErro(null);
-    try {
-      await fn();
-      await pend.recarregar();
-    } catch (e) {
-      setErro(mensagem(e));
-    } finally {
-      setOcupado(false);
-    }
-  }
+  const ordem = (p: Publicacao) => (p.estado === "incerta" ? 0 : p.estado === "enviando" ? 1 : 2);
   return (
     <section className="space-y-3 rounded-[14px] border-2 border-violet-400/40 bg-violet-400/[0.07] p-4" aria-labelledby="tit-pend">
       <h2 id="tit-pend" className="text-[1.25rem] font-semibold text-violet-100">
         Esperando você ({lista.length})
       </h2>
-      <p className="text-sm text-violet-100">Nada sai sem a sua aprovação. Selo “feito com IA” e aviso de publicidade vão ligados.</p>
-      <Erro onFechar={() => setErro(null)}>{erro}</Erro>
+      {incertas.length > 0 && (
+        <p role="alert" className="rounded-md bg-red-500 px-3 py-2 text-sm font-semibold text-white">
+          {incertas.length === 1 ? "1 envio ficou incerto" : `${incertas.length} envios ficaram incertos`}: a conexão caiu no meio.
+          Confira na rede e diga o que aconteceu (abaixo).
+        </p>
+      )}
+      <p className="text-sm text-violet-100">Nada sai sem a sua aprovação. Aviso de publicidade vai ligado; o selo “feito com IA” liga sozinho em vídeo com IA.</p>
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {lista.map((p) => (
-          <li key={p.id} className="flex gap-3 rounded-[12px] border border-line bg-panel p-3">
+        {[...lista].sort((a, b) => ordem(a) - ordem(b)).map((p) => (
+          <li key={p.id} className={`flex gap-3 rounded-[12px] border bg-panel p-3 ${p.estado === "incerta" ? "border-red-500 md:col-span-2" : "border-line"}`}>
             {p.job_id && (
               <Link to={`/trabalho/${p.job_id}`} className="w-20 shrink-0">
                 <img src={api.miniaturaUrl(p.job_id)} alt="" className="aspect-[9/16] w-full rounded-[8px] object-cover" />
               </Link>
             )}
             <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-              <div className="font-semibold">{nomeRede(p.rede)}</div>
-              <div className="text-[0.8rem] text-muted">
-                {p.estado === "aguardando_aprovacao"
-                  ? "Esperando aprovação"
-                  : p.estado === "aprovada"
-                    ? "Aprovada, falta enviar"
-                    : p.estado === "manual"
-                      ? "Na pasta pronta: poste no app e cole o link no vídeo"
-                      : `Deu erro: ${p.erro}`}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{nomeRede(p.rede)}</span>
+                <EstadoPublicacao p={p} />
               </div>
+              {p.estado === "falhou" && p.erro && <p className="text-[0.8rem] text-red-200">Deu erro: {p.erro}</p>}
+              {p.estado === "manual" && <p className="text-[0.8rem] text-muted">Poste no app e cole o link na tela do vídeo.</p>}
               {p.legenda && <p className="line-clamp-2 text-[0.8rem]">{p.legenda}</p>}
-              <div className="flex flex-wrap gap-1.5">
-                {p.estado === "aguardando_aprovacao" && (
-                  <button type="button" className="btn btn-approve btn-small" disabled={ocupado} onClick={() => void agir(() => api.aprovarPublicacao(p.id))}>
-                    Aprovar
-                  </button>
-                )}
-                {p.estado === "aprovada" && (
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-small"
-                    disabled={ocupado}
-                    onClick={() => {
-                      if (window.confirm("Enviar este vídeo para a conta agora?")) void agir(() => api.enviarPublicacao(p.id));
-                    }}
-                  >
-                    Enviar
-                  </button>
-                )}
-                <button type="button" className="btn btn-ghost btn-small" disabled={ocupado} onClick={() => void agir(() => api.cancelarPublicacao(p.id))}>
-                  Cancelar
-                </button>
-              </div>
+              <p className="text-[0.75rem] text-muted">
+                Selo “feito com IA”: {p.selo_ia ? "ligado" : "desligado"}
+                {p.selo_ia_motivo ? ` (${p.selo_ia_motivo})` : ""}
+              </p>
+              <AcoesPublicacao
+                p={p}
+                compacto
+                onMudou={async () => {
+                  await pend.recarregar();
+                  onMudou();
+                }}
+              />
             </div>
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+// ------------------------------------------------------------------ o que pode ser pedido
+
+/** Vídeos prontos do projeto e, por conta, se dá para pedir publicação (com o motivo quando não dá). */
+function Publicaveis({ slug, onMudou }: { slug: string; onMudou: () => void }) {
+  const dados = useCarregar(() => api.publicaveis(slug), [slug]);
+  const [mostrarTodos, setMostrarTodos] = useState(false);
+  const videos = dados.dados?.videos ?? [];
+  const lista = mostrarTodos ? videos : videos.slice(0, 6);
+  return (
+    <section className="space-y-3" aria-labelledby="tit-publicaveis">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id="tit-publicaveis" className="text-[1.25rem] font-semibold">
+          Vídeos prontos para pedir publicação
+        </h2>
+        <span className="text-[0.82rem] text-muted">O pedido nasce esperando a sua aprovação.</span>
+      </div>
+      {dados.erro && !dados.dados && <Erro>{dados.erro}</Erro>}
+      {dados.carregando && !dados.dados && <Carregando texto="Conferindo os vídeos prontos…" />}
+      {dados.dados && videos.length === 0 && (
+        <p className="text-sm text-muted">Nenhum vídeo pronto neste projeto ainda. Os vídeos aparecem aqui quando ficam prontos.</p>
+      )}
+      {lista.length > 0 && (
+        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {lista.map((v) => (
+            <CartaoPublicavel key={v.job_id} v={v} onMudou={async () => { await dados.recarregar(); onMudou(); }} />
+          ))}
+        </ul>
+      )}
+      {videos.length > 6 && (
+        <button type="button" className="btn btn-secondary btn-small" onClick={() => setMostrarTodos(!mostrarTodos)}>
+          {mostrarTodos ? "Mostrar menos" : `Mostrar todos (${videos.length})`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function CartaoPublicavel({ v, onMudou }: { v: VideoPublicavel; onMudou: () => Promise<void> }) {
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  async function pedir(contaId: string) {
+    setOcupado(contaId);
+    setErro(null);
+    setAviso(null);
+    try {
+      // Sem selo_ia: a fábrica decide pelo vídeo (com IA o selo liga e não desliga).
+      await api.pedirPublicacao({ job_id: v.job_id, conta_id: contaId });
+      setAviso("Pedido criado: aprove em “Esperando você”.");
+      await onMudou();
+    } catch (e) {
+      setErro(mensagem(e));
+    } finally {
+      setOcupado(null);
+    }
+  }
+  return (
+    <li className="flex gap-3 rounded-[12px] border border-line bg-panel p-3">
+      <Link to={`/trabalho/${v.job_id}`} className="relative w-20 shrink-0">
+        <img src={api.miniaturaUrl(v.job_id)} alt="" loading="lazy" className="aspect-[9/16] w-full rounded-[8px] object-cover" />
+        {v.evidencia && (
+          <span className="absolute left-1 top-1">
+            <EvidenciaSelo evidencia={v.evidencia} />
+          </span>
+        )}
+      </Link>
+      <div className="min-w-0 flex-1 space-y-1.5 text-sm">
+        <div className="font-semibold">
+          {ROTULO_RECEITA[v.receita] ?? v.receita}
+          {v.criado_em && <span className="font-normal text-muted">, {data(v.criado_em)}</span>}
+        </div>
+        {v.selo_ia != null && (
+          <p className="text-[0.75rem] text-muted">
+            Selo “feito com IA”: <span className={v.selo_ia ? "text-emerald-200" : ""}>{v.selo_ia ? "ligado" : "desligado"}</span>
+            {v.selo_ia_motivo ? ` (${v.selo_ia_motivo})` : ""}
+          </p>
+        )}
+        {v.contas.length === 0 && v.motivo && <p className="text-[0.8rem] text-amber-200">{v.motivo}</p>}
+        <ul className="space-y-1.5">
+          {v.contas.map((c) => (
+            <li key={c.conta_id}>
+              <button
+                type="button"
+                className="btn btn-primary btn-small"
+                disabled={!c.pode_publicar || !!ocupado}
+                title={c.pode_publicar ? c.como : c.motivo}
+                onClick={() => void pedir(c.conta_id)}
+              >
+                {ocupado === c.conta_id ? "Pedindo…" : `Pedir em ${c.arroba}`}
+              </button>
+              <span className="ml-2 text-[0.75rem] text-muted tabular">
+                {c.postagens_hoje} de {c.limite_dia} hoje
+              </span>
+              {!c.pode_publicar && c.motivo && <p className="mt-0.5 text-[0.78rem] text-amber-200">Não dá: {c.motivo}</p>}
+              {c.pode_publicar && <p className="mt-0.5 text-[0.75rem] text-muted">Como: {c.como}</p>}
+            </li>
+          ))}
+        </ul>
+        {erro && <p className="text-[0.8rem] text-red-200">{erro}</p>}
+        {aviso && <p role="status" className="text-[0.8rem] text-emerald-200">{aviso}</p>}
+      </div>
+    </li>
   );
 }
 
@@ -466,7 +609,8 @@ function Numeros({ slug }: { slug: string }) {
                 <th className="px-3 py-2 text-right font-semibold">Visualizações</th>
                 <th className="px-3 py-2 text-right font-semibold">Curtidas</th>
                 <th className="px-3 py-2 text-right font-semibold">Vendas</th>
-                <th className="px-3 py-2 text-right font-semibold">Comissão</th>
+                <th className="px-3 py-2 text-right font-semibold">Comissão confirmada</th>
+                <th className="px-3 py-2 text-right font-semibold">A confirmar</th>
                 <th className="px-3 py-2 text-right font-semibold">Promissores</th>
                 <th className="px-3 py-2 text-right font-semibold">Vencedores</th>
               </tr>
@@ -489,6 +633,7 @@ function Numeros({ slug }: { slug: string }) {
                   <td className="px-3 py-2 text-right tabular">{numero(g.curtidas)}</td>
                   <td className="px-3 py-2 text-right tabular">{g.vendas}</td>
                   <td className="px-3 py-2 text-right tabular">{brl(g.comissao_brl)}</td>
+                  <td className="px-3 py-2 text-right tabular text-amber-200">{g.comissao_estimada_brl ? brl(g.comissao_estimada_brl) : ""}</td>
                   <td className="px-3 py-2 text-right tabular text-amber-200">{g.promissores || ""}</td>
                   <td className="px-3 py-2 text-right tabular text-emerald-200">{g.vencedores || ""}</td>
                 </tr>
@@ -500,7 +645,8 @@ function Numeros({ slug }: { slug: string }) {
       {nums.dados && nums.dados.vendas_sem_video.quantidade > 0 && (
         <p className="text-sm text-muted">
           {nums.dados.vendas_sem_video.quantidade} vendas ainda sem vídeo ligado ({brl(nums.dados.vendas_sem_video.comissao_brl)} de
-          comissão).
+          comissão confirmada
+          {nums.dados.vendas_sem_video.comissao_estimada_brl ? `, ${brl(nums.dados.vendas_sem_video.comissao_estimada_brl)} a confirmar` : ""}).
         </p>
       )}
     </section>

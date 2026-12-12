@@ -360,7 +360,14 @@ export default function TrabalhoTela() {
 
       {/* -------- finalistas do laço de qualidade de imagem */}
       {tarefasComFinalistas(t.tarefas).map((x) => (
-        <Finalistas key={x.chave} tarefa={x} rotulo={rotuloEtapa(x.chave).toLowerCase()} />
+        <Finalistas
+          key={x.chave}
+          t={t}
+          tarefa={x}
+          rotulo={rotuloEtapa(x.chave).toLowerCase()}
+          ocupado={ocupado}
+          onTrabalho={definir}
+        />
       ))}
 
       {/* -------- onde o vídeo foi postado e os números de cada postagem */}

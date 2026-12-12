@@ -1,5 +1,6 @@
 // Aba "Ofertas" do projeto (SPEC-020, seção 3.2): o que se vende, com material real e regras do que dizer.
 import { useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { api, type Oferta, type OpcoesMaquina } from "../api";
 import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
 
@@ -41,7 +42,16 @@ function reais(v: number | null): string {
 export default function Ofertas({ slug }: { slug: string }) {
   const lista = useCarregar(() => api.ofertas(slug), [slug]);
   const opcoes = useCarregar(() => api.opcoesMaquina(), []);
-  const [criando, setCriando] = useState(false);
+  // Vindo do Mercado ("Criar oferta"): ?nova=1&nome=&preco=&link=&obs= abre o formulário preenchido.
+  const [busca, setBusca] = useSearchParams();
+  const veioDoMercado = busca.get("nova") === "1";
+  const inicial = veioDoMercado
+    ? { nome: busca.get("nome") ?? "", preco: busca.get("preco") ?? "", link: busca.get("link") ?? "", observacao: busca.get("obs") ?? "" }
+    : null;
+  const [criando, setCriando] = useState(veioDoMercado);
+  const limparBusca = () => {
+    if (veioDoMercado) setBusca({}, { replace: true });
+  };
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1fr_22rem]">
@@ -63,7 +73,21 @@ export default function Ofertas({ slug }: { slug: string }) {
       </div>
       <div>
         {criando || (lista.dados && lista.dados.length === 0) ? (
-          <NovaOferta slug={slug} opcoes={opcoes.dados} onCriada={async () => { setCriando(false); await lista.recarregar(); }} onCancelar={() => setCriando(false)} />
+          <NovaOferta
+            key={inicial ? `mercado-${inicial.nome}` : "nova"}
+            slug={slug}
+            opcoes={opcoes.dados}
+            inicial={inicial}
+            onCriada={async () => {
+              setCriando(false);
+              limparBusca();
+              await lista.recarregar();
+            }}
+            onCancelar={() => {
+              setCriando(false);
+              limparBusca();
+            }}
+          />
         ) : (
           <button type="button" className="btn btn-primary w-full" onClick={() => setCriando(true)}>
             Nova oferta
@@ -301,19 +325,23 @@ function EnviarMaterial({
 function NovaOferta({
   slug,
   opcoes,
+  inicial,
   onCriada,
   onCancelar,
 }: {
   slug: string;
   opcoes: OpcoesMaquina | null;
+  /** Preenchido pelo Mercado (nome, preço, link e de onde veio). */
+  inicial?: { nome: string; preco: string; link: string; observacao: string } | null;
   onCriada: () => Promise<void>;
   onCancelar: () => void;
 }) {
   const tipos = opcoes?.tipos_oferta ?? ["produto_fisico", "roupa", "infoproduto"];
-  const [nome, setNome] = useState("");
+  const [nome, setNome] = useState(inicial?.nome ?? "");
   const [tipo, setTipo] = useState(tipos[0] ?? "produto_fisico");
-  const [preco, setPreco] = useState("");
-  const [link, setLink] = useState("");
+  const [preco, setPreco] = useState(inicial?.preco ?? "");
+  const [link, setLink] = useState(inicial?.link ?? "");
+  const observacao = inicial?.observacao ?? "";
   const [chamada, setChamada] = useState("");
   const [pode, setPode] = useState("");
   const [naoPode, setNaoPode] = useState("");
@@ -339,6 +367,7 @@ function NovaOferta({
         chamada_final: chamada.trim(),
         pode_dizer: linhas(pode),
         nao_pode_dizer: linhas(naoPode),
+        ...(observacao ? { observacao } : {}),
       });
       setNome("");
       setPreco("");
@@ -357,6 +386,11 @@ function NovaOferta({
   return (
     <form onSubmit={enviar} className="panel space-y-3 p-4" aria-label="Nova oferta">
       <h2 className="text-lg font-semibold">Nova oferta</h2>
+      {observacao && (
+        <p className="rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[0.82rem] text-amber-100">
+          Veio do Mercado. {observacao}
+        </p>
+      )}
       <div>
         <label htmlFor="of-nome" className="field-label">
           Nome do produto

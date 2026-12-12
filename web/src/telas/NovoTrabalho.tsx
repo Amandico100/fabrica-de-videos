@@ -10,6 +10,8 @@ import {
   type ProjetoCompleto,
   type Receita,
   type Referencia,
+  type AudioEnviado,
+  type VariacaoCopy,
 } from "../api";
 import EscolhaModelo, { opcoesDe, preSelecao, utilizavel } from "../EscolhaModelo";
 import {
@@ -26,6 +28,8 @@ import {
 import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
 import { EscolhaEstilo, PreviaCopy, SeletorOferta } from "../loja";
 import { AvisoProcedencia, CustoPlaca, VozDoPersonagem } from "../modelar";
+import { CampoFala, CampoGravacao, type ValorFala } from "../fala";
+import { EscolhaVoz } from "../escolhaVoz";
 
 const RECEITAS_LOJA = new Set(["produto_narrado", "achadinhos"]);
 
@@ -36,6 +40,14 @@ const CAMPOS_ESPECIAIS = new Set(["modo", "versoes"]);
 
 /** Campos do juiz automático (SPEC-008) que só fazem sentido com certo valor de `juiz`. */
 function campoVisivel(c: Campo, valores: Valores): boolean {
+  // Apresentador: com a gravação, os campos da voz criada somem (e vice-versa).
+  if ("fonte_fala" in valores) {
+    const fonte = String(valores.fonte_fala ?? "gravacao");
+    if ((c.nome === "provedor_voz" || c.nome === "voz") && fonte === "gravacao") return false;
+    if (c.tipo === "audio" && fonte !== "gravacao") return false;
+  }
+  // Formatos de loja: sem narração, não há voz para escolher.
+  if ((c.nome === "provedor_voz" || c.nome === "voz" || c.nome === "estilo_voz" || c.nome === "vozes") && valores.narracao === "sem") return false;
   const juiz = String(valores.juiz ?? "nenhum");
   if (c.nome === "provedor_juiz" || c.nome === "limiar_ia") return juiz.split("+").includes("ia");
   if (c.nome === "max_tentativas" || c.nome === "aprovar_sozinho") return juiz !== "nenhum" && "juiz" in valores;
@@ -174,6 +186,7 @@ function DesenhoAntesDepois() {
 
 function valorInicial(c: Campo): unknown {
   if (c.tipo === "sim_nao") return Boolean(c.padrao);
+  if (c.tipo === "audio") return null;
   if (c.tipo === "referencias" || c.tipo === "ofertas") return [];
   if (c.padrao == null) return "";
   return c.padrao;
@@ -200,6 +213,11 @@ function Formulario({
   );
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // Copy editada na prévia (formatos de loja): vai no pedido como params.copy_editada.
+  const [copyEditada, setCopyEditada] = useState<VariacaoCopy[] | null>(null);
+  // Fala nova no Refazer vídeo (opção avançada): gravação ou texto para a voz criada.
+  const [falaNovaLigada, setFalaNovaLigada] = useState(false);
+  const [falaNova, setFalaNova] = useState<ValorFala>({ modo: "gravacao", audio: null });
   // SPEC-016: o formulário vem com os padrões do projeto; só o que você mexe vai no pedido.
   const padroes = useCarregar(() => api.padroes(projeto.slug), [projeto.slug]);
   const [mexidos, setMexidos] = useState<Set<string>>(new Set());
@@ -237,7 +255,7 @@ function Formulario({
     setValores((atual) => {
       const novo = { ...atual };
       for (const c of receita.campos) {
-        if (c.tipo === "provedor" && c.capacidade && !novo[c.nome]) {
+        if (c.tipo === "provedor" && c.capacidade && !novo[c.nome] && !SEM_PRE_SELECAO.has(c.capacidade)) {
           novo[c.nome] = preSelecao(opcoesDe(lista, c.capacidade));
         }
       }
@@ -284,6 +302,9 @@ function Formulario({
         if (typeof v === "string" && v) personagem_id = v;
       } else if (c.tipo === "referencias" || c.tipo === "ofertas") {
         if (Array.isArray(v) && v.length) params[c.nome] = v;
+      } else if (c.tipo === "audio") {
+        const a = v as AudioEnviado | null;
+        if (a?.artefato_id) params[c.nome] = a.artefato_id;
       } else if (c.tipo === "sim_nao") {
         params[c.nome] = Boolean(v);
       } else if (c.tipo === "numero") {
@@ -296,6 +317,11 @@ function Formulario({
     if (ehModelar && listaTomadas.length > 0 && tomadas.size > 0 && tomadas.size < listaTomadas.length) {
       params.tomadas = [...tomadas].sort((a, b) => a - b);
     }
+    if (ehLoja && copyEditada) params.copy_editada = { variacoes: copyEditada };
+    if (ehModelar && falaNovaLigada) {
+      if (falaNova.modo === "gravacao" && falaNova.audio?.artefato_id) params.audio_novo_artifact = falaNova.audio.artefato_id;
+      if (falaNova.modo === "texto" && falaNova.texto.trim()) params.fala_nova = falaNova.texto.trim();
+    }
     return {
       receita: receita.id,
       ...(receita.precisa_de_fonte ? { fonte_id: fonteId } : { projeto: projeto.slug }),
@@ -303,7 +329,7 @@ function Formulario({
       params,
       provedores,
     };
-  }, [receita, valores, tomadas, listaTomadas.length, ehModelar, fonteId, projeto.slug, comPadrao, mexidos]);
+  }, [receita, valores, tomadas, listaTomadas.length, ehModelar, ehLoja, copyEditada, falaNovaLigada, falaNova, fonteId, projeto.slug, comPadrao, mexidos]);
 
   // Custo estimado: refeito um instante depois de cada mudança (o plano é montado no servidor).
   const [estimativa, setEstimativa] = useState<Estimativa | null>(null);
@@ -340,12 +366,17 @@ function Formulario({
   // O que falta para poder criar.
   const semModelo = (estimativa?.nao_estimado ?? []).filter((n) => !n.modelo);
   const faltaObrigatorio = receita.campos.filter((c) => {
-    if (!c.obrigatorio) return false;
+    if (!c.obrigatorio || !campoVisivel(c, valores)) return false;
     const v = valores[c.nome];
     return Array.isArray(v) ? v.length === 0 : v === "" || v == null;
   });
   const faltaTomada = ehModelar && listaTomadas.length > 0 && tomadas.size === 0;
+  const faltaFalaNova =
+    ehModelar &&
+    falaNovaLigada &&
+    (falaNova.modo === "gravacao" ? !falaNova.audio : !falaNova.texto.trim());
   const pendencias = [
+    ...(faltaFalaNova ? [falaNova.modo === "gravacao" ? "envie a gravação da fala nova (ou desligue a fala nova)" : "escreva o texto da fala nova"] : []),
     ...(faltaFonte ? ["escolha o vídeo de origem"] : []),
     ...(faltaTomada ? ["marque pelo menos uma tomada"] : []),
     ...faltaObrigatorio.map((c) => `preencha "${c.rotulo}"`),
@@ -364,6 +395,9 @@ function Formulario({
     !!catalogo.dados &&
     (!temVideoIA(catalogo.dados) || !escolhidoVideo || ehSimulado(escolhidoVideo.id, escolhidoVideo.provedor));
   const avisoCriar = AVISO_ANTES_DE_CRIAR[receita.id];
+  // A fábrica recusou a copy editada (frase proibida, preço diferente): mostrado na prévia.
+  const ehErroDeCopy = (m: string | null) => !!m && /copy|preço|frase/i.test(m);
+  const erroDaCopy = copyEditada ? (ehErroDeCopy(erro) ? erro : ehErroDeCopy(erroEstimativa) ? erroEstimativa : null) : null;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -502,13 +536,46 @@ function Formulario({
             <div className="space-y-4">
               {campos.map((c) => (
                 <div key={c.nome}>
-                  <CampoView
-                    campo={c}
-                    valor={valores[c.nome]}
-                    onMudar={(v) => definir(c.nome, v)}
-                    projeto={projeto}
-                    catalogo={catalogo.dados ?? []}
-                  />
+                  {c.nome === "voz" && c.tipo === "texto" ? (
+                    <EscolhaVoz
+                      campo={c}
+                      valor={String(valores[c.nome] ?? "")}
+                      onMudar={(v) => definir(c.nome, v)}
+                      provedor={String(valores.provedor_voz ?? "")}
+                      catalogo={catalogo.dados ?? []}
+                    />
+                  ) : c.tipo === "audio" ? (
+                    <fieldset>
+                      <legend className="field-label">{c.rotulo}</legend>
+                      {c.ajuda && <p className="-mt-0.5 mb-2 text-[0.82rem] text-muted">{c.ajuda}</p>}
+                      <CampoGravacao
+                        slug={projeto.slug}
+                        audio={(valores[c.nome] as AudioEnviado | null) ?? null}
+                        onMudar={(a) => definir(c.nome, a)}
+                        semGravacao={
+                          receita.id === "apresentador_ia" ? (
+                            <div className="rounded-[10px] border border-line bg-paper p-3 text-[0.84rem]">
+                              <p className="font-semibold">Ainda não gravou? Pode criar sem a gravação:</p>
+                              <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-muted">
+                                <li>a fábrica escreve o roteiro da oferta (sem custo de placa);</li>
+                                <li>você lê e aprova o texto;</li>
+                                <li>você grava lendo em voz alta, do seu jeito;</li>
+                                <li>com a gravação, a fábrica faz o vídeo na voz do personagem.</li>
+                              </ol>
+                            </div>
+                          ) : undefined
+                        }
+                      />
+                    </fieldset>
+                  ) : (
+                    <CampoView
+                      campo={c}
+                      valor={valores[c.nome]}
+                      onMudar={(v) => definir(c.nome, v)}
+                      projeto={projeto}
+                      catalogo={catalogo.dados ?? []}
+                    />
+                  )}
                   <EtiquetaOrigem origem={origemDe(c)} onVoltar={() => voltarAoPadrao(c)} />
                   {ehModelar && c.tipo === "personagem" && typeof valores[c.nome] === "string" && valores[c.nome] !== "" && (
                     <div className="mt-2">
@@ -529,6 +596,9 @@ function Formulario({
                     variacao={String(valores.variacao ?? "1")}
                     onEscolher={(n) => definir("variacao", n)}
                     provedor={typeof corpo.provedores?.["text.copy"] === "string" ? corpo.provedores["text.copy"] : null}
+                    editada={copyEditada}
+                    onEditada={setCopyEditada}
+                    erroDaCopy={erroDaCopy}
                   />
                 </div>
               )}
@@ -548,6 +618,34 @@ function Formulario({
             </Secao>
           );
         })}
+
+        {ehModelar && (
+          <details className="panel">
+            <summary className="cursor-pointer px-4 py-3">
+              <span className="font-display text-lg font-semibold">Fala nova</span>{" "}
+              <span className="text-sm text-muted">(opção avançada: trocar o que a pessoa fala)</span>
+            </summary>
+            <div className="space-y-3 border-t border-line p-4">
+              <p role="note" className="rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-[0.84rem] text-amber-100">
+                A fala nova refaz também mãos e cabeça (a boca segue o áudio novo). Ainda não foi aprovada com voz criada do
+                texto: prefira a sua gravação. Não combina com “Fundo com vida (camadas)”.
+              </p>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={falaNovaLigada} onChange={(e) => setFalaNovaLigada(e.target.checked)} />
+                Usar uma fala nova neste vídeo
+              </label>
+              {falaNovaLigada && (
+                <CampoFala
+                  slug={projeto.slug}
+                  valor={falaNova}
+                  onMudar={setFalaNova}
+                  rotuloTexto="O que a pessoa passa a falar"
+                  avisoTexto="Não aprovado ainda com voz criada do texto."
+                />
+              )}
+            </div>
+          </details>
+        )}
       </div>
 
       <aside className="space-y-3 lg:sticky lg:top-6" aria-label="Custo e criação">
@@ -934,6 +1032,11 @@ function CampoView({
             {campo.capacidade && <span className="font-normal text-muted"> ({rotuloCapacidade(campo.capacidade).toLowerCase()})</span>}
           </legend>
           {ajuda && <div className="-mt-0.5 mb-2">{ajuda}</div>}
+          {campo.capacidade && NOTA_DA_ETAPA[campo.capacidade] && (
+            <p className="-mt-0.5 mb-2 rounded-md border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-[0.8rem] text-amber-100">
+              {NOTA_DA_ETAPA[campo.capacidade]}
+            </p>
+          )}
           <EscolhaModelo
             nome={`prov-${campo.nome}`}
             opcoes={campo.capacidade ? opcoesDe(catalogo, campo.capacidade) : []}
@@ -1093,6 +1196,13 @@ function EscolhaReferencias({
 // ------------------------------------------------------------------ custo
 
 const CAP_VIDEO = "video.replace_character";
+/** Etapas sem escolha automática: o dono escolhe (ex.: vídeo do apresentador, ainda em teste). */
+const SEM_PRE_SELECAO = new Set(["video.talking_head"]);
+/** Aviso honesto ao lado da escolha de quem faz a etapa. */
+const NOTA_DA_ETAPA: Record<string, string> = {
+  "video.talking_head":
+    "Escolha você. A opção de verdade (InfiniteTalk na placa alugada) ainda não foi provada na placa pelo motor: o dono reprovou em 11/12 com voz criada do texto; falta testar com gravação de gente. A simulação só testa o caminho.",
+};
 
 /** Existe modelo de vídeo de verdade (não simulado) que dá para usar agora? */
 function temVideoIA(catalogo: ItemCatalogo[]): boolean {

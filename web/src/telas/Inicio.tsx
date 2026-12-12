@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { CartaoFormato, CartaoVideo, GradeEsqueleto, TituloSecao, VazioBonito, useOrigensMiniatura } from "../componentes";
 import { carregarFormatos } from "../formatos";
+import { AvisoReceitasComErro, MercadoNoInicio, PlacaNoInicio } from "../inicioExtras";
 import { brl, duracao, rotuloEstado, usd } from "../texto";
 import { Erro, PontoEstado, useCarregar } from "../ui";
 
@@ -24,6 +25,7 @@ export default function Inicio() {
 
   return (
     <div className="space-y-10">
+      <AvisoReceitasComErro />
       <section aria-labelledby="tit-criar" className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -67,6 +69,8 @@ export default function Inicio() {
         )}
       </section>
 
+      <MercadoNoInicio />
+
       <div className="grid gap-8 xl:grid-cols-[1fr_20rem]">
         <section aria-labelledby="tit-recentes" className="min-w-0 space-y-4">
           <TituloSecao id="tit-recentes" titulo="Vídeos recentes" link={{ para: "/producao", texto: "Abrir a produção" }} />
@@ -96,6 +100,7 @@ export default function Inicio() {
         </section>
 
         <aside className="space-y-4" aria-label="Resumo">
+          <PlacaNoInicio />
           <section aria-labelledby="tit-preciso" className="panel p-4">
             <div className="flex items-baseline justify-between gap-2">
               <h2 id="tit-preciso" className="text-base font-semibold">

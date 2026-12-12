@@ -80,6 +80,21 @@ export interface Tarefa {
   depende_de: string[];
   resultado: Record<string, string | null>;
   tentativas: Tentativa[];
+  /** Candidatas guardadas pelo laço de qualidade da imagem (vazio = etapa sem finalistas). */
+  finalistas?: FinalistaEtapa[];
+}
+
+export interface FinalistaEtapa {
+  numero: number;
+  artefato_id: string;
+  url: string;
+  candidata: string | null;
+  nota_do_juiz: number | null;
+  aprovada_pelo_juiz: boolean | null;
+  motivo_do_juiz: string | null;
+  medidas: Record<string, unknown> | null;
+  situacao: string | null;
+  em_uso: boolean;
 }
 
 export interface ResumoTrabalho {
@@ -556,6 +571,8 @@ export interface Saude {
   chaves: Record<string, boolean>;
   teto_gasto_usd: number;
   provedores: unknown;
+  /** Módulo de receita que não carregou → erro (vazio = tudo carregou). */
+  receitas_com_erro?: Record<string, string>;
 }
 
 export interface Pendencia {
@@ -811,6 +828,12 @@ export interface ItemLote {
   custo_simulado_usd: number;
   evidencia: string;
   video: string | null;
+  /** Miniatura real (vídeo pronto, imagem pronta ou o material do produto). */
+  miniatura?: string | null;
+  /** Todas as variações entregues pelo mesmo trabalho. */
+  videos?: { tarefa: string; url: string }[];
+  /** Selo "feito com IA" do vídeo pronto (null = ainda não há vídeo). */
+  selo_ia?: boolean | null;
 }
 
 export interface Lote {
@@ -861,8 +884,8 @@ export interface NovoLote {
 
 export interface ResultadoPasta {
   pasta: string;
-  videos: { ordem: number; job_id: string; arquivo: string; redes: string[]; aviso_ia: boolean }[];
-  pulados: { ordem: number; job_id: string | null; motivo: string }[];
+  videos: { ordem: number; job_id: string; tarefa?: string; arquivo: string; redes: string[]; aviso_ia: boolean }[];
+  pulados: { ordem: number; job_id: string | null; tarefa?: string; motivo: string }[];
 }
 
 // ------------------------------------------------------------------ loja: estilos e copy
@@ -872,16 +895,25 @@ export interface EstiloLoja {
   nome: string;
   descricao: string;
   fonte: string;
+  fonte_legenda?: string;
   animacao: string;
+  jeito_de_entrar?: string;
   emoji: boolean;
+  emojis?: string[];
   maiusculas: boolean;
   padrao: boolean;
-  /** Campos que a rota pode passar a mandar (cores, amostra); usados se vierem. */
-  cor_texto?: string;
-  cor_fundo?: string;
-  cor_chamada?: string;
-  caixa?: boolean;
-  amostra?: string | null;
+  /** Imagem 540×960 desenhada pelo próprio motor, com o mesmo código do vídeo. */
+  amostra_url?: string | null;
+  cores?: {
+    texto?: string;
+    fundo?: string;
+    caixa?: boolean;
+    destaque?: string;
+    item?: string;
+    texto_item?: string;
+    chamada?: string;
+    contorno_legenda?: string;
+  };
 }
 
 export interface VariacaoCopy {
@@ -946,9 +978,46 @@ export interface Publicacao {
   medido_em: string | null;
   leitura?: LeituraPublicacao;
   vendas?: number;
+  /** Só a comissão CONFIRMADA (pedido concluído ou pago). */
   comissao_brl?: number | null;
+  /** Comissão estimada ou pendente (ainda pode cair). */
+  comissao_estimada_brl?: number | null;
+  vendas_canceladas?: number;
   valor_vendido_brl?: number | null;
   aviso_leitura?: string;
+  selo_ia_motivo?: string;
+  id_pedido?: string | null;
+  enviando_desde?: string | null;
+}
+
+export interface ContaPublicavel {
+  conta_id: string;
+  rede: string;
+  arroba: string;
+  pode_publicar: boolean;
+  pode_agendar: boolean;
+  motivo: string;
+  como: string;
+  postagens_hoje: number;
+  limite_dia: number;
+}
+
+export interface VideoPublicavel {
+  job_id: string;
+  receita: string;
+  criado_em: string | null;
+  evidencia: string | null;
+  selo_ia: boolean | null;
+  selo_ia_motivo: string;
+  pode_publicar: boolean;
+  motivo: string;
+  contas: ContaPublicavel[];
+}
+
+export interface Publicaveis {
+  projeto: string;
+  contas: { conta_id: string; rede: string; arroba: string; saude: string; postagens_hoje: number; limite_dia: number }[];
+  videos: VideoPublicavel[];
 }
 
 export interface NumerosConta {
@@ -989,6 +1058,10 @@ export interface PerfilVigiado {
   nicho: string;
   motivo: string;
   ativo: boolean;
+  /** De onde veio: "semente" (lista inicial da fábrica) ou "dono". */
+  origem?: string;
+  confirmado_em?: string | null;
+  ultimo_erro?: string;
 }
 
 export interface Varreduras {
@@ -1048,6 +1121,7 @@ export interface GrupoNumeros {
   comentarios: number;
   vendas: number;
   comissao_brl: number;
+  comissao_estimada_brl?: number;
   valor_vendido_brl: number;
   promissores: number;
   vencedores: number;
@@ -1058,7 +1132,7 @@ export interface NumerosProjeto {
   projeto: string;
   por: string;
   grupos: GrupoNumeros[];
-  vendas_sem_video: { quantidade: number; comissao_brl: number };
+  vendas_sem_video: { quantidade: number; comissao_brl: number; comissao_estimada_brl?: number };
 }
 
 // ------------------------------------------------------------------ mercado (fabrica/api_inteligencia.py)
@@ -1087,6 +1161,7 @@ export interface ItemRanking {
   longo?: boolean;
   grupo?: string;
   publicado_em?: string | null;
+  acao?: AcaoMercado | null;
 }
 
 export interface NichoSugerido {
@@ -1097,6 +1172,178 @@ export interface NichoSugerido {
   formato?: string;
   exemplos_produtos?: string[];
   exemplos_videos?: { titulo: string; link: string; visualizacoes: number | null }[];
+  acao?: AcaoMercado | null;
+}
+
+/** O botão de cada item do mercado (nada é criado sozinho: o painel abre o formulário). */
+export type AcaoMercado =
+  | { tipo: "criar_projeto"; nicho: string; formato?: string; paises?: string[] }
+  | {
+      tipo: "criar_oferta";
+      nome: string;
+      preco?: number | null;
+      moeda?: string | null;
+      link?: string;
+      fonte?: string;
+      nicho?: string;
+      descoberta_id?: string;
+      preco_rotulo?: string | null;
+      vendas_30_dias?: number;
+      vendas_rotulo?: string;
+      observacao?: string;
+    }
+  | {
+      tipo: "modelar_video";
+      url: string;
+      duracao_s?: number | null;
+      titulo?: string;
+      descoberta_id?: string;
+      plataforma?: string | null;
+      rota?: string;
+    };
+
+export interface ResumoMercado {
+  ultima_varredura: { id: string; terminada_em: string; situacao: string } | null;
+  ultimo_dia_com_dados: string | null;
+  fontes: {
+    funcionando: number;
+    barradas: number;
+    esperando_chave: number;
+    com_erro: number;
+    nao_varridas: number;
+    pagas: number;
+    instaveis: number;
+    detalhe: { id: string; nome: string; situacao: string }[];
+  };
+  nichos: { nicho: string; motivo: string; formato?: string; paises?: string[]; pontos: number; acao?: AcaoMercado | null }[];
+  produtos: {
+    id: string;
+    titulo: string;
+    tipo?: string;
+    nicho?: string;
+    fonte: string;
+    miniatura?: string | null;
+    motivo: string;
+    pontos: number;
+    acao?: AcaoMercado | null;
+  }[];
+  videos: {
+    id: string;
+    titulo: string;
+    autor?: string;
+    nicho?: string;
+    fonte: string;
+    miniatura?: string | null;
+    visualizacoes?: number | null;
+    duracao?: number | null;
+    motivo: string;
+    pontos: number;
+    acao?: AcaoMercado | null;
+  }[];
+  sairam_do_ranking: number;
+}
+
+export interface SugestoesMercado {
+  id: string;
+  criada_em: string | null;
+  provedor: string;
+  modelo?: string;
+  evidencia: string;
+  custo_usd: number;
+  sugestoes: { projeto: string; porque: string; formato: string; fontes: string[]; acao?: AcaoMercado | null }[];
+}
+
+export interface EstadoPlaca {
+  tem_chave: boolean;
+  o_que_fazer?: string;
+  saldo_usd?: number;
+  maquinas?: { id: string; nome: string; estado: string; da_fabrica: boolean }[];
+  sobras_da_fabrica?: { id: string; nome: string; estado: string; da_fabrica: boolean }[];
+  volumes?: Record<string, unknown>[];
+  erros?: string[];
+  aviso?: string | null;
+  zero?: boolean;
+}
+
+export interface ResultadoLimpeza {
+  apagadas: { id: string; nome: string }[];
+  falhas: { id: string; nome: string; erro: string }[];
+  restam: unknown[];
+  erro?: string;
+  o_que_fazer?: string;
+}
+
+// ------------------------------------------------------------------ voz do personagem
+
+export interface QualidadeVoz {
+  abafada?: boolean;
+  curta?: boolean;
+  aviso?: string | null;
+  motivo?: string;
+  [k: string]: unknown;
+}
+
+export interface FinalistaVoz {
+  amostra: string;
+  nome: string;
+  origem: string;
+  referencia_texto?: string;
+  qualidade?: QualidadeVoz;
+  escolhida_pela_fabrica?: boolean;
+  atual: boolean;
+}
+
+export interface EstadoVoz {
+  tem_amostra: boolean;
+  amostra?: string | null;
+  arquivo?: string | null;
+  origem?: string;
+  descricao?: string | null;
+  qualidade?: QualidadeVoz;
+  aviso?: string | null;
+  evidencia?: string | null;
+  o_que_fazer?: string;
+  finalistas: FinalistaVoz[];
+  criacao?: { trabalho?: string; estado?: string; erro?: string; aviso?: string; custo_usd?: number; colhida?: boolean };
+  como_funciona?: string;
+}
+
+/** Custo previsto de uma sessão de placa de voz (criar ou converter). */
+export interface EstimativaVoz {
+  previsto_usd: number;
+  previsto_brl: number;
+  teto_usd: number;
+  minutos_placa?: number;
+  segundos_audio?: number;
+  texto?: string;
+  o_que_e?: string;
+  simulado?: boolean;
+  [k: string]: unknown;
+}
+
+export interface RespostaCriarVoz {
+  estimativa: EstimativaVoz;
+  criado: boolean;
+  trabalho?: string;
+  para_que_serve?: string;
+}
+
+export interface RespostaConverterVoz {
+  estimativa: EstimativaVoz;
+  gravacao?: QualidadeVoz & { ruidosa?: boolean };
+  avisos: string[];
+  como_funciona?: string;
+  simulado?: boolean;
+  criado: boolean;
+  trabalho?: string;
+}
+
+/** Gravação enviada como artefato de entrada (tipo "audio"). */
+export interface AudioEnviado {
+  artefato_id: string;
+  url?: string | null;
+  duracao_s?: number;
+  aviso?: string | null;
 }
 
 export interface RankingMercado {
@@ -1108,6 +1355,8 @@ export interface RankingMercado {
   videos_por_nicho?: Record<string, ItemRanking[]>;
   ideias_em_videos_longos?: ItemRanking[];
   como_ler: string;
+  /** Quantos itens saíram do ranking (não vieram na leitura mais recente). */
+  sairam_do_ranking?: number;
 }
 
 // ------------------------------------------------------------------ transporte
@@ -1393,8 +1642,15 @@ export const api = {
 
   // ---- loja (fabrica/api_loja.py)
   estilosLoja: () => pedir<{ padrao: string; estilos: EstiloLoja[] }>("/api/loja/estilos"),
-  gerarCopy: (body: { projeto: string; formato: string; oferta_id?: string | null; params?: Record<string, unknown>; provedor?: string | null }) =>
-    json<Trabalho>("/api/loja/copy", "POST", body),
+  gerarCopy: (body: {
+    projeto: string;
+    formato: string;
+    oferta_id?: string | null;
+    /** Achadinhos: uma oferta por produto, na ordem do vídeo. */
+    ofertas_ids?: string[] | null;
+    params?: Record<string, unknown>;
+    provedor?: string | null;
+  }) => json<Trabalho>("/api/loja/copy", "POST", body),
   verCopy: (jobId: string) => pedir<CopyLoja>(`/api/loja/trabalhos/${enc(jobId)}/copy`),
   editarCopy: (jobId: string, variacoes: VariacaoCopy[]) =>
     json<Trabalho>(`/api/loja/trabalhos/${enc(jobId)}/copy`, "PUT", { variacoes }),
@@ -1402,13 +1658,45 @@ export const api = {
   // ---- placa (fabrica/api_placa.py)
   estimarPlaca: (body: { fonte_id: string; tomadas?: number[]; camadas?: boolean; teto_placa_usd?: number | null }) =>
     json<EstimativaPlaca>("/api/placa/estimar", "POST", body),
-  vozPersonagem: (id: string) =>
-    pedir<{ tem_amostra: boolean; amostra?: string; arquivo?: string | null }>(`/api/personagens/${enc(id)}/voz`),
+  vozPersonagem: (id: string) => pedir<EstadoVoz>(`/api/personagens/${enc(id)}/voz`),
   enviarVoz: (id: string, audio: File) => {
     const form = new FormData();
     form.append("audio", audio);
-    return pedir<Record<string, unknown>>(`/api/personagens/${enc(id)}/voz`, { method: "POST", body: form });
+    return pedir<{ amostra: string; duracao_s?: number; aviso?: string | null; qualidade?: QualidadeVoz }>(
+      `/api/personagens/${enc(id)}/voz`,
+      { method: "POST", body: form },
+    );
   },
+  /** Criar a voz pela descrição. Com so_estimar, só o custo previsto (nada é cobrado). */
+  criarVoz: (id: string, body: { descricao: string; tomadas?: number; teto_placa_usd?: number | null; so_estimar?: boolean; provedor?: string }) =>
+    json<RespostaCriarVoz>(`/api/personagens/${enc(id)}/voz/criar`, "POST", body),
+  escolherVoz: (id: string, amostra: string) =>
+    json<EstadoVoz>(`/api/personagens/${enc(id)}/voz/escolher`, "POST", { amostra }),
+  /** Converter uma gravação para a voz do personagem. Com soEstimar, só confere e estima. */
+  converterVoz: (id: string, audio: File, soEstimar: boolean, tetoUsd?: number | null) => {
+    const form = new FormData();
+    form.append("audio", audio);
+    form.append("so_estimar", soEstimar ? "true" : "false");
+    if (tetoUsd != null) form.append("teto_placa_usd", String(tetoUsd));
+    return pedir<RespostaConverterVoz>(`/api/personagens/${enc(id)}/voz/converter`, { method: "POST", body: form });
+  },
+  /**
+   * Envia uma gravação como artefato de entrada (tipo "audio") para usar num trabalho.
+   * A fábrica ainda não tem esta rota (pedido ao motor): o painel trata o 404/405.
+   */
+  enviarAudio: (slug: string, audio: File) => {
+    const form = new FormData();
+    form.append("audio", audio);
+    return pedir<AudioEnviado>(`/api/projetos/${enc(slug)}/audios`, { method: "POST", body: form });
+  },
+  estadoPlaca: () => pedir<EstadoPlaca>("/api/placa/estado"),
+  limparPlaca: () => json<ResultadoLimpeza>("/api/placa/limpar", "POST", {}),
+  escolherFinalista: (jobId: string, tarefa: string, finalista: number) =>
+    json<Trabalho & { troca?: { etapa: string; finalista: number; refazer: string[]; mudou: boolean } }>(
+      `/api/trabalhos/${enc(jobId)}/finalista`,
+      "POST",
+      { tarefa, finalista },
+    ),
 
   // ---- mídia (fabrica/api_midia.py)
   miniaturaUrl: (jobId: string) => `/api/trabalhos/${enc(jobId)}/miniatura`,
@@ -1436,6 +1724,14 @@ export const api = {
     json<{ serie: unknown[] }>(`/api/publicacoes/${enc(pubId)}/numeros`, "POST", body),
   pedirPublicacao: (body: { job_id: string; conta_id: string; legenda?: string; hashtags?: string[]; selo_ia?: boolean }) =>
     json<Publicacao>("/api/publicacoes/pedir", "POST", body),
+  publicaveis: (slug: string, contaId = "") =>
+    pedir<Publicaveis>(`/api/projetos/${enc(slug)}/publicaveis?limite=100${contaId ? `&conta_id=${enc(contaId)}` : ""}`),
+  /** Publicação "incerta": o dono conferiu na rede e diz o que aconteceu. */
+  resolverPublicacao: (
+    pubId: string,
+    body: { acao: "saiu"; endereco: string } | { acao: "nao_saiu" } | { acao: "reenviar"; confirmo_que_nao_saiu: true },
+  ) => json<Publicacao>(`/api/publicacoes/${enc(pubId)}/resolver`, "POST", body),
+  sincronizarProjeto: (slug: string) => json<ResultadoSincronizar[]>(`/api/projetos/${enc(slug)}/sincronizar`, "POST", {}),
   aprovarPublicacao: (pubId: string) => json<Publicacao>(`/api/publicacoes/${enc(pubId)}/aprovar`, "POST", {}),
   enviarPublicacao: (pubId: string) => json<Publicacao>(`/api/publicacoes/${enc(pubId)}/enviar`, "POST", {}),
   cancelarPublicacao: (pubId: string) => json<Publicacao>(`/api/publicacoes/${enc(pubId)}/cancelar`, "POST", {}),
@@ -1457,6 +1753,11 @@ export const api = {
   descartar: (id: string, desfazer = false) =>
     json<Record<string, unknown>>(`/api/inteligencia/descobertas/${enc(id)}/descartar`, "POST", { desfazer }),
   perfisVigiados: () => pedir<PerfilVigiado[]>("/api/inteligencia/perfis"),
+  deixarDeSeguir: (id: string) =>
+    pedir<{ id: string; endereco: string; removido: boolean }>(`/api/inteligencia/perfis/${enc(id)}`, { method: "DELETE" }),
+  resumoMercado: () => pedir<ResumoMercado>("/api/inteligencia/resumo"),
+  sugestoes: () => pedir<SugestoesMercado[]>("/api/inteligencia/sugestoes?limite=1"),
+  gerarSugestoes: () => json<SugestoesMercado>("/api/inteligencia/sugestoes", "POST", {}),
   vigiarPerfil: (endereco: string, pais: string, nicho: string) =>
     json<{ id: string }>("/api/inteligencia/perfis", "POST", { endereco, pais, nicho }),
   numerosDoProjeto: (slug: string, por = "conta") =>

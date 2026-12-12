@@ -55,6 +55,22 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "text.translate": "Tradução",
   "text.script": "Roteiro",
   "judge.vision": "Juiz automático",
+  "compose.dub": "Encaixe da dublagem",
+  "image.edit_identity": "Imagem da mesma pessoa",
+  "image.face_similarity": "Conferir o rosto",
+  "video.burned_text": "Achar legenda no vídeo",
+  "image.face_crop": "Recorte do rosto",
+  "compose.stills": "Vídeo com imagens paradas",
+  "video.animate_base": "Animar a imagem-base",
+  "media.mirror": "Espelhar",
+  "text.mentions": "Nomes, @ e preços do original",
+  "text.copy": "Copy (texto de venda)",
+  "compose.product": "Montagem do produto",
+  "image.set_identity": "Conferir a ficha inteira",
+  "audio.voice_design": "Criar a voz pela descrição",
+  "audio.voice_convert": "Troca de voz (timbre)",
+  "video.redub": "Fala nova no vídeo",
+  "video.talking_head": "Vídeo do apresentador falando",
 };
 
 export function rotuloCapacidade(cap: string): string {
@@ -62,9 +78,9 @@ export function rotuloCapacidade(cap: string): string {
 }
 
 export const ROTULO_ESTADO_CATALOGO: Record<string, string> = {
-  campeao: "Campeão",
-  candidato: "Candidato",
-  bancada: "Bancada",
+  campeao: "Padrão",
+  candidato: "Em teste",
+  bancada: "Só teste",
   aposentado: "Aposentado",
 };
 
@@ -250,6 +266,12 @@ export const ROTULO_RECEITA: Record<string, string> = {
   ficha: "Ficha da personagem",
   criar: "Vídeo do zero",
   dublar: "Dublagem",
+  produto_narrado: "Produto narrado",
+  achadinhos: "Achadinhos",
+  copy_loja: "Copy de venda",
+  apresentador_ia: "Apresentador de IA",
+  "voz-personagem": "Voz do personagem",
+  "voz-da-gravacao": "Gravação na voz do personagem",
 };
 
 export const IDIOMAS: { valor: string; rotulo: string }[] = [

@@ -110,6 +110,10 @@ export function VozDoPersonagem({ personagemId }: { personagemId: string }) {
       ) : (
         <p className="text-amber-200">Sem amostra de voz. Envie de 10 a 30 segundos de fala limpa (sem música), em áudio.</p>
       )}
+      {voz.dados?.aviso && <p className="text-[0.82rem] text-amber-200">Atenção à qualidade: {voz.dados.aviso}</p>}
+      <p className="text-[0.78rem] text-muted">
+        Ouvir, criar pela descrição ou converter uma gravação: na Biblioteca, na página do personagem.
+      </p>
       <label className="mt-2 block">
         <span className="sr-only">Enviar amostra de voz</span>
         <input

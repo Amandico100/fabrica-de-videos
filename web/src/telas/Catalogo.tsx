@@ -17,9 +17,9 @@ export default function Catalogo() {
       <div>
         <h1 className="text-[1.9rem] font-semibold leading-tight tracking-tight">Catálogo de modelos</h1>
         <p className="max-w-[72ch] text-sm text-muted">
-          Para cada etapa da fábrica, os modelos disponíveis. O <strong>campeão</strong> é usado por padrão;
-          um <strong>candidato</strong> está em teste e só roda quando você escolhe; a <strong>bancada</strong> serve
-          só para testar o caminho. Esta lista é só para consulta.
+          Para cada etapa da fábrica, os modelos disponíveis. O <strong>padrão</strong> é usado quando você não escolhe;
+          um modelo <strong>em teste</strong> só roda quando você escolhe; o <strong>só teste</strong> serve
+          só para testar o caminho, sem IA. Esta lista é só para consulta.
         </p>
       </div>
       <Erro>{catalogo.erro}</Erro>

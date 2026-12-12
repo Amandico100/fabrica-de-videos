@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { Cabecalho } from "../componentes";
 import { IconeMais } from "../icones";
@@ -7,7 +7,9 @@ import { Carregando, Erro, Vazio, mensagem, useCarregar } from "../ui";
 
 export default function Projetos() {
   const projetos = useCarregar(() => api.projetos(), []);
-  const [criando, setCriando] = useState(false);
+  // Vindo do Mercado ("Criar projeto neste nicho"): ?novo=1&nicho=... já abre o formulário.
+  const [busca] = useSearchParams();
+  const [criando, setCriando] = useState(busca.get("novo") === "1");
 
   return (
     <div className="space-y-6">
@@ -25,7 +27,7 @@ export default function Projetos() {
         os vídeos feitos.
       </Cabecalho>
 
-      {criando && <NovoProjeto onCancelar={() => setCriando(false)} />}
+      {criando && <NovoProjeto nichoInicial={busca.get("nicho") ?? ""} onCancelar={() => setCriando(false)} />}
 
       <Erro>{projetos.erro}</Erro>
       {projetos.carregando && !projetos.dados && <Carregando />}
@@ -77,10 +79,10 @@ function Contagem({ rotulo, curto, valor }: { rotulo: string; curto: string; val
   );
 }
 
-export function NovoProjeto({ onCancelar }: { onCancelar: () => void }) {
+export function NovoProjeto({ onCancelar, nichoInicial = "" }: { onCancelar: () => void; nichoInicial?: string }) {
   const navegar = useNavigate();
-  const [nome, setNome] = useState("");
-  const [nicho, setNicho] = useState("");
+  const [nome, setNome] = useState(nichoInicial ? nichoInicial.charAt(0).toUpperCase() + nichoInicial.slice(1) : "");
+  const [nicho, setNicho] = useState(nichoInicial);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
 

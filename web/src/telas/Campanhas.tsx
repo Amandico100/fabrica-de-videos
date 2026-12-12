@@ -12,7 +12,7 @@ import {
   type Qualidade,
   type ResultadoPasta,
 } from "../api";
-import { VazioBonito } from "../componentes";
+import { VazioBonito, useOrigensMiniatura } from "../componentes";
 import { EstrategiaCampanha } from "../estrategia";
 import { EscolhaEstilo } from "../loja";
 import { bloqueioSimples } from "../formatos";
@@ -496,6 +496,7 @@ function motivoParada(it: ItemLote): string | null {
 function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void> }) {
   const lote = useCarregar(() => api.lote(id), [id]);
   const l = lote.dados;
+  const origensMiniaturas = useOrigensMiniatura((l?.itens ?? []).filter((i) => i.job_id && i.estado !== "pronto").map((i) => i.job_id!));
   const andando = l?.situacao === "rodando";
   const { recarregar, definir } = lote;
   useEffect(() => {
@@ -529,6 +530,7 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
   if (!l) return <div className="p-3"><Carregando /></div>;
 
   const itens = l.itens ?? [];
+  const origens = origensMiniaturas;
   const confirmado = l.estado === "confirmado";
   const pausado = l.estado === "pausado";
   const gasto = l.gasto_pago_usd ?? 0;
@@ -684,13 +686,17 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
           {pasta.pulados.length > 0 && (
             <ul className="mt-1 text-[0.8rem] text-amber-200">
               {pasta.pulados.map((p) => (
-                <li key={`${p.ordem}-${p.job_id}`}>
-                  Vídeo {p.ordem} ficou de fora: {p.motivo}
+                <li key={`${p.ordem}-${p.job_id}-${p.tarefa ?? ""}`}>
+                  Vídeo {p.ordem}
+                  {p.tarefa && /-v\d|v\d$/.test(p.tarefa) ? ` (${p.tarefa.replace("final/", "")})` : ""} ficou de fora: {p.motivo}
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-1 text-[0.78rem] text-muted">Nada saiu da máquina. Vídeo simulado nunca entra na pasta.</p>
+          <p className="mt-1 text-[0.78rem] text-muted">
+            Nada saiu da máquina. Vídeo simulado e vídeo feito com material de terceiros nunca entram na pasta. Cada variação
+            entra como um arquivo; a coluna “selo_ia” da agenda diz quais levam o selo “feito com IA”.
+          </p>
         </div>
       )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -704,12 +710,28 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
               <div
                 className={`relative aspect-[9/16] overflow-hidden rounded-[10px] bg-stage ring-1 ${it.evidencia === "simulado" ? "ring-2 ring-ev-simulado" : "ring-line"}`}
               >
-                {it.job_id && (
-                  <img src={api.miniaturaUrl(it.job_id)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                {(it.miniatura || it.job_id) && (
+                  <img src={it.miniatura ?? api.miniaturaUrl(it.job_id!)} alt="" loading="lazy" className="h-full w-full object-cover" />
                 )}
-                <div className="absolute left-1.5 top-1.5">
+                <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
                   <EvidenciaSelo evidencia={it.evidencia || "nenhuma"} />
+                  {it.selo_ia != null && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[0.68rem] font-bold ${it.selo_ia ? "bg-black/75 text-emerald-200" : "bg-black/60 text-slate-300"}`}
+                      title={it.selo_ia ? "Leva o selo “feito com IA” ao postar" : "Sem etapa de IA: vai sem o selo"}
+                    >
+                      {it.selo_ia ? "selo IA" : "sem selo IA"}
+                    </span>
+                  )}
                 </div>
+                {it.job_id && it.estado !== "pronto" && origens[it.job_id] && origens[it.job_id] !== "video" && (
+                  <span
+                    className="absolute inset-x-1.5 bottom-9 rounded bg-black/70 px-1.5 py-0.5 text-center text-[0.68rem] font-semibold text-slate-200"
+                    title="Ainda não há vídeo pronto: esta imagem não é o resultado final."
+                  >
+                    {origens[it.job_id] === "imagem" ? "imagem já gerada" : "origem (material do produto)"}
+                  </span>
+                )}
                 <div className="absolute bottom-1.5 left-1.5">
                   <SeloItem estado={it.estado} />
                 </div>
@@ -731,6 +753,16 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
                 </Link>
               ) : (
                 conteudo
+              )}
+              {(it.videos ?? []).length > 1 && (
+                <p className="mt-0.5 flex flex-wrap gap-x-2 text-[0.75rem]">
+                  <span className="text-muted">{it.videos!.length} variações:</span>
+                  {it.videos!.map((v, k) => (
+                    <a key={v.tarefa} href={v.url} target="_blank" rel="noreferrer" className="text-accent underline" title={`Abrir a variação ${k + 1}`}>
+                      v{k + 1}
+                    </a>
+                  ))}
+                </p>
               )}
               {motivo && <p className="mt-0.5 text-[0.75rem] text-orange-200">{motivo}</p>}
               {it.erro && <p className="text-[0.75rem] text-red-200">{it.erro}</p>}
