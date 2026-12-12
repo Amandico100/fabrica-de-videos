@@ -55,6 +55,12 @@ Em 11/12/2026, depois de ver o primeiro vídeo completo ("ficou bom", "estamos n
 
 **O plano que responde a tudo isso:** `docs/PLANO-MAQUINA-DE-VENDAS.md` (pesquisas R19 a R24 em `docs/pesquisa/`). As seções abaixo continuam valendo como a régua de qualidade e de custo do formato 1.
 
+**Veredito dele sobre áudio (11/12/2026, meia-noite), depois de ouvir os testes cegos das provas de voz e de fala nova:**
+- "Teste cego da troca de voz sem rouquidão (A a E) foi o único bom. O resto muito abaixo. Mas podemos melhorar o áudio depois. Mas está muito abaixo. Apenas quando foi um áudio criado a partir de um outro áudio que ficou mais realista."
+- "OS VÍDEOS COM A FALA EM ÁUDIOS ESTÃO MUITO ABAIXO DO IDEAL."
+- Na mesma mensagem ele liberou até US$ 1,00 do saldo existente para o primeiro vídeo modelado de verdade pelo motor ("LIBERADO").
+- Leitura do líder técnico: o que convence o ouvido dele é atuação humana com o timbre trocado (fala para fala). Voz criada só do texto, aberta ou paga, não passa. O modelar (que mantém a atuação original) está no caminho certo; narração e apresentador passam a ter a gravação humana como entrada principal.
+
 ## 1. O produto em uma frase
 
 Um "Higgsfield Genjutsu / Google Flow próprio, a preço de custo": pegar vídeos que já existem e já viralizaram e refazê-los **em massa** com outro personagem, outra roupa, outra voz, outro cenário, outro objeto na mão e outra chamada final, com realismo tão alto que ninguém percebe que é IA.

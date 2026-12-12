@@ -10,7 +10,8 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - **Orçamento de agora (11/12/2026, 22h40):** RunPod **US$ 3,68** (provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,41 (hoje: US$ 0,36 em copy, mercado e ficha no máximo) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 - Orçamento anterior (10/12/2026, fim da noite): RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
-## [ ] Liberar até US$ 1,00 do saldo que já existe para o primeiro vídeo modelado feito pelo motor (1 minuto)
+## [x] Liberar até US$ 1,00 do saldo que já existe para o primeiro vídeo modelado feito pelo motor (1 minuto)
+- **Liberado por você em 11/12/2026, perto de meia-noite.** Rodo assim que as correções de segurança da placa (achadas na revisão) estiverem testadas, para não arriscar o seu saldo com o código antigo. Digo no chat quanto custou.
 - **Para quê:** o "modelar" já roda dentro do motor e do painel, mas até agora só com placa de mentira nos testes. Falta a prova de verdade: um trecho de 5 segundos do SEU vídeo de teste, placa alugada ligada e apagada pelo próprio motor. É o que me deixa dizer "o botão do painel funciona de verdade" no domingo
 - **Custo:** previsão de US$ 0,25 (R$ 1,40); teto de US$ 1,00. Sai do saldo de US$ 3,68 que já está no RunPod. Não precisa do depósito
 - **Critério escrito antes:** o vídeo sai, a boca passa no medidor (5,9), a placa aparece apagada no fim e o custo medido fica dentro de 30% do previsto
@@ -18,7 +19,8 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - **Quando:** assim que puder; enquanto isso sigo no que não gasta
 - **Minha recomendação:** liberar (nota 92). Se não liberar, o modelar fica "pronto no código, não provado na placa" até o depósito
 
-## [ ] Assistir aos testes cegos de voz e me dizer as letras (5 minutos)
+## [x] Assistir aos testes cegos de voz e me dizer as letras (5 minutos)
+- **Respondido em 11/12/2026:** só a troca de voz (áudio criado a partir de outro áudio) ficou boa e realista; as vozes criadas do texto e os vídeos de fala nova ficaram "muito abaixo do ideal"; "podemos melhorar o áudio depois". Consequência: o caminho padrão de voz passa a ser gravação humana convertida para a voz do personagem; voz criada do texto fica só como rascunho.
 - **Para quê:** escolher a voz padrão de narração e confirmar que a rouquidão sumiu. Mandei os vídeos no chat em 11/12 à noite: "teste cego das vozes" (A a F) e "teste cego da troca de voz" (A a E). Também mandei a "fala nova" (mesma pessoa dizendo outro texto) e o apresentador criado do zero
 - **Custo:** R$ 0 (as provas custaram US$ 0,68 e já estão pagas)
 - **Tempo seu:** 5 minutos: me diga a letra preferida de cada teste e se a fala nova convence
