@@ -433,7 +433,10 @@ def copy_por_modelo(oferta: dict[str, Any]) -> list[dict[str, Any]]:
             for i, item in enumerate(itens, start=1):
                 ben = item.get("beneficio") or "Prático e fácil de usar"
                 falas.append(f"Número {i}: {item['nome']}. {ben.rstrip('.')}.")
-                textos.append(f"{i}. {_curto(oferta, item['nome'], 4)}")
+                # Nome e preço na tela (o formato promete "nome, preço e uma frase"; achado do
+                # passeio de 12/12: o preço não aparecia no vídeo). Cabe em 7 palavras.
+                preco_item = f" – {item['preco']}" if item.get("preco") else ""
+                textos.append(f"{i}. {_curto(oferta, item['nome'], 4)}{preco_item}")
             falas.append(f"{chamada.rstrip('.')}.")
             textos.append(cortar_palavras(chamada, TEXTO_TELA_MAX_PALAVRAS))
             variacoes.append({
@@ -447,7 +450,9 @@ def copy_por_modelo(oferta: dict[str, Any]) -> list[dict[str, Any]]:
     nome = _curto(oferta)
     beneficios = oferta.get("beneficios") or [f"O {nome} resolve o dia a dia"]
     corpo = [f"{b.rstrip('.')}." for b in beneficios[:4]]
-    telas = [cortar_palavras(b, 5) for b in beneficios[:4]]
+    # Até o limite da tela (7 palavras): com 5, "Quebra o ovo sem deixar casca" virava "Quebra o
+    # ovo sem deixar…" no vídeo (achado do passeio de 12/12 nos dados reais).
+    telas = [cortar_palavras(b, TEXTO_TELA_MAX_PALAVRAS) for b in beneficios[:4]]
     preco_fala = [f"E sai por {preco}."] if preco else []
     preco_tela = [f"Só {preco}"] if preco else []
     ganchos = [

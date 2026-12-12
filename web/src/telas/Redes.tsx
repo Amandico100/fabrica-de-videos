@@ -46,7 +46,10 @@ export default function Redes() {
   const projetos = useCarregar(() => api.projetos(), []);
   const [slug, setSlug] = useState("");
   useEffect(() => {
-    if (!slug && projetos.dados?.[0]) setSlug(projetos.dados[0].slug);
+    // Abre no projeto mais novo (a lista vem do mais velho ao mais novo; o mais velho costuma
+    // ser o de testes da bancada, sem conta nenhuma).
+    const maisNovo = projetos.dados?.at(-1);
+    if (!slug && maisNovo) setSlug(maisNovo.slug);
   }, [projetos.dados, slug]);
 
   return (

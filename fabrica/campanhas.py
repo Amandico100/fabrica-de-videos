@@ -371,6 +371,9 @@ def criar_lote(
                 f"o formato '{formato.nome}' precisa de um vídeo de origem por vídeo: mande "
                 f"itens com fonte_id (faltou no item {', '.join(map(str, faltando))})"
             )
+    if formatos.receita_de(formato) == "achadinhos":
+        for n, entrada in enumerate(entradas, start=1):
+            _conferir_achadinhos(session, campanha, _params(params), entrada, n)
     if teto_por_video_usd is not None:
         if isinstance(teto_por_video_usd, bool) or not isinstance(teto_por_video_usd, int | float):
             raise ServiceError("teto por vídeo: use um número em dólares")
@@ -396,6 +399,41 @@ def criar_lote(
         session.add(ItemLote(lote_id=lote.id, ordem=ordem, entrada=entrada))
     session.flush()
     return lote
+
+
+def _conferir_achadinhos(
+    session: Session, campanha: Campanha, params_lote: dict[str, Any] | None,
+    entrada: dict[str, Any], n: int,
+) -> None:  # fmt: skip
+    """Achadinhos é uma lista de produtos: sem as ofertas (ou a lista escrita) o vídeo não tem
+    o que mostrar. Confere ANTES de criar o lote, com o que fazer em palavras simples (antes,
+    o erro só aparecia ao confirmar, falando de um campo que o painel não mostra)."""
+    from fabrica import copy_loja
+
+    formato = formatos.obter(campanha.formato)
+    juntos = (dict(formato.params_padrao) | dict(campanha.params or {}) | dict(params_lote or {})
+              | dict(entrada.get("params") or {}))  # fmt: skip
+    ids = juntos.get("ofertas_ids")
+    if isinstance(ids, str):
+        ids = [x.strip() for x in ids.replace("\n", ",").split(",") if x.strip()]
+    if ids:
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            raise ServiceError("ofertas do achadinhos: mande a lista de ids das ofertas")
+        for oferta_id in ids:
+            oferta = session.get(ofertas.Oferta, oferta_id)
+            if oferta is None or oferta.project_id != campanha.project_id:
+                raise ServiceError(f"a oferta '{oferta_id}' é de outro projeto ou foi apagada: "
+                                   "escolha de novo as ofertas do vídeo")  # fmt: skip
+        quantos = len(dict.fromkeys(ids))
+    else:
+        quantos = len(copy_loja.linhas(juntos.get("produtos")))
+    if not copy_loja.ITENS_MIN <= quantos <= copy_loja.ITENS_MAX:
+        sufixo = f" (vídeo {n} do lote)" if n > 1 else ""
+        raise ServiceError(
+            f"achadinhos mostra de {copy_loja.ITENS_MIN} a {copy_loja.ITENS_MAX} produtos e "
+            f"este pedido tem {quantos}{sufixo}: escolha as ofertas do vídeo (uma por produto, "
+            "na ordem em que aparecem) em 'Produtos do vídeo' ao pedir os vídeos"
+        )
 
 
 def obter_lote(session: Session, lote_id: str) -> LoteProducao:
@@ -692,6 +730,7 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
         "parada": job.parada if job else None, "erro": job.error if job else "",
         "custo_usd": 0.0, "custo_brl": 0.0, "custo_simulado_usd": 0.0,
         "evidencia": None, "video": None, "videos": [], "miniatura": None, "selo_ia": None,
+        "material_terceiros": None,
     }  # fmt: skip
     if job is not None:
         resumo = engine.summarize(session, job.id)
@@ -707,6 +746,12 @@ def resumo_item(session: Session, item: ItemLote) -> dict[str, Any]:
             dados["videos"] = [{"tarefa": k, "url": f"/api/artefatos/{resumo.outputs[k]}"}
                                for k in delivered_keys(resumo.outputs)]  # fmt: skip
             dados["selo_ia"] = selo_ia(session, job)
+            # Feito com material de terceiros: é teste interno e nunca vai para a pasta de
+            # postar (o painel mostra o rótulo no vídeo, antes de o dono tentar exportar).
+            dados["material_terceiros"] = any(
+                procedencia.descende_de_referencia(procedencia.origens(session, resumo.outputs[k]))
+                for k in delivered_keys(resumo.outputs)
+            )  # fmt: skip
     return dados
 
 

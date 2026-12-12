@@ -14,7 +14,7 @@ import {
 } from "../api";
 import { VazioBonito, useOrigensMiniatura } from "../componentes";
 import { EstrategiaCampanha } from "../estrategia";
-import { EscolhaEstilo } from "../loja";
+import { EscolhaEstilo, SeletorOferta } from "../loja";
 import { bloqueioSimples } from "../formatos";
 import { brl, data, usd } from "../texto";
 import { Carregando, Erro, EvidenciaSelo, mensagem, useCarregar } from "../ui";
@@ -155,7 +155,10 @@ function CartaoCampanha({
         <div className="min-w-[14rem] flex-1">
           <div className="font-display text-lg font-semibold">{c.nome || `${c.oferta_nome} × ${c.formato_nome}`}</div>
           <div className="text-[0.85rem] text-muted">
-            {c.oferta_nome}, {c.formato_nome}
+            {c.formato === "achadinhos" && Array.isArray(c.params?.ofertas_ids) && c.params.ofertas_ids.length > 1
+              ? `${c.params.ofertas_ids.length} produtos (${c.oferta_nome} e outros)`
+              : c.oferta_nome}
+            , {c.formato_nome}
             {c.contas_detalhe.length > 0 && `, ${c.contas_detalhe.map((x) => x.arroba).join(", ")}`}
           </div>
         </div>
@@ -223,7 +226,9 @@ function Lotes({
                   {l.quantidade} {l.quantidade === 1 ? "vídeo" : "vídeos"}
                 </span>
                 <span className="text-muted">{ROTULO_SITUACAO_LOTE[l.situacao] ?? l.situacao}</span>
-                <span className="text-muted">{qualidades.find((q) => q.id === l.qualidade)?.nome ?? l.qualidade}</span>
+                <span className="text-muted">
+                  qualidade {(qualidades.find((q) => q.id === l.qualidade)?.nome ?? l.qualidade).toLowerCase()}
+                </span>
                 <span className="ml-auto tabular">{brl(l.custo_brl)}</span>
                 <span className="text-[0.78rem] text-muted">{data(l.criado_em)}</span>
               </button>
@@ -260,7 +265,13 @@ function PedirLote({
   onPedido: (l: Lote) => Promise<void>;
 }) {
   const precisaFonte = !!formato?.precisa_de_fonte;
-  const [quantidade, setQuantidade] = useState(3);
+  // Achadinhos é uma lista de produtos: o lote leva as ofertas do vídeo (as da campanha, se ela
+  // já tem; senão a oferta da campanha entra primeiro e você completa).
+  const ehAchadinhos = c.formato === "achadinhos";
+  const daCampanha = Array.isArray(c.params?.ofertas_ids) ? (c.params.ofertas_ids as string[]) : [];
+  const [ofertasIds, setOfertasIds] = useState<string[]>(daCampanha.length ? daCampanha : c.oferta_id ? [c.oferta_id] : []);
+  const ofertasOk = !ehAchadinhos || (ofertasIds.length >= 3 && ofertasIds.length <= 7);
+  const [quantidade, setQuantidade] = useState(ehAchadinhos ? 1 : 3);
   const [qualidade, setQualidade] = useState(c.qualidade_efetiva || "padrao");
   const [fontes, setFontes] = useState<Set<string>>(new Set());
   const [teto, setTeto] = useState("");
@@ -286,6 +297,7 @@ function PedirLote({
       const l = await api.pedirLote(c.id, {
         qualidade,
         ...(precisaFonte ? { itens: [...fontes].map((fonte_id) => ({ fonte_id })) } : { quantidade }),
+        ...(ehAchadinhos ? { params: { ofertas_ids: ofertasIds } } : {}),
         teto_por_video_usd: tetoNum != null && Number.isFinite(tetoNum) ? tetoNum : null,
         confirmar: false,
       });
@@ -321,6 +333,26 @@ function PedirLote({
   return (
     <form onSubmit={calcular} className="space-y-3 rounded-[12px] border border-line bg-paper p-3" aria-label="Pedir lote">
       <h3 className="font-display text-lg font-semibold">Pedir vídeos</h3>
+      {ehAchadinhos && (
+        <div>
+          <SeletorOferta
+            slug={p.slug}
+            multiplo
+            valor={ofertasIds}
+            onMudar={(v) => {
+              mudou();
+              setOfertasIds(Array.isArray(v) ? v : []);
+            }}
+            rotulo="Produtos do vídeo"
+            ajuda="De 3 a 7 ofertas, uma por produto. A ordem dos cliques é a ordem em que aparecem no vídeo."
+          />
+          {!ofertasOk && (
+            <p className="mt-1 text-[0.8rem] text-amber-200">
+              Escolha de 3 a 7 ofertas (agora {ofertasIds.length}).
+            </p>
+          )}
+        </div>
+      )}
       {precisaFonte ? (
         <fieldset>
           <legend className="field-label">Um vídeo para cada vídeo de origem marcado</legend>
@@ -421,7 +453,7 @@ function PedirLote({
         <button
           type="submit"
           className="btn btn-secondary w-full"
-          disabled={ocupado || (precisaFonte && fontes.size === 0)}
+          disabled={ocupado || (precisaFonte && fontes.size === 0) || !ofertasOk}
         >
           {ocupado ? "Calculando…" : "Ver o custo antes de começar"}
         </button>
@@ -557,7 +589,7 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
               )}
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {confirmado && (
+              {confirmado && l.situacao !== "concluido" && (
                 <button type="button" className="btn btn-secondary btn-small" disabled={ocupado} onClick={() => void agir(() => api.pausarLote(l.id), "Lote pausado. O que está rodando termina a etapa atual e para.")}>
                   Pausar
                 </button>
@@ -678,11 +710,22 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
           </p>
         ))}
       {pasta && (
-        <div className="rounded-[10px] border border-emerald-400/40 bg-emerald-400/10 p-3 text-sm">
-          <p className="font-semibold text-emerald-100">
-            Pasta pronta: {pasta.videos.length} {pasta.videos.length === 1 ? "vídeo" : "vídeos"}
-          </p>
-          <p className="break-all text-[0.8rem] text-muted">{pasta.pasta}</p>
+        <div
+          className={`rounded-[10px] border p-3 text-sm ${pasta.videos.length ? "border-emerald-400/40 bg-emerald-400/10" : "border-amber-400/50 bg-amber-400/10"}`}
+          role={pasta.videos.length ? undefined : "status"}
+        >
+          {pasta.videos.length ? (
+            <>
+              <p className="font-semibold text-emerald-100">
+                Pasta pronta: {pasta.videos.length} {pasta.videos.length === 1 ? "vídeo" : "vídeos"}
+              </p>
+              <p className="break-all text-[0.8rem] text-muted">{pasta.pasta}</p>
+            </>
+          ) : (
+            <p className="font-semibold text-amber-100">
+              Nenhum vídeo deste lote pode ir para a pasta de postar. O motivo de cada um está abaixo.
+            </p>
+          )}
           {pasta.pulados.length > 0 && (
             <ul className="mt-1 text-[0.8rem] text-amber-200">
               {pasta.pulados.map((p) => (
@@ -721,6 +764,14 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
                       title={it.selo_ia ? "Leva o selo “feito com IA” ao postar" : "Sem etapa de IA: vai sem o selo"}
                     >
                       {it.selo_ia ? "selo IA" : "sem selo IA"}
+                    </span>
+                  )}
+                  {it.material_terceiros && (
+                    <span
+                      className="rounded bg-amber-400/90 px-1.5 py-0.5 text-[0.68rem] font-bold text-black"
+                      title="Feito com vídeo ou foto de outra pessoa: serve só para teste e nunca vai para a pasta de postar."
+                    >
+                      terceiros: só teste
                     </span>
                   )}
                 </div>
@@ -815,6 +866,10 @@ function NovaCampanha({
   const [narracao, setNarracao] = useState("sem");
   const [estilo, setEstilo] = useState("");
   const ehLoja = formato === "produto_narrado" || formato === "achadinhos";
+  const ehAchadinhos = formato === "achadinhos";
+  const [ofertasIds, setOfertasIds] = useState<string[]>([]);
+  const ofertaEscolhida = ehAchadinhos ? (ofertasIds[0] ?? "") : ofertaId;
+  const ofertasOk = !ehAchadinhos || (ofertasIds.length >= 3 && ofertasIds.length <= 7);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const ordenados = [...formatos].sort(
@@ -827,12 +882,20 @@ function NovaCampanha({
     setErro(null);
     try {
       const c = await api.criarCampanha(p.slug, {
-        oferta_id: ofertaId,
+        oferta_id: ofertaEscolhida,
         formato,
         contas: [...escolhidas],
         nome: nome.trim(),
         qualidade: qualidade || null,
-        ...(ehLoja ? { params: { narracao, ...(estilo ? { estilo_visual: estilo } : {}) } } : {}),
+        ...(ehLoja
+          ? {
+              params: {
+                narracao,
+                ...(estilo ? { estilo_visual: estilo } : {}),
+                ...(ehAchadinhos ? { ofertas_ids: ofertasIds } : {}),
+              },
+            }
+          : {}),
       });
       await onCriada(c);
     } catch (err) {
@@ -858,14 +921,20 @@ function NovaCampanha({
           <label htmlFor="cp-oferta" className="field-label">
             O que vender (oferta)
           </label>
-          <select id="cp-oferta" className="input" value={ofertaId} onChange={(e) => setOfertaId(e.target.value)} required>
-            <option value="">Escolha…</option>
-            {(ofertas.dados ?? []).map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.nome}
-              </option>
-            ))}
-          </select>
+          {ehAchadinhos ? (
+            <p className="rounded-md border border-line bg-paper px-3 py-2 text-sm text-muted">
+              Achadinhos mostra vários produtos: escolha as ofertas logo abaixo.
+            </p>
+          ) : (
+            <select id="cp-oferta" className="input" value={ofertaId} onChange={(e) => setOfertaId(e.target.value)} required>
+              <option value="">Escolha…</option>
+              {(ofertas.dados ?? []).map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <div>
           <label htmlFor="cp-formato" className="field-label">
@@ -883,6 +952,21 @@ function NovaCampanha({
           <p className="field-help">Formato em construção pode ser planejado, mas ainda não gera vídeos.</p>
         </div>
       </div>
+      {ehAchadinhos && (
+        <div>
+          <SeletorOferta
+            slug={p.slug}
+            multiplo
+            valor={ofertasIds}
+            onMudar={(v) => setOfertasIds(Array.isArray(v) ? v : [])}
+            rotulo="Produtos do vídeo"
+            ajuda="De 3 a 7 ofertas, uma por produto. A ordem dos cliques é a ordem em que aparecem no vídeo; dá para trocar ao pedir cada lote."
+          />
+          {!ofertasOk && (
+            <p className="mt-1 text-[0.8rem] text-amber-200">Escolha de 3 a 7 ofertas (agora {ofertasIds.length}).</p>
+          )}
+        </div>
+      )}
       {contas.dados && contas.dados.length > 0 && (
         <fieldset>
           <legend className="field-label">Onde vai postar (contas)</legend>
@@ -954,7 +1038,7 @@ function NovaCampanha({
       )}
       <Erro>{erro}</Erro>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" disabled={ocupado || !ofertaId || !formato}>
+        <button type="submit" className="btn btn-primary" disabled={ocupado || !ofertaEscolhida || !formato || !ofertasOk}>
           {ocupado ? "Criando…" : "Criar campanha"}
         </button>
         <button type="button" className="btn btn-secondary" onClick={onCancelar}>

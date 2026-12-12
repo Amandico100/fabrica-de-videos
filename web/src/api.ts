@@ -834,6 +834,8 @@ export interface ItemLote {
   videos?: { tarefa: string; url: string }[];
   /** Selo "feito com IA" do vídeo pronto (null = ainda não há vídeo). */
   selo_ia?: boolean | null;
+  /** Feito com material de terceiros: teste interno, nunca vai para a pasta de postar. */
+  material_terceiros?: boolean | null;
 }
 
 export interface Lote {
@@ -876,6 +878,8 @@ export interface NovoLote {
   quantidade?: number;
   qualidade?: string;
   itens?: { fonte_id: string; params?: Record<string, unknown> }[];
+  /** Parâmetros que valem para todos os vídeos do lote (ex.: achadinhos: `ofertas_ids`). */
+  params?: Record<string, unknown>;
   teto_por_video_usd?: number | null;
   teto_usd?: number | null;
   confirmar?: boolean;

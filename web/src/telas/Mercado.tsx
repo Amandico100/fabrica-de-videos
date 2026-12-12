@@ -246,7 +246,10 @@ function BotaoVarrer({ onTerminou }: { onTerminou: () => Promise<void> }) {
 }
 
 function Miniatura({ item, proporcao }: { item: ItemRanking; proporcao: string }) {
-  const opcoes = [`/api/inteligencia/miniaturas/${encodeURIComponent(item.id)}`, item.miniatura].filter(
+  // A fábrica só tem a miniatura guardada quando a fonte não mandou um endereço de fora
+  // (sem miniatura ou com endereço de fora, pedir a guardada só dava erro 404).
+  const guardada = !item.miniatura || item.miniatura.startsWith("http") ? null : `/api/inteligencia/miniaturas/${encodeURIComponent(item.id)}`;
+  const opcoes = [guardada, item.miniatura].filter(
     (x): x is string => !!x && (x.startsWith("/api/") || x.startsWith("http")),
   );
   const [tentativa, setTentativa] = useState(0);

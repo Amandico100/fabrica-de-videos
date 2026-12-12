@@ -14,7 +14,10 @@ function numero(n: number | null | undefined): string {
 
 /** Miniatura do item do mercado: a guardada pela fábrica, depois a da fonte, depois o título. */
 function MiniaturaMercado({ id, miniatura, titulo, proporcao }: { id: string; miniatura?: string | null; titulo: string; proporcao: string }) {
-  const opcoes = [`/api/inteligencia/miniaturas/${encodeURIComponent(id)}`, miniatura].filter(
+  // A fábrica só tem a miniatura guardada quando a fonte não mandou um endereço de fora
+  // (sem miniatura ou com endereço de fora, pedir a guardada só dava erro 404).
+  const guardada = !miniatura || miniatura.startsWith("http") ? null : `/api/inteligencia/miniaturas/${encodeURIComponent(id)}`;
+  const opcoes = [guardada, miniatura].filter(
     (x): x is string => !!x && (x.startsWith("/api/") || x.startsWith("http")),
   );
   const [tentativa, setTentativa] = useState(0);
