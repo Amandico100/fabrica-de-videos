@@ -44,7 +44,7 @@ router = APIRouter(prefix="/api", tags=["placa"])
 @router.post("/personagens/{character_id}/voz")
 def enviar_voz(character_id: str, audio: UploadFile = File(...)) -> dict[str, Any]:
     sufixo = Path(audio.filename or "").suffix.lower()
-    if sufixo not in placa_voz.EXTENSOES:
+    if sufixo not in placa_voz.EXTENSOES and sufixo not in _DO_NAVEGADOR:
         raise HTTPException(400, "a amostra de voz precisa ser áudio: "
                             + ", ".join(sorted(placa_voz.EXTENSOES)))  # fmt: skip
     limite = 50 * 1024 * 1024
@@ -58,6 +58,8 @@ def enviar_voz(character_id: str, audio: UploadFile = File(...)) -> dict[str, An
                 caminho.unlink(missing_ok=True)
                 raise HTTPException(413, "amostra maior que 50 MB: mande até 2 minutos de fala")
             h.write(bloco)
+    if sufixo in _DO_NAVEGADOR:  # gravada pelo microfone do navegador
+        caminho = _para_wav(caminho)
     try:
         with session_scope() as session:
             character = session.get(Character, character_id)
@@ -122,7 +124,7 @@ class PedidoEscolherVoz(BaseModel):
 
 def _receber_audio(arquivo: UploadFile, limite_mb: int = 200) -> Path:
     sufixo = Path(arquivo.filename or "").suffix.lower()
-    if sufixo not in placa_voz.EXTENSOES:
+    if sufixo not in placa_voz.EXTENSOES and sufixo not in _DO_NAVEGADOR:
         raise HTTPException(400, "a gravação precisa ser áudio: " + ", ".join(sorted(placa_voz.EXTENSOES)))
     with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as h:
         caminho = Path(h.name)
@@ -134,6 +136,8 @@ def _receber_audio(arquivo: UploadFile, limite_mb: int = 200) -> Path:
                 caminho.unlink(missing_ok=True)
                 raise HTTPException(413, f"gravação maior que {limite_mb} MB: divida em partes de até 10 minutos")
             h.write(bloco)
+    if sufixo in _DO_NAVEGADOR:  # gravada pelo microfone do navegador: vira WAV antes de seguir
+        caminho = _para_wav(caminho)
     return caminho
 
 
@@ -167,21 +171,7 @@ def enviar_audio(slug: str, audio: UploadFile = File(...)) -> dict[str, Any]:
     from fabrica.media import audio as m_audio
     from fabrica.media import limpeza_voz
 
-    sufixo = Path(audio.filename or "").suffix.lower()
-    if sufixo in _DO_NAVEGADOR:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=sufixo) as h:
-            caminho = Path(h.name)
-            escrito = 0
-            while bloco := audio.file.read(1024 * 1024):
-                escrito += len(bloco)
-                if escrito > 200 * 1024 * 1024:
-                    h.close()
-                    caminho.unlink(missing_ok=True)
-                    raise HTTPException(413, "gravação maior que 200 MB: divida em partes de até 10 minutos")
-                h.write(bloco)
-        caminho = _para_wav(caminho)
-    else:
-        caminho = _receber_audio(audio)
+    caminho = _receber_audio(audio)
     try:
         try:
             duracao = float(m_audio.duracao(caminho))

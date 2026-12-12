@@ -77,3 +77,28 @@ def test_recusa_o_que_nao_e_audio_e_projeto_que_nao_existe(tmp_path):
     assert r.status_code == 400
     r = _enviar(cliente, "nao-existe", _fala(tmp_path / "ok.wav"), "audio/wav")
     assert r.status_code == 404
+
+
+def test_amostra_de_voz_do_personagem_gravada_no_microfone_do_navegador(tmp_path):
+    """O painel grava em .webm; a rota da voz do personagem aceita e guarda como WAV."""
+    from fabrica.db import Character
+
+    with session_scope() as session:
+        projeto = services.create_project(session, "Voz pelo microfone")
+        personagem = Character(project_id=projeto.id, name="Lia", bible={})
+        session.add(personagem)
+        session.flush()
+        chr_id = personagem.id
+    cliente = TestClient(api_mod.app)
+    webm = _fala(tmp_path / "microfone.webm", 12.0, "-c:a", "libopus")
+    with webm.open("rb") as f:
+        arquivos = {"audio": (webm.name, f, "audio/webm")}
+        r = cliente.post(f"/api/personagens/{chr_id}/voz", files=arquivos)
+    assert r.status_code == 200, r.text
+    assert cliente.get(f"/api/personagens/{chr_id}/voz").json()["tem_amostra"]
+    ruim = tmp_path / "pagina.html"
+    ruim.write_text("<html></html>", encoding="utf-8")
+    with ruim.open("rb") as f:
+        arquivos = {"audio": (ruim.name, f, "text/html")}
+        r2 = cliente.post(f"/api/personagens/{chr_id}/voz", files=arquivos)
+    assert r2.status_code == 400 and "áudio" in r2.json()["detail"]
