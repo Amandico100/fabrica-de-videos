@@ -48,7 +48,7 @@ Como trabalhar comigo:
 - Dinheiro: avise antes de cada gasto, com teto, espere o meu "liberado" para gasto no RunPod, e diga depois quanto foi.
 - Perguntas e tarefas para mim: no chat, com recomendação e nota de 0 a 100.
 
-Comece conferindo o git log e o item 00 do ESTADO.md, suba o painel com os dados reais, monte o projeto de demonstração para a minha reunião de domingo e me diga em poucas linhas o que já funciona de verdade, o que só está simulado e o que você vai fazer agora.
+Comece conferindo o git log e o item 00 do ESTADO.md, suba o painel com os dados reais, confira que a demonstração da minha reunião de domingo continua de pé (projeto "Casa e cozinha") e me diga em poucas linhas o que já funciona de verdade, o que só está simulado e o que você vai fazer agora.
 ```
 
 ## ⚠️⚠️⚠️ Atualização de 2026-12-11, noite — continua valendo no que não contradiz a de 12/12
