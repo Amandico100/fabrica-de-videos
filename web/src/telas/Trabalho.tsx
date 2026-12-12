@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, type ItemCatalogo, type Tarefa, type TomadaFonte, type Trabalho } from "../api";
 import { ComparadorImagens, ComparadorVideos } from "../Comparar";
 import { opcoesDe } from "../EscolhaModelo";
+import { SeloTerceiros } from "../componentes";
 import { Finalistas, PortaoCopy, PublicacoesDoVideo, ehTarefaCopy, tarefasComFinalistas } from "../trabalhoExtras";
 import {
   AVISO_SELO_IA,
@@ -164,7 +165,8 @@ export default function TrabalhoTela() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <EvidenciaSelo evidencia={r.evidencia} grande />
-            <EstadoSelo estado={t.estado} naFila={t.na_fila} />
+            <SeloTerceiros t={t} />
+            <EstadoSelo estado={t.estado} naFila={t.na_fila} filaPlaca={t.fila_placa} />
           </div>
         </div>
 
@@ -178,12 +180,32 @@ export default function TrabalhoTela() {
           </div>
         )}
 
+        {t.fila_placa && (
+          <div role="status" className="flex items-center gap-3 rounded-md border border-sky-400/50 bg-sky-400/10 px-4 py-2 text-sky-100">
+            <span aria-hidden="true" className="text-lg">⏳</span>
+            <span>
+              <strong>Na fila da placa alugada.</strong> Outro vídeo está usando a placa; este começa sozinho quando ele
+              terminar. Nada ligado e nada cobrado enquanto espera.
+            </span>
+          </div>
+        )}
+
+        {t.material_terceiros && t.fonte_direitos !== "referencia" && (
+          <div role="note" className="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-400/10 px-4 py-2 text-amber-100">
+            <span aria-hidden="true" className="text-lg">⚠</span>
+            <span>
+              <strong>Só teste — não publicar.</strong> Este vídeo usa foto ou vídeo de outra pessoa (por exemplo, de
+              outra loja). Ele nunca vai para a pasta de postar. Para publicar, use material seu ou do fornecedor.
+            </span>
+          </div>
+        )}
+
         {t.fonte_direitos === "referencia" && (
           <div role="note" className="flex items-center gap-3 rounded-md border border-amber-400 bg-amber-400/10 px-4 py-2 text-amber-100">
             <span aria-hidden="true" className="text-lg">⚠</span>
             <span>
-              <strong>Só para estudo — não publicar.</strong> O vídeo de origem é de outra pessoa (direitos:
-              referência). Para publicar, refaça a partir de material próprio, licenciado ou sintético.
+              <strong>Só para estudo — não publicar.</strong> O vídeo de origem é de outra pessoa (vídeo de
+              exemplo). Para publicar, refaça a partir de material próprio, licenciado ou sintético.
             </span>
           </div>
         )}

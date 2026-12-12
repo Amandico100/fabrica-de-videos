@@ -470,9 +470,9 @@ def decidir_selo(ia: list[str], pedido: bool | None) -> tuple[bool, str]:
                    "ligar se quiser.")
 
 
-TERCEIROS = ("este vídeo foi feito a partir de material de terceiros (vídeo marcado como "
-             "'referência'): ele não é publicado como está. Use um vídeo próprio, licenciado "
-             "ou gerado pela fábrica.")
+TERCEIROS = ("este vídeo foi feito a partir de material de terceiros (vídeo ou foto de outra "
+             "pessoa, usado só como exemplo): ele não é publicado como está. Use um vídeo "
+             "próprio, licenciado ou gerado pela fábrica.")
 
 
 def _motivo_terceiros(session: Session, job: Job) -> str | None:

@@ -37,6 +37,7 @@ from fabrica import (
     padroes,
     pendencias,
     personagens,
+    procedencia,
     recipes,
     referencias,
     roteiro,
@@ -135,6 +136,10 @@ class Runner:
         self._again: set[str] = set()
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
+        self._atual: str | None = None  # o trabalho que está rodando agora (só leitura)
+
+    def atual(self) -> str | None:
+        return self._atual
 
     def submit(self, job_id: str) -> bool:
         """Enfileira o trabalho. Se ele já está na fila ou rodando, fica anotado para rodar
@@ -158,6 +163,7 @@ class Runner:
     def _loop(self) -> None:
         while True:
             job_id = self._queue.get()
+            self._atual = job_id
             try:
                 engine.run_job(job_id)
             except locks.Busy as exc:
@@ -166,6 +172,8 @@ class Runner:
                 log.exception("trabalho %s caiu", job_id)
                 self._note(job_id, f"o trabalho caiu por um erro interno: {exc!r}", failed=True)
             finally:
+                self._atual = None
+                avisos_placa.esquecer(job_id)
                 with self._lock:
                     again = job_id in self._again
                     self._again.discard(job_id)
@@ -189,6 +197,49 @@ class Runner:
 
 
 runner = Runner()
+
+
+class AvisosPlaca(logging.Handler):
+    """Guarda, por trabalho, o aviso "na fila da placa alugada" que a sessão da placa escreve
+    no registro (logger `fabrica.placa`), para o painel mostrar no trabalho. Qualquer outra
+    linha da placa para o mesmo trabalho quer dizer que ele já pegou a placa: o aviso sai."""
+
+    PREFIXO = "na fila da placa"
+
+    def __init__(self, atual: Any) -> None:
+        super().__init__(level=logging.INFO)
+        self._atual = atual  # função que diz qual trabalho roda agora
+        self._avisos: dict[str, str] = {}
+        self._trava = threading.Lock()
+
+    def emit(self, record: logging.LogRecord) -> None:
+        job_id = self._atual()
+        if not job_id:
+            return
+        try:
+            texto = record.getMessage()
+        except Exception:  # noqa: BLE001 - registro mal formado não pode derrubar a placa
+            return
+        with self._trava:
+            if texto.startswith(self.PREFIXO):
+                self._avisos[job_id] = texto
+            else:
+                self._avisos.pop(job_id, None)
+
+    def de(self, job_id: str) -> str | None:
+        with self._trava:
+            return self._avisos.get(job_id)
+
+    def esquecer(self, job_id: str) -> None:
+        with self._trava:
+            self._avisos.pop(job_id, None)
+
+
+avisos_placa = AvisosPlaca(runner.atual)
+_log_placa = logging.getLogger("fabrica.placa")
+_log_placa.addHandler(avisos_placa)
+if _log_placa.level == logging.NOTSET or _log_placa.level > logging.INFO:
+    _log_placa.setLevel(logging.INFO)  # o aviso é INFO: sem isto, o registro o descartava antes
 
 
 class ColetaRunner:
@@ -328,11 +379,33 @@ def _job_brief(session: Session, job: Job) -> dict[str, Any]:
         "modo": job.mode,
         "estado": job.status,
         "na_fila": runner.is_active(job.id),
+        # Esperando a vez da placa alugada (outro vídeo está usando): o texto do aviso, ou None.
+        "fila_placa": avisos_placa.de(job.id) if runner.is_active(job.id) else None,
         "versao": job.version,
         "criado_em": job.created_at.isoformat(),
         "resumo": summary.as_dict() | {"evidencia": engine.worst_evidence(summary)},
         "videos": {name.split("/")[1]: _artifact_url(aid) for name, aid in summary.outputs.items()},
+        # Vídeo pronto feito com material de terceiros (ex.: foto de produto de outra loja):
+        # só teste, nunca vai para a pasta de postar. None = ainda não há vídeo pronto.
+        "material_terceiros": _material_terceiros(session, summary.outputs),
     }
+
+
+_TERCEIROS_CACHE: dict[tuple[str, ...], bool] = {}
+
+
+def _material_terceiros(session: Session, outputs: dict[str, str]) -> bool | None:
+    """Mesmo critério do lote (`campanhas.resumo_item`): algum vídeo entregue descende de
+    material marcado como de terceiros. Arquivo pronto não muda: a resposta fica guardada."""
+    chaves = recipes.delivered_keys(outputs)
+    if not chaves:
+        return None
+    ids = tuple(outputs[k] for k in chaves)
+    if ids not in _TERCEIROS_CACHE:
+        _TERCEIROS_CACHE[ids] = any(
+            procedencia.descende_de_referencia(procedencia.origens(session, aid)) for aid in ids
+        )
+    return _TERCEIROS_CACHE[ids]
 
 
 def _lote(session: Session, job: Job) -> list[dict[str, Any]]:

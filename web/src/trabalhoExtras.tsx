@@ -5,7 +5,7 @@ import { api, type Conta, type CopyLoja, type Publicacao, type Tarefa, type Trab
 import { nomeRede } from "./estrategia";
 import { CartaoVariacao } from "./loja";
 import { AcoesPublicacao, EstadoPublicacao } from "./publicacao";
-import { data } from "./texto";
+import { data, semJargao } from "./texto";
 import { Erro, EvidenciaSelo, mensagem, useCarregar } from "./ui";
 
 // ------------------------------------------------------------------ copy
@@ -391,7 +391,7 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
               type="button"
               className="btn btn-primary btn-small"
               disabled={simulado || (!!pv && !pv.pode_publicar)}
-              title={simulado ? "Vídeo simulado (teste) nunca é publicado." : pv && !pv.pode_publicar ? pv.motivo : undefined}
+              title={simulado ? "Vídeo simulado (teste) nunca é publicado." : pv && !pv.pode_publicar ? semJargao(pv.motivo) : undefined}
               onClick={() => setModo(modo === "pedir" ? "" : "pedir")}
             >
               Pedir publicação
@@ -403,7 +403,7 @@ export function PublicacoesDoVideo({ t, temIA }: { t: Trabalho; temIA: boolean }
         <p className="text-[0.82rem] text-red-200">Este vídeo é SIMULADO (teste): não dá para pedir publicação. Dá para registrar um link à mão só para testar a tela.</p>
       )}
       {!simulado && pv && !pv.pode_publicar && pv.motivo && (
-        <p className="text-[0.82rem] text-amber-200">Por que não dá para pedir agora: {pv.motivo}</p>
+        <p className="text-[0.82rem] text-amber-200">Por que não dá para pedir agora: {semJargao(pv.motivo)}</p>
       )}
       {pv && pv.selo_ia_motivo && <p className="text-[0.8rem] text-muted">Selo “feito com IA”: {pv.selo_ia_motivo}.</p>}
       <Erro onFechar={() => setErro(null)}>{erro}</Erro>

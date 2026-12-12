@@ -85,7 +85,19 @@ export function PontoEstado({ estado }: { estado: string }) {
   );
 }
 
-export function EstadoSelo({ estado, naFila }: { estado: string; naFila?: boolean }) {
+export function EstadoSelo({ estado, naFila, filaPlaca }: { estado: string; naFila?: boolean; filaPlaca?: string | null }) {
+  if (filaPlaca) {
+    // Esperando a placa alugada que outro vídeo está usando: nada ligado, nada cobrado.
+    return (
+      <span
+        title={filaPlaca}
+        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.8rem] font-semibold ring-1 ring-inset ${COR_ESTADO.pendente}`}
+      >
+        <PontoEstado estado="pendente" />
+        Na fila da placa
+      </span>
+    );
+  }
   const texto = naFila && estado !== "rodando" ? "Na fila" : rotuloEstado(estado);
   const chave = naFila && estado !== "rodando" ? "pendente" : estado;
   return (

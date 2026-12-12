@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { BotaoAcaoMercado } from "./acaoMercado";
 import { api, type ResumoMercado } from "./api";
 import { Esqueleto } from "./componentes";
-import { data, usd } from "./texto";
+import { data, limparMotivo, nomeDaRede, primeiraMaiuscula, usd } from "./texto";
 import { Erro, mensagem, useCarregar } from "./ui";
 
 function numero(n: number | null | undefined): string {
@@ -13,7 +13,7 @@ function numero(n: number | null | undefined): string {
 }
 
 /** Miniatura do item do mercado: a guardada pela fábrica, depois a da fonte, depois o título. */
-function MiniaturaMercado({ id, miniatura, titulo, proporcao }: { id: string; miniatura?: string | null; titulo: string; proporcao: string }) {
+function MiniaturaMercado({ id, miniatura, titulo, proporcao, rede }: { id: string; miniatura?: string | null; titulo: string; proporcao: string; rede?: string }) {
   // A fábrica só tem a miniatura guardada quando a fonte não mandou um endereço de fora
   // (sem miniatura ou com endereço de fora, pedir a guardada só dava erro 404).
   const guardada = !miniatura || miniatura.startsWith("http") ? null : `/api/inteligencia/miniaturas/${encodeURIComponent(id)}`;
@@ -33,6 +33,10 @@ function MiniaturaMercado({ id, miniatura, titulo, proporcao }: { id: string; mi
           onError={() => setTentativa((t) => t + 1)}
           className="h-full w-full object-cover"
         />
+      ) : rede ? (
+        <div className="grid h-full place-items-center bg-[radial-gradient(120%_80%_at_30%_15%,rgba(139,92,246,0.3),transparent_60%)] px-1 text-center text-[0.62rem] font-semibold leading-tight text-white/85">
+          {rede}
+        </div>
       ) : (
         <div className="grid h-full place-items-center px-1 text-center text-[0.6rem] leading-tight text-faint">{titulo.slice(0, 40)}</div>
       )}
@@ -101,12 +105,12 @@ export function MercadoNoInicio() {
               {r.nichos.map((n) => (
                 <li key={n.nicho} className="space-y-1.5 border-b border-line pb-3 last:border-0 last:pb-0">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-semibold capitalize">{n.nicho}</span>
+                    <span className="font-semibold">{primeiraMaiuscula(n.nicho)}</span>
                     <span className="text-[0.75rem] text-muted tabular" title="Soma dos sinais: só para comparar entre si; não é venda">
                       {n.pontos.toLocaleString("pt-BR")} pontos
                     </span>
                   </div>
-                  <p className="text-[0.84rem] leading-snug text-muted">{n.motivo}</p>
+                  <p className="text-[0.84rem] leading-snug text-muted">{limparMotivo(n.motivo)}</p>
                   {n.formato && <p className="text-[0.78rem] text-muted">Formato que combina: {n.formato}</p>}
                   <BotaoAcaoMercado acao={n.acao} />
                 </li>
@@ -137,7 +141,7 @@ export function MercadoNoInicio() {
                           </>
                         )}
                       </p>
-                      <p className="text-[0.8rem] leading-snug text-muted">{p.motivo}</p>
+                      <p className="text-[0.8rem] leading-snug text-muted">{limparMotivo(p.motivo)}</p>
                       <BotaoAcaoMercado acao={p.acao} />
                     </div>
                   </li>
@@ -152,7 +156,13 @@ export function MercadoNoInicio() {
             <ul className="space-y-3">
               {r.videos.map((v) => (
                 <li key={v.id} className="flex gap-3 border-b border-line pb-3 last:border-0 last:pb-0">
-                  <MiniaturaMercado id={v.id} miniatura={v.miniatura} titulo={v.titulo} proporcao="h-20 w-[3.4rem]" />
+                  <MiniaturaMercado
+                    id={v.id}
+                    miniatura={v.miniatura}
+                    titulo={v.titulo}
+                    proporcao="h-20 w-[3.4rem]"
+                    rede={nomeDaRede(v.acao && "url" in v.acao ? v.acao.url : "", v.acao && "plataforma" in v.acao ? (v.acao.plataforma as string | null) : null)}
+                  />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="line-clamp-2 text-[0.88rem] font-semibold leading-snug">{v.titulo || "Vídeo sem título"}</p>
                     <p className="text-[0.75rem] text-muted">
@@ -160,7 +170,7 @@ export function MercadoNoInicio() {
                       {v.visualizacoes != null && ` · ${numero(v.visualizacoes)} visualizações`}
                       {v.duracao != null && ` · ${Math.round(v.duracao)} s`}
                     </p>
-                    <p className="text-[0.8rem] leading-snug text-muted">{v.motivo}</p>
+                    <p className="text-[0.8rem] leading-snug text-muted">{limparMotivo(v.motivo)}</p>
                     <BotaoAcaoMercado acao={v.acao} />
                   </div>
                 </li>

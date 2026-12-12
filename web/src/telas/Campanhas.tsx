@@ -280,6 +280,10 @@ function PedirLote({
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const tetoLoteNum = numeroUsd(tetoLote);
+  // Loja: um estilo dos textos para todos (o da campanha) ou variar entre alguns, vídeo a vídeo.
+  const ehLoja = c.formato === "produto_narrado" || c.formato === "achadinhos";
+  const [variarEstilos, setVariarEstilos] = useState<string[]>([]);
+  const variando = ehLoja && !precisaFonte && variarEstilos.length >= 2;
 
   // Mudou o pedido: o rascunho antigo não vale mais (é cancelado no servidor).
   function mudou() {
@@ -296,7 +300,11 @@ function PedirLote({
     try {
       const l = await api.pedirLote(c.id, {
         qualidade,
-        ...(precisaFonte ? { itens: [...fontes].map((fonte_id) => ({ fonte_id })) } : { quantidade }),
+        ...(precisaFonte
+          ? { itens: [...fontes].map((fonte_id) => ({ fonte_id })) }
+          : variando
+            ? { itens: Array.from({ length: quantidade }, (_, i) => ({ params: { estilo_visual: variarEstilos[i % variarEstilos.length] } })) }
+            : { quantidade }),
         ...(ehAchadinhos ? { params: { ofertas_ids: ofertasIds } } : {}),
         teto_por_video_usd: tetoNum != null && Number.isFinite(tetoNum) ? tetoNum : null,
         confirmar: false,
@@ -404,6 +412,17 @@ function PedirLote({
           />
         </div>
       )}
+      {ehLoja && !precisaFonte && (
+        <EstiloDoLote
+          estiloCampanha={typeof c.params?.estilo_visual === "string" ? c.params.estilo_visual : ""}
+          escolhidos={variarEstilos}
+          quantidade={quantidade}
+          onMudar={(v) => {
+            mudou();
+            setVariarEstilos(v);
+          }}
+        />
+      )}
       {qualidades.length > 0 && (
         <fieldset>
           <legend className="field-label">Qualidade</legend>
@@ -505,6 +524,89 @@ function PedirLote({
         </div>
       )}
     </form>
+  );
+}
+
+/** "Um estilo para todos" (o da campanha) ou "variar entre" alguns estilos, um por vídeo, em rodízio. */
+function EstiloDoLote({
+  estiloCampanha,
+  escolhidos,
+  quantidade,
+  onMudar,
+}: {
+  estiloCampanha: string;
+  escolhidos: string[];
+  quantidade: number;
+  onMudar: (v: string[]) => void;
+}) {
+  const estilos = useCarregar(() => api.estilosLoja(), []);
+  const lista = estilos.dados?.estilos ?? [];
+  const padrao = estiloCampanha || estilos.dados?.padrao || "";
+  const nome = (id: string) => lista.find((e) => e.id === id)?.nome ?? id;
+  const [variar, setVariar] = useState(escolhidos.length >= 2);
+  return (
+    <fieldset className="space-y-1.5">
+      <legend className="field-label">Estilo dos textos</legend>
+      <div className="grid gap-1.5">
+        <label className={`cursor-pointer rounded-[9px] border p-2 text-sm ${!variar ? "border-accent bg-accent-soft/70" : "border-line hover:border-line-strong"}`}>
+          <input
+            type="radio"
+            className="mr-1.5"
+            checked={!variar}
+            onChange={() => {
+              setVariar(false);
+              onMudar([]);
+            }}
+          />
+          <span className="font-semibold">Um estilo para todos</span>
+          {padrao && <span className="text-muted"> ({nome(padrao)}, o da campanha)</span>}
+        </label>
+        <label className={`cursor-pointer rounded-[9px] border p-2 text-sm ${variar ? "border-accent bg-accent-soft/70" : "border-line hover:border-line-strong"}`}>
+          <input
+            type="radio"
+            className="mr-1.5"
+            checked={variar}
+            onChange={() => {
+              setVariar(true);
+              if (escolhidos.length < 2 && lista.length >= 2) {
+                const primeiros = [padrao, ...lista.map((e) => e.id).filter((id) => id !== padrao)].filter(Boolean).slice(0, 3);
+                onMudar(primeiros);
+              }
+            }}
+          />
+          <span className="font-semibold">Variar entre estilos</span>
+          <span className="mt-0.5 block text-[0.78rem] text-muted">Cada vídeo sai com um estilo, em rodízio. Bom para testar qual chama mais atenção.</span>
+        </label>
+      </div>
+      {variar && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Estilos para variar">
+          {lista.map((e) => {
+            const marcado = escolhidos.includes(e.id);
+            return (
+              <button
+                key={e.id}
+                type="button"
+                aria-pressed={marcado}
+                title={e.descricao}
+                onClick={() => onMudar(marcado ? escolhidos.filter((x) => x !== e.id) : [...escolhidos, e.id])}
+                className={`rounded-full px-2.5 py-1 text-[0.8rem] font-semibold ring-1 ring-inset ${
+                  marcado ? "bg-accent-soft text-accent-strong ring-accent/50" : "bg-white/[0.04] text-muted ring-line hover:text-ink"
+                }`}
+              >
+                {e.nome}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {variar && escolhidos.length < 2 && <p className="text-[0.78rem] text-amber-200">Marque pelo menos 2 estilos para variar.</p>}
+      {variar && escolhidos.length >= 2 && (
+        <p className="field-help">
+          {Array.from({ length: Math.min(quantidade, 6) }, (_, i) => `vídeo ${i + 1}: ${nome(escolhidos[i % escolhidos.length]!)}`).join(" · ")}
+          {quantidade > 6 ? " · …" : ""}
+        </p>
+      )}
+    </fieldset>
   );
 }
 
@@ -754,7 +856,15 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
                 className={`relative aspect-[9/16] overflow-hidden rounded-[10px] bg-stage ring-1 ${it.evidencia === "simulado" ? "ring-2 ring-ev-simulado" : "ring-line"}`}
               >
                 {(it.miniatura || it.job_id) && (
-                  <img src={it.miniatura ?? api.miniaturaUrl(it.job_id!)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                  <img
+                    src={it.miniatura ?? api.miniaturaUrl(it.job_id!)}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.visibility = "hidden";
+                    }}
+                    className="h-full w-full object-cover"
+                  />
                 )}
                 <div className="absolute left-1.5 top-1.5 flex flex-wrap gap-1">
                   <EvidenciaSelo evidencia={it.evidencia || "nenhuma"} />
@@ -791,6 +901,8 @@ function DetalheLote({ id, onMudou }: { id: string; onMudou: () => Promise<void>
                 <span className="text-muted">
                   Vídeo {it.ordem}
                   {ehVariacao && ` (variação${ordemBase ? ` do ${ordemBase}` : ""})`}
+                  {typeof (it.entrada?.params as Record<string, unknown> | undefined)?.estilo_visual === "string" &&
+                    `, estilo ${(it.entrada.params as Record<string, string>).estilo_visual}`}
                 </span>
                 <span className="tabular">{brl(it.custo_brl)}</span>
               </div>

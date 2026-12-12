@@ -4,6 +4,7 @@ import { api, type ImagemPersonagem, type Personagem, type ProjetoCompleto } fro
 import { ROTULO_RECEITA, brl, data, duracao, rotuloDireitos, usd } from "../texto";
 import { Carregando, Erro, EstadoSelo, EvidenciaSelo, Vazio, mensagem, useCarregar } from "../ui";
 import NovoTrabalhoForm from "./NovoTrabalho";
+import { MiniaturaLinha, SeloTerceiros } from "../componentes";
 import Mineracao from "./Mineracao";
 import Referencias from "./Referencias";
 import Padroes from "./Padroes";
@@ -153,12 +154,7 @@ function AbaTrabalhos({ p }: { p: ProjetoCompleto }) {
               t.resumo.evidencia === "simulado" ? "border-l-4 border-ev-simulado" : "border-l-4 border-transparent"
             }`}
           >
-            <img
-              src={api.miniaturaUrl(t.id)}
-              alt=""
-              loading="lazy"
-              className="h-16 w-9 shrink-0 rounded-[6px] bg-stage object-cover ring-1 ring-line"
-            />
+            <MiniaturaLinha jobId={t.id} />
             <div className="min-w-[14rem] flex-1">
               <div className="font-semibold">{t.fonte_titulo || "Vídeo sem título"}</div>
               <div className="text-[0.82rem] text-muted">
@@ -167,7 +163,8 @@ function AbaTrabalhos({ p }: { p: ProjetoCompleto }) {
               </div>
             </div>
             <EvidenciaSelo evidencia={t.resumo.evidencia} />
-            <EstadoSelo estado={t.estado} naFila={t.na_fila} />
+            <SeloTerceiros t={t} />
+            <EstadoSelo estado={t.estado} naFila={t.na_fila} filaPlaca={t.fila_placa} />
             <div className="w-28 text-right text-sm tabular">
               <div>{brl(t.resumo.cost_brl)}</div>
               <div className="text-[0.78rem] text-muted">{usd(t.resumo.cost_usd)}</div>

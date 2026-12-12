@@ -134,12 +134,16 @@ export interface TrabalhoBreve {
   modo: string;
   estado: Estado;
   na_fila: boolean;
+  /** Esperando a vez da placa alugada (outro vídeo está usando): o aviso do motor, ou nulo. */
+  fila_placa?: string | null;
   versao: number;
   criado_em: string;
   resumo: ResumoTrabalho;
   videos: Partial<
-    Record<"original" | "montar" | "cameras" | "legendar" | "som" | "comparar", string | null>
+    Record<"original" | "montar" | "cameras" | "legendar" | "som" | "comparar" | "loja" | string, string | null>
   >;
+  /** Vídeo pronto feito com material de terceiros: só teste. Nulo = ainda sem vídeo pronto. */
+  material_terceiros?: boolean | null;
 }
 
 export interface Parada {
@@ -877,7 +881,8 @@ export interface Lote {
 export interface NovoLote {
   quantidade?: number;
   qualidade?: string;
-  itens?: { fonte_id: string; params?: Record<string, unknown> }[];
+  /** Um item por vídeo: fonte (formatos que partem de um vídeo) e/ou parâmetros só dele (ex.: estilo). */
+  itens?: { fonte_id?: string; params?: Record<string, unknown> }[];
   /** Parâmetros que valem para todos os vídeos do lote (ex.: achadinhos: `ofertas_ids`). */
   params?: Record<string, unknown>;
   teto_por_video_usd?: number | null;

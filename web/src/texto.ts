@@ -45,7 +45,7 @@ export const ROTULO_CAPACIDADE: Record<string, string> = {
   "compose.multicam": "Jogo de câmeras",
   "audio.master": "Acabamento de som",
   "collect.list": "Coleta: listar vídeos de um perfil",
-  "collect.download": "Coleta: baixar vídeo de referência",
+  "collect.download": "Coleta: baixar o vídeo de exemplo",
   "image.edit": "Edição de imagem",
   "image.framing": "Medir enquadramento",
   "audio.speech": "Voz gerada",
@@ -125,6 +125,7 @@ export function rotuloEtapa(chave: string): string {
         som: "Acabamento de som",
         "montar-cenas": "Montagem das cenas",
         voz: "Voz no vídeo",
+        loja: "Vídeo do produto",
       }[nome] ?? nome
     );
   }
@@ -316,6 +317,60 @@ export const ROTULO_PLATAFORMA: Record<string, string> = {
   instagram: "Instagram",
   outro: "Outro site",
 };
+
+/** Nome da rede a partir da plataforma informada ou do endereço do vídeo. */
+export function nomeDaRede(link?: string | null, plataforma?: string | null): string {
+  if (plataforma && ROTULO_PLATAFORMA[plataforma]) return ROTULO_PLATAFORMA[plataforma]!;
+  const l = (link ?? "").toLowerCase();
+  if (l.includes("tiktok.")) return "TikTok";
+  if (l.includes("youtube.") || l.includes("youtu.be")) return "YouTube";
+  if (l.includes("instagram.")) return "Instagram";
+  if (l.includes("kwai")) return "Kwai";
+  if (l.includes("facebook.")) return "Facebook";
+  return "Vídeo";
+}
+
+/** "@perfil" a partir de um endereço de perfil (tiktok.com/@perfil, youtube.com/@canal). */
+function arrobaDoEndereco(url: string): string {
+  const m = url.match(/\/@([\w.-]+)/);
+  if (m) return `@${m[1]}`;
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "o perfil";
+  }
+}
+
+/**
+ * Motivo do mercado sem endereço cru: "58× a mediana de https://www.tiktok.com/@x" vira
+ * "58× a mediana de @x"; números longos ficam com até 1 casa ("58,1×").
+ */
+export function limparMotivo(texto: string | null | undefined): string {
+  if (!texto) return "";
+  return texto
+    .replace(/https?:\/\/[^\s;,)]+/g, (url) => arrobaDoEndereco(url))
+    .replace(/(\d+)\.(\d+)×/g, (_m, a: string, b: string) => `${a},${b.slice(0, 1)}×`)
+    .replace(/(\d+),0×/g, "$1×");
+}
+
+/**
+ * Texto do motor com a palavra técnica "referência" (material de terceiros) trocada por
+ * linguagem simples, antes de mostrar ao dono.
+ */
+export function semJargao(texto: string | null | undefined): string {
+  if (!texto) return "";
+  return texto
+    .replace(/\s*\((?:vídeo )?marcad[oa] como ['"“]?referência['"”]?\)/gi, "")
+    .replace(/marcad([oa]) como ['"“]?referência['"”]?/gi, "marcad$1 como material de outra pessoa")
+    .replace(/\(direitos: referência\)/gi, "")
+    .replace(/vídeo de referência/gi, "vídeo de exemplo")
+    .replace(/\breferência\b/gi, "material de outra pessoa");
+}
+
+/** Primeira letra maiúscula, o resto como veio ("beleza e cuidados com a pele"). */
+export function primeiraMaiuscula(texto: string): string {
+  return texto ? texto.charAt(0).toUpperCase() + texto.slice(1) : texto;
+}
 
 const fmtInteiro = new Intl.NumberFormat("pt-BR");
 

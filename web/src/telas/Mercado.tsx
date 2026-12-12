@@ -5,8 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { BotaoAcaoMercado } from "../acaoMercado";
 import { ErroApi, api, type ItemRanking, type NichoSugerido, type NumeroMercado, type Projeto, type SugestoesMercado } from "../api";
-import { Cabecalho, GradeEsqueleto, VazioBonito } from "../componentes";
-import { data } from "../texto";
+import { Cabecalho, GradeEsqueleto, QuadroNeutro, VazioBonito } from "../componentes";
+import { data, limparMotivo, nomeDaRede, primeiraMaiuscula } from "../texto";
 import { Erro, mensagem, useCarregar } from "../ui";
 
 function numero(n: unknown): string {
@@ -121,8 +121,8 @@ export default function Mercado() {
               <div className="space-y-6">
                 {nichosComVideo.map((n) => (
                   <div key={n} className="space-y-2">
-                    <h3 className="text-lg font-semibold capitalize">
-                      {n} <span className="font-normal text-muted tabular">{porNicho[n]!.length}</span>
+                    <h3 className="text-lg font-semibold">
+                      {primeiraMaiuscula(n)} <span className="font-normal text-muted tabular">{porNicho[n]!.length}</span>
                     </h3>
                     <ul className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-5">
                       {porNicho[n]!.map((v) => (
@@ -245,7 +245,7 @@ function BotaoVarrer({ onTerminou }: { onTerminou: () => Promise<void> }) {
   );
 }
 
-function Miniatura({ item, proporcao }: { item: ItemRanking; proporcao: string }) {
+function Miniatura({ item, proporcao, rede }: { item: ItemRanking; proporcao: string; rede?: boolean }) {
   // A fábrica só tem a miniatura guardada quando a fonte não mandou um endereço de fora
   // (sem miniatura ou com endereço de fora, pedir a guardada só dava erro 404).
   const guardada = !item.miniatura || item.miniatura.startsWith("http") ? null : `/api/inteligencia/miniaturas/${encodeURIComponent(item.id)}`;
@@ -264,6 +264,12 @@ function Miniatura({ item, proporcao }: { item: ItemRanking; proporcao: string }
           referrerPolicy="no-referrer"
           onError={() => setTentativa((t) => t + 1)}
           className="h-full w-full object-cover"
+        />
+      ) : rede ? (
+        // A rede não manda a capa do vídeo (TikTok): quadro neutro com o nome da rede, sem baixar nada.
+        <QuadroNeutro
+          titulo={nomeDaRede(item.link, item.acao && "plataforma" in item.acao ? (item.acao.plataforma as string | null) : null)}
+          texto={item.autor ? `@${item.autor.replace(/^@/, "")}` : undefined}
         />
       ) : (
         <div className="grid h-full place-items-center px-3 text-center text-sm text-faint">{item.titulo}</div>
@@ -422,7 +428,7 @@ function CartaoProduto({ item, projetos }: { item: ItemRanking; projetos: Projet
           {item.nicho && item.nicho !== "outro" ? `, ${item.nicho}` : ""}
         </div>
         <Numeros numeros={item.numeros ?? []} />
-        {item.motivo && <p className="text-[0.78rem] leading-snug text-muted">{item.motivo}</p>}
+        {item.motivo && <p className="text-[0.78rem] leading-snug text-muted">{limparMotivo(item.motivo)}</p>}
         <div className="mt-auto space-y-1.5 pt-1">
           {item.acao ? <BotaoAcaoMercado acao={item.acao} /> : null}
           <Acoes item={item} projetos={projetos} tipo="produto" soDescartar={!!item.acao} />
@@ -436,7 +442,7 @@ function CartaoVideo({ item, projetos }: { item: ItemRanking; projetos: Projeto[
   return (
     <li className="panel flex flex-col overflow-hidden">
       <a href={item.link} target="_blank" rel="noreferrer" className="group relative block">
-        <Miniatura item={item} proporcao="aspect-[9/12]" />
+        <Miniatura item={item} proporcao="aspect-[9/12]" rede />
         <span className="absolute left-2 top-2 rounded-full bg-amber-400 px-2 py-0.5 text-[0.7rem] font-bold text-amber-950">De outra conta</span>
         {item.vezes_a_mediana != null && (
           <span className="absolute bottom-2 left-2 rounded-md bg-black/80 px-2 py-0.5 font-display text-lg font-semibold tabular text-white">
@@ -456,9 +462,14 @@ function CartaoVideo({ item, projetos }: { item: ItemRanking; projetos: Projeto[
           {numero(item.visualizacoes)} visualizações
           {item.vezes_a_mediana != null && <span className="text-muted"> ({numero(item.vezes_a_mediana)}× a mediana do perfil)</span>}
         </div>
-        {item.motivo && <p className="text-[0.78rem] leading-snug text-muted">{item.motivo}</p>}
+        {motivoVideo(item) && <p className="text-[0.78rem] leading-snug text-muted">{motivoVideo(item)}</p>}
         <div className="mt-auto space-y-1.5 pt-1">
           {item.acao ? <BotaoAcaoMercado acao={item.acao} /> : null}
+          {item.link && (
+            <a href={item.link} target="_blank" rel="noreferrer" className="btn btn-secondary btn-small w-full">
+              Abrir vídeo ↗
+            </a>
+          )}
           <Acoes item={item} projetos={projetos} tipo="video" soDescartar={!!item.acao} />
         </div>
       </div>
@@ -466,16 +477,24 @@ function CartaoVideo({ item, projetos }: { item: ItemRanking; projetos: Projeto[
   );
 }
 
+/** O motivo do vídeo sem repetir o "× a mediana" (já aparece na linha das visualizações). */
+function motivoVideo(item: ItemRanking): string {
+  const partes = limparMotivo(item.motivo)
+    .split("; ")
+    .filter((p) => p && !(item.vezes_a_mediana != null && /× a mediana/.test(p)));
+  return partes.join("; ");
+}
+
 function CartaoNicho({ n }: { n: NichoSugerido }) {
   return (
     <li className="panel space-y-2 p-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="font-display text-xl font-semibold capitalize">{n.nicho}</h3>
+        <h3 className="font-display text-xl font-semibold">{primeiraMaiuscula(n.nicho)}</h3>
         <span className="text-[0.78rem] text-muted tabular" title="Soma dos sinais: só para comparar nichos entre si">
           {n.pontos.toLocaleString("pt-BR")} pontos
         </span>
       </div>
-      <p className="text-sm">{n.motivo}</p>
+      <p className="text-sm">{limparMotivo(n.motivo)}</p>
       {n.paises.length > 0 && <p className="text-[0.8rem] text-muted">Países: {n.paises.join(", ")}</p>}
       {n.formato && (
         <p className="text-sm">

@@ -138,6 +138,8 @@ export function MidiaQueToca({
     return () => obs.disconnect();
   }, [sempre]);
   const tocar = !!video && (ativo || visivel);
+  // Trabalho antigo (ou sem nada pronto) não tem miniatura: quadro neutro no lugar do buraco.
+  const [falhou, setFalhou] = useState(false);
   // O vídeo só entra na página na primeira vez que é pedido (nada de 30 vídeos baixando juntos).
   const [montado, setMontado] = useState(false);
   useEffect(() => {
@@ -151,17 +153,19 @@ export function MidiaQueToca({
   }, [tocar, montado]);
   return (
     <div ref={caixa} className={`relative h-full w-full ${className}`}>
-      {imagem && (
+      {(!imagem || falhou) && <QuadroNeutro texto={video ? "Passe o mouse para ver" : "Sem prévia"} />}
+      {imagem && !falhou && (
         <img
           src={imagem}
           alt={alt}
           loading="lazy"
           decoding="async"
           onLoad={() => setCarregou(true)}
+          onError={() => setFalhou(true)}
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${carregou ? "opacity-100" : "opacity-0"}`}
         />
       )}
-      {!carregou && imagem && <div aria-hidden="true" className="esqueleto absolute inset-0" />}
+      {!carregou && !falhou && imagem && <div aria-hidden="true" className="esqueleto absolute inset-0" />}
       {video && montado && (
         <video
           ref={ref}
@@ -174,6 +178,27 @@ export function MidiaQueToca({
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${tocar ? "opacity-100" : "opacity-0"}`}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * Quadro neutro para quando não há imagem (trabalho antigo sem miniatura, vídeo de outra conta
+ * cuja rede não manda a capa). `titulo` grande no meio (ex.: o nome da rede), `texto` pequeno.
+ */
+export function QuadroNeutro({ titulo, texto, className = "" }: { titulo?: string; texto?: string; className?: string }) {
+  return (
+    <div
+      aria-hidden={!titulo}
+      className={`absolute inset-0 flex flex-col items-center justify-center gap-2 overflow-hidden bg-[radial-gradient(120%_80%_at_30%_15%,rgba(139,92,246,0.22),transparent_60%),radial-gradient(90%_70%_at_80%_90%,rgba(56,189,248,0.14),transparent_60%)] bg-stage px-3 text-center ${className}`}
+    >
+      <span className="grid h-11 w-11 place-items-center rounded-full bg-white/10 ring-1 ring-white/15">
+        <svg viewBox="0 0 24 24" className="ml-0.5 h-5 w-5 fill-white/80" aria-hidden="true">
+          <path d="M8 5.5v13l11-6.5z" />
+        </svg>
+      </span>
+      {titulo && <span className="font-display text-lg font-semibold tracking-tight text-white/90">{titulo}</span>}
+      {texto && <span className="line-clamp-3 text-[0.75rem] leading-snug text-slate-300/80">{texto}</span>}
     </div>
   );
 }
@@ -195,7 +220,7 @@ export function EtiquetaPrevia({ p }: { p: PreviaFormato }) {
             : "bg-amber-400 text-amber-950"
       }`}
     >
-      {nosso ? "Nosso resultado" : teste ? "Teste interno" : "Referência"}
+      {nosso ? "Nosso resultado" : teste ? "Teste interno" : "De outra conta"}
     </span>
   );
 }
@@ -296,7 +321,42 @@ export function CartaoFormato({
 /** Melhor vídeo para mostrar de um trabalho: o mais acabado que existir. */
 export function videoDoTrabalho(t: TrabalhoBreve): string | null {
   const v = t.videos ?? {};
-  return v.som ?? v.legendar ?? v.cameras ?? v.montar ?? v.comparar ?? null;
+  // Receitas de loja, voz e cenas entregam com outro nome (loja, montar-cenas, voz).
+  for (const k of ["som", "legendar", "cameras", "loja", "montar-cenas", "montar", "voz", "comparar"]) {
+    if (v[k]) return v[k]!;
+  }
+  return null;
+}
+
+/** Miniatura pequena das listas de trabalhos; sem miniatura (trabalho antigo), quadro neutro. */
+export function MiniaturaLinha({ jobId }: { jobId: string }) {
+  const [falhou, setFalhou] = useState(false);
+  return (
+    <span className="relative block h-16 w-9 shrink-0 overflow-hidden rounded-[6px] bg-stage ring-1 ring-line">
+      {falhou ? (
+        <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-[radial-gradient(120%_80%_at_30%_15%,rgba(139,92,246,0.25),transparent_60%)]">
+          <svg viewBox="0 0 24 24" className="ml-0.5 h-3.5 w-3.5 fill-white/60">
+            <path d="M8 5.5v13l11-6.5z" />
+          </svg>
+        </span>
+      ) : (
+        <img src={api.miniaturaUrl(jobId)} alt="" loading="lazy" onError={() => setFalhou(true)} className="h-full w-full object-cover" />
+      )}
+    </span>
+  );
+}
+
+/** Selos que valem para qualquer cartão de trabalho: material de terceiros. */
+export function SeloTerceiros({ t, pequeno }: { t: Pick<TrabalhoBreve, "material_terceiros" | "fonte_direitos">; pequeno?: boolean }) {
+  if (!t.material_terceiros || t.fonte_direitos === "referencia") return null;
+  return (
+    <span
+      className={`rounded bg-amber-400/90 font-bold text-black ${pequeno ? "px-1.5 py-0.5 text-[0.68rem]" : "px-2 py-0.5 text-[0.75rem]"}`}
+      title="Feito com vídeo ou foto de outra pessoa: serve só para teste e nunca vai para a pasta de postar."
+    >
+      terceiros: só teste
+    </span>
+  );
 }
 
 const ROTULO_ORIGEM_MINIATURA: Partial<Record<OrigemMiniatura, string>> = {
@@ -360,6 +420,7 @@ export function CartaoVideo({ t, origem }: { t: TrabalhoBreve; origem?: OrigemMi
               Base de terceiros
             </span>
           )}
+          <SeloTerceiros t={t} pequeno />
         </div>
         <div className="absolute inset-x-0 bottom-0 space-y-1 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-2.5 pt-10">
           {rotuloOrigem && (
@@ -367,7 +428,7 @@ export function CartaoVideo({ t, origem }: { t: TrabalhoBreve; origem?: OrigemMi
               {rotuloOrigem}
             </span>
           )}
-          <EstadoSelo estado={t.estado} naFila={t.na_fila} />
+          <EstadoSelo estado={t.estado} naFila={t.na_fila} filaPlaca={t.fila_placa} />
         </div>
       </div>
       <div className="px-0.5 pt-2">

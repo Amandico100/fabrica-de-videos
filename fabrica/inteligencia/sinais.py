@@ -378,7 +378,7 @@ def videos_para_modelar(
                 pontos -= 6  # menos de 48 h: ainda não provou
             motivo = []
             if nota.selo == "estourou":
-                motivo.append(f"{vezes:g}× a mediana de {grupo}")
+                motivo.append(f"{vezes:g}× a mediana de {nome_do_grupo(grupo)}")
             elif nota.selo == "acima_do_normal":
                 motivo.append(f"{vezes:g}× a mediana (acima do normal)")
             if curto:
@@ -404,6 +404,19 @@ def videos_para_modelar(
             })  # fmt: skip
     linhas.sort(key=lambda x: (-x["pontos"], -(x["visualizacoes"] or 0)))
     return linhas[:limite]
+
+
+def nome_do_grupo(grupo: str) -> str:
+    """Nome de gente para o motivo: o endereço cru do perfil vira `@perfil` (ou o nome do canal)."""
+    texto = str(grupo or "").strip()
+    if "://" not in texto:
+        return texto
+    caminho = texto.split("://", 1)[1].split("?", 1)[0].split("#", 1)[0].rstrip("/")
+    pedacos = [p for p in caminho.split("/")[1:] if p]
+    if not pedacos:
+        return caminho.split("/", 1)[0].removeprefix("www.")
+    arroba = next((p for p in pedacos if p.startswith("@")), None)
+    return arroba or pedacos[-1]
 
 
 def por_nicho(videos: list[dict[str, Any]], *, por_grupo: int = 3,

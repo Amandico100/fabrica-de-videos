@@ -364,10 +364,11 @@ def ass_por_cima(
         linha("Item", estilo, fonte, tam["item"], estilo.cor_texto_item, estilo.cor_item, 8,
               ml, mr, y_texto),
         # Com caixa: letra na caixa da chamada. Sem caixa: letra na cor da chamada com o
-        # contorno do estilo (letra e contorno da mesma cor sumiriam).
+        # contorno ESCURO da legenda (o contorno claro do neon sumia em cima de produto
+        # colorido: a chamada é o texto que mais precisa ser lido).
         linha("Chamada", estilo, fonte, tam["chamada"],
               estilo.cor_texto_item if estilo.caixa else estilo.cor_chamada,
-              estilo.cor_chamada if estilo.caixa else estilo.cor_fundo, 5, ml, mr, 0),
+              estilo.cor_chamada if estilo.caixa else estilo.contorno_legenda, 5, ml, mr, 0),
     ]  # fmt: skip
     eventos: list[str] = []
     brilho = f"{{\\blur{estilo.desfoque}}}" if estilo.desfoque else ""
