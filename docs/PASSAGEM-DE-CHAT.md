@@ -4,7 +4,54 @@ Este documento é para o **próximo chat do Claude** que assumir a fábrica de v
 
 Método copiado do AutoBrokers (lido, nunca editado): o chat que termina deixa o estado medido, o que não deve ser refeito, as decisões do dono, a fila e o **texto de abertura** que o dono cola no chat novo. O chat novo desconfia de tudo, inclusive dos números daqui, e confere antes de agir.
 
-## ⚠️⚠️⚠️ Atualização de 2026-12-11, noite — vale mais que tudo abaixo
+## ⚠️⚠️⚠️⚠️ Atualização de 2026-12-12 (sábado), madrugada — vale mais que tudo abaixo
+
+**Onde estamos:** a máquina de vendas está construída de ponta a ponta no código e no painel, testada (bateria inteira verde na última conferência; confira o número no item 00 do `ESTADO.md`), e salva no GitHub. Leia, nesta ordem, antes de qualquer ação: `CLAUDE.md`; `ESTADO.md` **item 00 inteiro** (respostas do dono, o que cada frente entregou, veredito dele sobre áudio, rodada 4, validação paga); `docs/VISAO-DO-DONO.md` seção 0; `docs/specs/SPEC-021-contratos-da-rodada-4.md` (rotas novas).
+
+**O que é real e o que é só simulado (não confundir ao falar com o dono):**
+- Real e provado: formatos de loja (produto narrado, achadinhos, copy, 6 estilos); inteligência de mercado com fontes grátis; leitura pública de números de TikTok e YouTube; ficha no nível máximo com juiz; painel inteiro (passeios clicados com simulados numa cópia dos dados).
+- Pronto no código, só testado com placa de mentira: voz por gravação pelo comando próprio (`audio.voice_convert`; o mesmo `voz.sh` já rodou de verdade dentro do modelar), criar voz do personagem, fala nova no modelar, apresentador de IA, camadas, vídeo com várias tomadas, nível máximo na placa.
+- Só com dublês: publicar pelo painel (não há conta cadastrada; teste nunca publica).
+- **Modelar em placa real: PROVADO em 12/12 de madrugada** (5 s do vídeo do dono, uma tomada, nível padrão, voz trocada; US$ 0,20 no total; placa apagada e conferida). Achou e corrigiu 5 defeitos reais; detalhes e o que NÃO foi provado no item 00 do `ESTADO.md`. O medidor de boca não serve para corpo inteiro (o original do dono também tira nota baixa): **falta a opinião do dono sobre rosto, boca e voz** (perguntado no chat e em `TAREFAS-DO-AMANDUS.md`).
+
+**Veredito do dono sobre áudio (11/12, meia-noite):** só a troca de voz feita a partir de um áudio humano ficou boa; toda voz criada do texto (aberta ou ElevenLabs) e os vídeos de fala nova ficaram "muito abaixo". Padrão de voz = gravação de gente convertida para a voz do personagem. Não mostrar áudio a ele como "pronto" só porque o medidor passou. Pergunta aberta: nos vídeos de fala nova, o ruim era a voz, a boca ou os dois?
+
+**Dinheiro:** RunPod US$ 3,56 em 12/12 às 3h (conferir com `fabrica placa estado`); OpenAI ≈ US$ 5,3. Depósito de US$ 10 no RunPod ainda NÃO feito. Todo gasto novo no RunPod espera o "liberado" dele, um teste por vez, com teto e critério escritos antes. Menores testes pagos já escritos estão no fim do item 00.
+
+**Fila sugerida (o dono quer o máximo pronto no domingo 13/12, reunião com a amiga do TikTok Shop):**
+1. Projeto de demonstração no `dados/` real: "Casa e cozinha" com 3 ofertas (as que ele mandar; se não mandar, as do topo do Mercado), campanha, lote de produto narrado e achadinhos, pasta pronta. Conferir o painel de verdade em `fabrica servir`, com os dados reais, clicando (até aqui os passeios foram em cópia com simulados).
+2. Pedir "liberado" para o menor teste de voz por gravação (≈ US$ 0,07) e, se ele gravar uma fala, o apresentador de 9 s (≈ US$ 0,12).
+3. Pendências do motor: receitas de loja e `narrar` usarem a voz da ficha; fila de verdade para a placa (hoje o segundo vídeo é recusado na hora); lote juntando vídeos de trabalhos diferentes numa sessão de placa; finalistas nas gerações do modelar nível máximo; modo simulado do laço de imagem; motivo dos vídeos do Mercado sem endereço cru; aceitar `.webm` nas rotas de voz do personagem (a rota `/api/projetos/{slug}/audios` já aceita).
+4. Depois do depósito: provas P1 (produto colado de volta) e P2 (manequim e carrossel) e os formatos "produto na mão" e "manequim"; conta no Vast.ai na semana seguinte.
+5. EchoTik (conta grátis do dono) para vendas do TikTok Shop; Upload-Post (US$ 24/mês) só quando houver contas.
+
+**Como trabalhar (o que deu certo neste chat):** um construtor por frente, com lista de arquivos própria; revisão independente só de leitura depois; eu rodo a bateria inteira e salvo; nada de commit pelos agentes; gasto zero nas rodadas de construção. A máquina é lenta: a bateria inteira leva cerca de 1 hora.
+
+**Texto de abertura para o dono colar no chat novo:**
+
+```
+Continue a fábrica de vídeos (máquina de vendas). Você é o líder técnico e dono do código; eu sou o Amandus, fundador, não sou desenvolvedor.
+
+Antes de qualquer ação, leia nesta ordem: CLAUDE.md; o item 00 inteiro do ESTADO.md; a seção 0 de docs/VISAO-DO-DONO.md; o primeiro bloco de docs/PASSAGEM-DE-CHAT.md; docs/specs/SPEC-021-contratos-da-rodada-4.md. O plano (docs/PLANO-MAQUINA-DE-VENDAS.md) é só referência.
+
+O que eu quero, sem interpretação:
+1. Uma máquina completa de vendas: descobrir o que vende, criar vídeos em massa com qualidade nível Higgsfield / Google Flow, sem parecer IA, a preço de custo, postar e medir. Eu preciso ganhar dinheiro com isso.
+2. Formatos: modelar vídeos de especialistas e influencers (é o padrão), criar do zero com roteiro, manequim, produto sendo usado, achadinhos, UGC com meus próprios influencers.
+3. Tudo pelo painel, em modo escuro, com cara de ferramenta famosa. Nicho é escolha minha por projeto; você também sugere nichos e tendências com número e motivo.
+4. Três níveis de qualidade (Rascunho, Padrão, Máximo) com o preço antes de gerar. Fichas e imagens-base sempre no máximo, com limite de gasto.
+5. Áudio: só me convenceu a voz feita a partir de uma gravação de gente (troca de voz). Voz criada só do texto ficou muito abaixo; não me mostre isso como pronto.
+6. Construa a todo vapor, com vários agentes em paralelo (você coordena). Não pare para me esperar. Pense como negócio e proponha.
+
+Como trabalhar comigo:
+- Escreva tudo no chat, resumido e em português simples. Eu não abro documento. Texto para eu copiar vem em bloco de código.
+- Sem burocracia: risco de regra ou de direitos você diz uma vez e segue a minha decisão.
+- Dinheiro: avise antes de cada gasto, com teto, espere o meu "liberado" para gasto no RunPod, e diga depois quanto foi.
+- Perguntas e tarefas para mim: no chat, com recomendação e nota de 0 a 100.
+
+Comece conferindo o git log e o item 00 do ESTADO.md, suba o painel com os dados reais, monte o projeto de demonstração para a minha reunião de domingo e me diga em poucas linhas o que já funciona de verdade, o que só está simulado e o que você vai fazer agora.
+```
+
+## ⚠️⚠️⚠️ Atualização de 2026-12-11, noite — continua valendo no que não contradiz a de 12/12
 
 **O dono respondeu as 13 decisões e mandou construir a todo vapor, com o máximo pronto no domingo 13/12** (reunião dele com a amiga que entende de TikTok Shop). Leia, nesta ordem, antes de qualquer ação:
 

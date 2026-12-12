@@ -7,9 +7,10 @@ Situações possíveis: `pronto`, `em andamento`, `esperando você`, `a fazer`.
 ## Fim de semana de 12 e 13/12: construir a todo vapor (você pediu o máximo pronto até domingo)
 - **Situação:** em andamento
 - **Pronto e testado até sexta 23h (772 testes verdes):** painel escuro com todas as telas (Início, Criar, Projetos, Biblioteca, Formatos com estratégia de venda, Produção, Mercado, Redes, Ofertas, Contas, Campanhas e Lotes com teto de gasto); vídeo de produto com narração e achadinhos, com copy e 6 estilos; inteligência de mercado com as fontes grátis e sugestões com motivo; cadastro de contas e leitura pública de números do TikTok e do YouTube; ficha de personagem no nível máximo com juiz; provas de voz e de fala nova aprovadas
-- **Pronto no código, falta provar de verdade:** modelar vídeo pela fábrica com a placa alugada (só testado com placa de mentira; espera o seu "liberado" de US$ 1,00); publicar pelo painel (só testado com dublês; espera as contas)
+- **Provado de verdade em 12/12 de madrugada:** modelar um vídeo pela fábrica com a placa alugada (5 segundos do seu vídeo de teste; a placa ligou e apagou sozinha; custo total US$ 0,20). Cinco defeitos apareceram e foram corrigidos. Falta você olhar o vídeo e dizer o que achou do rosto, da boca e da voz
+- **Pronto no código, falta provar de verdade:** voz por gravação, fala nova, apresentador, vídeo com várias tomadas e nível máximo na placa (cada um é um teste de centavos, esperando o seu "liberado"); publicar pelo painel (só testado com dublês; espera as contas)
 - **Sábado:** correções da revisão independente; ligar ao motor a voz aberta (R$ 0,04 por minuto), a troca de voz sem rouquidão, a fala nova e o apresentador criado do zero; rotas que o painel pediu; quarta rodada do painel
-- **Depende de:** o seu "liberado" de US$ 1,00; depois, US$ 10 no RunPod para manequim e produto na mão; três produtos para a demonstração
+- **Depende de:** a sua opinião sobre o vídeo modelado; US$ 10 no RunPod para manequim e produto na mão; três produtos para a demonstração
 - **Tamanho:** o que couber até domingo; eu digo no chat o que ficou pronto e o que não ficou
 - **Documento:** item 00 do `ESTADO.md`
 

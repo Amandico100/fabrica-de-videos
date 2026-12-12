@@ -7,11 +7,21 @@ Esta é a lista do que só você pode fazer. Eu (Claude) mantenho este arquivo a
 - Quando terminar uma, troque `[ ]` por `[x]` no título, clique em "Feito" no painel, ou só me avise no chat.
 - Chaves e senhas vão **só** no arquivo `.env` (na raiz do projeto). Ele nunca entra no git.
 - Custos em dólar são o **teto**. Eu aviso no chat cada vez que gastar.
-- **Orçamento de agora (11/12/2026, 22h40):** RunPod **US$ 3,68** (provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,41 (hoje: US$ 0,36 em copy, mercado e ficha no máximo) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- **Orçamento de agora (12/12/2026, 3h):** RunPod **US$ 3,56** (validação do modelar: US$ 0,14 de placa em três sessões; provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,3 (US$ 0,06 na imagem-base da validação) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
+- Orçamento anterior (11/12/2026, 22h40): RunPod **US$ 3,68** (provas de voz e de fala nova: US$ 0,68) · OpenAI ≈ US$ 5,41 (hoje: US$ 0,36 em copy, mercado e ficha no máximo) · ElevenLabs: cota · WaveSpeed US$ 0,04. Zero placas ligadas. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 - Orçamento anterior (10/12/2026, fim da noite): RunPod US$ 4,36 (hoje: US$ 1,05 na rodada 1, US$ 0,56 em 4 imagens-base, US$ 0,85 na rodada 2, US$ 1,14 na rodada 3, US$ 1,01 na rodada 4 e US$ 0,59 na rodada 5) · OpenAI ≈ US$ 5,77 · WaveSpeed US$ 0,04 · ElevenLabs: cerca de US$ 0,03 da cota para a amostra de voz. Eu uso só isso. Eu aviso no chat antes de cada gasto e depois digo quanto foi.
 
+## [ ] Olhar o primeiro vídeo modelado pela fábrica e me dizer o que achou (2 minutos)
+- **Para quê:** é o primeiro vídeo feito inteiro pelo motor numa placa alugada. O medidor de boca não funciona com você de corpo inteiro (rosto pequeno), então só o seu olho e o seu ouvido dizem se está bom
+- **Onde:** mandei os dois arquivos no chat (o vídeo e o lado a lado com o original). No computador: `dados/saidas/job_b5e71f499ef6/v0/video.mp4` e `comparacao.mp4`
+- **O que responder no chat:** rosto (parece gente? nota 0 a 10), boca (acompanha a fala?), voz (convence?). Se algo estiver ruim, diga qual dos três
+- **Custo:** nada
+- **Quando:** antes de domingo, para eu saber se mostro esse formato na reunião
+- **Minha recomendação:** olhar no celular, com som, duas vezes (nota 90)
+
 ## [x] Liberar até US$ 1,00 do saldo que já existe para o primeiro vídeo modelado feito pelo motor (1 minuto)
-- **Liberado por você em 11/12/2026, perto de meia-noite.** Rodo assim que as correções de segurança da placa (achadas na revisão) estiverem testadas, para não arriscar o seu saldo com o código antigo. Digo no chat quanto custou.
+- **Feito em 12/12/2026 de madrugada: o vídeo saiu.** Custo total US$ 0,20 (US$ 0,14 de placa + US$ 0,06 da imagem); sobraram US$ 0,86 do US$ 1,00. A placa ligou e apagou sozinha nas três sessões. Cinco defeitos reais apareceram e foram corrigidos (o principal: a troca de voz não baixava o modelo na máquina alugada). O medidor de boca não serve para vídeo de corpo inteiro (o seu original também tira nota baixa), então quem decide é você: veja a tarefa abaixo.
+- Liberado por você em 11/12/2026, perto de meia-noite.
 - **Para quê:** o "modelar" já roda dentro do motor e do painel, mas até agora só com placa de mentira nos testes. Falta a prova de verdade: um trecho de 5 segundos do SEU vídeo de teste, placa alugada ligada e apagada pelo próprio motor. É o que me deixa dizer "o botão do painel funciona de verdade" no domingo
 - **Custo:** previsão de US$ 0,25 (R$ 1,40); teto de US$ 1,00. Sai do saldo de US$ 3,68 que já está no RunPod. Não precisa do depósito
 - **Critério escrito antes:** o vídeo sai, a boca passa no medidor (5,9), a placa aparece apagada no fim e o custo medido fica dentro de 30% do previsto
