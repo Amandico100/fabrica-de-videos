@@ -24,6 +24,7 @@ import datetime as dt
 import http.client
 import json
 import math
+import os
 import re
 import time
 import urllib.error
@@ -44,6 +45,11 @@ PLACA_OCUPADA = (
     "Este vídeo não ligou nada e nada foi cobrado: rode-o de novo quando o outro terminar (o "
     "andamento aparece no painel)."
 )
+# Fila da placa: o segundo vídeo espera a vez (sem ligar nada, sem cobrar) em vez de ser recusado.
+FILA_PADRAO_MIN = 180.0
+FILA_PASSO_S = 20.0
+NA_FILA = ("na fila da placa alugada: outro vídeo está usando a placa; este começa sozinho quando "
+           "ele terminar (nada ligado, nada cobrado enquanto espera)")  # fmt: skip
 LIMPAR = "há máquina ligada cobrando: apague com `fabrica placa limpar` (ou no site do RunPod)"
 W = "/root/prova"
 IMAGEM_PADRAO = "runpod/pytorch:3.0.0-cu1281-torch291-ubuntu2404"
@@ -306,6 +312,9 @@ class Limites:
     teto_usd: float
     prazo_max_min: float = 60.0
     espera_placa_min: float = 15.0  # quanto esperar por placa disponível e de pé
+    # quanto esperar na fila se outro vídeo estiver com a placa (None = FABRICA_FILA_PLACA_MIN,
+    # padrão 180 min; 0 = recusa na hora)
+    espera_fila_min: float | None = None
     placas: tuple[str, ...] = ("NVIDIA GeForce RTX 5090", "NVIDIA A40", "NVIDIA RTX A6000")
     usd_por_hora_max: float = 2.0
     disco_gb: int = 80
@@ -406,13 +415,31 @@ class Sessao:
         pasta = self._pasta_trava or get_settings().work_dir
         pasta.mkdir(parents=True, exist_ok=True)
         nome = str(getattr(self.api, "nome_trava", TRAVA_PADRAO) or TRAVA_PADRAO)
-        handle = (pasta / f"{nome}.lock").open("a+b")
-        try:
-            locks._try_lock(handle)
-        except OSError:
-            handle.close()
-            raise NotCharged(PLACA_OCUPADA) from None
+        limite, t0, avisou = self._espera_fila_min(), self.relogio(), False
+        while True:
+            handle = (pasta / f"{nome}.lock").open("a+b")
+            try:
+                locks._try_lock(handle)
+                break
+            except OSError:
+                handle.close()
+            esperou = (self.relogio() - t0) / 60
+            if esperou >= limite:
+                fila = f" Esperou {esperou:.0f} min na fila." if limite > 0 else ""
+                raise NotCharged(PLACA_OCUPADA + fila) from None
+            if not avisou:
+                self.avisar(NA_FILA)
+                avisou = True
+            self.dormir(FILA_PASSO_S)
         self._trava = handle
+
+    def _espera_fila_min(self) -> float:
+        if self.lim.espera_fila_min is not None:
+            return max(0.0, float(self.lim.espera_fila_min))
+        try:
+            return max(0.0, float(os.environ.get("FABRICA_FILA_PLACA_MIN", FILA_PADRAO_MIN)))
+        except ValueError:
+            return FILA_PADRAO_MIN
 
     def _soltar_trava(self) -> None:
         if self._trava is None:

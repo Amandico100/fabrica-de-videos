@@ -18,6 +18,7 @@ def fabrica_isolada(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("FABRICA_DATABASE_URL", raising=False)
     monkeypatch.setenv("FABRICA_FOUNDER_TASKS_FILE", str(tmp_path / "tarefas.md"))
     monkeypatch.setenv("FABRICA_ROADMAP_FILE", str(tmp_path / "roteiro.md"))
+    monkeypatch.setenv("FABRICA_FILA_PLACA_MIN", "0")  # sem fila; quem testa a fila pede
     # Teste nunca faz DNS: todo nome "resolve" para um IP público fixo.
     from fabrica import coleta
 

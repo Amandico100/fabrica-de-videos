@@ -208,6 +208,40 @@ def test_p5_segunda_sessao_recusa_com_mensagem_clara_e_nao_liga_nada(tmp_path: P
     assert len(b.pedidos) == 1 and b.pods == {}
 
 
+def test_fila_da_placa_o_segundo_espera_a_vez_sem_ligar_nada(tmp_path: Path):
+    a, b = _api(tmp_path, "a"), _api(tmp_path, "b")
+    s1 = _sessao(a)
+    s1.abrir()
+    avisos: list[str] = []
+    voltas = {"n": 0}
+
+    def dormir(segundos: float) -> None:
+        b.relogio.dormir(segundos)
+        voltas["n"] += 1
+        if voltas["n"] <= 3:
+            assert b.pedidos == []  # na fila: nada ligado
+        if voltas["n"] == 3:
+            s1.fechar()  # o primeiro terminou
+
+    lim = _limites(nome="fabrica-motor-teste02", espera_fila_min=30)
+    s2 = Sessao(b, lim, relogio=b.relogio, dormir=dormir, avisar=avisos.append)
+    with s2:
+        s2.abrir()
+    assert len(b.pedidos) == 1 and b.pods == {}
+    assert sum("na fila da placa" in a for a in avisos) == 1  # avisa uma vez só
+
+
+def test_fila_da_placa_tem_limite_e_desiste_sem_cobrar(tmp_path: Path):
+    a, b = _api(tmp_path, "a"), _api(tmp_path, "b")
+    s1 = _sessao(a)
+    s1.abrir()
+    s2 = _sessao(b, nome="fabrica-motor-teste02", espera_fila_min=5)
+    with pytest.raises(NotCharged, match="Esperou 5 min na fila") as erro:
+        s2.abrir()
+    assert "nada foi cobrado" in str(erro.value) and b.pedidos == []
+    s1.fechar()
+
+
 def test_p5_trava_de_processo_morto_ou_arquivo_que_sobrou_nao_prende(tmp_path: Path):
     pasta = get_settings().work_dir
     pasta.mkdir(parents=True, exist_ok=True)
